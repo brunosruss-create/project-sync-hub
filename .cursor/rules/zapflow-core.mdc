@@ -1,0 +1,19 @@
+---
+description: Convenções ZapFlow — isolamento, deploy e stack
+alwaysApply: true
+---
+
+# ZapFlow
+
+SaaS multi-tenant (WhatsApp + IA). Workspace = `owner_user_id`.
+
+- Browser → Supabase (anon + JWT): **RLS é a única proteção**. Não relaxar policy.
+- Server/webhook/worker (`supabaseAdmin`): **bypassa RLS** — toda query nova filtra `owner_user_id`.
+- Sem tipos gerados (`Database`). Mapeamento de linha num módulo por entidade (ex. `contact-row.ts`).
+- Não exportar helper solto que use `supabaseAdmin` em arquivo `.functions.ts` importado no cliente. Colocar em `*.server.ts`.
+- Evolution (QR) e Zernio (Cloud/IG) convivem. Envio: `instance_name` `zernio:*` → Zernio; senão Evolution.
+- `EVOLUTION_API_KEY` = `AUTHENTICATION_API_KEY` (Railway) byte a byte.
+- Deploy/commit: ver regra `zapflow-release.mdc`. Nunca sozinho. App = `hello-tenant-base`. Worker = `git push`.
+- Commits/UI em português; commit `tipo: descrição` (feat/fix/chore/infra/refactor).
+- MCP Supabase: só leitura. SQL que grava/migration: usuário aplica no SQL Editor.
+- Context7: usar ao mexer em API de lib (TanStack, React 19, Tailwind 4, Supabase JS).

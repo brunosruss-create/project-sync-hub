@@ -1,0 +1,20 @@
+---
+description: Migrations manuais do Supabase
+globs: supabase/**/*.sql
+alwaysApply: false
+---
+
+# Migrations
+
+Aplicadas à mão no SQL Editor. Avisar o usuário; não assumir que o banco já tem o arquivo novo.
+
+- Nome com timestamp **único**.
+- Preferir `if not exists` / idempotente.
+- Última instrução:
+
+```sql
+insert into public.schema_manual_migrations (filename)
+values ('<nome-deste-arquivo>.sql') on conflict (filename) do nothing;
+```
+
+Conferir pendências: `npm run migrations:check` (precisa `SUPABASE_SERVICE_ROLE_KEY` no `.env`).

@@ -1,0 +1,24 @@
+---
+description: Commit, push e deploy só no pedido explícito do usuário
+alwaysApply: true
+---
+
+# Release (manual)
+
+Nunca commit, `git push` ou deploy sozinho. Só quando o usuário pedir.
+
+Quando pedir **commit**: protocolo git do projeto (`tipo: descrição`, sem `--no-verify`, sem force push).
+
+Quando pedir **deploy** (app no ar):
+- `npm run deploy:prod` → `vercel deploy --prod --yes --project hello-tenant-base`
+- Build **remoto** na Vercel. Proibido `vercel build --prod` / `--prebuilt` local.
+- Não ligar auto-deploy GitHub ↔ Vercel.
+
+Quando pedir **commit e deploy** juntos, nesta ordem:
+1. commit
+2. `git push origin main` (atualiza o **worker** no Railway)
+3. `npm run deploy:prod` (atualiza o **app** na Vercel)
+
+Mudança só de IA/WhatsApp: push já basta para o worker. Mudança só de UI: deploy Vercel. Os dois: os dois passos.
+
+Não usar o projeto Vercel `project-sync-hub` — produção é `hello-tenant-base`.

@@ -14,6 +14,9 @@
     "worker": "tsx src/lib/job-worker.ts",
     "migrations:check": "tsx scripts/check-migrations.ts",
     "migrations:apply": "tsx scripts/apply-migrations.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "deploy:prod": "vercel deploy --prod --yes --project hello-tenant-base",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
