@@ -2,6 +2,7 @@ import * as React from "react";
 import { usePlatformBrand } from "@/hooks/use-platform-brand";
 import { useTheme } from "@/hooks/use-theme";
 import { themedBrandSrc } from "@/lib/brand-image-crop";
+import type { PlatformBrand } from "@/lib/platform-brand.functions";
 
 function StylizedZ({ size }: { size: number }) {
   return (
@@ -85,11 +86,14 @@ async function invertImageUrl(url: string): Promise<string> {
 export function BrandMark({
   size = 26,
   forceTheme,
+  brand: brandProp,
 }: {
   size?: number;
   forceTheme?: "light" | "dark";
+  brand?: PlatformBrand;
 }) {
-  const { brand } = usePlatformBrand();
+  const { brand: fromHook } = usePlatformBrand();
+  const brand = brandProp ?? fromHook;
   const { theme: ctxTheme } = useTheme();
   const theme = forceTheme ?? ctxTheme;
   const { src, invert } = themedBrandSrc(
@@ -135,8 +139,9 @@ export function BrandMark({
 }
 
 /** Nome ao lado do selo (texto). O arquivo completo entra em BrandLockup. */
-export function BrandWordmark({ height = 18 }: { height?: number }) {
-  const { brand } = usePlatformBrand();
+export function BrandWordmark({ height = 18, brand: brandProp }: { height?: number; brand?: PlatformBrand }) {
+  const { brand: fromHook } = usePlatformBrand();
+  const brand = brandProp ?? fromHook;
   return (
     <span
       aria-label="chatzen"
@@ -163,17 +168,20 @@ export function BrandLockup({
   wordHeight = 16,
   collapsed = false,
   forceTheme,
+  brand: brandProp,
 }: {
   markSize?: number;
   wordHeight?: number;
   collapsed?: boolean;
   forceTheme?: "light" | "dark";
+  brand?: PlatformBrand;
 }) {
-  const { brand } = usePlatformBrand();
+  const { brand: fromHook } = usePlatformBrand();
+  const brand = brandProp ?? fromHook;
   const { theme: ctxTheme } = useTheme();
   const theme = forceTheme ?? ctxTheme;
   if (collapsed) {
-    return <BrandMark size={markSize} forceTheme={forceTheme} />;
+    return <BrandMark size={markSize} forceTheme={forceTheme} brand={brand} />;
   }
   const { src: logo, invert } = themedBrandSrc(brand.logoUrl, brand.logoDarkUrl, theme);
   if (logo) {
@@ -197,8 +205,8 @@ export function BrandLockup({
   }
   return (
     <div className="flex items-center" style={{ gap: 8, color: "var(--text-primary)", minWidth: 0 }}>
-      <BrandMark size={markSize} forceTheme={forceTheme} />
-      <BrandWordmark height={wordHeight} />
+      <BrandMark size={markSize} forceTheme={forceTheme} brand={brand} />
+      <BrandWordmark height={wordHeight} brand={brand} />
     </div>
   );
 }

@@ -62,14 +62,6 @@ function LoginPage() {
     <AuthLayout
       title="Entre na sua conta"
       subtitle="Acesse seu workspace chatzen."
-      footer={
-        <>
-          Não tem conta?{" "}
-          <Link to="/signup" style={{ color: "var(--brand-400)", fontWeight: 500 }}>
-            Criar conta
-          </Link>
-        </>
-      }
     >
       <form onSubmit={onSubmit} className="space-y-3" noValidate>
         <div className="space-y-1.5">

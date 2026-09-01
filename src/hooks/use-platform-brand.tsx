@@ -16,7 +16,6 @@ export function usePlatformBrand() {
     queryKey: ["platform-brand"],
     queryFn: () => getFn(),
     staleTime: 60_000,
-    enabled: typeof window !== "undefined",
   });
   return { brand: q.data ?? EMPTY, isLoading: q.isLoading };
 }
