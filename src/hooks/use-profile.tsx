@@ -10,6 +10,7 @@ export type Profile = {
   avatar_url: string | null;
   stripe_customer_id: string | null;
   created_at: string;
+  capabilities?: unknown;
 };
 
 export function useProfile() {

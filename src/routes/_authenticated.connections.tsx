@@ -3,11 +3,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Plus, Loader2, AlertTriangle, Instagram } from "lucide-react";
+import { Plus, Loader2, AlertTriangle, Instagram, Facebook, Youtube, Music2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Badge, type BadgeVariant } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ManagerOnly } from "@/components/manager-only";
+import { useProfile } from "@/hooks/use-profile";
 import {
   getInstance,
   connectInstance,
@@ -18,6 +19,13 @@ import {
   listZernioAccounts,
   disconnectZernioAccount,
 } from "@/lib/zernio.functions";
+import {
+  listSocialAccounts,
+  getSocialConnectUrl,
+  disconnectSocialAccount,
+} from "@/lib/social-publishing.functions";
+import { type SocialPlatform } from "@/lib/social-post-validation";
+import { PLAN_UPSELL_COPY, parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
 
 export const Route = createFileRoute("/_authenticated/connections")({
   component: () => (
@@ -27,14 +35,187 @@ export const Route = createFileRoute("/_authenticated/connections")({
   ),
 });
 
+type ChannelDef = {
+  id: string;
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  badge?: "official" | "qr";
+  status: string;
+  meta?: Array<{ label: string; value: string }>;
+  onConnect: () => void;
+  onDisconnect: () => void;
+  loading: boolean;
+  gated?: boolean;
+};
+
+function ChannelCard({ ch }: { ch: ChannelDef }) {
+  const isConnected = ch.status === "connected";
+  return (
+    <Card style={{ padding: 20, display: "flex", flexDirection: "column" }}>
+      <div className="flex items-center" style={{ gap: 12, marginBottom: 14 }}>
+        <div
+          className="flex items-center justify-center"
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: "var(--radius-pill)",
+            background: "var(--bg-overlay)",
+          }}
+        >
+          {ch.icon}
+        </div>
+        <div>
+          <div className="flex items-center" style={{ gap: 6 }}>
+            <span style={{ fontSize: 14, fontWeight: 600 }}>{ch.title}</span>
+            {ch.badge === "official" && (
+              <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: "var(--radius-pill)", background: "color-mix(in oklab, var(--success) 14%, transparent)", color: "var(--success)" }}>
+                OFICIAL
+              </span>
+            )}
+            {ch.badge === "qr" && (
+              <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: "var(--radius-pill)", background: "color-mix(in oklab, var(--warning) 14%, transparent)", color: "#B45309" }}>
+                QR
+              </span>
+            )}
+          </div>
+          <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 1 }}>
+            {ch.subtitle}
+          </div>
+        </div>
+      </div>
+
+      {isConnected && ch.meta && (
+        <div className="flex flex-wrap" style={{ gap: 12, marginBottom: 12 }}>
+          {ch.meta.map((m) => (
+            <div key={m.label}>
+              <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{m.label}</div>
+              <div style={{ fontSize: 12, fontWeight: 500 }}>{m.value}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {isConnected ? (
+        <div className="flex items-center justify-between" style={{ marginTop: "auto", paddingTop: 8 }}>
+          <Badge variant="success" withDot>Conectado</Badge>
+          <button
+            type="button"
+            onClick={ch.onDisconnect}
+            style={{
+              height: 28,
+              padding: "0 10px",
+              borderRadius: "var(--radius-pill)",
+              border: "1px solid color-mix(in oklab, #EF4444 40%, var(--border))",
+              background: "transparent",
+              color: "#EF4444",
+              fontSize: 12,
+              fontWeight: 500,
+              cursor: "pointer",
+            }}
+          >
+            Desconectar
+          </button>
+        </div>
+      ) : ch.gated ? (
+        <div
+          style={{
+            marginTop: "auto",
+            paddingTop: 8,
+            fontSize: 12,
+            color: "var(--text-muted)",
+          }}
+        >
+          {PLAN_UPSELL_COPY}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={ch.onConnect}
+          disabled={ch.loading}
+          className="inline-flex items-center"
+          style={{
+            gap: 6,
+            width: "100%",
+            height: 36,
+            justifyContent: "center",
+            borderRadius: "var(--radius-pill)",
+            border: "1px solid var(--border-strong)",
+            background: "var(--bg-surface)",
+            color: "var(--text-primary)",
+            fontSize: 13,
+            fontWeight: 500,
+            cursor: "pointer",
+            marginTop: "auto",
+            paddingTop: 0,
+          }}
+        >
+          {ch.loading ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+          Conectar
+        </button>
+      )}
+
+      {ch.badge === "qr" && isConnected && (
+        <div
+          className="flex items-start"
+          style={{
+            gap: 8,
+            marginTop: 12,
+            padding: "8px 10px",
+            borderRadius: "var(--radius-control)",
+            background: "color-mix(in oklab, var(--warning) 8%, transparent)",
+            border: "1px solid color-mix(in oklab, var(--warning) 25%, transparent)",
+          }}
+        >
+          <AlertTriangle size={13} style={{ color: "#B45309", flexShrink: 0, marginTop: 1 }} />
+          <div style={{ fontSize: 11, color: "#92400E", lineHeight: 1.4 }}>
+            Conexão via QR Code (não-oficial). O ZapFlow <strong>não se responsabiliza</strong> por bloqueios
+            ou banimentos. Para conexão estável, use a API Oficial.
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function ChannelGrid({ channels }: { channels: ChannelDef[] }) {
+  return (
+    <div
+      className="grid"
+      style={{
+        gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))",
+        gap: 12,
+        alignItems: "stretch",
+      }}
+    >
+      {channels.map((ch) => (
+        <ChannelCard key={ch.id} ch={ch} />
+      ))}
+    </div>
+  );
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+      {children}
+    </div>
+  );
+}
+
 function ConnectionsPage() {
   const qc = useQueryClient();
+  const { data: profile } = useProfile();
+  const caps = parseWorkspaceCapabilities((profile as any)?.capabilities);
   const fetchInstance = useServerFn(getInstance);
   const doConnect = useServerFn(connectInstance);
   const doDisconnect = useServerFn(disconnectInstance);
   const fetchZernioAccounts = useServerFn(listZernioAccounts);
   const doZernioConnect = useServerFn(getZernioConnectUrl);
   const doZernioDisconnect = useServerFn(disconnectZernioAccount);
+  const fetchSocial = useServerFn(listSocialAccounts);
+  const doSocialConnect = useServerFn(getSocialConnectUrl);
+  const doSocialDisconnect = useServerFn(disconnectSocialAccount);
 
   const { data: evoData } = useQuery({
     queryKey: ["whatsapp-instance"],
@@ -48,14 +229,33 @@ function ConnectionsPage() {
     refetchOnWindowFocus: false,
   });
 
+  const { data: socialData } = useQuery({
+    queryKey: ["social-accounts"],
+    queryFn: () => fetchSocial(),
+    refetchOnWindowFocus: false,
+  });
+
   const instance = evoData?.instance ?? null;
   const evoStatus = (instance?.status as string) ?? "disconnected";
   const zernioAccounts: any[] = zernioData?.accounts ?? [];
+  const socialAccounts: any[] = socialData?.accounts ?? [];
   const waCloud = zernioAccounts.find((a) => a.platform === "whatsapp");
   const igDm = zernioAccounts.find((a) => a.platform === "instagram");
+  const fbMs = zernioAccounts.find((a) => a.platform === "facebook");
+  const socialOf = (platform: SocialPlatform) =>
+    socialAccounts.find((a) => a.platform === platform && a.status === "connected");
+  const igSocial = socialOf("instagram");
+  const fbSocial = socialOf("facebook");
+  const ttAcc = socialOf("tiktok");
+  const ytAcc = socialOf("youtube");
+  const igConnected = igDm?.status === "connected" || !!igSocial;
+  const fbConnected = fbMs?.status === "connected" || !!fbSocial;
 
   const [confirmDcEvo, setConfirmDcEvo] = React.useState(false);
+  const [confirmDcZernio, setConfirmDcZernio] = React.useState<"whatsapp" | "instagram" | "facebook" | null>(null);
+  const [confirmDcSocial, setConfirmDcSocial] = React.useState<string | null>(null);
   const [loadingZernio, setLoadingZernio] = React.useState<string | null>(null);
+  const [loadingSocial, setLoadingSocial] = React.useState<string | null>(null);
 
   // Reset do loading quando a página volta ao foco. Cobre o caso do usuário
   // clicar Conectar (que dispara redirect via window.location) e cancelar o
@@ -63,10 +263,18 @@ function ConnectionsPage() {
   // deixando o botão eternamente em spinner. pageshow dispara tanto no load
   // normal quanto na restauração do cache.
   React.useEffect(() => {
-    const reset = () => setLoadingZernio(null);
+    const reset = () => {
+      setLoadingZernio(null);
+      setLoadingSocial(null);
+    };
     window.addEventListener("pageshow", reset);
     return () => window.removeEventListener("pageshow", reset);
   }, []);
+
+  const invalidateChannels = () => {
+    qc.invalidateQueries({ queryKey: ["zernio-accounts"] });
+    qc.invalidateQueries({ queryKey: ["social-accounts"] });
+  };
 
   const connectEvo = useMutation({
     mutationFn: () => doConnect({ data: undefined as never }),
@@ -88,7 +296,7 @@ function ConnectionsPage() {
   });
 
   const connectZernio = useMutation({
-    mutationFn: (platform: "whatsapp" | "instagram") => {
+    mutationFn: (platform: "whatsapp" | "instagram" | "facebook") => {
       setLoadingZernio(platform);
       return doZernioConnect({ data: { platform } });
     },
@@ -100,34 +308,59 @@ function ConnectionsPage() {
   });
 
   const disconnectZernio = useMutation({
-    mutationFn: (platform: "whatsapp" | "instagram") => doZernioDisconnect({ data: { platform } }),
+    mutationFn: async (platform: "whatsapp" | "instagram" | "facebook") => {
+      await doZernioDisconnect({ data: { platform } });
+      if (platform === "instagram" || platform === "facebook") {
+        const paired = socialAccounts.find(
+          (a) => a.platform === platform && a.status === "connected",
+        );
+        if (paired?.id) {
+          await doSocialDisconnect({ data: { connectionId: paired.id } });
+        }
+      }
+    },
     onSuccess: () => {
       toast.success("Canal desconectado.");
-      qc.invalidateQueries({ queryKey: ["zernio-accounts"] });
+      setConfirmDcZernio(null);
+      invalidateChannels();
     },
     onError: (e: any) => toast.error(e?.message ?? "Falha"),
   });
 
-  type ChannelDef = {
-    id: string;
-    icon: React.ReactNode;
-    title: string;
-    subtitle: string;
-    isOfficial: boolean;
-    status: string;
-    meta?: Array<{ label: string; value: string }>;
-    onConnect: () => void;
-    onDisconnect: () => void;
-    loading: boolean;
-  };
+  const connectSocial = useMutation({
+    mutationFn: (platform: "tiktok" | "youtube") => {
+      setLoadingSocial(platform);
+      return doSocialConnect({ data: { platform } });
+    },
+    onSuccess: (r: any) => {
+      if (r?.authUrl) window.location.href = r.authUrl;
+      else { toast.error("Não foi possível iniciar."); setLoadingSocial(null); }
+    },
+    onError: (e: any) => { toast.error(e?.message ?? "Falha"); setLoadingSocial(null); },
+  });
 
-  const channels: ChannelDef[] = [
+  const disconnectSocial = useMutation({
+    mutationFn: (id: string) => doSocialDisconnect({ data: { connectionId: id } }),
+    onSuccess: () => {
+      toast.success("Conta desconectada.");
+      setConfirmDcSocial(null);
+      invalidateChannels();
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Falha"),
+  });
+
+  const igName = igDm?.username ?? igSocial?.account_name ?? "Instagram";
+  const fbName = fbMs?.username ?? fbMs?.display_name ?? fbSocial?.account_name ?? "Página";
+  const igConnectedAt = igDm?.connected_at ?? igSocial?.connected_at;
+  const fbConnectedAt = fbMs?.connected_at ?? fbSocial?.connected_at;
+
+  const atendimento: ChannelDef[] = [
     {
       id: "evo",
       icon: <WhatsAppIcon />,
       title: "WhatsApp (QR)",
       subtitle: "Conexão via leitura de QR Code",
-      isOfficial: false,
+      badge: "qr",
       status: evoStatus,
       meta: evoStatus === "connected" ? [
         { label: "Número", value: instance?.phone_number ?? "—" },
@@ -143,30 +376,83 @@ function ConnectionsPage() {
       icon: <WhatsAppIcon />,
       title: "WhatsApp Oficial",
       subtitle: waCloud?.username ?? "Meta Cloud API, sem QR Code",
-      isOfficial: true,
+      badge: "official",
       status: waCloud?.status === "connected" ? "connected" : "disconnected",
       meta: waCloud?.status === "connected" ? [
         { label: "Número", value: waCloud?.username ?? "—" },
         { label: "Conectado em", value: waCloud?.connected_at ? new Date(waCloud.connected_at).toLocaleString("pt-BR") : "—" },
       ] : undefined,
       onConnect: () => connectZernio.mutate("whatsapp"),
-      onDisconnect: () => disconnectZernio.mutate("whatsapp"),
+      onDisconnect: () => setConfirmDcZernio("whatsapp"),
       loading: loadingZernio === "whatsapp",
+      gated: !caps.chat_whatsapp_cloud,
     },
     {
-      id: "ig-dm",
+      id: "ig",
       icon: <Instagram size={20} style={{ color: "#E1306C" }} />,
-      title: "Instagram Direct",
-      subtitle: igDm?.username ?? "DMs do Instagram no inbox",
-      isOfficial: true,
-      status: igDm?.status === "connected" ? "connected" : "disconnected",
-      meta: igDm?.status === "connected" ? [
-        { label: "Username", value: igDm?.username ?? "—" },
-        { label: "Conectado em", value: igDm?.connected_at ? new Date(igDm.connected_at).toLocaleString("pt-BR") : "—" },
+      title: "Instagram",
+      subtitle: igConnected
+        ? `${igName} · inbox e publicações`
+        : "Inbox e publicações",
+      badge: "official",
+      status: igConnected ? "connected" : "disconnected",
+      meta: igConnected ? [
+        { label: "Username", value: igName },
+        { label: "Conectado em", value: igConnectedAt ? new Date(igConnectedAt).toLocaleString("pt-BR") : "—" },
       ] : undefined,
       onConnect: () => connectZernio.mutate("instagram"),
-      onDisconnect: () => disconnectZernio.mutate("instagram"),
+      onDisconnect: () => setConfirmDcZernio("instagram"),
       loading: loadingZernio === "instagram",
+      gated: !caps.chat_instagram && !caps.publish_social,
+    },
+    {
+      id: "fb",
+      icon: <Facebook size={20} style={{ color: "#1877F2" }} />,
+      title: "Facebook / Messenger",
+      subtitle: fbConnected
+        ? `${fbName} · inbox e publicações`
+        : "Inbox e publicações",
+      badge: "official",
+      status: fbConnected ? "connected" : "disconnected",
+      meta: fbConnected ? [
+        { label: "Página", value: fbName },
+        { label: "Conectado em", value: fbConnectedAt ? new Date(fbConnectedAt).toLocaleString("pt-BR") : "—" },
+      ] : undefined,
+      onConnect: () => connectZernio.mutate("facebook"),
+      onDisconnect: () => setConfirmDcZernio("facebook"),
+      loading: loadingZernio === "facebook",
+      gated: !caps.chat_messenger && !caps.publish_social,
+    },
+  ];
+
+  const publicar: ChannelDef[] = [
+    {
+      id: "tiktok",
+      icon: <Music2 size={20} />,
+      title: "TikTok",
+      subtitle: ttAcc?.account_name ?? "Só publicações",
+      status: ttAcc ? "connected" : "disconnected",
+      meta: ttAcc ? [
+        { label: "Conta", value: ttAcc.account_name ?? "—" },
+        { label: "Conectado em", value: ttAcc.connected_at ? new Date(ttAcc.connected_at).toLocaleString("pt-BR") : "—" },
+      ] : undefined,
+      onConnect: () => connectSocial.mutate("tiktok"),
+      onDisconnect: () => { if (ttAcc?.id) setConfirmDcSocial(ttAcc.id); },
+      loading: loadingSocial === "tiktok",
+    },
+    {
+      id: "youtube",
+      icon: <Youtube size={20} style={{ color: "#FF0000" }} />,
+      title: "YouTube",
+      subtitle: ytAcc?.account_name ?? "Só publicações",
+      status: ytAcc ? "connected" : "disconnected",
+      meta: ytAcc ? [
+        { label: "Canal", value: ytAcc.account_name ?? "—" },
+        { label: "Conectado em", value: ytAcc.connected_at ? new Date(ytAcc.connected_at).toLocaleString("pt-BR") : "—" },
+      ] : undefined,
+      onConnect: () => connectSocial.mutate("youtube"),
+      onDisconnect: () => { if (ytAcc?.id) setConfirmDcSocial(ytAcc.id); },
+      loading: loadingSocial === "youtube",
     },
   ];
 
@@ -174,143 +460,24 @@ function ConnectionsPage() {
     <div className="flex flex-col" style={{ gap: 16 }}>
       <div>
         <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
-          Conexões
+          Integrações
         </h1>
         <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
-          Canais de mensagem conectados ao seu ZapFlow.
+          Atendimento no inbox e redes para publicar. Instagram e Facebook valem para os dois.
         </p>
       </div>
 
-      {/* Grid de cards quadrados — mesmo formato de Publicações */}
-      <div
-        className="grid"
-        style={{
-          gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))",
-          gap: 12,
-          alignItems: "stretch",
-        }}
-      >
-        {channels.map((ch) => {
-          const isConnected = ch.status === "connected";
-          return (
-            <Card key={ch.id} style={{ padding: 20, display: "flex", flexDirection: "column" }}>
-              <div className="flex items-center" style={{ gap: 12, marginBottom: 14 }}>
-                <div
-                  className="flex items-center justify-center"
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: "var(--radius-pill)",
-                    background: "var(--bg-overlay)",
-                  }}
-                >
-                  {ch.icon}
-                </div>
-                <div>
-                  <div className="flex items-center" style={{ gap: 6 }}>
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>{ch.title}</span>
-                    {ch.isOfficial && (
-                      <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: "var(--radius-pill)", background: "color-mix(in oklab, var(--success) 14%, transparent)", color: "var(--success)" }}>
-                        OFICIAL
-                      </span>
-                    )}
-                    {!ch.isOfficial && (
-                      <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: "var(--radius-pill)", background: "color-mix(in oklab, var(--warning) 14%, transparent)", color: "#B45309" }}>
-                        QR
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 1 }}>
-                    {ch.subtitle}
-                  </div>
-                </div>
-              </div>
-
-              {/* Metadados quando conectado */}
-              {isConnected && ch.meta && (
-                <div className="flex flex-wrap" style={{ gap: 12, marginBottom: 12 }}>
-                  {ch.meta.map((m) => (
-                    <div key={m.label}>
-                      <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{m.label}</div>
-                      <div style={{ fontSize: 12, fontWeight: 500 }}>{m.value}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Ação */}
-              {isConnected ? (
-                <div className="flex items-center justify-between" style={{ marginTop: "auto", paddingTop: 8 }}>
-                  <Badge variant="success" withDot>Conectado</Badge>
-                  <button
-                    type="button"
-                    onClick={ch.onDisconnect}
-                    style={{
-                      height: 28,
-                      padding: "0 10px",
-                      borderRadius: "var(--radius-pill)",
-                      border: "1px solid color-mix(in oklab, #EF4444 40%, var(--border))",
-                      background: "transparent",
-                      color: "#EF4444",
-                      fontSize: 12,
-                      fontWeight: 500,
-                      cursor: "pointer",
-                    }}
-                  >
-                    Desconectar
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={ch.onConnect}
-                  disabled={ch.loading}
-                  className="inline-flex items-center"
-                  style={{
-                    gap: 6,
-                    width: "100%",
-                    height: 36,
-                    justifyContent: "center",
-                    borderRadius: "var(--radius-pill)",
-                    border: "1px solid var(--border-strong)",
-                    background: "var(--bg-surface)",
-                    color: "var(--text-primary)",
-                    fontSize: 13,
-                    fontWeight: 500,
-                    cursor: "pointer",
-                    marginTop: "auto",
-                    paddingTop: 0,
-                  }}
-                >
-                  {ch.loading ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-                  Conectar
-                </button>
-              )}
-
-              {/* Disclaimer QR — só aparece quando conectado E é não-oficial */}
-              {!ch.isOfficial && isConnected && (
-                <div
-                  className="flex items-start"
-                  style={{
-                    gap: 8,
-                    marginTop: 12,
-                    padding: "8px 10px",
-                    borderRadius: "var(--radius-control)",
-                    background: "color-mix(in oklab, var(--warning) 8%, transparent)",
-                    border: "1px solid color-mix(in oklab, var(--warning) 25%, transparent)",
-                  }}
-                >
-                  <AlertTriangle size={13} style={{ color: "#B45309", flexShrink: 0, marginTop: 1 }} />
-                  <div style={{ fontSize: 11, color: "#92400E", lineHeight: 1.4 }}>
-                    Conexão via QR Code (não-oficial). O ZapFlow <strong>não se responsabiliza</strong> por bloqueios
-                    ou banimentos. Para conexão estável, use a API Oficial.
-                  </div>
-                </div>
-              )}
-            </Card>
-          );
-        })}
+      <div className="flex flex-col" style={{ gap: 10 }}>
+        <SectionLabel>Atendimento</SectionLabel>
+        <ChannelGrid channels={atendimento} />
       </div>
+
+      {caps.publish_social && (
+        <div className="flex flex-col" style={{ gap: 10 }}>
+          <SectionLabel>Publicar</SectionLabel>
+          <ChannelGrid channels={publicar} />
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmDcEvo}
@@ -318,6 +485,32 @@ function ConnectionsPage() {
         onConfirm={() => disconnectEvo.mutate()}
         title="Desconectar WhatsApp QR?"
         description="As conversas em andamento serão pausadas até reconectar."
+        confirmLabel="Desconectar"
+        destructive
+      />
+      <ConfirmDialog
+        open={!!confirmDcZernio}
+        onClose={() => setConfirmDcZernio(null)}
+        onConfirm={() => {
+          if (confirmDcZernio) disconnectZernio.mutate(confirmDcZernio);
+        }}
+        title="Desconectar este canal?"
+        description={
+          confirmDcZernio === "whatsapp"
+            ? "As conversas do WhatsApp oficial serão pausadas até reconectar."
+            : "Inbox e publicações desta rede param até reconectar."
+        }
+        confirmLabel="Desconectar"
+        destructive
+      />
+      <ConfirmDialog
+        open={!!confirmDcSocial}
+        onClose={() => setConfirmDcSocial(null)}
+        onConfirm={() => {
+          if (confirmDcSocial) disconnectSocial.mutate(confirmDcSocial);
+        }}
+        title="Desconectar esta conta?"
+        description="Posts já publicados ficam no histórico. Novos posts não poderão usar esta conta."
         confirmLabel="Desconectar"
         destructive
       />

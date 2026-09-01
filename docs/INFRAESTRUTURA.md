@@ -188,14 +188,16 @@ Não há IaC — recriação é manual:
 - **Projeto:** `xrezmnaspkctuidehqqi` — https://supabase.com/dashboard/project/xrezmnaspkctuidehqqi
 - **Faz:** banco Postgres, Auth (Google OAuth + email/senha), Storage (bucket `chat-media`).
 - **Chave do Gemini:** fica na tabela `global_settings` (key `gemini_api_key`), **não** em env var.
-- **Migrations:** rodadas **manualmente** no SQL Editor. Ficam em `supabase/manual/*.sql`
-  (a maioria) e `supabase/migrations/*.sql`. O Supabase CLI **não** está configurado
-  (não existe `supabase/config.toml`) — não há `db push` nem `gen types`.
+- **Migrations:** `supabase/manual/*.sql`. Aplicar com `npm run migrations:apply`
+  (RPC `public.apply_migration_sql`, service role no `.env`). Conferir:
+  `npm run migrations:check`. O Supabase CLI **não** está linkado
+  (`supabase/config.toml` ausente) — não usamos `db push` nem `gen types`.
 
-  **Como saber o que falta rodar:**
+  **Como saber o que falta / aplicar:**
 
   ```bash
   npm run migrations:check
+  npm run migrations:apply
   ```
 
   Compara `supabase/manual/*.sql` com o ledger `public.schema_manual_migrations`
@@ -217,6 +219,7 @@ Não há IaC — recriação é manual:
   históricos **comentados** de propósito, porque não havia registro de quais
   tinham rodado — o que estiver comentado aparece como pendente. As migrations
   do projeto são idempotentes (`if not exists`), então reaplicar é seguro.
+  O `migrations:apply` aplica o que o check lista como pendente.
 - **Isolamento entre empresas:** RLS por `owner_user_id` + papel (manager vê tudo,
   agente só contatos atribuídos). O frontend lê/escreve direto pelo browser confiando
   na RLS — então **RLS quebrada = vazamento entre empresas**. Ver `SEGURANCA.md`.

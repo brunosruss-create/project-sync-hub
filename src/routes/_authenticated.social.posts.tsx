@@ -7,8 +7,11 @@ import { Card } from "@/components/ui/card";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { EmptyState } from "@/components/empty-state";
 import { SkeletonCard } from "@/components/skeleton";
-import { listSocialPosts } from "@/lib/social-publishing.functions";
+import { listSocialPosts, listSocialAccounts } from "@/lib/social-publishing.functions";
 import { PLATFORM_LABELS, POST_TYPE_LABELS } from "@/lib/social-post-validation";
+import { parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
+import { useProfile } from "@/hooks/use-profile";
+import { CommentToDmPanel } from "@/features/social-compose/comment-to-dm-panel";
 
 export const Route = createFileRoute("/_authenticated/social/posts" )({
   component: SocialPostsPage,
@@ -33,13 +36,23 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function SocialPostsPage() {
+  const { data: profile } = useProfile();
+  const caps = parseWorkspaceCapabilities(profile?.capabilities);
   const listFn = useServerFn(listSocialPosts);
+  const listAccountsFn = useServerFn(listSocialAccounts);
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["social-posts"],
     queryFn: () => listFn(),
     staleTime: 30_000,
   });
+  const accountsQ = useQuery({
+    queryKey: ["social-accounts"],
+    queryFn: () => listAccountsFn(),
+  });
+  const igConnected = (accountsQ.data?.accounts ?? []).some(
+    (a: any) => a.platform === "instagram" && a.status === "connected",
+  );
 
   const posts = q.data?.posts ?? [];
 
@@ -75,10 +88,30 @@ function SocialPostsPage() {
             <RefreshCw size={14} />
             Atualizar
           </button>
-          <Link
-            to={"/social/compose" as any}
-            className="btn-primary"
-          >
+            {caps.comment_to_dm && (
+            <Link
+              to={"/social/automations" as any}
+              className="inline-flex items-center"
+              style={{
+                gap: 6,
+                height: 32,
+                padding: "0 14px",
+                borderRadius: "var(--radius-pill)",
+                border: "1px solid var(--border-strong)",
+                background: "transparent",
+                color: "var(--text-primary)",
+                fontSize: 13,
+                fontWeight: 500,
+                textDecoration: "none",
+              }}
+            >
+              Automações
+            </Link>
+            )}
+            <Link
+              to={"/social/compose" as any}
+              className="btn-primary"
+            >
             <Plus size={14} />
             Novo Post
           </Link>
@@ -101,7 +134,12 @@ function SocialPostsPage() {
         />
       ) : (
         <div className="flex flex-col" style={{ gap: 10 }}>
-          {posts.map((post: any) => (
+          {posts.map((post: any) => {
+            const igTarget = (post.targets ?? []).find((t: any) => t.platform === "instagram");
+            const igPublished =
+              igTarget?.status === "published" && Boolean(igTarget?.platform_post_id);
+            const showC2dm = caps.comment_to_dm && igTarget;
+            return (
             <Card key={post.id} style={{ padding: 16 }}>
               <div className="flex items-start justify-between" style={{ gap: 12 }}>
                 <div className="flex-1 min-w-0">
@@ -137,8 +175,20 @@ function SocialPostsPage() {
                   {new Date(post.created_at).toLocaleDateString("pt-BR")}
                 </div>
               </div>
+              {showC2dm && (
+                <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+                  <CommentToDmPanel
+                    postId={post.id}
+                    initial={post.commentAutomation}
+                    igPublished={igPublished}
+                    igConnected={igConnected}
+                    collapsedDefault={!post.commentAutomation}
+                  />
+                </div>
+              )}
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

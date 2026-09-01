@@ -11,7 +11,7 @@ export const Route = createFileRoute("/social/callback")({
 // mensageria — ver zernio-callback.tsx). A Zernio redireciona o browser
 // autenticado pra cá com:
 //   ?connected=<platform>&profileId=...&accountId=...&username=...
-// Persistimos a conexão via server fn e voltamos pra /social/accounts.
+// Persistimos a conexão via server fn e voltamos pra Integrações.
 function SocialCallback() {
   const navigate = useNavigate();
   const [msg, setMsg] = React.useState("Finalizando conexão…");
@@ -24,7 +24,8 @@ function SocialCallback() {
     const profileId = qs.get("profileId");
     const username = qs.get("username") ?? undefined;
 
-    const go = (to: string) => setTimeout(() => navigate({ to }), 1200);
+    const go = (to: "/connections") =>
+      setTimeout(() => navigate({ to }), 1200);
 
     const valid =
       platform === "facebook" ||
@@ -36,7 +37,7 @@ function SocialCallback() {
       const err = qs.get("error") ?? qs.get("error_description");
       toast.error(err ? `Conexão não concluída: ${err}` : "Conexão não concluída.");
       setMsg("Não foi possível conectar. Redirecionando…");
-      go("/social/accounts");
+      go("/connections");
       return;
     }
 
@@ -51,12 +52,12 @@ function SocialCallback() {
       .then(() => {
         toast.success("Conta conectada.");
         setMsg("Conectado! Redirecionando…");
-        go("/social/accounts");
+        go("/connections");
       })
       .catch((e: any) => {
         toast.error(`Falha ao salvar conexão: ${e?.message ?? e}`);
         setMsg("Falha ao salvar. Redirecionando…");
-        go("/social/accounts");
+        go("/connections");
       });
   }, [navigate]);
 

@@ -199,8 +199,8 @@ function ComposePage() {
         {availableNetworks.length === 0 ? (
           <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
             Nenhuma rede conectada.{" "}
-            <a href="/social/accounts" style={{ color: "var(--brand-400)" }}>
-              Conectar agora →
+            <a href="/connections" style={{ color: "var(--brand-400)" }}>
+              Conecte em Integrações →
             </a>
           </div>
         ) : (

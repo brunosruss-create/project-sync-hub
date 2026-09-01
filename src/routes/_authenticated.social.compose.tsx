@@ -4,9 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Plus, Send, Clock, Save, Image as ImageIcon, X, Sparkles } from "lucide-react";
+import { Send, Clock } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   createSocialDraft,
   addSocialPostTarget,
@@ -14,17 +13,23 @@ import {
   listSocialAccounts,
 } from "@/lib/social-publishing.functions";
 import {
-  getSupportedPostTypes,
   validatePostTarget,
   PLATFORM_LABELS,
-  POST_TYPE_LABELS,
-  type SocialPlatform,
-  type PostType,
+  getLimits,
+  describeComposeFit,
+  suggestPostType,
+  mediaSubsetForPlatform,
+  type StoredMediaItem,
 } from "@/lib/social-post-validation";
-import { supabase } from "@/integrations/supabase/client";
+import { PLAN_UPSELL_COPY, parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
+import { useProfile } from "@/hooks/use-profile";
+import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
+import { MediaDropzone } from "@/features/social-compose/media-dropzone";
+import { NetworkPicker, type TargetDraft } from "@/features/social-compose/network-picker";
+import { PreviewPanel } from "@/features/social-compose/preview-panel";
+import { upsertCommentAutomation } from "@/lib/comment-automations.functions";
+import { DraftCommentToDm } from "@/features/social-compose/comment-to-dm-panel";
 
-// Query params opcionais quando o composer é aberto a partir do módulo de
-// Conteúdo IA: pré-preenchem texto, imagem e rede alvo.
 const ComposeSearchSchema = z.object({
   aiAssetId: z.string().optional(),
   network: z.enum(["facebook", "instagram", "tiktok", "youtube"]).optional(),
@@ -38,22 +43,17 @@ export const Route = createFileRoute("/_authenticated/social/compose")({
   validateSearch: (search) => ComposeSearchSchema.parse(search),
 });
 
-type TargetDraft = {
-  connectionId: string;
-  platform: SocialPlatform;
-  accountName: string;
-  postType: PostType | null;
-  text: string;
-  mediaUrls: string[];
-};
-
 function SocialComposePage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
+  const { data: profile } = useProfile();
+  const { workspaceOwnerId } = useWorkspaceOwnerId();
+  const caps = parseWorkspaceCapabilities(profile?.capabilities);
   const createDraftFn = useServerFn(createSocialDraft);
   const addTargetFn = useServerFn(addSocialPostTarget);
   const submitFn = useServerFn(submitSocialPost);
   const listAccountsFn = useServerFn(listSocialAccounts);
+  const upsertC2dmFn = useServerFn(upsertCommentAutomation);
 
   const accountsQ = useQuery({
     queryKey: ["social-accounts"],
@@ -64,7 +64,6 @@ function SocialComposePage() {
     (a: any) => a.status === "connected",
   );
 
-  // Se veio do fluxo do Conteúdo IA, monta o texto base já com hashtags.
   const initialText = React.useMemo(() => {
     if (!search.text) return "";
     const tags = search.hashtags
@@ -78,96 +77,120 @@ function SocialComposePage() {
   }, [search.text, search.hashtags]);
 
   const [baseText, setBaseText] = React.useState(initialText);
+  const [sharedTitle, setSharedTitle] = React.useState("");
+  const [media, setMedia] = React.useState<StoredMediaItem[]>(
+    search.mediaUrl
+      ? [{ url: search.mediaUrl, type: /\.(mp4|mov|webm)$/i.test(search.mediaUrl) ? "video" : "image" }]
+      : [],
+  );
   const [targets, setTargets] = React.useState<TargetDraft[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
-  const [scheduleMode, setScheduleMode] = React.useState(false);
   const [scheduledFor, setScheduledFor] = React.useState("");
   const [timezone] = React.useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const [showOverrides, setShowOverrides] = React.useState(false);
+  const [commentKeyword, setCommentKeyword] = React.useState("");
+  const [commentDm, setCommentDm] = React.useState("");
   const [aiHydrated, setAiHydrated] = React.useState(false);
 
-  // Hydrata target automaticamente quando veio do Conteúdo IA e as contas carregaram.
+  const mediaSig = media.map((m) => `${m.url}:${m.type}:${m.durationSec ?? ""}`).join("|");
+  const mediaItems = media.map((m) => ({ type: m.type, mime: m.mime, durationSec: m.durationSec }));
+
+  React.useEffect(() => {
+    setTargets((prev) =>
+      prev
+        .map((t) => {
+          if (media.length === 0) return { ...t, postType: t.postType };
+          const fit = describeComposeFit(t.platform, mediaItems);
+          if (!fit.compatible) return null;
+          if (t.postType && fit.postTypes.includes(t.postType)) return t;
+          return { ...t, postType: suggestPostType(t.platform, mediaItems) };
+        })
+        .filter((t): t is TargetDraft => t != null),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mediaSig captures media
+  }, [mediaSig]);
+
   React.useEffect(() => {
     if (aiHydrated) return;
-    if (!search.aiAssetId || !search.network || !search.mediaUrl) return;
+    if (!search.aiAssetId || !search.network) return;
     if (accounts.length === 0) return;
-    const conn = accounts.find(
-      (a: any) => a.platform === search.network && a.status === "connected",
-    );
+    const conn = accounts.find((a: any) => a.platform === search.network);
     if (!conn) {
-      toast.error(
-        `Você não tem uma conta ${search.network} conectada. Conecte antes de continuar.`,
-      );
+      toast.error(`Você não tem uma conta ${search.network} conectada. Conecte antes de continuar.`);
       setAiHydrated(true);
       return;
     }
-    const types = getSupportedPostTypes(search.network as SocialPlatform);
+    const suggested = suggestPostType(search.network as SocialPlatform, mediaItems);
     setTargets([
       {
         connectionId: conn.id,
         platform: search.network as SocialPlatform,
         accountName: conn.account_name ?? conn.platform,
-        postType: types[0] ?? null,
-        text: initialText,
-        mediaUrls: [search.mediaUrl],
+        postType: suggested,
       },
     ]);
     setAiHydrated(true);
-  }, [aiHydrated, search.aiAssetId, search.network, search.mediaUrl, accounts, initialText]);
+  }, [aiHydrated, search.aiAssetId, search.network, accounts, mediaSig]);
 
-  // Vem do fluxo de Conteúdo IA mas ainda não conseguiu hidratar target
-  // (ex: rede pedida não está conectada, ou terminou o processo sem achar conta).
   const cameFromAiFlow = Boolean(search.aiAssetId);
   const aiFlowStuck =
     cameFromAiFlow && !accountsQ.isLoading && targets.length === 0 && aiHydrated;
 
-  const addTarget = (account: any) => {
-    if (targets.some((t) => t.connectionId === account.id)) return;
-    const platform = account.platform as SocialPlatform;
-    const types = getSupportedPostTypes(platform);
-    setTargets((prev) => [
-      ...prev,
-      {
-        connectionId: account.id,
-        platform,
-        accountName: account.account_name ?? account.platform,
-        postType: types[0] ?? null,
-        text: baseText,
-        mediaUrls: [],
-      },
-    ]);
-  };
+  const needsTitle = targets.some((t) => t.postType && getLimits(t.platform, t.postType)?.titleLimit);
+  const titleLimit = targets.reduce((min, t) => {
+    const lim = t.postType ? getLimits(t.platform, t.postType)?.titleLimit : null;
+    if (!lim) return min;
+    return Math.min(min, lim);
+  }, 999);
 
-  const removeTarget = (idx: number) => {
-    setTargets((prev) => prev.filter((_, i) => i !== idx));
-  };
+  const onlyYoutube = targets.length > 0 && targets.every((t) => t.platform === "youtube");
+  const textPlaceholder = onlyYoutube
+    ? "Descrição do YouTube…"
+    : targets.length === 1 && targets[0].platform === "instagram"
+      ? "Legenda do Instagram…"
+      : "Escreva a legenda do post…";
 
-  const updateTarget = (idx: number, patch: Partial<TargetDraft>) => {
-    setTargets((prev) => prev.map((t, i) => (i === idx ? { ...t, ...patch } : t)));
-  };
+  const validationErrors = targets.flatMap((t) => {
+    if (!t.postType) {
+      return [`${PLATFORM_LABELS[t.platform]}: selecione o tipo de publicação.`];
+    }
+    const subset = mediaSubsetForPlatform(t.platform, media);
+    const result = validatePostTarget({
+      platform: t.platform,
+      postType: t.postType,
+      text: t.textOverride ?? baseText,
+      title: t.title ?? sharedTitle,
+      mediaItems: subset.map((m) => ({
+        type: m.type,
+        mime: m.mime,
+        durationSec: m.durationSec,
+      })),
+    });
+    const lim = getLimits(t.platform, t.postType);
+    const extra: string[] = [];
+    if (lim?.titleLimit && !(t.title ?? sharedTitle).trim()) {
+      extra.push(`${PLATFORM_LABELS[t.platform]}: preencha o título.`);
+    }
+    return [
+      ...result.violations.map((v) => `${PLATFORM_LABELS[t.platform]}: ${v.message}`),
+      ...extra,
+    ];
+  });
+
+  const canSubmit = targets.length > 0 && targets.every((t) => t.postType) && validationErrors.length === 0;
+
+  const charHints = targets
+    .filter((t) => t.postType)
+    .map((t) => {
+      const lim = getLimits(t.platform, t.postType!);
+      const len = (t.textOverride ?? baseText).length;
+      return `${PLATFORM_LABELS[t.platform]} ${len}/${lim?.charLimit ?? "—"}`;
+    });
 
   const handleSubmit = async (mode: "now" | "scheduled") => {
-    if (targets.length === 0) {
-      toast.error("Selecione pelo menos uma conta pra publicar.");
+    if (!canSubmit) {
+      toast.error(validationErrors[0] ?? "Complete o post antes de publicar.");
       return;
-    }
-    // Valida cada target
-    for (const t of targets) {
-      if (!t.postType) {
-        toast.error(`Selecione o tipo de publicação para ${PLATFORM_LABELS[t.platform]}.`);
-        return;
-      }
-      const result = validatePostTarget({
-        platform: t.platform,
-        postType: t.postType,
-        text: t.text,
-        mediaItems: t.mediaUrls.map((url) => ({
-          type: (url.match(/\.(mp4|mov|webm|avi|3gp)$/i) ? "video" : "image") as "image" | "video",
-        })),
-      });
-      if (!result.valid) {
-        toast.error(`${PLATFORM_LABELS[t.platform]}: ${result.violations[0].message}`);
-        return;
-      }
     }
     if (mode === "scheduled" && !scheduledFor) {
       toast.error("Defina a data e hora do agendamento.");
@@ -180,24 +203,24 @@ function SocialComposePage() {
 
     setSubmitting(true);
     try {
-      // 1. Cria draft
       const { id: postId } = await createDraftFn({ data: { baseText } });
-      // 2. Adiciona targets
       const targetIds: string[] = [];
       for (const t of targets) {
+        const subset = mediaSubsetForPlatform(t.platform, media);
         const { id: targetId } = await addTargetFn({
           data: {
             postId,
             connectionId: t.connectionId,
             platform: t.platform,
             postType: t.postType!,
-            text: t.text,
-            mediaUrls: t.mediaUrls.length > 0 ? t.mediaUrls : undefined,
+            text: t.textOverride ?? baseText,
+            title: (t.title ?? sharedTitle) || undefined,
+            mediaUrls: subset.map((m) => m.url),
+            mediaItems: subset,
           },
         });
         targetIds.push(targetId);
       }
-      // 3. Submete
       await submitFn({
         data: {
           postId,
@@ -208,6 +231,20 @@ function SocialComposePage() {
           })),
         },
       });
+      const igPicked = targets.some((t) => t.platform === "instagram");
+      if (caps.comment_to_dm && igPicked && commentKeyword.trim() && commentDm.trim()) {
+        try {
+          await upsertC2dmFn({
+            data: {
+              postId,
+              keyword: commentKeyword.trim(),
+              dmMessage: commentDm.trim(),
+            },
+          });
+        } catch (e: any) {
+          toast.error(e?.message ?? "Post saiu, mas a automação de comentário não ligou.");
+        }
+      }
       toast.success(mode === "now" ? "Publicando..." : "Post agendado!");
       navigate({ to: "/social/posts" as any });
     } catch (e: any) {
@@ -217,219 +254,160 @@ function SocialComposePage() {
     }
   };
 
-  return (
-    <div className="flex flex-col" style={{ gap: 16, maxWidth: 720 }}>
-      <div className="flex items-center" style={{ gap: 10 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
-          Novo Post
-        </h1>
-        {search.aiAssetId ? (
-          <span
-            className="inline-flex items-center"
-            style={{
-              gap: 4,
-              padding: "3px 10px",
-              borderRadius: "var(--radius-pill)",
-              background: "color-mix(in oklab, var(--brand-400) 14%, transparent)",
-              color: "var(--brand-400)",
-              fontSize: 11,
-              fontWeight: 600,
-            }}
-          >
-            <Sparkles size={11} />
-            Gerado com IA — revise antes de publicar
-          </span>
-        ) : null}
+  if (!caps.publish_social) {
+    return (
+      <div className="flex flex-col" style={{ gap: 12, maxWidth: 520 }}>
+        <h1 style={{ fontSize: 22, fontWeight: 600 }}>Novo Post</h1>
+        <p style={{ fontSize: 14, color: "var(--text-muted)" }}>{PLAN_UPSELL_COPY}</p>
       </div>
+    );
+  }
 
-      {aiFlowStuck ? (
-        <Card
-          style={{
-            padding: 14,
-            background: "color-mix(in oklab, var(--danger, #EF4444) 8%, transparent)",
-            borderColor: "var(--danger, #FCA5A5)",
-          }}
-        >
-          <div style={{ fontSize: 13, color: "var(--text-primary)" }}>
-            Não conseguimos selecionar automaticamente a conta pra{" "}
-            <strong style={{ textTransform: "capitalize" }}>{search.network}</strong>.
-            Verifique se você tem essa rede conectada em{" "}
-            <a href="/social/accounts" style={{ color: "var(--brand-400)" }}>
-              Publicações → Contas
-            </a>
-            , ou selecione a rede manualmente abaixo.
-          </div>
-        </Card>
-      ) : null}
+  return (
+    <div
+      className="zf-compose-grid grid"
+      style={{
+        gap: 20,
+        alignItems: "start",
+        gridTemplateColumns: "minmax(0, 1fr) minmax(260px, 340px)",
+      }}
+    >
+      <style>{`
+        @media (max-width: 900px) {
+          .zf-compose-grid { grid-template-columns: 1fr !important; }
+          .zf-compose-preview { position: static !important; }
+        }
+      `}</style>
+      <div className="flex flex-col" style={{ gap: 16, minWidth: 0 }}>
+        <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>Novo Post</h1>
 
-      {/* Texto base */}
-      <Card style={{ padding: 16 }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted)", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-          Texto
-        </div>
-        <textarea
-          value={baseText}
-          onChange={(e) => {
-            setBaseText(e.target.value);
-            // Atualiza targets que ainda não foram editados manualmente
-            setTargets((prev) =>
-              prev.map((t) => (t.text === baseText || !t.text ? { ...t, text: e.target.value } : t)),
-            );
-          }}
-          placeholder="Escreva o texto do seu post..."
-          style={{
-            width: "100%",
-            minHeight: 120,
-            padding: 12,
-            border: "1px solid var(--border-strong)",
-            borderRadius: "var(--radius-control)",
-            background: "var(--bg-base)",
-            color: "var(--text-primary)",
-            fontSize: 14,
-            fontFamily: "inherit",
-            resize: "vertical",
-          }}
-        />
-      </Card>
-
-      {/* Selecionar contas */}
-      <Card style={{ padding: 16 }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted)", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-          Redes sociais
-        </div>
-        {accounts.length === 0 ? (
-          <div style={{ padding: 12, fontSize: 13, color: "var(--text-muted)" }}>
-            Nenhuma conta conectada.{" "}
-            <a href="/social/accounts" style={{ color: "var(--brand-400)" }}>
-              Conecte uma conta →
-            </a>
-          </div>
-        ) : (
-          <div className="flex flex-wrap" style={{ gap: 8 }}>
-            {accounts.map((a: any) => {
-              const selected = targets.some((t) => t.connectionId === a.id);
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => (selected ? undefined : addTarget(a))}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: "var(--radius-pill)",
-                    border: `1px solid ${selected ? "var(--brand-400)" : "var(--border)"}`,
-                    background: selected
-                      ? "color-mix(in oklab, var(--brand-400) 14%, transparent)"
-                      : "transparent",
-                    color: selected ? "var(--brand-400)" : "var(--text-primary)",
-                    fontSize: 13,
-                    fontWeight: 500,
-                    cursor: selected ? "default" : "pointer",
-                  }}
-                >
-                  {(PLATFORM_LABELS as any)[a.platform] ?? a.platform}{" "}
-                  {a.account_name && `(${a.account_name})`}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </Card>
-
-      {/* Targets individuais */}
-      {targets.map((t, idx) => {
-        const types = getSupportedPostTypes(t.platform);
-        const validation = t.postType
-          ? validatePostTarget({
-              platform: t.platform,
-              postType: t.postType,
-              text: t.text,
-              mediaItems: t.mediaUrls.map((url) => ({
-                type: (url.match(/\.(mp4|mov|webm|avi|3gp)$/i) ? "video" : "image") as "image" | "video",
-              })),
-            })
-          : null;
-        return (
-          <Card key={t.connectionId} style={{ padding: 16 }}>
-            <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
-              <div className="flex items-center" style={{ gap: 8 }}>
-                <span style={{ fontSize: 14, fontWeight: 600 }}>
-                  {PLATFORM_LABELS[t.platform]}
-                </span>
-                {t.accountName && (
-                  <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    {t.accountName}
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => removeTarget(idx)}
-                style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
-              >
-                <X size={16} />
-              </button>
+        {aiFlowStuck ? (
+          <Card style={{ padding: 14, background: "color-mix(in oklab, var(--danger, #EF4444) 8%, transparent)" }}>
+            <div style={{ fontSize: 13 }}>
+              Não conseguimos selecionar a conta. Conecte em{" "}
+              <a href="/connections" style={{ color: "var(--brand-400)" }}>Integrações</a>.
             </div>
-
-            <div className="flex items-center" style={{ gap: 8, marginBottom: 10 }}>
-              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Tipo:</span>
-              <select
-                value={t.postType ?? ""}
-                onChange={(e) => updateTarget(idx, { postType: e.target.value as PostType })}
-                style={{
-                  height: 30,
-                  padding: "0 8px",
-                  borderRadius: "var(--radius-control)",
-                  border: "1px solid var(--border)",
-                  background: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  fontSize: 12,
-                }}
-              >
-                <option value="">Selecione...</option>
-                {types.map((pt) => (
-                  <option key={pt} value={pt}>
-                    {(POST_TYPE_LABELS as any)[pt] ?? pt}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <textarea
-              value={t.text}
-              onChange={(e) => updateTarget(idx, { text: e.target.value })}
-              placeholder={`Texto para ${PLATFORM_LABELS[t.platform]}...`}
-              style={{
-                width: "100%",
-                minHeight: 80,
-                padding: 10,
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-control)",
-                background: "var(--bg-base)",
-                color: "var(--text-primary)",
-                fontSize: 13,
-                fontFamily: "inherit",
-                resize: "vertical",
-              }}
-            />
-
-            {validation && !validation.valid && (
-              <div style={{ marginTop: 8 }}>
-                {validation.violations.map((v, vi) => (
-                  <div key={vi} style={{ fontSize: 12, color: "#EF4444", marginTop: 2 }}>
-                    ⚠ {v.message}
-                  </div>
-                ))}
-              </div>
-            )}
           </Card>
-        );
-      })}
+        ) : null}
 
-      {/* Ações */}
-      {targets.length > 0 && (
         <Card style={{ padding: 16 }}>
-          {scheduleMode && (
-            <div className="flex items-center" style={{ gap: 10, marginBottom: 12 }}>
+          <div style={labelStyle}>Mídia</div>
+          <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
+            O mesmo arquivo vai para as redes que aceitam o formato. Foto não publica no YouTube nem no TikTok
+            em vídeo.
+          </p>
+          <MediaDropzone items={media} onChange={setMedia} ownerUserId={workspaceOwnerId} />
+        </Card>
+
+        <Card style={{ padding: 16 }}>
+          <div style={labelStyle}>{onlyYoutube ? "Descrição" : "Texto"}</div>
+          {needsTitle && (
+            <div style={{ marginBottom: 10 }}>
+              <input
+                value={sharedTitle}
+                onChange={(e) => setSharedTitle(e.target.value.slice(0, titleLimit === 999 ? 100 : titleLimit))}
+                placeholder="Título (YouTube ou carrossel TikTok)"
+                style={inputStyle}
+              />
+              <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>
+                {sharedTitle.length}/{titleLimit === 999 ? 100 : titleLimit} caracteres
+              </div>
+            </div>
+          )}
+          <textarea
+            value={baseText}
+            onChange={(e) => setBaseText(e.target.value)}
+            placeholder={textPlaceholder}
+            style={{
+              width: "100%",
+              minHeight: 120,
+              padding: 12,
+              border: "1px solid var(--border-strong)",
+              borderRadius: "var(--radius-control)",
+              background: "var(--bg-base)",
+              color: "var(--text-primary)",
+              fontSize: 14,
+              fontFamily: "inherit",
+              resize: "vertical",
+            }}
+          />
+          {charHints.length > 0 && (
+            <div style={{ marginTop: 8, fontSize: 11, color: "var(--text-muted)" }}>
+              {charHints.join(" · ")}
+            </div>
+          )}
+          {targets.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowOverrides((v) => !v)}
+              style={{
+                marginTop: 10,
+                background: "transparent",
+                border: "none",
+                color: "var(--brand-400)",
+                fontSize: 12,
+                cursor: "pointer",
+                padding: 0,
+              }}
+            >
+              {showOverrides ? "Ocultar ajuste por rede" : "Ajustar por rede"}
+            </button>
+          )}
+          {showOverrides &&
+            targets.map((t) => (
+              <div key={t.connectionId} style={{ marginTop: 10 }}>
+                <div style={{ fontSize: 12, fontWeight: 500, marginBottom: 4 }}>
+                  {PLATFORM_LABELS[t.platform]}
+                </div>
+                <textarea
+                  value={t.textOverride ?? baseText}
+                  onChange={(e) =>
+                    setTargets((prev) =>
+                      prev.map((x) =>
+                        x.connectionId === t.connectionId ? { ...x, textOverride: e.target.value } : x,
+                      ),
+                    )
+                  }
+                  style={{
+                    width: "100%",
+                    minHeight: 72,
+                    padding: 8,
+                    fontSize: 13,
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-control)",
+                    background: "var(--bg-base)",
+                    color: "var(--text-primary)",
+                    fontFamily: "inherit",
+                  }}
+                />
+              </div>
+            ))}
+        </Card>
+
+        <Card style={{ padding: 16 }}>
+          <div style={labelStyle}>Redes</div>
+          {accounts.length === 0 ? (
+            <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
+              Nenhuma conta conectada.{" "}
+              <a href="/connections" style={{ color: "var(--brand-400)" }}>
+                Conecte em Integrações →
+              </a>
+            </div>
+          ) : (
+            <NetworkPicker accounts={accounts} media={media} targets={targets} onChange={setTargets} />
+          )}
+        </Card>
+
+        {targets.length > 0 && (
+          <Card style={{ padding: 16 }}>
+            {validationErrors.length > 0 && (
+              <ul style={{ marginBottom: 12, paddingLeft: 18, fontSize: 12, color: "#B45309" }}>
+                {validationErrors.map((err) => (
+                  <li key={err}>{err}</li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap items-center" style={{ gap: 10, marginBottom: 12 }}>
               <input
                 type="datetime-local"
                 value={scheduledFor}
@@ -446,49 +424,82 @@ function SocialComposePage() {
               />
               <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{timezone}</span>
             </div>
-          )}
-          <div className="flex items-center" style={{ gap: 8 }}>
-            <button
-              type="button"
-              onClick={() => handleSubmit("now")}
-              disabled={submitting}
-              className="btn-primary"
-            >
-              <Send size={14} />
-              {submitting ? "Publicando..." : "Publicar agora"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!scheduleMode) {
-                  setScheduleMode(true);
-                } else {
-                  handleSubmit("scheduled");
-                }
-              }}
-              disabled={submitting}
-              className="inline-flex items-center"
-              style={{
-                gap: 6,
-                height: 32,
-                padding: "0 14px",
-                borderRadius: "var(--radius-pill)",
-                border: "1px solid var(--border-strong)",
-                background: "transparent",
-                color: "var(--text-primary)",
-                fontSize: 13,
-                fontWeight: 500,
-                cursor: "pointer",
-              }}
-            >
-              <Clock size={14} />
-              {scheduleMode ? "Confirmar agendamento" : "Agendar"}
-            </button>
-          </div>
-        </Card>
-      )}
+            <div className="flex items-center" style={{ gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => handleSubmit("now")}
+                disabled={submitting || !canSubmit}
+                className="btn-primary"
+              >
+                <Send size={14} />
+                {submitting ? "Publicando..." : "Publicar agora"}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSubmit("scheduled")}
+                disabled={submitting || !canSubmit}
+                className="inline-flex items-center"
+                style={{
+                  gap: 6,
+                  height: 32,
+                  padding: "0 14px",
+                  borderRadius: "var(--radius-pill)",
+                  border: "1px solid var(--border-strong)",
+                  background: "transparent",
+                  color: "var(--text-primary)",
+                  fontSize: 13,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                }}
+              >
+                <Clock size={14} />
+                Agendar
+              </button>
+            </div>
+            {caps.comment_to_dm && (
+              <div style={{ marginTop: 14 }}>
+                <DraftCommentToDm
+                  keyword={commentKeyword}
+                  dm={commentDm}
+                  onKeyword={setCommentKeyword}
+                  onDm={setCommentDm}
+                  igSelected={targets.some((t) => t.platform === "instagram")}
+                />
+              </div>
+            )}
+          </Card>
+        )}
+      </div>
+
+      <aside className="zf-compose-preview" style={{ position: "sticky", top: 16 }}>
+        <div style={{ ...labelStyle, marginBottom: 10 }}>Preview</div>
+        <div
+          className="flex"
+          style={{ gap: 12, overflowX: "auto", paddingBottom: 8 }}
+        >
+          <PreviewPanel targets={targets} media={media} baseText={baseText} sharedTitle={sharedTitle} />
+        </div>
+      </aside>
     </div>
   );
 }
 
+const labelStyle: React.CSSProperties = {
+  fontSize: 12,
+  fontWeight: 600,
+  color: "var(--text-muted)",
+  marginBottom: 8,
+  textTransform: "uppercase",
+  letterSpacing: "0.04em",
+};
 
+const inputStyle: React.CSSProperties = {
+  width: "100%",
+  height: 36,
+  padding: "0 10px",
+  borderRadius: "var(--radius-control)",
+  border: "1px solid var(--border-strong)",
+  background: "var(--bg-base)",
+  color: "var(--text-primary)",
+  fontSize: 14,
+};

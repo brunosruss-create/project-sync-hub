@@ -32,6 +32,7 @@ import { Route as SocialCallbackRouteImport } from './routes/social.callback'
 import { Route as AuthenticatedContentAssetsRouteImport } from './routes/_authenticated.content.assets'
 import { Route as AuthenticatedContentBrandRouteImport } from './routes/_authenticated.content.brand'
 import { Route as AuthenticatedContentComposeRouteImport } from './routes/_authenticated.content.compose'
+import { Route as AuthenticatedConversationsBroadcastRouteImport } from './routes/_authenticated.conversations.broadcast'
 import { Route as AuthenticatedSettingsBillingRouteImport } from './routes/_authenticated.settings.billing'
 import { Route as AuthenticatedSettingsDepartmentsRouteImport } from './routes/_authenticated.settings.departments'
 import { Route as AuthenticatedSettingsMessagesRouteImport } from './routes/_authenticated.settings.messages'
@@ -42,6 +43,7 @@ import { Route as AuthenticatedSettingsTeamRouteImport } from './routes/_authent
 import { Route as AuthenticatedSettingsWhatsappRouteImport } from './routes/_authenticated.settings.whatsapp'
 import { Route as AuthenticatedSettingsWorkspaceRouteImport } from './routes/_authenticated.settings.workspace'
 import { Route as AuthenticatedSocialAccountsRouteImport } from './routes/_authenticated.social.accounts'
+import { Route as AuthenticatedSocialAutomationsRouteImport } from './routes/_authenticated.social.automations'
 import { Route as AuthenticatedSocialComposeRouteImport } from './routes/_authenticated.social.compose'
 import { Route as AuthenticatedSocialPermissionsRouteImport } from './routes/_authenticated.social.permissions'
 import { Route as AuthenticatedSocialPostsRouteImport } from './routes/_authenticated.social.posts'
@@ -176,6 +178,12 @@ const AuthenticatedContentComposeRoute =
     path: '/compose',
     getParentRoute: () => AuthenticatedContentRoute,
   } as any)
+const AuthenticatedConversationsBroadcastRoute =
+  AuthenticatedConversationsBroadcastRouteImport.update({
+    id: '/conversations/broadcast',
+    path: '/conversations/broadcast',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedSettingsBillingRoute =
   AuthenticatedSettingsBillingRouteImport.update({
     id: '/settings/billing',
@@ -234,6 +242,12 @@ const AuthenticatedSocialAccountsRoute =
   AuthenticatedSocialAccountsRouteImport.update({
     id: '/social/accounts',
     path: '/social/accounts',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSocialAutomationsRoute =
+  AuthenticatedSocialAutomationsRouteImport.update({
+    id: '/social/automations',
+    path: '/social/automations',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedSocialComposeRoute =
@@ -341,6 +355,7 @@ export interface FileRoutesByFullPath {
   '/content/assets': typeof AuthenticatedContentAssetsRoute
   '/content/brand': typeof AuthenticatedContentBrandRoute
   '/content/compose': typeof AuthenticatedContentComposeRoute
+  '/conversations/broadcast': typeof AuthenticatedConversationsBroadcastRoute
   '/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/settings/departments': typeof AuthenticatedSettingsDepartmentsRoute
   '/settings/messages': typeof AuthenticatedSettingsMessagesRoute
@@ -351,6 +366,7 @@ export interface FileRoutesByFullPath {
   '/settings/whatsapp': typeof AuthenticatedSettingsWhatsappRoute
   '/settings/workspace': typeof AuthenticatedSettingsWorkspaceRoute
   '/social/accounts': typeof AuthenticatedSocialAccountsRoute
+  '/social/automations': typeof AuthenticatedSocialAutomationsRoute
   '/social/compose': typeof AuthenticatedSocialComposeRoute
   '/social/permissions': typeof AuthenticatedSocialPermissionsRoute
   '/social/posts': typeof AuthenticatedSocialPostsRoute
@@ -389,6 +405,7 @@ export interface FileRoutesByTo {
   '/content/assets': typeof AuthenticatedContentAssetsRoute
   '/content/brand': typeof AuthenticatedContentBrandRoute
   '/content/compose': typeof AuthenticatedContentComposeRoute
+  '/conversations/broadcast': typeof AuthenticatedConversationsBroadcastRoute
   '/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/settings/departments': typeof AuthenticatedSettingsDepartmentsRoute
   '/settings/messages': typeof AuthenticatedSettingsMessagesRoute
@@ -399,6 +416,7 @@ export interface FileRoutesByTo {
   '/settings/whatsapp': typeof AuthenticatedSettingsWhatsappRoute
   '/settings/workspace': typeof AuthenticatedSettingsWorkspaceRoute
   '/social/accounts': typeof AuthenticatedSocialAccountsRoute
+  '/social/automations': typeof AuthenticatedSocialAutomationsRoute
   '/social/compose': typeof AuthenticatedSocialComposeRoute
   '/social/permissions': typeof AuthenticatedSocialPermissionsRoute
   '/social/posts': typeof AuthenticatedSocialPostsRoute
@@ -439,6 +457,7 @@ export interface FileRoutesById {
   '/_authenticated/content/assets': typeof AuthenticatedContentAssetsRoute
   '/_authenticated/content/brand': typeof AuthenticatedContentBrandRoute
   '/_authenticated/content/compose': typeof AuthenticatedContentComposeRoute
+  '/_authenticated/conversations/broadcast': typeof AuthenticatedConversationsBroadcastRoute
   '/_authenticated/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/_authenticated/settings/departments': typeof AuthenticatedSettingsDepartmentsRoute
   '/_authenticated/settings/messages': typeof AuthenticatedSettingsMessagesRoute
@@ -449,6 +468,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/whatsapp': typeof AuthenticatedSettingsWhatsappRoute
   '/_authenticated/settings/workspace': typeof AuthenticatedSettingsWorkspaceRoute
   '/_authenticated/social/accounts': typeof AuthenticatedSocialAccountsRoute
+  '/_authenticated/social/automations': typeof AuthenticatedSocialAutomationsRoute
   '/_authenticated/social/compose': typeof AuthenticatedSocialComposeRoute
   '/_authenticated/social/permissions': typeof AuthenticatedSocialPermissionsRoute
   '/_authenticated/social/posts': typeof AuthenticatedSocialPostsRoute
@@ -489,6 +509,7 @@ export interface FileRouteTypes {
     | '/content/assets'
     | '/content/brand'
     | '/content/compose'
+    | '/conversations/broadcast'
     | '/settings/billing'
     | '/settings/departments'
     | '/settings/messages'
@@ -499,6 +520,7 @@ export interface FileRouteTypes {
     | '/settings/whatsapp'
     | '/settings/workspace'
     | '/social/accounts'
+    | '/social/automations'
     | '/social/compose'
     | '/social/permissions'
     | '/social/posts'
@@ -537,6 +559,7 @@ export interface FileRouteTypes {
     | '/content/assets'
     | '/content/brand'
     | '/content/compose'
+    | '/conversations/broadcast'
     | '/settings/billing'
     | '/settings/departments'
     | '/settings/messages'
@@ -547,6 +570,7 @@ export interface FileRouteTypes {
     | '/settings/whatsapp'
     | '/settings/workspace'
     | '/social/accounts'
+    | '/social/automations'
     | '/social/compose'
     | '/social/permissions'
     | '/social/posts'
@@ -586,6 +610,7 @@ export interface FileRouteTypes {
     | '/_authenticated/content/assets'
     | '/_authenticated/content/brand'
     | '/_authenticated/content/compose'
+    | '/_authenticated/conversations/broadcast'
     | '/_authenticated/settings/billing'
     | '/_authenticated/settings/departments'
     | '/_authenticated/settings/messages'
@@ -596,6 +621,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/whatsapp'
     | '/_authenticated/settings/workspace'
     | '/_authenticated/social/accounts'
+    | '/_authenticated/social/automations'
     | '/_authenticated/social/compose'
     | '/_authenticated/social/permissions'
     | '/_authenticated/social/posts'
@@ -792,6 +818,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedContentComposeRouteImport
       parentRoute: typeof AuthenticatedContentRoute
     }
+    '/_authenticated/conversations/broadcast': {
+      id: '/_authenticated/conversations/broadcast'
+      path: '/conversations/broadcast'
+      fullPath: '/conversations/broadcast'
+      preLoaderRoute: typeof AuthenticatedConversationsBroadcastRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/settings/billing': {
       id: '/_authenticated/settings/billing'
       path: '/settings/billing'
@@ -860,6 +893,13 @@ declare module '@tanstack/react-router' {
       path: '/social/accounts'
       fullPath: '/social/accounts'
       preLoaderRoute: typeof AuthenticatedSocialAccountsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/social/automations': {
+      id: '/_authenticated/social/automations'
+      path: '/social/automations'
+      fullPath: '/social/automations'
+      preLoaderRoute: typeof AuthenticatedSocialAutomationsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/social/compose': {
@@ -1016,6 +1056,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedScheduleRoute: typeof AuthenticatedScheduleRoute
   AuthenticatedServicesRoute: typeof AuthenticatedServicesRoute
   AuthenticatedSuperAdminRoute: typeof AuthenticatedSuperAdminRouteWithChildren
+  AuthenticatedConversationsBroadcastRoute: typeof AuthenticatedConversationsBroadcastRoute
   AuthenticatedSettingsBillingRoute: typeof AuthenticatedSettingsBillingRoute
   AuthenticatedSettingsDepartmentsRoute: typeof AuthenticatedSettingsDepartmentsRoute
   AuthenticatedSettingsMessagesRoute: typeof AuthenticatedSettingsMessagesRoute
@@ -1026,6 +1067,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSettingsWhatsappRoute: typeof AuthenticatedSettingsWhatsappRoute
   AuthenticatedSettingsWorkspaceRoute: typeof AuthenticatedSettingsWorkspaceRoute
   AuthenticatedSocialAccountsRoute: typeof AuthenticatedSocialAccountsRoute
+  AuthenticatedSocialAutomationsRoute: typeof AuthenticatedSocialAutomationsRoute
   AuthenticatedSocialComposeRoute: typeof AuthenticatedSocialComposeRoute
   AuthenticatedSocialPermissionsRoute: typeof AuthenticatedSocialPermissionsRoute
   AuthenticatedSocialPostsRoute: typeof AuthenticatedSocialPostsRoute
@@ -1043,6 +1085,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedScheduleRoute: AuthenticatedScheduleRoute,
   AuthenticatedServicesRoute: AuthenticatedServicesRoute,
   AuthenticatedSuperAdminRoute: AuthenticatedSuperAdminRouteWithChildren,
+  AuthenticatedConversationsBroadcastRoute:
+    AuthenticatedConversationsBroadcastRoute,
   AuthenticatedSettingsBillingRoute: AuthenticatedSettingsBillingRoute,
   AuthenticatedSettingsDepartmentsRoute: AuthenticatedSettingsDepartmentsRoute,
   AuthenticatedSettingsMessagesRoute: AuthenticatedSettingsMessagesRoute,
@@ -1055,6 +1099,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSettingsWhatsappRoute: AuthenticatedSettingsWhatsappRoute,
   AuthenticatedSettingsWorkspaceRoute: AuthenticatedSettingsWorkspaceRoute,
   AuthenticatedSocialAccountsRoute: AuthenticatedSocialAccountsRoute,
+  AuthenticatedSocialAutomationsRoute: AuthenticatedSocialAutomationsRoute,
   AuthenticatedSocialComposeRoute: AuthenticatedSocialComposeRoute,
   AuthenticatedSocialPermissionsRoute: AuthenticatedSocialPermissionsRoute,
   AuthenticatedSocialPostsRoute: AuthenticatedSocialPostsRoute,
@@ -1083,3 +1128,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

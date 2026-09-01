@@ -7,6 +7,9 @@ import {
   getSupportedPostTypes,
   getLimits,
   PLATFORM_LIMITS,
+  intersectLimits,
+  suggestPostType,
+  describePlatformFit,
   type SocialPlatform,
   type PostType,
 } from "@/lib/social-post-validation";
@@ -176,4 +179,58 @@ describe("social-post-validation", () => {
       expect(result.violations.length).toBeGreaterThan(0);
     });
   });
+
+  describe("intersectLimits / describePlatformFit", () => {
+    it("usa o menor limite de caracteres entre as redes", () => {
+      const ix = intersectLimits([
+        { platform: "facebook", postType: "feed" },
+        { platform: "instagram", postType: "feed" },
+      ]);
+      expect(ix?.charLimit).toBe(2200);
+    });
+
+    it("marca YouTube incompatível com foto única", () => {
+      const fit = describePlatformFit("youtube", [{ type: "image", mime: "image/jpeg" }]);
+      expect(fit.compatible).toBe(false);
+      expect(fit.reason).toBeTruthy();
+    });
+
+    it("marca Instagram feed compatível com JPEG", () => {
+      const fit = describePlatformFit("instagram", [{ type: "image", mime: "image/jpeg" }]);
+      expect(fit.compatible).toBe(true);
+      expect(fit.postTypes).toContain("feed");
+    });
+  });
+
+  describe("suggestPostType", () => {
+    it("foto no Instagram vira feed", () => {
+      expect(suggestPostType("instagram", [{ type: "image", mime: "image/jpeg" }])).toBe("feed");
+    });
+    it("duas fotos no Instagram viram carrossel", () => {
+      expect(
+        suggestPostType("instagram", [
+          { type: "image", mime: "image/jpeg" },
+          { type: "image", mime: "image/jpeg" },
+        ]),
+      ).toBe("carousel");
+    });
+    it("vídeo curto no Instagram vira reel", () => {
+      expect(suggestPostType("instagram", [{ type: "video", mime: "video/mp4", durationSec: 20 }])).toBe("reel");
+    });
+    it("foto no YouTube é incompatível", () => {
+      expect(suggestPostType("youtube", [{ type: "image", mime: "image/jpeg" }])).toBeNull();
+    });
+    it("vídeo de 40s no YouTube vira short", () => {
+      expect(suggestPostType("youtube", [{ type: "video", mime: "video/mp4", durationSec: 40 }])).toBe("short");
+    });
+    it("Facebook com várias fotos usa só a primeira e sugere feed", () => {
+      expect(
+        suggestPostType("facebook", [
+          { type: "image", mime: "image/jpeg" },
+          { type: "image", mime: "image/jpeg" },
+        ]),
+      ).toBe("feed");
+    });
+  });
 });
+

@@ -7,7 +7,7 @@ import { evo, extractQRCode, instanceNameForOwner, normalizeQRCodeImage, tryFetc
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 import { sendZernioToContact, zernio } from "@/lib/zernio.server";
 
-type ContactChannel = "whatsapp_evolution" | "whatsapp_cloud" | "instagram";
+import { isZernioMessagingChannel, parseContactChannel, type ContactChannel } from "@/lib/contact-channel";
 
 // Descobre por qual canal o contato conversa. Contatos antigos (sem coluna
 // preenchida) caem em 'whatsapp_evolution' → fluxo Evolution intocado.
@@ -19,7 +19,7 @@ async function contactChannel(ownerUserId: string, contactId: string): Promise<C
     .eq("owner_user_id", ownerUserId)
     .maybeSingle();
   const c = (data?.channel as string | null) ?? "whatsapp_evolution";
-  return c === "whatsapp_cloud" || c === "instagram" ? c : "whatsapp_evolution";
+  return parseContactChannel(c);
 }
 
 const WEBHOOK_EVENTS = ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "SEND_MESSAGE_UPDATE", "CONNECTION_UPDATE", "QRCODE_UPDATED"];
@@ -731,7 +731,7 @@ async function loadOwnedMessage(ownerId: string, messageId: string) {
     .maybeSingle();
   if (!contact) throw new Error("Contato não encontrado.");
   const channel = (contact.channel as string | null) ?? "whatsapp_evolution";
-  const isZernio = channel === "whatsapp_cloud" || channel === "instagram";
+  const isZernio = isZernioMessagingChannel(channel);
   // Evolution precisa do telefone (JID); Zernio precisa da conversa externa.
   if (!isZernio && !contact.phone) throw new Error("Contato sem telefone.");
   if (isZernio && !contact.external_conversation_id) {
@@ -755,7 +755,7 @@ export const reactToMessage = createServerFn({ method: "POST" })
     // A Zernio só aceita reação no WhatsApp; Instagram devolve 400 (a Meta não
     // expõe reações via API de DM). Bloqueamos aqui com mensagem clara em vez de
     // deixar a chamada estourar lá na Zernio.
-    if (channel === "instagram") {
+    if (channel === "instagram" || channel === "facebook") {
       throw new Error("Reações não são suportadas no Instagram.");
     }
 

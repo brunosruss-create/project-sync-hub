@@ -17,9 +17,9 @@ src/features/    dashboard, inbox, reports, schedule, services, settings, super-
 src/routes/      rotas TanStack Router (file-based) + src/routes/api/ (webhook, queue-health)
 src/integrations/supabase/   client browser (anon) + client server (service role)
 src/lib/         utils, job-worker (Railway), error handling
-scripts/         check-migrations (ledger vs. repo)
+scripts/         check-migrations + apply-migrations (ledger vs. repo)
 supabase/migrations/   migrations versionadas (poucas)
-supabase/manual/       migrations aplicadas manualmente no SQL Editor (a maioria — 55+)
+supabase/manual/       migrations do schema (aplicadas com `npm run migrations:apply`)
 ```
 
 **Não há tipos gerados do Supabase** (`types.ts` não existe) e o `createClient` roda sem o
@@ -32,12 +32,12 @@ por tela.
 
 - **RLS é a única proteção** nas queries que o browser faz direto no Supabase (chave anônima + JWT). Nunca relaxar policy sem entender o impacto — ver `SEGURANCA.md`.
 - Server functions/webhook usam `supabaseAdmin` (service role, **bypassa RLS**) — toda query nova aqui precisa filtrar manualmente por `owner_user_id`.
-- **Migrations são aplicadas à mão no SQL Editor** e só valem depois de rodadas lá — avisar o usuário. Para saber o que falta: `npm run migrations:check`, que compara `supabase/manual/*.sql` com o ledger `public.schema_manual_migrations`. Toda migration manual nova **termina se registrando** no ledger:
+- **Migrations:** gravar em `supabase/manual/*.sql` e aplicar com `npm run migrations:apply` (service role + RPC `apply_migration_sql`). Conferir pendências: `npm run migrations:check`. Toda migration nova **termina se registrando** no ledger:
   ```sql
   insert into public.schema_manual_migrations (filename)
   values ('<nome-deste-arquivo>.sql') on conflict (filename) do nothing;
   ```
-  Sem essa linha final, a migration fica invisível pro check. Nome do arquivo com timestamp **único** (já houve 4 colisões, que tornavam a ordem de aplicação ambígua).
+  Sem essa linha final, a migration fica invisível pro check. Nome do arquivo com timestamp **único** (já houve 4 colisões, que tornavam a ordem de aplicação ambígua). SQL Editor só se o apply falhar (RPC ainda não existe no banco).
 - Deploy do Vercel **não é automático via push** (GitHub↔Vercel não linkado) — é `npx vercel deploy --prod`, que builda **no Vercel**. Nunca `vercel build --prod` local: as env vars marcadas como Sensitive não são legíveis fora do build remoto e o build quebra. Projeto alvo é `hello-tenant-base` (não `project-sync-hub`) — conferir `.vercel/project.json`. Confirmar com o usuário antes de rodar (é ação visível/produção).
 - `EVOLUTION_API_KEY` (Vercel) e `AUTHENTICATION_API_KEY` (Railway) precisam ser idênticos byte-a-byte, senão dá "Forbidden".
 - Commits e comentários de UI em português; mensagens de commit seguem `tipo: descrição` (feat/fix/chore/infra/refactor).

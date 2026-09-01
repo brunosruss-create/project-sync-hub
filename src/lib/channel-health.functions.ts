@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-export type ChannelKey = "whatsapp_evolution" | "whatsapp_cloud" | "instagram";
+export type ChannelKey = "whatsapp_evolution" | "whatsapp_cloud" | "instagram" | "facebook";
 
 export type ChannelStatus =
   | "connected"
@@ -32,6 +32,7 @@ const LABELS: Record<ChannelKey, string> = {
   whatsapp_evolution: "WhatsApp (QR)",
   whatsapp_cloud: "WhatsApp Cloud",
   instagram: "Instagram",
+  facebook: "Messenger",
 };
 
 /**
@@ -61,7 +62,7 @@ export const getChannelHealth = createServerFn({ method: "POST" })
     // Agregação em SQL seria mais elegante, mas essa tabela vive sob RLS
     // agressiva e nem sempre um Postgres RPC ajuda — 3 queries pequenas com
     // limit 1 são pragmáticas e cabem no orçamento.
-    const CHANNELS: ChannelKey[] = ["whatsapp_evolution", "whatsapp_cloud", "instagram"];
+    const CHANNELS: ChannelKey[] = ["whatsapp_evolution", "whatsapp_cloud", "instagram", "facebook"];
 
     const now = Date.now();
     const sinceIso = new Date(now - 24 * 60 * 60 * 1000).toISOString();
@@ -161,6 +162,7 @@ export const getChannelHealth = createServerFn({ method: "POST" })
 
     const zc = zernioStatusFor("whatsapp");
     const zi = zernioStatusFor("instagram");
+    const zf = zernioStatusFor("facebook");
 
     return {
       channels: [
@@ -187,6 +189,14 @@ export const getChannelHealth = createServerFn({ method: "POST" })
           lastInboundAt: lastFor(2),
           count24h: countFor(2),
           hint: zi.hint,
+        },
+        {
+          channel: "facebook",
+          label: LABELS.facebook,
+          status: zf.status,
+          lastInboundAt: lastFor(3),
+          count24h: countFor(3),
+          hint: zf.hint,
         },
       ],
     };

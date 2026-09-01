@@ -4,6 +4,15 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { zernio, ensureZernioProfile, type ZernioPlatform } from "@/lib/zernio.server";
+import { chatCapabilityForZernioPlatform } from "@/lib/workspace-capabilities";
+import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
+import {
+  upsertPairedMetaConnection,
+  reconcileDuplicateMetaAccounts,
+  deleteRemoteIfUnused,
+  activeAccountIdsForWorkspace,
+  isMeta,
+} from "@/lib/zernio-account-sync.server";
 
 // URL pública do app (pra montar o redirect_url do OAuth). Mesma lógica do
 // evolution.functions.ts.
@@ -26,7 +35,7 @@ function publicBaseUrl(): string {
   return "";
 }
 
-const platformInput = z.object({ platform: z.enum(["whatsapp", "instagram"]) });
+const platformInput = z.object({ platform: z.enum(["whatsapp", "instagram", "facebook"]) });
 
 /**
  * Gera a URL de OAuth da Zernio para o workspace conectar um canal.
@@ -39,6 +48,7 @@ export const getZernioConnectUrl = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ownerUserId = context.userId;
     const platform = data.platform as ZernioPlatform;
+    await assertWorkspaceCapability(ownerUserId, chatCapabilityForZernioPlatform(platform));
 
     const profileId = await ensureZernioProfile(ownerUserId);
 
@@ -74,13 +84,15 @@ export const getZernioConnectUrl = createServerFn({ method: "POST" })
     const { authUrl } =
       platform === "whatsapp"
         ? await zernio.getWhatsAppAuthUrl(profileId, redirectUrl)
-        : await zernio.getInstagramAuthUrl(profileId, redirectUrl);
+        : platform === "facebook"
+          ? await zernio.getFacebookAuthUrl(profileId, redirectUrl)
+          : await zernio.getInstagramAuthUrl(profileId, redirectUrl);
 
     return { authUrl };
   });
 
 const saveInput = z.object({
-  platform: z.enum(["whatsapp", "instagram"]),
+  platform: z.enum(["whatsapp", "instagram", "facebook"]),
   accountId: z.string().min(1).max(255),
   username: z.string().max(255).optional(),
   /** profileId que a Zernio devolveu no callback OAuth (opcional pra backward
@@ -142,6 +154,16 @@ export const saveZernioConnection = createServerFn({ method: "POST" })
         ...patch,
       });
     }
+
+    if (isMeta(data.platform)) {
+      await upsertPairedMetaConnection({
+        ownerUserId,
+        platform: data.platform,
+        accountId: data.accountId,
+        username: data.username ?? null,
+        profileId: expectedProfileId,
+      });
+    }
     return { ok: true };
   });
 
@@ -194,15 +216,7 @@ async function reconcileOrphanZernioAccountsInternal(ownerUserId: string): Promi
   const profileIds = await collectMessagingProfileIds(ownerUserId);
 
   // Contas ativas localmente (account_id não nulo = conexão em uso agora).
-  const { data: localRows } = await supabaseAdmin
-    .from("zernio_accounts")
-    .select("account_id")
-    .eq("owner_user_id", ownerUserId);
-  const activeLocalIds = new Set(
-    (localRows ?? [])
-      .map((r: any) => r?.account_id)
-      .filter((v: unknown): v is string => typeof v === "string" && v.length > 0),
-  );
+  const activeLocalIds = await activeAccountIdsForWorkspace(ownerUserId);
 
   for (const profileId of profileIds) {
     let remote: any;
@@ -236,6 +250,7 @@ export const listZernioAccounts = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     // Reconciliação silenciosa antes de responder — best-effort.
     try {
+      await reconcileDuplicateMetaAccounts(context.userId);
       await reconcileOrphanZernioAccountsInternal(context.userId);
     } catch (e: any) {
       console.warn("[zernio accounts] reconciliação silenciosa falhou:", e?.message ?? e);
@@ -265,24 +280,18 @@ export const disconnectZernioAccount = createServerFn({ method: "POST" })
     //    bloqueiam a limpeza local: se a conta já não existir mais na Zernio
     //    (ex.: usuário revogou pela Meta / limpeza dupla), a nossa base ainda
     //    precisa ficar coerente. Logamos pra observabilidade.
-    if (row?.account_id) {
-      try {
-        await zernio.deleteAccount(row.account_id as string);
-      } catch (e: any) {
-        console.error(
-          "[zernio disconnect] falha ao deletar conta remota",
-          { accountId: row.account_id, platform: data.platform },
-          e?.message ?? e,
-        );
-      }
-    }
-
-    // 3) Marca como desconectada no nosso banco.
+    // 2) Marca chat como desconectado. Instagram/Facebook compartilham a
+    //    account com Publicações — só apaga na Zernio se o outro lado também
+    //    já estiver desconectado.
     await supabaseAdmin
       .from("zernio_accounts")
       .update({ status: "disconnected", account_id: null })
       .eq("owner_user_id", context.userId)
       .eq("platform", data.platform);
+
+    if (row?.account_id) {
+      await deleteRemoteIfUnused(context.userId, row.account_id as string);
+    }
     return { ok: true };
   });
 

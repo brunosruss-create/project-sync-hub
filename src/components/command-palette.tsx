@@ -12,6 +12,8 @@ import {
   Users,
   BarChart3,
   Columns3,
+  Plug,
+  Megaphone,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
@@ -60,12 +62,14 @@ export function CommandPalette() {
     () => [
       { id: "go-dashboard", group: "Navegar", label: "Ir para Dashboard", icon: LayoutDashboard, perform: () => navigate({ to: "/dashboard" }) },
       { id: "go-inbox", group: "Navegar", label: "Ir para Conversas", icon: MessageSquare, perform: () => navigate({ to: "/conversations-chat" }) },
+      { id: "go-broadcast", group: "Navegar", label: "Enviar para vários", icon: Megaphone, keywords: "broadcast massa dm", perform: () => navigate({ to: "/conversations/broadcast" }) },
       { id: "go-kanban", group: "Navegar", label: "Ir para Kanban", icon: Columns3, perform: () => navigate({ to: "/inbox" }) },
       { id: "go-schedule", group: "Navegar", label: "Ir para Agenda", icon: Calendar, perform: () => navigate({ to: "/schedule" }) },
       { id: "go-services", group: "Navegar", label: "Ir para Serviços", icon: Tag, perform: () => navigate({ to: "/services" }) },
       { id: "go-ai", group: "Navegar", label: "Ir para Agente IA", icon: Bot, perform: () => navigate({ to: "/ai-agent" }) },
       { id: "go-contacts", group: "Navegar", label: "Ir para Clientes", icon: Users, keywords: "contatos clientes crm cadastro", perform: () => navigate({ to: "/contacts" }) },
       { id: "go-reports", group: "Navegar", label: "Ir para Relatórios", icon: BarChart3, perform: () => navigate({ to: "/reports" }) },
+      { id: "go-integrations", group: "Navegar", label: "Ir para Integrações", icon: Plug, keywords: "conexões conexoes whatsapp instagram facebook tiktok youtube", perform: () => navigate({ to: "/connections" }) },
       { id: "go-settings", group: "Ajustes", label: "Configurações do perfil", icon: Settings, perform: () => navigate({ to: "/settings/profile" }) },
       { id: "go-whatsapp", group: "Ajustes", label: "Conectar WhatsApp", icon: Settings, perform: () => navigate({ to: "/settings/whatsapp" }) },
       { id: "new-contact", group: "Ações", label: "Novo contato", icon: Plus, keywords: "criar adicionar", perform: () => { navigate({ to: "/inbox" }); window.dispatchEvent(new CustomEvent("zf:new-contact")); } },

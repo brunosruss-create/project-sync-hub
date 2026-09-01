@@ -36,7 +36,8 @@ export async function runScheduledSend(params: {
   if (instanceName.startsWith("zernio:")) {
     const channel = instanceName.slice("zernio:".length) as
       | "whatsapp_cloud"
-      | "instagram";
+      | "instagram"
+      | "facebook";
     await sendZernioToContact({
       ownerUserId: workspaceOwnerId,
       contactId,

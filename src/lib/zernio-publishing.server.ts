@@ -8,7 +8,7 @@
 // Endpoints usados: /v1/connect/{platform}, /v1/posts, /v1/accounts,
 // /v1/media/presign, /v1/profiles — nunca /v1/inbox/*.
 
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { ensureZernioProfile } from "@/lib/zernio.server";
 
 const BASE = "https://zernio.com/api/v1";
 
@@ -162,6 +162,65 @@ export const zernioPublishing = {
   getPost: (postId: string) =>
     call<{ post: any }>(`/posts/${encodeURIComponent(postId)}`),
 
+  createCommentAutomation: (body: Record<string, unknown>) =>
+    call<{ success?: boolean; automation: any }>("/comment-automations", {
+      method: "POST",
+      json: body,
+    }),
+
+  updateCommentAutomation: (automationId: string, body: Record<string, unknown>) =>
+    call<{ success?: boolean; automation: any }>(
+      `/comment-automations/${encodeURIComponent(automationId)}`,
+      { method: "PATCH", json: body },
+    ),
+
+  listPosts: (query: {
+    profileId: string;
+    accountId?: string;
+    source?: "zernio" | "external";
+    platform?: string;
+    limit?: number;
+    page?: number;
+  }) =>
+    call<any>("/posts", {
+      method: "GET",
+      query: {
+        profileId: query.profileId,
+        accountId: query.accountId,
+        source: query.source,
+        platform: query.platform,
+        limit: query.limit != null ? String(query.limit) : undefined,
+        page: query.page != null ? String(query.page) : undefined,
+      },
+    }),
+
+  syncExternalPosts: (body: { accountId: string; url?: string; postId?: string }) =>
+    call<any>("/posts/sync-external", { method: "POST", json: body }),
+
+  getAnalytics: (query: {
+    profileId: string;
+    accountId?: string;
+    fromDate: string;
+    toDate?: string;
+    platform?: string;
+    page?: number;
+    limit?: number;
+    sortBy?: string;
+  }) =>
+    call<any>("/analytics", {
+      method: "GET",
+      query: {
+        profileId: query.profileId,
+        accountId: query.accountId,
+        fromDate: query.fromDate,
+        toDate: query.toDate,
+        platform: query.platform,
+        page: query.page != null ? String(query.page) : undefined,
+        limit: query.limit != null ? String(query.limit) : undefined,
+        sortBy: query.sortBy,
+      },
+    }),
+
   // ---------- TikTok Creator Info ----------
   getTikTokCreatorInfo: (accountId: string, mediaType: "video" | "photo") =>
     call<any>(`/accounts/${encodeURIComponent(accountId)}/tiktok/creator-info`, {
@@ -174,48 +233,11 @@ export const zernioPublishing = {
     call<any>(`/accounts/${encodeURIComponent(accountId)}/youtube-playlists`),
 };
 
-// ============================================================
-// Profile de publicação (isolado do de mensageria)
-// ============================================================
-
+// Prefixo legado (OAuth antigo de publicação). Só usado na reconciliação
+// para achar profiles zapflow-social:* órfãos — não criar mais.
 export const SOCIAL_PROFILE_PREFIX = "zapflow-social:";
 
-/**
- * Garante que o workspace tenha um profile Zernio dedicado a publicação.
- * Usa prefixo distinto do de mensageria (`zapflow:`) para nunca colidir.
- * Retorna o profileId.
- */
-export async function ensureSocialProfile(workspaceLabel: string): Promise<string> {
-  const { profiles } = await zernioPublishing.listProfiles();
-  const wanted = `${SOCIAL_PROFILE_PREFIX}${workspaceLabel}`;
-  const found = (profiles ?? []).find((p: any) => p.name === wanted);
-  if (found) return found._id as string;
-  const created: any = await zernioPublishing.createProfile({ name: wanted });
-  const id = created?.profile?._id ?? created?._id;
-  if (!id) throw new Error("Falha ao criar profile de publicação Zernio.");
-  return id as string;
-}
-
-/**
- * Resolve o profileId de publicação de um workspace (busca em
- * social_account_connections, ou cria sob demanda se não existir nenhuma).
- */
+/** Um profile Zernio por workspace: o mesmo da mensageria (`zapflow:{id}`). */
 export async function getSocialProfileId(ownerUserId: string): Promise<string> {
-  // Tenta pegar de uma conexão existente (evita criar profile desnecessário)
-  const { data: existing } = await supabaseAdmin
-    .from("social_account_connections")
-    .select("zernio_profile_id")
-    .eq("owner_user_id", ownerUserId)
-    .limit(1)
-    .maybeSingle();
-  if (existing?.zernio_profile_id) return existing.zernio_profile_id as string;
-
-  // Busca business_name pra compor o label do profile
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("business_name")
-    .eq("id", ownerUserId)
-    .maybeSingle();
-  const label = (profile as any)?.business_name || ownerUserId.slice(0, 12);
-  return ensureSocialProfile(label);
+  return ensureZernioProfile(ownerUserId);
 }

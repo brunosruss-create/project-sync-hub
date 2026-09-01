@@ -68,7 +68,7 @@ function firstString(...vals: unknown[]): string | null {
   return null;
 }
 
-export type ZernioPlatform = "whatsapp" | "instagram";
+export type ZernioPlatform = "whatsapp" | "instagram" | "facebook";
 
 export type ZernioProfile = {
   _id: string;
@@ -135,6 +135,12 @@ export const zernio = {
 
   getInstagramAuthUrl: (profileId: string, redirectUrl: string) =>
     call<{ authUrl: string; state: string }>("/connect/instagram", {
+      method: "GET",
+      query: { profileId, redirect_url: redirectUrl },
+    }),
+
+  getFacebookAuthUrl: (profileId: string, redirectUrl: string) =>
+    call<{ authUrl: string; state: string }>("/connect/facebook", {
       method: "GET",
       query: { profileId, redirect_url: redirectUrl },
     }),
@@ -225,6 +231,71 @@ export const zernio = {
       method: "POST",
       json: { template: { elements } },
     }),
+
+  listContacts: (query: {
+    profileId: string;
+    accountId?: string;
+    platform?: string;
+    search?: string;
+    tag?: string;
+    limit?: number;
+    skip?: number;
+  }) =>
+    call<any>("/contacts", {
+      method: "GET",
+      query: {
+        profileId: query.profileId,
+        accountId: query.accountId,
+        platform: query.platform,
+        search: query.search,
+        tag: query.tag,
+        limit: query.limit != null ? String(query.limit) : undefined,
+        skip: query.skip != null ? String(query.skip) : undefined,
+      },
+    }),
+
+  getInboxVolume: (query: {
+    profileId: string;
+    fromDate: string;
+    toDate?: string;
+    platform?: string;
+    accountId?: string;
+  }) =>
+    call<any>("/analytics/inbox/volume", {
+      method: "GET",
+      query: {
+        profileId: query.profileId,
+        fromDate: query.fromDate,
+        toDate: query.toDate,
+        platform: query.platform,
+        accountId: query.accountId,
+      },
+    }),
+
+  listBroadcasts: (query: { profileId: string; status?: string; platform?: string }) =>
+    call<any>("/broadcasts", {
+      method: "GET",
+      query: {
+        profileId: query.profileId,
+        status: query.status,
+        platform: query.platform,
+      },
+    }),
+
+  createBroadcast: (body: Record<string, unknown>) =>
+    call<any>("/broadcasts", { method: "POST", json: body }),
+
+  addBroadcastRecipients: (
+    broadcastId: string,
+    body: { contactIds?: string[]; phones?: string[]; useSegment?: boolean },
+  ) =>
+    call<any>(`/broadcasts/${encodeURIComponent(broadcastId)}/recipients`, {
+      method: "POST",
+      json: body,
+    }),
+
+  sendBroadcast: (broadcastId: string) =>
+    call<any>(`/broadcasts/${encodeURIComponent(broadcastId)}/send`, { method: "POST" }),
 };
 
 // ============================================================
@@ -282,10 +353,12 @@ export async function ensureZernioProfile(workspaceLabel: string): Promise<strin
 // ============================================================
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-type ZernioChannel = "whatsapp_cloud" | "instagram";
+type ZernioChannel = "whatsapp_cloud" | "instagram" | "facebook";
 
 function platformForChannel(channel: ZernioChannel): ZernioPlatform {
-  return channel === "instagram" ? "instagram" : "whatsapp";
+  if (channel === "instagram") return "instagram";
+  if (channel === "facebook") return "facebook";
+  return "whatsapp";
 }
 
 export async function sendZernioToContact(params: {
@@ -338,7 +411,7 @@ export async function sendZernioToContact(params: {
     if (params.attachment.name) body.attachmentName = params.attachment.name;
     // Instagram não suporta voiceNote (não tem conceito de "nota de voz" no DM).
     // Mandar o flag causa rejeição da API. Áudio é enviado como attachment normal.
-    if (params.attachment.voiceNote && params.channel !== "instagram") body.voiceNote = true;
+    if (params.attachment.voiceNote && params.channel === "whatsapp_cloud") body.voiceNote = true;
   }
   if (params.replyToExternalId) body.replyTo = params.replyToExternalId;
 

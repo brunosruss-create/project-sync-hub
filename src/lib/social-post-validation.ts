@@ -341,7 +341,201 @@ export function validatePostTarget(target: PostTargetInput): ValidationResult {
   return { valid: violations.length === 0, violations };
 }
 
-/** Labels amigáveis dos Post_Types pra UI. */
+export function mediaTypeFromUrl(url: string): MediaType {
+  return /\.(mp4|mov|webm|avi|3gp)$/i.test(url) ? "video" : "image";
+}
+
+export function mediaTypeFromMimeOrUrl(mime?: string | null, url?: string): MediaType {
+  const m = (mime ?? "").toLowerCase();
+  if (m.startsWith("video/")) return "video";
+  if (m.startsWith("image/")) return "image";
+  return mediaTypeFromUrl(url ?? "");
+}
+
+export type StoredMediaItem = {
+  url: string;
+  type: MediaType;
+  mime?: string;
+  durationSec?: number;
+  width?: number;
+  height?: number;
+  name?: string;
+};
+
+export function resolveTargetMedia(row: {
+  media_items?: unknown;
+  media_urls?: unknown;
+}): StoredMediaItem[] {
+  const items = row.media_items;
+  if (Array.isArray(items) && items.length > 0 && typeof items[0] === "object" && items[0] && "url" in (items[0] as object)) {
+    return (items as any[]).map((it) => ({
+      url: String(it.url),
+      type: (it.type === "video" ? "video" : mediaTypeFromMimeOrUrl(it.mime, it.url)) as MediaType,
+      mime: it.mime,
+      durationSec: typeof it.durationSec === "number" ? it.durationSec : undefined,
+      width: it.width,
+      height: it.height,
+      name: it.name,
+    }));
+  }
+  const urls = Array.isArray(row.media_urls) ? row.media_urls : [];
+  return urls.map((url: string) => ({ url, type: mediaTypeFromUrl(url) }));
+}
+
+/** Facebook neste produto publica 1 arquivo; demais redes usam a lista inteira. */
+export function mediaSubsetForPlatform<T extends { type: MediaType }>(
+  platform: SocialPlatform,
+  items: T[],
+): T[] {
+  if (platform === "facebook") return items.slice(0, 1);
+  return items;
+}
+
+export function describeComposeFit(
+  platform: SocialPlatform,
+  mediaItems: Array<{ type: MediaType; mime?: string; durationSec?: number }>,
+): PlatformFit {
+  return describePlatformFit(platform, mediaSubsetForPlatform(platform, mediaItems));
+}
+
+/**
+ * Tipo de publicação mais natural para a mídia atual. Null = rede incompatível.
+ */
+export function suggestPostType(
+  platform: SocialPlatform,
+  mediaItems: Array<{ type: MediaType; mime?: string; durationSec?: number }>,
+): PostType | null {
+  if (mediaItems.length === 0) return null;
+
+  const pick = (
+    preferred: PostType[],
+    set: Array<{ type: MediaType; mime?: string; durationSec?: number }>,
+  ): PostType | null => {
+    for (const pt of preferred) {
+      if (validatePostTarget({ platform, postType: pt, text: "", mediaItems: set }).valid) return pt;
+    }
+    return null;
+  };
+
+  const fbSet = mediaSubsetForPlatform(platform, mediaItems);
+  const videos = mediaItems.filter((i) => i.type === "video");
+  const duration = videos[0]?.durationSec;
+  const imageOnly = mediaItems.length > 0 && mediaItems.every((i) => i.type === "image");
+
+  if (platform === "instagram") {
+    if (imageOnly && mediaItems.length >= 2) return pick(["carousel", "feed"], mediaItems);
+    if (videos.length && duration != null && duration > 90) return pick(["feed", "story"], mediaItems);
+    if (videos.length) return pick(["reel", "feed", "story"], mediaItems);
+    return pick(["feed", "story"], mediaItems);
+  }
+
+  if (platform === "facebook") {
+    if (videos.length) {
+      if (duration == null || duration <= 60) return pick(["reels", "feed", "stories"], fbSet);
+      return pick(["feed"], fbSet);
+    }
+    return pick(["feed", "stories"], fbSet);
+  }
+
+  if (platform === "tiktok") {
+    if (imageOnly && mediaItems.length >= 2) return pick(["photo_carousel"], mediaItems);
+    return pick(["video"], mediaItems);
+  }
+
+  if (platform === "youtube") {
+    if (duration != null && duration <= 180) return pick(["short", "video"], mediaItems);
+    return pick(["video", "short"], mediaItems);
+  }
+
+  return null;
+}
+
+/** Payload Zernio por rede/tipo. Título só onde a API exige campo separado. */
+export function zernioPlatformSpecificData(
+  platform: SocialPlatform,
+  postType: PostType,
+  title?: string | null,
+): Record<string, unknown> {
+  const data: Record<string, unknown> = {};
+  if (platform === "instagram") {
+    const map: Record<string, string> = {
+      feed: "feed",
+      carousel: "carousel",
+      reel: "reels",
+      story: "stories",
+    };
+    data.contentType = map[postType] ?? postType;
+  } else if (platform === "facebook") {
+    data.contentType = postType;
+  } else if (platform === "tiktok") {
+    data.contentType = postType === "photo_carousel" ? "photo" : "video";
+    if (postType === "photo_carousel" && title) data.title = title;
+  } else if (platform === "youtube") {
+    data.contentType = postType === "short" ? "short" : "video";
+    if (title) data.title = title;
+  }
+  return data;
+}
+
+export type PlatformFit = {
+  compatible: boolean;
+  reason?: string;
+  postTypes: PostType[];
+};
+
+/** Tipos de post da rede que aceitam este conjunto de mídia. */
+export function describePlatformFit(
+  platform: SocialPlatform,
+  mediaItems: Array<{ type: MediaType; mime?: string; durationSec?: number }>,
+): PlatformFit {
+  const types = getSupportedPostTypes(platform);
+  const ok = types.filter(
+    (pt) =>
+      validatePostTarget({
+        platform,
+        postType: pt,
+        text: "",
+        mediaItems,
+      }).valid,
+  );
+  if (ok.length > 0) return { compatible: true, postTypes: ok };
+  const sample = types[0];
+  const reason = sample
+    ? validatePostTarget({
+        platform,
+        postType: sample,
+        text: "",
+        mediaItems,
+      }).violations[0]?.message
+    : `${platform} não aceita este formato.`;
+  return { compatible: false, reason, postTypes: [] };
+}
+
+export type IntersectedLimits = {
+  charLimit: number;
+  maxMedia: number;
+  minMedia: number;
+  mediaTypes: MediaType[];
+};
+
+/** Interseção dos limites das redes/tipos selecionados (preview do criativo único). */
+export function intersectLimits(
+  selected: Array<{ platform: SocialPlatform; postType: PostType }>,
+): IntersectedLimits | null {
+  const limits = selected
+    .map((s) => getLimits(s.platform, s.postType))
+    .filter((l): l is PlatformLimits => l != null);
+  if (limits.length === 0) return null;
+  const mediaTypes = (["image", "video"] as MediaType[]).filter((t) =>
+    limits.every((l) => l.mediaTypes.includes(t)),
+  );
+  return {
+    charLimit: Math.min(...limits.map((l) => l.charLimit)),
+    maxMedia: Math.min(...limits.map((l) => l.maxMedia)),
+    minMedia: Math.max(...limits.map((l) => l.minMedia)),
+    mediaTypes,
+  };
+}
 export const POST_TYPE_LABELS: Record<PostType, string> = {
   feed: "Feed",
   reels: "Reels",

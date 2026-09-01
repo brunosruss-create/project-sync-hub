@@ -107,6 +107,20 @@ export async function applyZernioPostResult(params: {
     .from("social_posts")
     .update({ status: postStatus, updated_at: new Date().toISOString() })
     .eq("id", postId);
+
+  if (params.status === "published" && params.platformPostId) {
+    try {
+      const { activatePendingForPublishedTarget } = await import(
+        "@/lib/comment-automations.server"
+      );
+      await activatePendingForPublishedTarget({
+        postId,
+        ownerUserId: (target as any).owner_user_id,
+      });
+    } catch (e: any) {
+      console.warn("[zernio-social] comment-to-DM:", e?.message ?? e);
+    }
+  }
 }
 
 export const Route = createFileRoute("/api/public/zernio-social")({

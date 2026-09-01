@@ -139,13 +139,14 @@ async function persistZernioMedia(
 // da IA para estes canais será ligada quando o job-worker virar channel-aware.
 // ============================================================
 
-type Channel = "whatsapp_cloud" | "instagram";
+type Channel = "whatsapp_cloud" | "instagram" | "facebook";
 
 function channelForPlatform(platform: unknown): Channel | null {
   const p = String(platform ?? "").toLowerCase();
   if (p === "whatsapp") return "whatsapp_cloud";
   if (p === "instagram") return "instagram";
-  return null; // outras plataformas Zernio ignoradas por ora
+  if (p === "facebook" || p === "messenger") return "facebook";
+  return null;
 }
 
 function verifySignature(rawBody: string, signature: string | null, secret: string): boolean {

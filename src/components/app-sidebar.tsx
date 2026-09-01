@@ -26,6 +26,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
 import { SETTINGS_ITEMS, isSettingsPath } from "@/features/settings/nav-items";
 
 /** Largura recolhida (só ícones) e expandida (ícones + rótulos). */
@@ -54,7 +55,7 @@ const ALL_ITEMS: NavItem[] = [
   { label: "Agenda", to: "/schedule", icon: Calendar, agentVisible: true },
   { label: "Serviços", to: "/services", icon: Tag, agentVisible: false },
   { label: "Clientes", to: "/contacts", icon: Users, agentVisible: true },
-  { label: "Conexões", to: "/connections", icon: Plug, agentVisible: false },
+  { label: "Integrações", to: "/connections", icon: Plug, agentVisible: false },
   { label: "Publicações", to: "/social/accounts", icon: Share2, agentVisible: true },
   { label: "Relatórios", to: "/reports", icon: BarChart3, agentVisible: false },
   { label: "Configurações", to: "/settings/profile", icon: Settings, agentVisible: true },
@@ -65,6 +66,7 @@ export function AppSidebar() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { user } = useAuth();
   const { data: profile } = useProfile();
+  const caps = parseWorkspaceCapabilities(profile?.capabilities);
   const { isAgent } = useRole();
   const { isSuperAdmin } = useIsSuperAdmin();
   const getWorkspaceProfileFn = useServerFn(getWorkspaceProfile);
@@ -74,7 +76,7 @@ export function AppSidebar() {
   });
   const items = (isAgent ? ALL_ITEMS.filter((i) => i.agentVisible) : ALL_ITEMS).filter(
     (i) => i.label !== "Super Admin" || isSuperAdmin,
-  );
+  ).filter((i) => i.label !== "Publicações" || caps.publish_social);
 
   /**
    * O rail é fixo — largura de ícone, sem alternador. Quem tem sub-itens

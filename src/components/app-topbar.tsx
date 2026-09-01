@@ -9,6 +9,7 @@ const TITLES: Record<string, string> = {
   dashboard: "Dashboard",
   inbox: "Kanban",
   "conversations-chat": "Conversas",
+  broadcast: "Broadcast",
   contacts: "Clientes",
   reports: "Relatórios",
   schedule: "Agenda",

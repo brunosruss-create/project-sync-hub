@@ -2,6 +2,7 @@ import * as React from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, Reply, Forward, Copy, Pencil, Trash2, Download } from "lucide-react";
 import { toast } from "sonner";
+import { isZernioMessagingChannel } from "@/lib/contact-channel";
 
 export type MessageActionContext = {
   id: string;
@@ -18,7 +19,7 @@ type Props = {
   message: MessageActionContext;
   bubbleBg: string;
   /** Canal do contato. Define quais ações a API suporta (ver derivação abaixo). */
-  channel?: "whatsapp_evolution" | "whatsapp_cloud" | "instagram" | null;
+  channel?: "whatsapp_evolution" | "whatsapp_cloud" | "instagram" | "facebook" | null;
   onReply?: (m: MessageActionContext) => void;
   onForward?: (m: MessageActionContext) => void;
   onReact?: (m: MessageActionContext, emoji: string) => void;
@@ -44,8 +45,8 @@ export function MessageActions({
   // - Instagram não tem reação (Meta não expõe via API de DM).
   // - Editar e apagar-para-todos só existem no WhatsApp Evolution; nos canais
   //   Zernio (whatsapp_cloud/instagram) a Zernio devolve 400.
-  const isZernio = channel === "whatsapp_cloud" || channel === "instagram";
-  const canReact = channel !== "instagram";
+  const isZernio = isZernioMessagingChannel(channel);
+  const canReact = channel !== "instagram" && channel !== "facebook";
   const canEdit = !isZernio;
   const canDeleteForEveryone = !isZernio;
 

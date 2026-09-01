@@ -25,14 +25,14 @@ function ZernioCallback() {
     // workspace autenticado — retrocompatível.
     const profileId = qs.get("profileId") ?? undefined;
 
-    const done = (to: string) =>
+    const done = (to: "/connections") =>
       setTimeout(() => navigate({ to }), 1200);
 
-    if ((platform !== "whatsapp" && platform !== "instagram") || !accountId) {
+    if ((platform !== "whatsapp" && platform !== "instagram" && platform !== "facebook") || !accountId) {
       const err = qs.get("error") ?? qs.get("error_description");
       toast.error(err ? `Conexão não concluída: ${err}` : "Conexão não concluída.");
       setMsg("Não foi possível conectar. Redirecionando…");
-      done("/settings/whatsapp");
+      done("/connections");
       return;
     }
 
@@ -41,15 +41,17 @@ function ZernioCallback() {
         toast.success(
           platform === "whatsapp"
             ? "WhatsApp oficial conectado!"
-            : "Instagram conectado!",
+            : platform === "facebook"
+              ? "Messenger (Página Facebook) conectado!"
+              : "Instagram conectado!",
         );
         setMsg("Conectado! Redirecionando…");
-        done("/settings/whatsapp");
+        done("/connections");
       })
       .catch((e: any) => {
         toast.error(`Falha ao salvar conexão: ${e?.message ?? e}`);
         setMsg("Falha ao salvar. Redirecionando…");
-        done("/settings/whatsapp");
+        done("/connections");
       });
   }, [navigate]);
 

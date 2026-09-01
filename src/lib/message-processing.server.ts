@@ -201,7 +201,10 @@ export async function sendAiReplyAndPersist(
     // webhook da Zernio ao enfileirar) → API oficial (WhatsApp Cloud/Instagram).
     // Qualquer outro valor → Evolution (fluxo antigo, intocado).
     if (instanceName.startsWith("zernio:")) {
-      const channel = instanceName.slice("zernio:".length) as "whatsapp_cloud" | "instagram";
+      const channel = instanceName.slice("zernio:".length) as
+        | "whatsapp_cloud"
+        | "instagram"
+        | "facebook";
       try {
         // sendZernioToContact já persiste a mensagem (com is_ai quando sentBy=null).
         await sendZernioToContact({

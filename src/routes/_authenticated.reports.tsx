@@ -2,7 +2,8 @@ import * as React from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
-import { Download, BarChart3, Calendar, Tag, Users, Smile } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Download, BarChart3, Calendar, Tag, Users, Smile, Share2, Inbox } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -35,11 +36,12 @@ import {
 import { getCsatDashboard, type CsatDashboard as CsatDashData } from "@/features/reports/csat-data";
 import { CsatDashboard } from "@/features/reports/csat-dashboard";
 import { ManagerOnly } from "@/components/manager-only";
+import { getSocialNetworkReport, getInboxAnalyticsReport } from "@/lib/social-analytics.functions";
 
 const searchSchema = z.object({
   period: fallback(z.enum(["today", "7d", "30d"]), "7d").default("7d"),
   tab: fallback(
-    z.enum(["service", "appointments", "services", "team", "csat"]),
+    z.enum(["service", "appointments", "services", "team", "csat", "redes", "inbox"]),
     "service",
   ).default("service"),
 });
@@ -71,6 +73,8 @@ const TABS = [
   { id: "services", label: "Serviços", icon: Tag },
   { id: "team", label: "Equipe", icon: Users },
   { id: "csat", label: "Satisfação", icon: Smile },
+  { id: "redes", label: "Redes", icon: Share2 },
+  { id: "inbox", label: "Inbox", icon: Inbox },
 ] as const;
 
 type AnyReport =
@@ -83,30 +87,49 @@ type AnyReport =
 function ReportsPage() {
   const { period, tab } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
+  const socialFn = useServerFn(getSocialNetworkReport);
+  const inboxFn = useServerFn(getInboxAnalyticsReport);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [report, setReport] = React.useState<AnyReport | null>(null);
+  const [zernioReport, setZernioReport] = React.useState<any>(null);
   const [reportTab, setReportTab] = React.useState<typeof tab | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    const fetcher =
-      tab === "service" ? getServiceReport
-      : tab === "appointments" ? getAppointmentsReport
-      : tab === "services" ? getServicesReport
-      : tab === "csat" ? getCsatDashboard
-      : getTeamReport;
-    fetcher(period as Period)
-      .then((r) => { if (!cancelled) { setReport(r as AnyReport); setReportTab(tab); } })
+    setZernioReport(null);
+    const load = async () => {
+      if (tab === "redes") {
+        const r = await socialFn({ data: { period: period as Period } });
+        if (!cancelled) { setZernioReport(r); setReport(null); setReportTab(tab); }
+        return;
+      }
+      if (tab === "inbox") {
+        const r = await inboxFn({ data: { period: period as Period } });
+        if (!cancelled) { setZernioReport(r); setReport(null); setReportTab(tab); }
+        return;
+      }
+      const fetcher =
+        tab === "service" ? getServiceReport
+        : tab === "appointments" ? getAppointmentsReport
+        : tab === "services" ? getServicesReport
+        : tab === "csat" ? getCsatDashboard
+        : getTeamReport;
+      const r = await fetcher(period as Period);
+      if (!cancelled) { setReport(r as AnyReport); setZernioReport(null); setReportTab(tab); }
+    };
+    load()
       .catch((e) => { if (!cancelled) setError(e?.message ?? "Falha ao carregar."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [period, tab]);
+  }, [period, tab, socialFn, inboxFn]);
 
   const exportCsv = () => {
-    const rows = (report as any)?.exportRows as Array<Record<string, string | number>> | undefined;
+    const rows = (
+      tab === "redes" || tab === "inbox" ? zernioReport?.exportRows : (report as any)?.exportRows
+    ) as Array<Record<string, string | number>> | undefined;
     if (!rows || rows.length === 0) {
       notify.info("Nada para exportar.");
       return;
@@ -223,6 +246,8 @@ function ReportsPage() {
         </div>
       ) : error ? (
         <EmptyState title="Erro ao carregar" description={error} />
+      ) : tab === "redes" || tab === "inbox" ? (
+        <ZernioReportTab tab={tab} report={zernioReport} />
       ) : !report ? (
         <EmptyState title="Sem dados" description="Tente outro período." />
       ) : (
@@ -237,11 +262,118 @@ function ReportsPage() {
   );
 }
 
+function syncLabel(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return null;
+  const min = Math.max(0, Math.round((Date.now() - t) / 60_000));
+  if (min < 1) return "Sincronizado agora";
+  return `Sincronizado há ${min} min`;
+}
+
+function ZernioReportTab({ tab, report }: { tab: "redes" | "inbox"; report: any }) {
+  if (!report) return <EmptyState title="Sem dados" description="Tente outro período." />;
+  const sync = syncLabel(report.syncedAt);
+  if (tab === "redes") {
+    if (report.empty) {
+      return (
+        <EmptyState
+          title="Sem dados de redes"
+          description={report.reason ?? "Nenhum post com métricas neste período."}
+        />
+      );
+    }
+    const ov = report.overview;
+    return (
+      <div className="flex flex-col" style={{ gap: 12 }}>
+        {sync && <p style={{ fontSize: 12, color: "var(--text-muted)" }}>{sync}</p>}
+        {report.reason && <p style={{ fontSize: 12, color: "var(--text-muted)" }}>{report.reason}</p>}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+          <Kpi title="Alcance" value={ov.reach} />
+          <Kpi title="Impressões" value={ov.impressions} />
+          <Kpi title="Engajamento" value={ov.engagement} />
+          <Kpi title="Posts" value={ov.posts} />
+        </div>
+        {report.bestPost && (
+          <UICard style={{ padding: 16 }}>
+            <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Melhor post (alcance)</div>
+            <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{report.bestPost.caption || "(sem texto)"}</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
+              Alcance {report.bestPost.reach} · curtidas {report.bestPost.likes}
+            </div>
+          </UICard>
+        )}
+        <UICard style={{ padding: 16 }}>
+          <SimpleTable
+            cols={["Post", "Alcance", "Impressões", "Curtidas", "Comentários"]}
+            rows={(report.posts ?? []).map((p: any) => [
+              p.caption || "—",
+              p.reach,
+              p.impressions,
+              p.likes,
+              p.comments,
+            ])}
+          />
+        </UICard>
+      </div>
+    );
+  }
+
+  if (report.empty) {
+    return (
+      <EmptyState
+        title="Sem dados de inbox"
+        description={report.reason ?? "Nenhuma mensagem no período."}
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col" style={{ gap: 12 }}>
+      {sync && <p style={{ fontSize: 12, color: "var(--text-muted)" }}>{sync}</p>}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+        <Kpi title="Recebidas" value={report.kpis.inbound} />
+        <Kpi title="Enviadas" value={report.kpis.outbound} />
+        <Kpi title="Conversas" value={report.kpis.conversations} />
+      </div>
+      <UICard style={{ padding: 16 }}>
+        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Volume por dia</div>
+        <ResponsiveContainer width="100%" height={220}>
+          <BarChart data={report.series}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+            <XAxis dataKey="d" tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
+            <YAxis tick={{ fontSize: 11, fill: "var(--text-muted)" }} allowDecimals={false} />
+            <Tooltip contentStyle={{ background: "var(--bg-surface)", border: "1px solid var(--border)", fontSize: 12 }} />
+            <Bar dataKey="inbound" fill="var(--brand-400)" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="outbound" fill="var(--text-muted)" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </UICard>
+      {(report.byPlatform ?? []).length > 0 && (
+        <UICard style={{ padding: 16 }}>
+          <SimpleTable
+            cols={["Canal", "Volume"]}
+            rows={report.byPlatform.map((p: any) => [p.platform, p.count])}
+          />
+        </UICard>
+      )}
+    </div>
+  );
+}
+
+function Kpi({ title, value }: { title: string; value: number }) {
+  return (
+    <UICard style={{ padding: 14 }}>
+      <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase" }}>{title}</div>
+      <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>{value}</div>
+    </UICard>
+  );
+}
+
 function ReportTab({
   tab,
   report,
 }: {
-  tab: "service" | "appointments" | "services" | "team" | "csat";
+  tab: "service" | "appointments" | "services" | "team" | "csat" | "redes" | "inbox";
   report: AnyReport;
 }) {
   if (tab === "service") {

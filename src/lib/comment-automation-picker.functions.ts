@@ -1,0 +1,154 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
+import { zernioPublishing, getSocialProfileId } from "@/lib/zernio-publishing.server";
+import {
+  getConnectedInstagramSocialAccount,
+  requireSocialAccountOfWorkspace,
+} from "@/lib/zernio-tenant.server";
+import { isInstagramPermalink } from "@/lib/instagram-permalink";
+
+export type PickerPost = {
+  source: "local" | "external";
+  postId: string | null;
+  platformPostId: string;
+  caption: string;
+  thumbnailUrl: string | null;
+  permalink: string | null;
+};
+
+function firstThumb(p: any): string | null {
+  const fromMedia =
+    p?.mediaItems?.[0]?.thumbnail ??
+    p?.mediaItems?.[0]?.url ??
+    p?.thumbnailUrl ??
+    p?.thumbnail ??
+    null;
+  if (typeof fromMedia === "string" && fromMedia) return fromMedia;
+  const urls = p?.media_urls;
+  if (Array.isArray(urls) && typeof urls[0] === "string") return urls[0];
+  return null;
+}
+
+function firstPlatformPostId(p: any): string | null {
+  const id =
+    p?.platformPostId ??
+    p?.platforms?.[0]?.platformPostId ??
+    p?.mediaId ??
+    p?.id ??
+    null;
+  return typeof id === "string" && id ? id : null;
+}
+
+function postsArray(raw: any): any[] {
+  if (Array.isArray(raw?.posts)) return raw.posts;
+  if (Array.isArray(raw?.data)) return raw.data;
+  if (Array.isArray(raw)) return raw;
+  return [];
+}
+
+export const getCommentAutomationPickerContext = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertWorkspaceCapability(context.userId, "comment_to_dm");
+    const ig = await getConnectedInstagramSocialAccount(context.userId);
+    return {
+      connected: Boolean(ig?.account_id),
+      accountName: ig?.account_name ?? null,
+    };
+  });
+
+export const listCommentAutomationPickerPosts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ tab: z.enum(["local", "external"]) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "comment_to_dm");
+    const ig = await getConnectedInstagramSocialAccount(context.userId);
+    if (!ig?.account_id) {
+      return { posts: [] as PickerPost[], connected: false };
+    }
+
+    if (data.tab === "local") {
+      const { data: targets } = await supabaseAdmin
+        .from("social_post_targets")
+        .select("id,post_id,platform_post_id,media_urls,text,status")
+        .eq("owner_user_id", context.userId)
+        .eq("platform", "instagram")
+        .eq("status", "published")
+        .not("platform_post_id", "is", null)
+        .order("published_at", { ascending: false })
+        .limit(48);
+      const postIds = [...new Set((targets ?? []).map((t: any) => t.post_id))];
+      let captions = new Map<string, string>();
+      if (postIds.length > 0) {
+        const { data: posts } = await supabaseAdmin
+          .from("social_posts")
+          .select("id,base_text")
+          .eq("owner_user_id", context.userId)
+          .in("id", postIds);
+        captions = new Map((posts ?? []).map((p: any) => [p.id, p.base_text ?? ""]));
+      }
+      const posts: PickerPost[] = (targets ?? []).map((t: any) => ({
+        source: "local" as const,
+        postId: t.post_id as string,
+        platformPostId: t.platform_post_id as string,
+        caption: String(t.text || captions.get(t.post_id) || "").slice(0, 120),
+        thumbnailUrl: firstThumb(t),
+        permalink: null,
+      }));
+      return { posts, connected: true };
+    }
+
+    const profileId = await getSocialProfileId(context.userId);
+    const raw = await zernioPublishing.listPosts({
+      profileId,
+      accountId: ig.account_id,
+      source: "external",
+      platform: "instagram",
+      limit: 48,
+    });
+    const posts: PickerPost[] = postsArray(raw)
+      .map((p: any) => {
+        const platformPostId = firstPlatformPostId(p);
+        if (!platformPostId) return null;
+        return {
+          source: "external" as const,
+          postId: null,
+          platformPostId,
+          caption: String(p?.content ?? p?.caption ?? p?.text ?? "").slice(0, 120),
+          thumbnailUrl: firstThumb(p),
+          permalink: p?.platformPostUrl ?? p?.permalink ?? p?.url ?? null,
+        };
+      })
+      .filter(Boolean) as PickerPost[];
+    return { posts, connected: true };
+  });
+
+const SyncSchema = z.object({
+  url: z.string().trim().optional(),
+});
+
+export const syncExternalInstagramPosts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => SyncSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "comment_to_dm");
+    const ig = await getConnectedInstagramSocialAccount(context.userId);
+    if (!ig?.account_id) throw new Error("Conecte o Instagram em Integrações.");
+    await requireSocialAccountOfWorkspace(context.userId, ig.account_id);
+
+    const url = data.url?.trim();
+    if (url && !isInstagramPermalink(url)) {
+      throw new Error("Cole um link do Instagram (instagram.com/p/… ou reel).");
+    }
+
+    const result = await zernioPublishing.syncExternalPosts({
+      accountId: ig.account_id,
+      url: url || undefined,
+    });
+    return { ok: true, result };
+  });

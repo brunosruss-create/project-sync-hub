@@ -13,7 +13,15 @@ import {
   type SocialPlatform,
   type ZernioCreatePostBody,
 } from "@/lib/zernio-publishing.server";
-import { validatePostTarget, type PostTargetInput } from "@/lib/social-post-validation";
+import { validatePostTarget, resolveTargetMedia, zernioPlatformSpecificData, type PostTargetInput, type PostType } from "@/lib/social-post-validation";
+import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
+import {
+  upsertPairedMetaConnection,
+  reconcileDuplicateMetaAccounts,
+  deleteRemoteIfUnused,
+  activeAccountIdsForWorkspace,
+  isMeta,
+} from "@/lib/zernio-account-sync.server";
 
 // URL pública do app para montar o redirect do OAuth. Mesma lógica usada por
 // zernio.functions.ts e evolution.functions.ts — nunca hardcode outro projeto.
@@ -49,7 +57,28 @@ export const getSocialConnectUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => ConnectSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
     const profileId = await getSocialProfileId(context.userId);
+
+    if (isMeta(data.platform)) {
+      const { data: chat } = await supabaseAdmin
+        .from("zernio_accounts")
+        .select("account_id,username,status")
+        .eq("owner_user_id", context.userId)
+        .eq("platform", data.platform)
+        .maybeSingle();
+      if (chat?.status === "connected" && chat.account_id) {
+        await upsertPairedMetaConnection({
+          ownerUserId: context.userId,
+          platform: data.platform,
+          accountId: chat.account_id as string,
+          username: (chat as any).username ?? null,
+          profileId,
+        });
+        return { alreadyConnected: true as const };
+      }
+    }
+
     const base = publicBaseUrl();
     if (!base) {
       throw new Error(
@@ -76,6 +105,7 @@ export const listSocialAccounts = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     // Reconciliação silenciosa — encapsulada em try/catch pra não poluir a UI.
     try {
+      await reconcileDuplicateMetaAccounts(context.userId);
       await reconcileOrphanSocialAccountsInternal(context.userId);
     } catch (e: any) {
       console.warn("[social accounts] reconciliação silenciosa falhou:", e?.message ?? e);
@@ -108,26 +138,16 @@ export const disconnectSocialAccount = createServerFn({ method: "POST" })
       .eq("owner_user_id", context.userId)
       .maybeSingle();
 
-    // 2) Hard delete na Zernio (idempotente do lado do banco local).
-    if (row?.account_id) {
-      try {
-        await zernioPublishing.disconnectAccount(row.account_id as string);
-      } catch (e: any) {
-        console.error(
-          "[social disconnect] falha ao deletar conta remota",
-          { accountId: row.account_id, connectionId: data.connectionId },
-          e?.message ?? e,
-        );
-      }
-    }
-
-    // 3) Marca como desconectada no banco local.
     const { error } = await supabaseAdmin
       .from("social_account_connections")
       .update({ status: "disconnected", updated_at: new Date().toISOString() })
       .eq("id", data.connectionId)
       .eq("owner_user_id", context.userId);
     if (error) throw new Error(error.message);
+
+    if (row?.account_id) {
+      await deleteRemoteIfUnused(context.userId, row.account_id as string);
+    }
     return { ok: true };
   });
 
@@ -157,10 +177,22 @@ export const completeSocialConnect = createServerFn({ method: "POST" })
     // getSocialProfileId é estável para o mesmo workspace ao longo do tempo
     // (busca linha existente ou reusa profile pelo nome canônico).
     const expectedProfileId = await getSocialProfileId(context.userId);
-    if (data.profileId !== expectedProfileId) {
+    const allowedIds = await collectWorkspaceProfileIds(context.userId);
+    if (data.profileId !== expectedProfileId && !allowedIds.has(data.profileId)) {
       throw new Error(
         "Conexão rejeitada: o retorno do OAuth não pertence a este workspace.",
       );
+    }
+
+    if (isMeta(data.platform)) {
+      await upsertPairedMetaConnection({
+        ownerUserId: context.userId,
+        platform: data.platform,
+        accountId: data.accountId,
+        username: data.username ?? null,
+        profileId: expectedProfileId,
+      });
+      return { ok: true };
     }
 
     // Upsert: se reconectar uma conta que já existia (ex: token expirado), atualiza.
@@ -208,6 +240,7 @@ export const createSocialDraft = createServerFn({ method: "POST" })
     z.object({ baseText: z.string().max(50000).optional() }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
     const { data: post, error } = await supabaseAdmin
       .from("social_posts")
       .insert({
@@ -249,7 +282,22 @@ const AddTargetSchema = z.object({
   platform: z.enum(["facebook", "instagram", "tiktok", "youtube"]),
   postType: z.string().min(1),
   text: z.string().max(50000).optional(),
+  title: z.string().max(200).optional(),
   mediaUrls: z.array(z.string().url()).max(35).optional(),
+  mediaItems: z
+    .array(
+      z.object({
+        url: z.string().url(),
+        type: z.enum(["image", "video"]),
+        mime: z.string().optional(),
+        durationSec: z.number().optional(),
+        width: z.number().optional(),
+        height: z.number().optional(),
+        name: z.string().optional(),
+      }),
+    )
+    .max(35)
+    .optional(),
 });
 
 /** Adiciona um Post_Target a um post existente. */
@@ -257,6 +305,7 @@ export const addSocialPostTarget = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => AddTargetSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
     const { data: target, error } = await supabaseAdmin
       .from("social_post_targets")
       .insert({
@@ -266,7 +315,9 @@ export const addSocialPostTarget = createServerFn({ method: "POST" })
         platform: data.platform,
         post_type: data.postType,
         text: data.text ?? "",
-        media_urls: data.mediaUrls ?? [],
+        title: data.title ?? null,
+        media_urls: data.mediaUrls ?? data.mediaItems?.map((m) => m.url) ?? [],
+        media_items: data.mediaItems ?? [],
         status: "draft",
       })
       .select("id")
@@ -278,6 +329,7 @@ export const addSocialPostTarget = createServerFn({ method: "POST" })
 const UpdateTargetSchema = z.object({
   targetId: z.string().uuid(),
   text: z.string().max(50000).optional(),
+  title: z.string().max(200).optional(),
   postType: z.string().min(1).optional(),
   mediaUrls: z.array(z.string().url()).max(35).optional(),
 });
@@ -289,6 +341,7 @@ export const updateSocialPostTarget = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (data.text !== undefined) update.text = data.text;
+    if (data.title !== undefined) update.title = data.title;
     if (data.postType !== undefined) update.post_type = data.postType;
     if (data.mediaUrls !== undefined) update.media_urls = data.mediaUrls;
     const { error } = await supabaseAdmin
@@ -362,14 +415,24 @@ export const listSocialPosts = createServerFn({ method: "POST" })
     if (postIds.length > 0) {
       const { data: t } = await supabaseAdmin
         .from("social_post_targets")
-        .select("id,post_id,platform,post_type,status,scheduled_for,published_at,error_message")
+        .select("id,post_id,platform,post_type,status,scheduled_for,published_at,error_message,platform_post_id")
         .in("post_id", postIds);
       targets = t ?? [];
+    }
+    let automations: any[] = [];
+    if (postIds.length > 0) {
+      const { data: a, error: aErr } = await supabaseAdmin
+        .from("social_comment_automations")
+        .select("id,post_id,keyword,dm_message,status,error_message")
+        .eq("owner_user_id", context.userId)
+        .in("post_id", postIds);
+      if (!aErr) automations = a ?? [];
     }
     return {
       posts: (posts ?? []).map((p: any) => ({
         ...p,
         targets: targets.filter((t: any) => t.post_id === p.id),
+        commentAutomation: automations.find((a: any) => a.post_id === p.id) ?? null,
       })),
     };
   });
@@ -395,13 +458,14 @@ export const submitSocialPost = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => SubmitPostSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
     const ownerUserId = context.userId;
 
     // Busca targets com dados completos
     const targetIds = data.targets.map((t) => t.targetId);
     const { data: dbTargets, error: tErr } = await supabaseAdmin
       .from("social_post_targets")
-      .select("id,post_id,social_account_connection_id,platform,post_type,text,media_urls,status")
+      .select("id,post_id,social_account_connection_id,platform,post_type,text,title,media_urls,media_items,status")
       .eq("owner_user_id", ownerUserId)
       .in("id", targetIds);
     if (tErr) throw new Error(tErr.message);
@@ -433,13 +497,16 @@ export const submitSocialPost = createServerFn({ method: "POST" })
     // Valida conteúdo
     for (const t of dbTargets) {
       const row = t as any;
-      const mediaUrls: string[] = Array.isArray(row.media_urls) ? row.media_urls : [];
+      const media = resolveTargetMedia(row);
       const input: PostTargetInput = {
         platform: row.platform,
         postType: row.post_type,
         text: row.text ?? "",
-        mediaItems: mediaUrls.map((url: string) => ({
-          type: (url.match(/\.(mp4|mov|webm|avi|3gp)$/i) ? "video" : "image") as "image" | "video",
+        title: row.title ?? undefined,
+        mediaItems: media.map((m) => ({
+          type: m.type,
+          mime: m.mime,
+          durationSec: m.durationSec,
         })),
       };
       const result = validatePostTarget(input);
@@ -461,78 +528,93 @@ export const submitSocialPost = createServerFn({ method: "POST" })
       }
     }
 
-    // Monta body para a Zernio
-    const profileId = await getSocialProfileId(ownerUserId);
     const targetMap = new Map(data.targets.map((t) => [t.targetId, t]));
-
-    // Agrupa por modo (all now, all scheduled com mesmo horário, ou misto — misto precisa de N chamadas)
-    // Simplificação: 1 chamada por target para suportar mix de agora/agendado
     const results: Array<{ targetId: string; ok: boolean; error?: string }> = [];
 
+    type GroupItem = { row: any; spec: (typeof data.targets)[number]; conn: any; media: ReturnType<typeof resolveTargetMedia> };
+    const groups = new Map<string, GroupItem[]>();
     for (const dbTarget of dbTargets) {
       const row = dbTarget as any;
       const spec = targetMap.get(row.id)!;
       const conn = connMap.get(row.social_account_connection_id)!;
-      const mediaUrls: string[] = Array.isArray(row.media_urls) ? row.media_urls : [];
-
-      const body: ZernioCreatePostBody = {
+      const media = resolveTargetMedia(row);
+      const key = JSON.stringify({
+        mode: spec.mode,
+        scheduledFor: spec.scheduledFor ?? null,
+        timezone: spec.timezone ?? null,
+        media: media.map((m) => m.url),
         content: row.text ?? "",
-        mediaItems: mediaUrls.map((url: string) => ({
-          url,
-          type: (url.match(/\.(mp4|mov|webm|avi|3gp)$/i) ? "video" : "image") as "image" | "video",
+      });
+      const list = groups.get(key) ?? [];
+      list.push({ row, spec, conn, media });
+      groups.set(key, list);
+    }
+
+    for (const items of groups.values()) {
+      const first = items[0];
+      const body: ZernioCreatePostBody = {
+        content: first.row.text ?? "",
+        mediaItems: first.media.map((m) => ({
+          url: m.url,
+          type: m.type,
         })),
-        platforms: [
-          {
-            platform: row.platform as SocialPlatform,
-            accountId: conn.account_id,
-          },
-        ],
-        ...(spec.mode === "now" ? { publishNow: true } : {}),
-        ...(spec.mode === "scheduled"
-          ? { scheduledFor: spec.scheduledFor, timezone: spec.timezone }
+        platforms: items.map((it) => ({
+          platform: it.row.platform as SocialPlatform,
+          accountId: it.conn.account_id,
+          platformSpecificData: zernioPlatformSpecificData(
+            it.row.platform,
+            it.row.post_type as PostType,
+            it.row.title,
+          ),
+        })),
+        ...(first.spec.mode === "now" ? { publishNow: true } : {}),
+        ...(first.spec.mode === "scheduled"
+          ? { scheduledFor: first.spec.scheduledFor, timezone: first.spec.timezone }
           : {}),
       };
 
       try {
         const resp = await zernioPublishing.createPost(body);
         const zernioPost = resp.post;
-        const zernioTarget = zernioPost.platforms[0];
+        const byAccount = new Map(
+          (zernioPost.platforms ?? []).map((p: any) => [p.accountId, p]),
+        );
 
-        // Atualiza o target local
-        await supabaseAdmin
-          .from("social_post_targets")
-          .update({
-            status: spec.mode === "now" ? "publishing" : "scheduled",
-            scheduled_for: spec.scheduledFor ?? null,
-            timezone: spec.timezone ?? null,
-            zernio_post_id: zernioPost._id,
-            zernio_target_id: zernioTarget._id,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", row.id);
+        for (const it of items) {
+          const zernioTarget = byAccount.get(it.conn.account_id) ?? zernioPost.platforms?.[0];
+          await supabaseAdmin
+            .from("social_post_targets")
+            .update({
+              status: it.spec.mode === "now" ? "publishing" : "scheduled",
+              scheduled_for: it.spec.scheduledFor ?? null,
+              timezone: it.spec.timezone ?? null,
+              zernio_post_id: zernioPost._id,
+              zernio_target_id: zernioTarget?._id ?? null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", it.row.id);
 
-        // Insere attempt inicial
-        await supabaseAdmin.from("social_publish_attempts").insert({
-          post_target_id: row.id,
-          owner_user_id: ownerUserId,
-          attempt_number: 1,
-          result: "pending",
-          started_at: new Date().toISOString(),
-        });
-
-        results.push({ targetId: row.id, ok: true });
+          await supabaseAdmin.from("social_publish_attempts").insert({
+            post_target_id: it.row.id,
+            owner_user_id: ownerUserId,
+            attempt_number: 1,
+            result: "pending",
+            started_at: new Date().toISOString(),
+          });
+          results.push({ targetId: it.row.id, ok: true });
+        }
       } catch (e: any) {
-        // Falha no envio: marca como failed
-        await supabaseAdmin
-          .from("social_post_targets")
-          .update({
-            status: "failed",
-            error_message: e?.message ?? "Falha ao enviar para a rede.",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", row.id);
-
-        results.push({ targetId: row.id, ok: false, error: e?.message });
+        for (const it of items) {
+          await supabaseAdmin
+            .from("social_post_targets")
+            .update({
+              status: "failed",
+              error_message: e?.message ?? "Falha ao enviar para a rede.",
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", it.row.id);
+          results.push({ targetId: it.row.id, ok: false, error: e?.message });
+        }
       }
     }
 
@@ -570,9 +652,10 @@ export const retrySocialPostTarget = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => RetrySchema.parse(input))
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
     const { data: target, error: tErr } = await supabaseAdmin
       .from("social_post_targets")
-      .select("id,social_account_connection_id,platform,post_type,text,media_urls,status,zernio_post_id")
+      .select("id,social_account_connection_id,platform,post_type,text,title,media_urls,media_items,status,zernio_post_id")
       .eq("id", data.targetId)
       .eq("owner_user_id", context.userId)
       .maybeSingle();
@@ -600,19 +683,23 @@ export const retrySocialPostTarget = createServerFn({ method: "POST" })
 
     // Re-submete à Zernio
     const row = target as any;
-    const mediaUrls: string[] = Array.isArray(row.media_urls) ? row.media_urls : [];
-    const profileId = await getSocialProfileId(context.userId);
+    const media = resolveTargetMedia(row);
 
     const body: ZernioCreatePostBody = {
       content: row.text ?? "",
-      mediaItems: mediaUrls.map((url: string) => ({
-        url,
-        type: (url.match(/\.(mp4|mov|webm|avi|3gp)$/i) ? "video" : "image") as "image" | "video",
+      mediaItems: media.map((m) => ({
+        url: m.url,
+        type: m.type,
       })),
       platforms: [
         {
           platform: row.platform as SocialPlatform,
           accountId: (conn as any).account_id,
+          platformSpecificData: zernioPlatformSpecificData(
+            row.platform,
+            row.post_type as PostType,
+            row.title,
+          ),
         },
       ],
       publishNow: true,
@@ -699,21 +786,20 @@ function extractPlatform(a: any): string | null {
  */
 async function collectWorkspaceProfileIds(userId: string): Promise<Set<string>> {
   const ids = new Set<string>();
+  const wantedMessaging = `zapflow:${userId}`;
 
-  // 1) Labels candidatos.
   const { data: profile } = await supabaseAdmin
     .from("profiles")
     .select("business_name")
     .eq("id", userId)
     .maybeSingle();
   const businessName = (profile as any)?.business_name;
-  const candidateLabels = new Set<string>();
+  const candidateLabels = new Set<string>([wantedMessaging]);
   if (typeof businessName === "string" && businessName.trim()) {
     candidateLabels.add(`${SOCIAL_PROFILE_PREFIX}${businessName.trim()}`);
   }
   candidateLabels.add(`${SOCIAL_PROFILE_PREFIX}${userId.slice(0, 12)}`);
 
-  // 2) Todos os profiles Zernio, filtrando pelos labels candidatos.
   try {
     const resp: any = await zernioPublishing.listProfiles();
     const all: any[] = Array.isArray(resp?.profiles) ? resp.profiles : [];
@@ -727,12 +813,19 @@ async function collectWorkspaceProfileIds(userId: string): Promise<Set<string>> 
     console.warn("[reconcile] falha ao listar profiles Zernio:", e?.message ?? e);
   }
 
-  // 3) Profiles já usados em conexões locais (histórico).
   const { data: localConns } = await supabaseAdmin
     .from("social_account_connections")
     .select("zernio_profile_id")
     .eq("owner_user_id", userId);
   for (const r of localConns ?? []) {
+    const pid = (r as any)?.zernio_profile_id;
+    if (typeof pid === "string" && pid.length > 0) ids.add(pid);
+  }
+  const { data: chatRows } = await supabaseAdmin
+    .from("zernio_accounts")
+    .select("zernio_profile_id")
+    .eq("owner_user_id", userId);
+  for (const r of chatRows ?? []) {
     const pid = (r as any)?.zernio_profile_id;
     if (typeof pid === "string" && pid.length > 0) ids.add(pid);
   }
@@ -755,15 +848,7 @@ async function reconcileOrphanSocialAccountsInternal(userId: string) {
 
   // Fonte de verdade local: qualquer accountId presente em qualquer linha
   // (mesmo desconectada) NÃO é órfão — o usuário pode reconectar depois.
-  const { data: localRows } = await supabaseAdmin
-    .from("social_account_connections")
-    .select("account_id")
-    .eq("owner_user_id", userId);
-  const localIds = new Set(
-    (localRows ?? [])
-      .map((r: any) => r?.account_id)
-      .filter((v: unknown): v is string => typeof v === "string" && v.length > 0),
-  );
+  const localIds = await activeAccountIdsForWorkspace(userId);
 
   const removed: Array<{ accountId: string; platform: string | null }> = [];
   const failed: Array<{ accountId: string; error: string }> = [];

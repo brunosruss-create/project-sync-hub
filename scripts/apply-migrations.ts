@@ -4,10 +4,10 @@
  * supabase/manual/20260808000100_bootstrap_apply_sql_rpc.sql).
  *
  * Fluxo: lista arquivos em ordem alfabética, cruza com o ledger
- * `public.schema_manual_migrations`, aplica só as que faltam. Cada arquivo
- * é enviado inteiro (a função executa `execute sql` — o Postgres aceita
- * múltiplas statements). O próprio arquivo termina se registrando no
- * ledger (padrão do projeto), então basta rodar até o final sem erro.
+ * `public.schema_manual_migrations`, aplica só as que faltam.
+ *
+ * `EXECUTE` no plpgsql só aceita **um** comando. O script parte o arquivo
+ * em statements (respeitando $$ e strings) e chama a RPC uma vez cada.
  *
  * Rodar com: npm run migrations:apply
  *
@@ -46,6 +46,114 @@ function loadEnvFiles(): void {
 
 function fail(msg: string): never {
   throw new Error(msg);
+}
+
+/** Parte SQL em statements. Ignora `;` dentro de '...' e $tag$...$tag$. */
+export function splitSqlStatements(sql: string): string[] {
+  const out: string[] = [];
+  let buf = "";
+  let i = 0;
+  let inSingle = false;
+  let dollarTag: string | null = null;
+  let inLineComment = false;
+  let inBlockComment = false;
+
+  const startDollar = (from: number): string | null => {
+    if (sql[from] !== "$") return null;
+    let j = from + 1;
+    while (j < sql.length && /[A-Za-z0-9_]/.test(sql[j])) j++;
+    if (sql[j] !== "$") return null;
+    return sql.slice(from, j + 1);
+  };
+
+  while (i < sql.length) {
+    const c = sql[i];
+    const n = sql[i + 1];
+
+    if (inLineComment) {
+      buf += c;
+      if (c === "\n") inLineComment = false;
+      i++;
+      continue;
+    }
+    if (inBlockComment) {
+      buf += c;
+      if (c === "*" && n === "/") {
+        buf += n;
+        i += 2;
+        inBlockComment = false;
+        continue;
+      }
+      i++;
+      continue;
+    }
+    if (dollarTag) {
+      buf += c;
+      if (sql.startsWith(dollarTag, i)) {
+        buf += dollarTag.slice(1);
+        i += dollarTag.length;
+        dollarTag = null;
+        continue;
+      }
+      i++;
+      continue;
+    }
+    if (inSingle) {
+      buf += c;
+      if (c === "'" && n === "'") {
+        buf += n;
+        i += 2;
+        continue;
+      }
+      if (c === "'") inSingle = false;
+      i++;
+      continue;
+    }
+
+    if (c === "-" && n === "-") {
+      buf += c + n;
+      i += 2;
+      inLineComment = true;
+      continue;
+    }
+    if (c === "/" && n === "*") {
+      buf += c + n;
+      i += 2;
+      inBlockComment = true;
+      continue;
+    }
+    const dol = startDollar(i);
+    if (dol) {
+      buf += dol;
+      i += dol.length;
+      dollarTag = dol;
+      continue;
+    }
+    if (c === "'") {
+      inSingle = true;
+      buf += c;
+      i++;
+      continue;
+    }
+    if (c === ";") {
+      const stmt = buf.trim();
+      if (stmt.length > 0) out.push(stmt);
+      buf = "";
+      i++;
+      continue;
+    }
+    buf += c;
+    i++;
+  }
+  const tail = buf.trim();
+  if (tail.length > 0) out.push(tail);
+  return out.filter((s) => {
+    const stripped = s
+      .replace(/--[^\n]*/g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .trim();
+    return stripped.length > 0;
+  });
 }
 
 async function main() {
@@ -99,16 +207,24 @@ async function main() {
     const sql = readFileSync(path, "utf8");
     process.stdout.write(`  ${filename} ... `);
 
-    const { error } = await supabase.rpc(APPLY_FN, { sql });
-    if (error) {
-      // Sinaliza qual arquivo quebrou — o resto fica pendente pra próxima corrida.
-      const isMissingFn = /function.*does not exist|schema cache/i.test(error.message);
-      const hint = isMissingFn
-        ? `\n     ↳ RPC ${APPLY_FN} ainda não foi aplicada. Cole no SQL Editor primeiro:\n` +
-          `       supabase/manual/20260808000100_bootstrap_apply_sql_rpc.sql`
-        : "";
+    const statements = splitSqlStatements(sql);
+    if (statements.length === 0) {
       console.log("✖");
-      fail(`Falha em ${filename}: ${error.message}${hint}`);
+      fail(`${filename} não tem statements SQL.`);
+    }
+    for (let si = 0; si < statements.length; si++) {
+      const { error } = await supabase.rpc(APPLY_FN, { sql: statements[si] });
+      if (error) {
+        const isMissingFn = /function.*does not exist|schema cache/i.test(error.message);
+        const hint = isMissingFn
+          ? `\n     ↳ RPC ${APPLY_FN} ainda não existe no banco. Aplique uma vez:\n` +
+            `       supabase/manual/20260808000100_bootstrap_apply_sql_rpc.sql`
+          : "";
+        console.log("✖");
+        fail(
+          `Falha em ${filename} (statement ${si + 1}/${statements.length}): ${error.message}${hint}`,
+        );
+      }
     }
     console.log("✔");
   }

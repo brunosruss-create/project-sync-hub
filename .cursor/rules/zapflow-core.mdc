@@ -15,5 +15,5 @@ SaaS multi-tenant (WhatsApp + IA). Workspace = `owner_user_id`.
 - `EVOLUTION_API_KEY` = `AUTHENTICATION_API_KEY` (Railway) byte a byte.
 - Deploy/commit: ver regra `zapflow-release.mdc`. Nunca sozinho. App = `hello-tenant-base`. Worker = `git push`.
 - Commits/UI em português; commit `tipo: descrição` (feat/fix/chore/infra/refactor).
-- MCP Supabase: só leitura. SQL que grava/migration: usuário aplica no SQL Editor.
+- MCP Supabase: só leitura. Migration nova: gravar em `supabase/manual/` e aplicar com `npm run migrations:apply` (não SQL Editor, salvo falha da RPC).
 - Context7: usar ao mexer em API de lib (TanStack, React 19, Tailwind 4, Supabase JS).

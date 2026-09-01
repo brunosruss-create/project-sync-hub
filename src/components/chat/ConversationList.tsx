@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Search, Plus, StickyNote, Loader2, SlidersHorizontal, X } from "lucide-react";
+import { Search, Plus, StickyNote, Loader2, SlidersHorizontal, X, Megaphone } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import {
   type ContactCard as Contact,
   type KanbanColumnDef,
@@ -16,12 +17,13 @@ import {
 import { ConversationListItem } from "./ConversationListItem";
 
 type Filter = "all" | "mine" | "unassigned";
-type ChannelFilter = "all" | "whatsapp_evolution" | "whatsapp_cloud" | "instagram";
+type ChannelFilter = "all" | "whatsapp_evolution" | "whatsapp_cloud" | "instagram" | "facebook";
 
 const CHANNEL_LABEL: Record<Exclude<ChannelFilter, "all">, string> = {
   whatsapp_evolution: "WhatsApp (QR)",
   whatsapp_cloud: "WhatsApp Cloud",
   instagram: "Instagram",
+  facebook: "Messenger",
 };
 
 export function ConversationList({
@@ -190,6 +192,24 @@ export function ConversationList({
         >
           Conversas
         </h2>
+        <div className="flex items-center" style={{ gap: 6 }}>
+        <Link
+          to="/conversations/broadcast"
+          aria-label="Enviar para vários"
+          title="Enviar para vários"
+          className="inline-flex items-center justify-center"
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: "var(--radius-pill)",
+            background: "transparent",
+            color: "var(--text-primary)",
+            border: "1px solid var(--border)",
+            flexShrink: 0,
+          }}
+        >
+          <Megaphone size={14} />
+        </Link>
         <button
           type="button"
           onClick={onNewContact}
@@ -209,6 +229,7 @@ export function ConversationList({
         >
           <Plus size={16} />
         </button>
+        </div>
       </div>
 
       {/* Busca */}

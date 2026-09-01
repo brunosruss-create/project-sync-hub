@@ -23,6 +23,7 @@ import {
   Instagram,
   type LucideIcon,
 } from "lucide-react";
+import { isZernioMessagingChannel } from "@/lib/contact-channel";
 import { Composer, type ComposerMode } from "@/components/chat/Composer";
 import { ContactForm } from "@/components/contact/ContactForm";
 import { type ContactCard as Contact, formatRelative, formatPhone, initials } from "./data";
@@ -681,8 +682,7 @@ export function ConversationPanel({
     // Canais Zernio (Instagram/WhatsApp Cloud) não têm phone obrigatório nem
     // remoteJid — o envio via Zernio usa apenas o messageId como replyTo.
     // Evolution precisa de phone + remoteJid pra montar a citação no Baileys.
-    const isZernioChannel =
-      contact?.channel === "whatsapp_cloud" || contact?.channel === "instagram";
+    const isZernioChannel = isZernioMessagingChannel(contact?.channel);
     if (!isZernioChannel && !contact?.phone) return undefined;
     const number = contact?.phone ? String(contact.phone).replace(/\D/g, "") : "";
     return {
@@ -783,7 +783,7 @@ export function ConversationPanel({
     let sendBlob = blob;
     let ext = "webm";
     let mimeType = "audio/webm";
-    if (contact.channel === "instagram") {
+    if (contact.channel === "instagram" || contact.channel === "facebook") {
       try {
         sendBlob = await blobToWav(blob);
         ext = "wav";
@@ -1347,7 +1347,7 @@ function MessageBubble({
   displayStatus: Message["status"];
   contactName: string;
   contactAvatar?: string | null;
-  channel?: "whatsapp_evolution" | "whatsapp_cloud" | "instagram" | null;
+  channel?: "whatsapp_evolution" | "whatsapp_cloud" | "instagram" | "facebook" | null;
   onReply?: (m: Message) => void;
   onReact?: (m: Message, emoji: string) => void;
   editing?: boolean;
@@ -1817,7 +1817,7 @@ function MessageChevron({
   isMe: boolean;
   bubbleBg: string;
   message: Message;
-  channel?: "whatsapp_evolution" | "whatsapp_cloud" | "instagram" | null;
+  channel?: "whatsapp_evolution" | "whatsapp_cloud" | "instagram" | "facebook" | null;
   onReply?: (m: Message) => void;
   onReact?: (m: Message, emoji: string) => void;
   onEdit?: () => void;
