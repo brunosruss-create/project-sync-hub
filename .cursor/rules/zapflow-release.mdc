@@ -7,12 +7,14 @@ alwaysApply: true
 
 Nunca commit, `git push` ou deploy sozinho. Só quando o usuário pedir.
 
-Quando pedir **commit**: protocolo git do projeto (`tipo: descrição`, sem `--no-verify`, sem force push).
+Quando pedir **commit**: protocolo git do projeto (`tipo: descrição`, sem `--no-verify`, sem force push). Identidade **deste repo** (não o Git global): `brunosruss-create` / `brunosruss@gmail.com`. O global `caueSRU@email.com` é de outro projeto — não usar aqui.
 
 Quando pedir **deploy** (app no ar):
 - `npm run deploy:prod` → `vercel deploy --prod --yes --project hello-tenant-base`
 - Build **remoto** na Vercel. Proibido `vercel build --prod` / `--prebuilt` local.
-- Não ligar auto-deploy GitHub ↔ Vercel.
+Não ligar auto-deploy GitHub ↔ Vercel. `vercel.json` já desliga `git.deploymentEnabled` — push **não** cria deploy. Só `npm run deploy:prod`.
+
+Commits do Cursor com `Co-authored-by: Cursor` no plano Hobby saem **Blocked** (a Vercel trata como colaborador extra). Kiro/Claude Code não colocam essa linha. Desligar: Cursor Settings → Agent → Attribution.
 
 Quando pedir **commit e deploy** juntos, nesta ordem:
 1. commit
