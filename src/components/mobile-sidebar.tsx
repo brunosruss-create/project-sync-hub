@@ -14,6 +14,7 @@ import {
   Menu,
 } from "lucide-react";
 import { useRole } from "@/hooks/use-role";
+import { BrandLockup } from "@/components/brand-mark";
 
 type NavItem = {
   label: string;
@@ -92,7 +93,9 @@ export function MobileSidebarTrigger() {
               className="flex items-center justify-between"
               style={{ height: 48, padding: "0 12px", borderBottom: "1px solid var(--border)" }}
             >
-              <span style={{ fontSize: 14, fontWeight: 600 }}>ZapFlow</span>
+              <span style={{ color: "var(--text-primary)" }}>
+                <BrandLockup markSize={22} wordHeight={14} />
+              </span>
               <button
                 type="button"
                 aria-label="Fechar menu"

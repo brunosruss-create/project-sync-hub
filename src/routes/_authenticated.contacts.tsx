@@ -37,7 +37,7 @@ import { NewContactModal } from "@/features/inbox/new-contact-modal";
 export const Route = createFileRoute("/_authenticated/contacts")({
   head: () => ({
     meta: [
-      { title: "Clientes | ZapFlow" },
+      { title: "Clientes | chatzen" },
       { name: "description", content: "Clientes cadastrados do seu CRM." },
     ],
   }),

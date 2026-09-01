@@ -1,6 +1,6 @@
 /**
  * Flags de plano por workspace. A Zernio cobra a account conectada;
- * o ZapFlow só esconde/libera Chat, Publicações e comment-to-DM.
+ * o chatzen só esconde/libera Chat, Publicações e comment-to-DM.
  * Default = tudo ligado para ninguém perder acesso até haver cobrança.
  *
  * comment_to_dm: automação ManyChat (comente a palavra → DM no Instagram).

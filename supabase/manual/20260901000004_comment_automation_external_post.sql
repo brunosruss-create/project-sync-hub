@@ -1,4 +1,4 @@
--- Comment-to-DM em post que não saiu pelo ZapFlow: post_id pode ser nulo
+-- Comment-to-DM em post que não saiu pelo chatzen: post_id pode ser nulo
 -- e a chave vira (owner, platform_post_id). Isola por workspace.
 
 alter table public.social_comment_automations

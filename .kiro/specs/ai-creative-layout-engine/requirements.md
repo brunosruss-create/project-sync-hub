@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Este documento define os requisitos do **AI_Creative_Layout_Engine** (Motor de Layout Criativo por IA), uma nova capacidade dentro do módulo já existente `ai-content-generation` do ZapFlow — SaaS multi-tenant voltado a pequenos negócios brasileiros (salão, barbearia, academia, clínica, etc.).
+Este documento define os requisitos do **AI_Creative_Layout_Engine** (Motor de Layout Criativo por IA), uma nova capacidade dentro do módulo já existente `ai-content-generation` do chatzen — SaaS multi-tenant voltado a pequenos negócios brasileiros (salão, barbearia, academia, clínica, etc.).
 
 Hoje o módulo gera posts assim: a IA de texto (Gemini) escreve a copy e extrai campos estruturados de oferta (preço, ocasião, urgência, serviço); a IA de imagem (Flux Schnell via Together.ai) gera a foto de fundo; e um compositor determinístico (`layout-templates.ts`) desenha camadas de texto/badges/botão/logo por cima da foto, escolhendo entre poucos templates fixos por nicho. O resultado é um `LayerComposition` (JSON de camadas com posição absoluta) que o `LayerEditor` renderiza como blocos editáveis e o worker converte em PNG final via Satori no publish.
 

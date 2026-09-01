@@ -15,7 +15,7 @@ import {
 export const Route = createFileRoute("/_authenticated/conversations/broadcast")({
   component: BroadcastPage,
   head: () => ({
-    meta: [{ title: "Broadcast | ZapFlow" }],
+    meta: [{ title: "Broadcast | chatzen" }],
   }),
 });
 

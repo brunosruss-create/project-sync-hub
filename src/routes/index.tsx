@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, MessageSquare, Zap, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandLockup } from "@/components/brand-mark";
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -14,22 +15,8 @@ function Landing() {
     >
       <header style={{ borderBottom: "1px solid var(--border)" }}>
         <div className="mx-auto flex max-w-6xl items-center justify-between" style={{ padding: "14px 24px" }}>
-          <Link to="/" className="flex items-center gap-2">
-            <span
-              className="inline-flex items-center justify-center"
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: "var(--radius-pill)",
-                background: "var(--brand-400)",
-                color: "#fff",
-                fontSize: 13,
-                fontWeight: 600,
-              }}
-            >
-              Z
-            </span>
-            <span style={{ fontSize: 14, fontWeight: 600 }}>ZapFlow</span>
+          <Link to="/" className="flex items-center" style={{ color: "var(--text-primary)" }}>
+            <BrandLockup markSize={24} wordHeight={15} />
           </Link>
           <nav className="flex items-center" style={{ gap: 6 }}>
             <Button asChild variant="ghost" size="sm">

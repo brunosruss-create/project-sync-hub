@@ -20,6 +20,7 @@ import { useProfile } from "@/hooks/use-profile";
 import { useRole } from "@/hooks/use-role";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { getWorkspaceProfile } from "@/lib/onboarding.functions";
+import { BrandLockup } from "@/components/brand-mark";
 import {
   Tooltip,
   TooltipContent,
@@ -163,32 +164,10 @@ export function AppSidebar() {
           transition: "width 160ms ease-out",
         }}
       >
-        {/* Identidade: logo ZapFlow + workspace do cliente num bloco coeso,
-            sem régua de separação — hierarquia vem do tamanho/espaçamento.
-            Recolhido: empilhado e centrado. Expandido: logo+nome do sistema
-            em cima, negócio do cliente embaixo. */}
+        {/* Identidade: wordmark chatzen + workspace do cliente. */}
         {expanded ? (
           <div className="flex flex-col" style={{ padding: "14px 12px 10px", gap: 14 }}>
-            <div className="flex items-center" style={{ gap: 8 }}>
-              <div
-                className="flex items-center justify-center"
-                style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: "var(--radius-pill)",
-                  background: "var(--brand-400)",
-                  color: "#fff",
-                  fontSize: 13,
-                  fontWeight: 700,
-                  flexShrink: 0,
-                }}
-              >
-                Z
-              </div>
-              <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
-                ZapFlow
-              </span>
-            </div>
+            <BrandLockup markSize={26} wordHeight={16} />
             <div className="flex items-center" style={{ gap: 8 }}>
               <div
                 className="flex items-center justify-center"
@@ -215,21 +194,7 @@ export function AppSidebar() {
           </div>
         ) : (
           <div className="flex flex-col items-center" style={{ padding: "14px 8px 10px", gap: 10 }}>
-            <div
-              className="flex items-center justify-center"
-              style={{
-                width: 26,
-                height: 26,
-                borderRadius: "var(--radius-pill)",
-                background: "var(--brand-400)",
-                color: "#fff",
-                fontSize: 13,
-                fontWeight: 700,
-                flexShrink: 0,
-              }}
-            >
-              Z
-            </div>
+            <BrandLockup markSize={26} collapsed />
             <Tooltip>
               <TooltipTrigger asChild>
                 <div

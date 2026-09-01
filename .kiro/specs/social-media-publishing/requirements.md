@@ -2,7 +2,7 @@
 
 ## Introduction
 
-O ZapFlow é um SaaS multi-tenant de atendimento via WhatsApp/Instagram com IA. Este documento define os requisitos de um novo módulo de **publicação de posts em redes sociais** (Facebook, Instagram, TikTok e YouTube), destinado aos clientes finais (empresas que assinam o ZapFlow) para que suas equipes componham, agendem e publiquem conteúdo diretamente do produto.
+O chatzen é um SaaS multi-tenant de atendimento via WhatsApp/Instagram com IA. Este documento define os requisitos de um novo módulo de **publicação de posts em redes sociais** (Facebook, Instagram, TikTok e YouTube), destinado aos clientes finais (empresas que assinam o chatzen) para que suas equipes componham, agendem e publiquem conteúdo diretamente do produto.
 
 Este módulo é **totalmente independente do módulo de mensageria** já existente (Inbox, WhatsApp Cloud/Instagram DM via Zernio, WhatsApp QR via Evolution). Não há compartilhamento de rotas, tabelas, dados de contatos/conversas, credenciais OAuth ou lógica de negócio entre os dois módulos, mesmo quando a conta social subjacente (ex: mesma página do Facebook) é a mesma usada para mensageria.
 
@@ -18,7 +18,7 @@ O modelo de cobrança/planos ao cliente final será decidido em uma fase posteri
 
 ## Glossary
 
-- **Workspace**: Conta de um cliente (empresa) no ZapFlow; unidade de isolamento multi-tenant.
+- **Workspace**: Conta de um cliente (empresa) no chatzen; unidade de isolamento multi-tenant.
 - **Workspace_Member**: Usuário pertencente a um Workspace, com papel Manager ou Agent.
 - **Manager**: Papel de Workspace_Member com direitos administrativos plenos por padrão dentro do Social_Publishing_Module.
 - **Agent**: Papel de Workspace_Member com direitos restritos por padrão dentro do Social_Publishing_Module.

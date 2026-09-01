@@ -11,9 +11,10 @@ import appCss from "../styles.css?url";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { Toaster } from "@/components/ui/sonner";
+import { BrandFavicon, BrandFontLoader } from "@/components/brand-mark";
 
 const FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0a0a'/%3E%3Cg fill='%23c8c8c8' transform='translate(8.5,7)'%3E%3Crect x='0' y='0' width='15' height='2.6'/%3E%3Crect x='0' y='15.4' width='15' height='2.6'/%3E%3Cpolygon points='12.4,2.5 15,2.5 9.2,8.2 6.6,8.2'/%3E%3Cpolygon points='8,10 10.6,10 2.6,15.5 0,15.5'/%3E%3C/g%3E%3C/svg%3E";
 
 function NotFoundComponent() {
   return (
@@ -34,11 +35,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ZapFlow — Sistema operacional do seu WhatsApp" },
+      { title: "chatzen — Sistema operacional do seu WhatsApp" },
       {
         name: "description",
         content:
-          "ZapFlow centraliza conversas, agenda e equipe num único painel inteligente para o seu WhatsApp comercial.",
+          "chatzen centraliza conversas, agenda e equipe num único painel inteligente para o seu WhatsApp comercial.",
       },
     ],
     links: [
@@ -79,6 +80,8 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
+          <BrandFontLoader />
+          <BrandFavicon />
           <Outlet />
           <Toaster />
         </AuthProvider>
@@ -87,7 +90,7 @@ function RootComponent() {
   );
 }
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("zapflow-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("chatzen-theme")||localStorage.getItem("zapflow-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();`;
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (

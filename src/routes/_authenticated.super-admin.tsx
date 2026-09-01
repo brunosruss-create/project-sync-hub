@@ -18,6 +18,7 @@ import {
   Bot,
   Moon,
   Sun,
+  Image,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
@@ -31,6 +32,7 @@ const NAV = [
   { to: "/super-admin/workspaces", label: "Workspaces", icon: Building2 },
   { to: "/super-admin/users", label: "Usuários", icon: Users },
   { to: "/super-admin/ia", label: "Inteligência Artificial", icon: Bot },
+  { to: "/super-admin/brand", label: "Marca", icon: Image },
   { to: "/super-admin/health", label: "Saúde", icon: Activity },
   { to: "/super-admin/billing", label: "Cobrança", icon: CreditCard },
 ] as const;
@@ -100,7 +102,7 @@ function SuperAdminLayout() {
           >
             <Shield size={14} color="#fff" />
           </div>
-          <span style={{ fontSize: 14, fontWeight: 600 }}>ZapFlow Admin</span>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>chatzen Admin</span>
         </div>
 
         <nav className="flex-1" style={{ padding: 8 }}>

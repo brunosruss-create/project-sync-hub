@@ -1,10 +1,10 @@
-# Segurança do ZapFlow
+# Segurança do chatzen
 
 Modelo de segurança e histórico de correções. Leia junto com `INFRAESTRUTURA.md`.
 
 ## Como o isolamento entre empresas funciona
 
-ZapFlow é multi-tenant: cada empresa é um **workspace** identificado por
+chatzen é multi-tenant: cada empresa é um **workspace** identificado por
 `owner_user_id`. Duas camadas garantem que uma empresa nunca veja dados de outra:
 
 1. **Frontend → Supabase direto (via browser, chave anônima + JWT do usuário).**

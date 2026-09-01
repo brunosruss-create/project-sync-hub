@@ -1,4 +1,4 @@
-# Infraestrutura do ZapFlow — Runbook
+# Infraestrutura do chatzen — Runbook
 
 Documento de operação. Explica **onde tudo roda**, **quais variáveis existem** e
 **como recriar/religar** cada peça. Não contém segredos (só os nomes das
@@ -13,7 +13,7 @@ variáveis e onde encontrá-las).
 ## Visão geral
 
 ```
-WhatsApp ⇄ Evolution API (Railway) ──webhook──▶ ZapFlow (Vercel) ──enfileira──▶ message_jobs (Supabase)
+WhatsApp ⇄ Evolution API (Railway) ──webhook──▶ chatzen (Vercel) ──enfileira──▶ message_jobs (Supabase)
                                                                                       │
                                                                                       ▼
                                                         Worker de fila (Railway) ──▶ Gemini (IA)
@@ -29,7 +29,7 @@ WhatsApp ⇄ Evolution API (Railway) ──webhook──▶ ZapFlow (Vercel) ─
 
 | Peça | Onde roda | Papel | Pode cair sem derrubar o resto? |
 |---|---|---|---|
-| **App ZapFlow** | Vercel (`hello-tenant-base.vercel.app`) | Frontend + SSR + webhook receiver (só enfileira) | Se cair, mensagens param de entrar na fila |
+| **App chatzen** | Vercel (`hello-tenant-base.vercel.app`) | Frontend + SSR + webhook receiver (só enfileira) | Se cair, mensagens param de entrar na fila |
 | **Worker de fila** | Railway (`npm run worker` → `src/lib/job-worker.ts`) | Consome `message_jobs`, chama Gemini, responde | **Se cair ou ficar desatualizado, a IA não responde (ou responde com código velho)** |
 | **Evolution API** | Railway (projeto `aware-love`) | Conexão persistente com o WhatsApp | **Ponto único de falha** do WhatsApp |
 | **Supabase** | Supabase Cloud (`xrezmnaspkctuidehqqi`) | Banco, Auth (Google + senha), Storage (`chat-media`) | Se cair, o app inteiro para |
@@ -45,9 +45,9 @@ WhatsApp ⇄ Evolution API (Railway) ──webhook──▶ ZapFlow (Vercel) ─
 - **Redis** (cache de sessão)
 
 ### Variáveis do serviço Evolution (aba Variables → "Raw Editor" mostra tudo)
-As que importam pra integração com o ZapFlow:
+As que importam pra integração com o chatzen:
 
-| Variável (Railway) | Papel | Espelho no ZapFlow |
+| Variável (Railway) | Papel | Espelho no chatzen |
 |---|---|---|
 | `SERVER_URL` | URL pública da Evolution (ex.: `https://aware-love-production.up.railway.app`) | `EVOLUTION_API_URL` |
 | `AUTHENTICATION_API_KEY` | Chave de acesso à API | `EVOLUTION_API_KEY` |
@@ -58,7 +58,7 @@ As que importam pra integração com o ZapFlow:
 | `WEBHOOK_GLOBAL_ENABLED` | Webhook global (o app registra webhook por instância mesmo assim) | — |
 | `LANGUAGE`, `LOG_LEVEL`, `SERVER_PORT`, `DEL_INSTANCE` | Operacionais | — |
 
-> **REGRA DE OURO:** `EVOLUTION_API_KEY` (no ZapFlow) e `AUTHENTICATION_API_KEY`
+> **REGRA DE OURO:** `EVOLUTION_API_KEY` (no chatzen) e `AUTHENTICATION_API_KEY`
 > (no Railway) precisam ser **idênticos byte-a-byte**. O código já avisa quando
 > não batem ("Forbidden"). Um espaço ou aspas a mais quebra a autenticação.
 
@@ -76,8 +76,8 @@ Não há IaC — recriação é manual:
    `evoapicloud/evolution-api`) na versão desejada.
 3. Setar as variáveis da tabela acima. `SERVER_URL` = o domínio público que o
    Railway gerar pro serviço Evolution. `DATABASE_*` apontando pro Postgres do projeto.
-4. Copiar o novo `SERVER_URL` + `AUTHENTICATION_API_KEY` para as env vars do ZapFlow
-   (ver seção 2). Redeploy do ZapFlow.
+4. Copiar o novo `SERVER_URL` + `AUTHENTICATION_API_KEY` para as env vars do chatzen
+   (ver seção 2). Redeploy do chatzen.
 5. Cada usuário reconecta o WhatsApp (Configurações → WhatsApp → Reconectar → QR novo).
    A linha em `whatsapp_instances` no Supabase é reaproveitada — não precisa mexer no banco.
 
@@ -110,7 +110,7 @@ Não há IaC — recriação é manual:
 
 ---
 
-## 2. App ZapFlow (Vercel)
+## 2. App chatzen (Vercel)
 
 - **Projeto Vercel:** `hello-tenant-base` (`prj_0SbyAR3P5YXgOzkTvbF4gkWizcMP`).
 - **Repo:** `github.com/brunosruss-create/project-sync-hub` (branch `main`).
@@ -168,7 +168,7 @@ Não há IaC — recriação é manual:
 > depois do fix (o `--force` é necessário — sem ele a Vercel reaproveita o
 > cache de build e reimplanta o MESMO bundle quebrado mesmo com env vars OK).
 
-### Env vars do ZapFlow (Vercel → Settings → Environment Variables)
+### Env vars do chatzen (Vercel → Settings → Environment Variables)
 | Variável | Valor / origem |
 |---|---|
 | `EVOLUTION_API_URL` | = `SERVER_URL` do Railway |

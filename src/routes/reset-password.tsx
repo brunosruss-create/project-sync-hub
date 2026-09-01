@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/password-input";
 import { PasswordStrength, scorePassword } from "@/components/password-strength";
 import { supabase } from "@/integrations/supabase/client";
+import { BrandLockup } from "@/components/brand-mark";
 
 export const Route = createFileRoute("/reset-password")({
   component: ResetPasswordPage,
@@ -68,22 +69,8 @@ function ResetPasswordPage() {
           border: "1px solid var(--border)",
         }}
       >
-        <Link to="/" className="inline-flex items-center gap-2" style={{ marginBottom: 20 }}>
-          <span
-            className="inline-flex items-center justify-center"
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: "var(--radius-pill)",
-              background: "var(--brand-400)",
-              color: "#fff",
-              fontSize: 12,
-              fontWeight: 600,
-            }}
-          >
-            Z
-          </span>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>ZapFlow</span>
+        <Link to="/" className="inline-flex items-center" style={{ marginBottom: 20, color: "var(--text-primary)" }}>
+          <BrandLockup markSize={22} wordHeight={14} />
         </Link>
 
         <h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.015em" }}>

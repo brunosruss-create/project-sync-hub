@@ -25,7 +25,7 @@ async function fetchWithTimeout(url: string): Promise<Response> {
       signal: ctrl.signal,
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (compatible; ZapFlowBot/1.0; +https://zapflow.com)",
+          "Mozilla/5.0 (compatible; ChatzenBot/1.0)",
       },
     });
   } finally {

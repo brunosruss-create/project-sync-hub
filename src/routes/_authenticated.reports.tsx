@@ -50,7 +50,7 @@ export const Route = createFileRoute("/_authenticated/reports")({
   validateSearch: zodValidator(searchSchema),
   head: () => ({
     meta: [
-      { title: "Relatórios | ZapFlow" },
+      { title: "Relatórios | chatzen" },
       { name: "description", content: "Indicadores e relatórios analíticos do seu negócio." },
     ],
   }),

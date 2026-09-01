@@ -7,7 +7,7 @@
 //
 // Modelo multi-tenant: 1 "profile" Zernio por workspace (owner_user_id). Cada
 // profile agrupa as contas (accounts) que aquela empresa conectou. O profileId
-// fica salvo em zernio_accounts. A API key é única da plataforma ZapFlow.
+// fica salvo em zernio_accounts. A API key é única da plataforma chatzen.
 
 const BASE = "https://zernio.com/api/v1";
 

@@ -197,7 +197,7 @@ function WhatsAppPage() {
   return (
     <SettingsLayout
       title="WhatsApp"
-      description="Conexão da sua conta WhatsApp ao ZapFlow."
+      description="Conexão da sua conta WhatsApp ao chatzen."
     >
       <Card style={{ padding: 20 }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>

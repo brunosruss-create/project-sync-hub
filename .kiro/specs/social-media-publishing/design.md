@@ -2,7 +2,7 @@
 
 ## Overview
 
-O Social_Publishing_Module é um módulo novo e estruturalmente isolado do ZapFlow, que permite aos Workspace_Members compor, agendar e publicar Posts em Facebook, Instagram, TikTok e YouTube. Ele usa a mesma plataforma Zernio (https://zernio.com/api/v1) já integrada para mensageria, mas através de um conjunto de endpoints completamente diferente (`/v1/posts`, `/v1/media/presign`, `/v1/connect/{platform}` com platform de rede social), com seu próprio client HTTP dedicado, suas próprias tabelas, seu próprio bucket de mídia e sua própria navegação.
+O Social_Publishing_Module é um módulo novo e estruturalmente isolado do chatzen, que permite aos Workspace_Members compor, agendar e publicar Posts em Facebook, Instagram, TikTok e YouTube. Ele usa a mesma plataforma Zernio (https://zernio.com/api/v1) já integrada para mensageria, mas através de um conjunto de endpoints completamente diferente (`/v1/posts`, `/v1/media/presign`, `/v1/connect/{platform}` com platform de rede social), com seu próprio client HTTP dedicado, suas próprias tabelas, seu próprio bucket de mídia e sua própria navegação.
 
 **Decisão-chave: scheduling nativo da Zernio + webhook como fonte de verdade de status.**
 
@@ -97,7 +97,7 @@ graph TB
 
 ### Nota de alinhamento com o Design System
 
-Todos os componentes de UI deste módulo devem seguir os tokens e padrões visuais existentes no ZapFlow:
+Todos os componentes de UI deste módulo devem seguir os tokens e padrões visuais existentes no chatzen:
 
 - **Botões de ação**: `--radius-pill` (999px, pill arredondado), classes `btn-primary` para CTAs primárias ou `buttonPrimary`/`buttonSecondary` (de `settings-layout.tsx`) para telas de configuração.
 - **Cards e painéis**: componente `Card` de `@/components/ui/card` com `--radius-card`.

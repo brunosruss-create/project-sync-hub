@@ -51,7 +51,7 @@ export function AppTopbar() {
   React.useEffect(() => {
     const last = segments[segments.length - 1] ?? "";
     const label = TITLES[last] ?? last.charAt(0).toUpperCase() + last.slice(1);
-    document.title = label ? `${label} | ZapFlow` : "ZapFlow";
+    document.title = label ? `${label} | chatzen` : "chatzen";
   }, [path, segments]);
 
   const openPalette = () =>

@@ -2,7 +2,7 @@
 
 ## Introduction
 
-O ZapFlow é um SaaS multi-tenant de atendimento e agora também de publicação em redes sociais (Facebook, Instagram, TikTok e YouTube via módulo Social_Publishing_Module). Este documento define os requisitos de um novo módulo de **Geração Automática de Conteúdo com IA** (AI_Content_Generation_Module), destinado aos clientes finais para que suas equipes criem posts prontos (imagem + legenda + hashtags + CTA) a partir de alguns cliques, sem precisar de designer nem redator.
+O chatzen é um SaaS multi-tenant de atendimento e agora também de publicação em redes sociais (Facebook, Instagram, TikTok e YouTube via módulo Social_Publishing_Module). Este documento define os requisitos de um novo módulo de **Geração Automática de Conteúdo com IA** (AI_Content_Generation_Module), destinado aos clientes finais para que suas equipes criem posts prontos (imagem + legenda + hashtags + CTA) a partir de alguns cliques, sem precisar de designer nem redator.
 
 A promessa ao cliente final é: "descreve o que você quer comunicar, escolhe o tom e a rede, o sistema cria o post e você aprova". Sob o capô, o sistema é **híbrido**:
 
@@ -30,7 +30,7 @@ O modelo de cobrança/planos ao cliente final para este módulo (quantidade de p
 
 ## Glossary
 
-- **Workspace**: Conta de um cliente (empresa) no ZapFlow; unidade de isolamento multi-tenant.
+- **Workspace**: Conta de um cliente (empresa) no chatzen; unidade de isolamento multi-tenant.
 - **Workspace_Member**: Usuário pertencente a um Workspace, com papel Manager ou Agent.
 - **Manager**: Papel de Workspace_Member com direitos administrativos plenos por padrão dentro do AI_Content_Generation_Module.
 - **Agent**: Papel de Workspace_Member com direitos restritos por padrão dentro do AI_Content_Generation_Module.
@@ -135,7 +135,7 @@ O modelo de cobrança/planos ao cliente final para este módulo (quantidade de p
 
 ### Requirement 7: Uso de dados reais do workspace
 
-**User Story:** Como Workspace_Member, eu quero que o sistema preencha automaticamente preços, nomes de serviços, profissionais e horários que já cadastrei, para que eu não precise redigitar informação que o ZapFlow já conhece.
+**User Story:** Como Workspace_Member, eu quero que o sistema preencha automaticamente preços, nomes de serviços, profissionais e horários que já cadastrei, para que eu não precise redigitar informação que o chatzen já conhece.
 
 #### Acceptance Criteria
 

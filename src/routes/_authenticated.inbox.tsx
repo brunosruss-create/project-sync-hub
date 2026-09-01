@@ -545,7 +545,7 @@ function InboxPage() {
   // Título da aba com total de não lidas
   React.useEffect(() => {
     const total = contacts.reduce((s, c) => s + (c.unreadCount ?? 0), 0);
-    const base = "Atendimento | ZapFlow";
+    const base = "Atendimento | chatzen";
     const original = document.title;
     document.title = total > 0 ? `(${total > 99 ? "99+" : total}) ${base}` : base;
     return () => {

@@ -61,7 +61,7 @@ function LoginPage() {
   return (
     <AuthLayout
       title="Entre na sua conta"
-      subtitle="Acesse seu workspace ZapFlow."
+      subtitle="Acesse seu workspace chatzen."
       footer={
         <>
           Não tem conta?{" "}

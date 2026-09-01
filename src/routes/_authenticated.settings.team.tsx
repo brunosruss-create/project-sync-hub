@@ -689,7 +689,7 @@ function InviteModal({
             value={password}
             type="text"
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="ex: zapflow2026"
+            placeholder="ex: chatzen2026"
           />
         </Field>
         <Field label="Permissão">

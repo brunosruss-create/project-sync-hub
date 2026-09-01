@@ -217,7 +217,7 @@ export async function getConnectedInstance(ownerId: string): Promise<string | nu
 
 // Grava no histórico (tabela `messages`) uma mensagem de template já enviada
 // via evo.sendText — sem isso ela sai no WhatsApp real mas nunca aparece no
-// inbox do ZapFlow. Espelha o que sendAiReplyAndPersist já faz pras respostas
+// inbox do chatzen. Espelha o que sendAiReplyAndPersist já faz pras respostas
 // livres da IA (message-processing.server.ts).
 export async function persistOutboundMessage(
   ownerId: string,

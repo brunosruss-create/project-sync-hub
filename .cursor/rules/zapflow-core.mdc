@@ -1,9 +1,9 @@
 ---
-description: Convenções ZapFlow — isolamento, deploy e stack
+description: Convenções chatzen — isolamento, deploy e stack
 alwaysApply: true
 ---
 
-# ZapFlow
+# chatzen
 
 SaaS multi-tenant (WhatsApp + IA). Workspace = `owner_user_id`.
 

@@ -48,6 +48,7 @@ import { Route as AuthenticatedSocialComposeRouteImport } from './routes/_authen
 import { Route as AuthenticatedSocialPermissionsRouteImport } from './routes/_authenticated.social.permissions'
 import { Route as AuthenticatedSocialPostsRouteImport } from './routes/_authenticated.social.posts'
 import { Route as AuthenticatedSuperAdminBillingRouteImport } from './routes/_authenticated.super-admin.billing'
+import { Route as AuthenticatedSuperAdminBrandRouteImport } from './routes/_authenticated.super-admin.brand'
 import { Route as AuthenticatedSuperAdminHealthRouteImport } from './routes/_authenticated.super-admin.health'
 import { Route as AuthenticatedSuperAdminIaRouteImport } from './routes/_authenticated.super-admin.ia'
 import { Route as AuthenticatedSuperAdminUsersRouteImport } from './routes/_authenticated.super-admin.users'
@@ -274,6 +275,12 @@ const AuthenticatedSuperAdminBillingRoute =
     path: '/billing',
     getParentRoute: () => AuthenticatedSuperAdminRoute,
   } as any)
+const AuthenticatedSuperAdminBrandRoute =
+  AuthenticatedSuperAdminBrandRouteImport.update({
+    id: '/brand',
+    path: '/brand',
+    getParentRoute: () => AuthenticatedSuperAdminRoute,
+  } as any)
 const AuthenticatedSuperAdminHealthRoute =
   AuthenticatedSuperAdminHealthRouteImport.update({
     id: '/health',
@@ -371,6 +378,7 @@ export interface FileRoutesByFullPath {
   '/social/permissions': typeof AuthenticatedSocialPermissionsRoute
   '/social/posts': typeof AuthenticatedSocialPostsRoute
   '/super-admin/billing': typeof AuthenticatedSuperAdminBillingRoute
+  '/super-admin/brand': typeof AuthenticatedSuperAdminBrandRoute
   '/super-admin/health': typeof AuthenticatedSuperAdminHealthRoute
   '/super-admin/ia': typeof AuthenticatedSuperAdminIaRoute
   '/super-admin/users': typeof AuthenticatedSuperAdminUsersRoute
@@ -421,6 +429,7 @@ export interface FileRoutesByTo {
   '/social/permissions': typeof AuthenticatedSocialPermissionsRoute
   '/social/posts': typeof AuthenticatedSocialPostsRoute
   '/super-admin/billing': typeof AuthenticatedSuperAdminBillingRoute
+  '/super-admin/brand': typeof AuthenticatedSuperAdminBrandRoute
   '/super-admin/health': typeof AuthenticatedSuperAdminHealthRoute
   '/super-admin/ia': typeof AuthenticatedSuperAdminIaRoute
   '/super-admin/users': typeof AuthenticatedSuperAdminUsersRoute
@@ -473,6 +482,7 @@ export interface FileRoutesById {
   '/_authenticated/social/permissions': typeof AuthenticatedSocialPermissionsRoute
   '/_authenticated/social/posts': typeof AuthenticatedSocialPostsRoute
   '/_authenticated/super-admin/billing': typeof AuthenticatedSuperAdminBillingRoute
+  '/_authenticated/super-admin/brand': typeof AuthenticatedSuperAdminBrandRoute
   '/_authenticated/super-admin/health': typeof AuthenticatedSuperAdminHealthRoute
   '/_authenticated/super-admin/ia': typeof AuthenticatedSuperAdminIaRoute
   '/_authenticated/super-admin/users': typeof AuthenticatedSuperAdminUsersRoute
@@ -525,6 +535,7 @@ export interface FileRouteTypes {
     | '/social/permissions'
     | '/social/posts'
     | '/super-admin/billing'
+    | '/super-admin/brand'
     | '/super-admin/health'
     | '/super-admin/ia'
     | '/super-admin/users'
@@ -575,6 +586,7 @@ export interface FileRouteTypes {
     | '/social/permissions'
     | '/social/posts'
     | '/super-admin/billing'
+    | '/super-admin/brand'
     | '/super-admin/health'
     | '/super-admin/ia'
     | '/super-admin/users'
@@ -626,6 +638,7 @@ export interface FileRouteTypes {
     | '/_authenticated/social/permissions'
     | '/_authenticated/social/posts'
     | '/_authenticated/super-admin/billing'
+    | '/_authenticated/super-admin/brand'
     | '/_authenticated/super-admin/health'
     | '/_authenticated/super-admin/ia'
     | '/_authenticated/super-admin/users'
@@ -930,6 +943,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSuperAdminBillingRouteImport
       parentRoute: typeof AuthenticatedSuperAdminRoute
     }
+    '/_authenticated/super-admin/brand': {
+      id: '/_authenticated/super-admin/brand'
+      path: '/brand'
+      fullPath: '/super-admin/brand'
+      preLoaderRoute: typeof AuthenticatedSuperAdminBrandRouteImport
+      parentRoute: typeof AuthenticatedSuperAdminRoute
+    }
     '/_authenticated/super-admin/health': {
       id: '/_authenticated/super-admin/health'
       path: '/health'
@@ -1023,6 +1043,7 @@ const AuthenticatedContentRouteWithChildren =
 
 interface AuthenticatedSuperAdminRouteChildren {
   AuthenticatedSuperAdminBillingRoute: typeof AuthenticatedSuperAdminBillingRoute
+  AuthenticatedSuperAdminBrandRoute: typeof AuthenticatedSuperAdminBrandRoute
   AuthenticatedSuperAdminHealthRoute: typeof AuthenticatedSuperAdminHealthRoute
   AuthenticatedSuperAdminIaRoute: typeof AuthenticatedSuperAdminIaRoute
   AuthenticatedSuperAdminUsersRoute: typeof AuthenticatedSuperAdminUsersRoute
@@ -1032,6 +1053,7 @@ interface AuthenticatedSuperAdminRouteChildren {
 const AuthenticatedSuperAdminRouteChildren: AuthenticatedSuperAdminRouteChildren =
   {
     AuthenticatedSuperAdminBillingRoute: AuthenticatedSuperAdminBillingRoute,
+    AuthenticatedSuperAdminBrandRoute: AuthenticatedSuperAdminBrandRoute,
     AuthenticatedSuperAdminHealthRoute: AuthenticatedSuperAdminHealthRoute,
     AuthenticatedSuperAdminIaRoute: AuthenticatedSuperAdminIaRoute,
     AuthenticatedSuperAdminUsersRoute: AuthenticatedSuperAdminUsersRoute,

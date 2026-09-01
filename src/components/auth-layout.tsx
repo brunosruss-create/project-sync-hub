@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { MessageSquare, Zap, ShieldCheck, Sparkles } from "lucide-react";
+import { BrandLockup } from "@/components/brand-mark";
 
 type Props = {
   title: string;
@@ -17,22 +18,8 @@ export function AuthLayout({ title, subtitle, children, footer }: Props) {
     >
       {/* Left: form */}
       <div className="flex flex-col page-enter" style={{ padding: "32px 24px" }}>
-        <Link to="/" className="inline-flex items-center gap-2">
-          <span
-            className="inline-flex items-center justify-center"
-            style={{
-              width: 24,
-              height: 24,
-              borderRadius: "var(--radius-pill)",
-              background: "var(--brand-400)",
-              color: "#fff",
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            Z
-          </span>
-          <span style={{ fontSize: 14, fontWeight: 600 }}>ZapFlow</span>
+        <Link to="/" className="inline-flex items-center" style={{ color: "var(--text-primary)" }}>
+          <BrandLockup markSize={24} wordHeight={15} />
           <span
             style={{
               fontSize: 12,
@@ -73,7 +60,7 @@ export function AuthLayout({ title, subtitle, children, footer }: Props) {
         </div>
 
         <div style={{ fontSize: 11, color: "var(--text-muted)", textAlign: "center" }}>
-          © {new Date().getFullYear()} ZapFlow · Todos os direitos reservados
+          © {new Date().getFullYear()} chatzen · Todos os direitos reservados
         </div>
       </div>
 

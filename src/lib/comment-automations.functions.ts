@@ -18,7 +18,7 @@ const UpsertSchema = z
     message: "Escolha um post.",
   });
 
-/** Cria ou atualiza a regra ManyChat (post do ZapFlow ou post já no Instagram). */
+/** Cria ou atualiza a regra ManyChat (post do chatzen ou post já no Instagram). */
 export const upsertCommentAutomation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => UpsertSchema.parse(input))
@@ -71,7 +71,7 @@ export const upsertCommentAutomation = createServerFn({ method: "POST" })
         await zernioPublishing.updateCommentAutomation(existing.zernio_automation_id as string, {
           keywords: [data.keyword],
           dmMessage: data.dmMessage,
-          name: `ZapFlow: ${data.keyword}`,
+          name: `chatzen: ${data.keyword}`,
         });
       }
     } else {

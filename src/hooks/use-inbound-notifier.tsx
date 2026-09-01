@@ -28,7 +28,7 @@ import { playNotifySound } from "@/lib/notify-sound";
 // Uso: chamar UMA VEZ no layout autenticado. Não instanciar por página.
 // ============================================================
 
-const TITLE_PREFIX = "ZapFlow";
+const TITLE_PREFIX = "chatzen";
 
 type Prefs = {
   soundEnabled: boolean;

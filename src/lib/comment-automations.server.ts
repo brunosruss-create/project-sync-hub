@@ -78,7 +78,7 @@ export async function activateCommentAutomationRow(rowId: string): Promise<void>
     trigger: "comment",
     platformPostId,
     postId: zernioPostId,
-    name: `ZapFlow: ${keyword}`,
+    name: `chatzen: ${keyword}`,
     keywords: [keyword],
     matchMode: "word",
     dmMessage,

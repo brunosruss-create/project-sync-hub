@@ -1,6 +1,8 @@
-# ZapFlow
+# chatzen
 
 SaaS multi-tenant de atendimento via WhatsApp com IA (Google Gemini). Cada empresa é um workspace isolado; agentes atendem contatos, um bot de IA responde dentro de regras configuráveis (horário de funcionamento vs. horário de atendimento da IA são configs desacopladas).
+
+O profile na Zernio continua `zapflow:{owner_user_id}` — não mudar, senão as contas OAuth se soltam.
 
 **Antes de mexer em infra, deploy ou segurança, leia:**
 - [docs/INFRAESTRUTURA.md](docs/INFRAESTRUTURA.md) — onde cada peça roda (Vercel/Railway/Supabase/Evolution API), env vars, runbook de recriação.

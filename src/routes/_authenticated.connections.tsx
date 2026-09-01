@@ -169,7 +169,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
         >
           <AlertTriangle size={13} style={{ color: "#B45309", flexShrink: 0, marginTop: 1 }} />
           <div style={{ fontSize: 11, color: "#92400E", lineHeight: 1.4 }}>
-            Conexão via QR Code (não-oficial). O ZapFlow <strong>não se responsabiliza</strong> por bloqueios
+            Conexão via QR Code (não-oficial). O chatzen <strong>não se responsabiliza</strong> por bloqueios
             ou banimentos. Para conexão estável, use a API Oficial.
           </div>
         </div>

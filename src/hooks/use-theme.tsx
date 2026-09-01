@@ -10,7 +10,8 @@ type ThemeContextValue = {
 
 const ThemeContext = React.createContext<ThemeContextValue | undefined>(undefined);
 
-const STORAGE_KEY = "zapflow-theme";
+const STORAGE_KEY = "chatzen-theme";
+const LEGACY_STORAGE_KEY = "zapflow-theme";
 
 function applyTheme(theme: Theme) {
   if (typeof document === "undefined") return;
@@ -22,7 +23,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     const stored = (typeof window !== "undefined"
-      ? (localStorage.getItem(STORAGE_KEY) as Theme | null)
+      ? ((localStorage.getItem(STORAGE_KEY) as Theme | null) ||
+        (localStorage.getItem(LEGACY_STORAGE_KEY) as Theme | null))
       : null) || "light";
     setThemeState(stored);
     applyTheme(stored);

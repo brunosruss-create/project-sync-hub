@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BrandLockup } from "@/components/brand-mark";
 
 export const Route = createFileRoute("/forgot-password")({
   component: ForgotPasswordPage,
@@ -56,22 +57,8 @@ function ForgotPasswordPage() {
           border: "1px solid var(--border)",
         }}
       >
-        <Link to="/" className="inline-flex items-center gap-2" style={{ marginBottom: 20 }}>
-          <span
-            className="inline-flex items-center justify-center"
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: "var(--radius-pill)",
-              background: "var(--brand-400)",
-              color: "#fff",
-              fontSize: 12,
-              fontWeight: 600,
-            }}
-          >
-            Z
-          </span>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>ZapFlow</span>
+        <Link to="/" className="inline-flex items-center" style={{ marginBottom: 20, color: "var(--text-primary)" }}>
+          <BrandLockup markSize={22} wordHeight={14} />
         </Link>
 
         {sent ? (
