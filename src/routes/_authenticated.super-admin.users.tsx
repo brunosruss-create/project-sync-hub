@@ -1,16 +1,17 @@
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Search, MoreVertical } from "lucide-react";
+import { Search, MoreVertical, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  createWorkspaceUser,
   setUserRole,
   setUserBlocked,
   resetUserPassword,
 } from "@/lib/super-admin-actions.functions";
-import { adminCard, adminInput } from "./_authenticated.super-admin";
+import { adminCard, adminInput, adminBtn, adminBtnGhost } from "./_authenticated.super-admin";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
 
@@ -40,6 +41,7 @@ function UsersAdmin() {
   const [search, setSearch] = React.useState("");
   const [workspace, setWorkspace] = React.useState("all");
   const [role, setRole] = React.useState<"all" | NonNullable<Role>>("all");
+  const [formOpen, setFormOpen] = React.useState(false);
 
   const { data: items = [], isLoading, error } = useQuery({
     queryKey: ["admin", "users"],
@@ -53,6 +55,13 @@ function UsersAdmin() {
   const workspaces = Array.from(
     new Set(items.map((u) => u.workspace_owner_email).filter(Boolean) as string[]),
   );
+  const workspaceChoices = Array.from(
+    new Map(
+      items
+        .filter((u) => u.workspace_owner_id && u.workspace_owner_email)
+        .map((u) => [u.workspace_owner_id!, u.workspace_owner_email!]),
+    ).entries(),
+  ).map(([id, email]) => ({ id, email }));
 
   const filtered = items.filter((u) => {
     if (workspace !== "all" && u.workspace_owner_email !== workspace) return false;
@@ -64,14 +73,39 @@ function UsersAdmin() {
 
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
-      <div>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>Usuários</h2>
-        <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-          {isLoading
-            ? "Carregando…"
-            : `${filtered.length} de ${items.length} usuários da plataforma.`}
-        </p>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h2 style={{ fontSize: 20, fontWeight: 600 }}>Usuários</h2>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
+            {isLoading
+              ? "Carregando…"
+              : `${filtered.length} de ${items.length} usuários da plataforma.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setFormOpen((v) => !v)}
+          style={formOpen ? adminBtnGhost : adminBtn}
+          className="inline-flex items-center"
+        >
+          {formOpen ? (
+            "Fechar"
+          ) : (
+            <>
+              <Plus size={14} style={{ marginRight: 6 }} />
+              Novo usuário
+            </>
+          )}
+        </button>
       </div>
+
+      {formOpen && (
+        <CreateUserForm
+          workspaces={workspaceChoices}
+          preferredEmail={workspace === "all" ? null : workspace}
+          onDone={() => setFormOpen(false)}
+        />
+      )}
 
       <div className="flex gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-1" style={{ minWidth: 240, ...adminInput, padding: "0 10px" }}>
@@ -126,6 +160,131 @@ function UsersAdmin() {
         </div>
       )}
     </div>
+  );
+}
+
+function CreateUserForm({
+  workspaces,
+  preferredEmail,
+  onDone,
+}: {
+  workspaces: Array<{ id: string; email: string }>;
+  preferredEmail: string | null;
+  onDone: () => void;
+}) {
+  const qc = useQueryClient();
+  const createFn = useServerFn(createWorkspaceUser);
+  const defaultOwner =
+    workspaces.find((w) => w.email === preferredEmail)?.id ?? workspaces[0]?.id ?? "";
+  const [ownerId, setOwnerId] = React.useState(defaultOwner);
+  const [fullName, setFullName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [memberRole, setMemberRole] = React.useState<"agent" | "manager">("agent");
+
+  React.useEffect(() => {
+    setOwnerId(defaultOwner);
+  }, [defaultOwner]);
+
+  const createMut = useMutation({
+    mutationFn: () =>
+      createFn({
+        data: {
+          ownerId,
+          email,
+          password,
+          full_name: fullName,
+          role: memberRole,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Usuário criado. Já pode entrar com e-mail e senha.");
+      setFullName("");
+      setEmail("");
+      setPassword("");
+      setMemberRole("agent");
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+      qc.invalidateQueries({ queryKey: ["admin", "workspaces"] });
+      onDone();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ownerId) {
+          toast.error("Escolha o workspace.");
+          return;
+        }
+        createMut.mutate();
+      }}
+      style={{ ...adminCard, display: "flex", flexDirection: "column", gap: 10 }}
+    >
+      <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>
+        Entra direto no workspace escolhido. Sem convite.
+      </p>
+      <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+        Workspace
+        <select
+          required
+          value={ownerId}
+          onChange={(e) => setOwnerId(e.target.value)}
+          style={adminInput}
+        >
+          {workspaces.length === 0 && <option value="">Nenhum workspace</option>}
+          {workspaces.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.email}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+        Nome
+        <input required value={fullName} onChange={(e) => setFullName(e.target.value)} style={adminInput} />
+      </label>
+      <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+        E-mail
+        <input
+          required
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          style={adminInput}
+        />
+      </label>
+      <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+        Senha
+        <input
+          required
+          type="password"
+          minLength={6}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          style={adminInput}
+        />
+      </label>
+      <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+        Papel
+        <select
+          value={memberRole}
+          onChange={(e) => setMemberRole(e.target.value as "agent" | "manager")}
+          style={adminInput}
+        >
+          <option value="agent">Agente</option>
+          <option value="manager">Manager</option>
+        </select>
+      </label>
+      <button
+        type="submit"
+        disabled={createMut.isPending}
+        style={{ ...adminBtn, alignSelf: "flex-start", opacity: createMut.isPending ? 0.6 : 1 }}
+      >
+        {createMut.isPending ? "Criando…" : "Criar"}
+      </button>
+    </form>
   );
 }
 
