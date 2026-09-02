@@ -193,6 +193,7 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
         </div>
       )}
       {!(anyPost || trigger === "story_reply") && (
+        <>
       <div className="flex" style={{ gap: 6 }}>
         <button type="button" onClick={() => setTab("local")} style={tab === "local" ? tabOn : tabOff}>
           Deste app
@@ -282,6 +283,7 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
           ))}
         </div>
       )}
+        </>
       )}
     </div>
   );
