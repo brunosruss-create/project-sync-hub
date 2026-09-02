@@ -11,14 +11,20 @@ import {
 } from "@/lib/comment-automation-picker.functions";
 import { upsertCommentAutomation } from "@/lib/comment-automations.functions";
 import { isInstagramPermalink } from "@/lib/instagram-permalink";
-import {
-  SocialPostMedia,
-  SocialPostThumb,
-} from "@/features/social-compose/social-post-media";
+import { CHANNEL_LABELS } from "@/features/social-compose/social-session";
+import { SocialPostMedia, SocialPostThumb } from "@/features/social-compose/social-post-media";
 
 const REFRESH_MS = 15_000;
 
-export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
+export function NewCommentAutomationWizard({
+  onDone,
+  platform,
+  initialPostId,
+}: {
+  onDone: () => void;
+  platform: "instagram" | "facebook";
+  initialPostId?: string;
+}) {
   const ctxFn = useServerFn(getCommentAutomationPickerContext);
   const listFn = useServerFn(listCommentAutomationPickerPosts);
   const syncFn = useServerFn(syncExternalInstagramPosts);
@@ -34,7 +40,6 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
   const [trigger, setTrigger] = React.useState<"comment" | "story_reply">("comment");
   const [anyPost, setAnyPost] = React.useState(false);
   const [alsoDm, setAlsoDm] = React.useState(false);
-  const [platform, setPlatform] = React.useState<"instagram" | "facebook">("instagram");
 
   React.useEffect(() => {
     if (!refreshLocked) return;
@@ -43,15 +48,21 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
   }, [refreshLocked]);
 
   const ctx = useQuery({
-    queryKey: ["comment-automation-picker-ctx"],
-    queryFn: () => ctxFn(),
+    queryKey: ["comment-automation-picker-ctx", platform],
+    queryFn: () => ctxFn({ data: { platform } }),
   });
 
   const list = useQuery({
-    queryKey: ["comment-automation-picker", tab],
-    queryFn: () => listFn({ data: { tab } }),
+    queryKey: ["comment-automation-picker", tab, platform],
+    queryFn: () => listFn({ data: { tab, platform } }),
     enabled: Boolean(ctx.data?.connected),
   });
+
+  React.useEffect(() => {
+    if (!initialPostId || selected) return;
+    const hit = (list.data?.posts ?? []).find((p) => p.postId === initialPostId);
+    if (hit) setSelected(hit);
+  }, [initialPostId, list.data, selected]);
 
   const sync = useMutation({
     mutationFn: (u?: string) => syncFn({ data: u ? { url: u } : {} }),
@@ -74,7 +85,7 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
           captionPreview: accountWide ? undefined : selected?.caption || undefined,
           keyword: keyword.trim(),
           dmMessage: dm.trim(),
-          trigger,
+          trigger: platform === "facebook" ? "comment" : trigger,
           alsoMatchInDms: alsoDm,
           platform,
           anyPost: accountWide,
@@ -82,7 +93,7 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
       });
     },
     onSuccess: () => {
-      toast.success("Automação ligada.");
+      toast.success("Regra ligada. O disparo acontece sozinho quando comentarem a palavra.");
       qc.invalidateQueries({ queryKey: ["comment-automations"] });
       onDone();
     },
@@ -90,6 +101,7 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
   });
 
   const cooling = refreshLocked;
+  const networkLabel = CHANNEL_LABELS[platform];
 
   if (ctx.isLoading) {
     return <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando…</p>;
@@ -98,11 +110,11 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
   if (!ctx.data?.connected) {
     return (
       <div style={{ fontSize: 14, color: "var(--text-muted)" }}>
-        Conecte o Instagram em{" "}
+        Conecte o {networkLabel} em{" "}
         <Link to="/connections" style={{ color: "var(--brand-400)" }}>
           Integrações
         </Link>{" "}
-        para escolher um post.
+        para criar uma regra neste canal.
       </div>
     );
   }
@@ -110,6 +122,10 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
   if (selected) {
     return (
       <div className="flex flex-col" style={{ gap: 12 }}>
+        <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
+          Regra no {networkLabel}. O post abaixo só define onde a palavra vale — você não está editando a
+          publicação.
+        </p>
         <button type="button" onClick={() => setSelected(null)} style={ghost}>
           ← Trocar post
         </button>
@@ -120,11 +136,11 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
           </div>
         </div>
         <label style={label}>
-          Palavra no comentário
+          Palavra no comentário (gatilho)
           <input value={keyword} onChange={(e) => setKeyword(e.target.value)} style={input} />
         </label>
         <label style={label}>
-          Texto da DM
+          Texto da DM que o sistema envia sozinho
           <textarea value={dm} onChange={(e) => setDm(e.target.value)} rows={4} style={input} />
         </label>
         <button
@@ -133,7 +149,7 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
           onClick={() => save.mutate()}
           style={primary}
         >
-          {save.isPending ? "Ligando…" : "Ligar"}
+          {save.isPending ? "Ligando…" : "Ligar regra"}
         </button>
       </div>
     );
@@ -144,22 +160,18 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
   return (
     <div className="flex flex-col" style={{ gap: 12 }}>
       <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
-        Conta: {ctx.data.accountName || "Instagram"}
+        Canal: {networkLabel}
+        {ctx.data.accountName ? ` · ${ctx.data.accountName}` : ""}. Escolha em qual post a regra vale.
       </p>
-      <label style={label}>
-        Rede
-        <select value={platform} onChange={(e) => setPlatform(e.target.value as any)} style={input}>
-          <option value="instagram">Instagram</option>
-          <option value="facebook">Facebook</option>
-        </select>
-      </label>
-      <label style={label}>
-        Quando
-        <select value={trigger} onChange={(e) => setTrigger(e.target.value as any)} style={input}>
-          <option value="comment">Comentário no post</option>
-          <option value="story_reply">Resposta ao story (Instagram)</option>
-        </select>
-      </label>
+      {platform === "instagram" && (
+        <label style={label}>
+          Quando
+          <select value={trigger} onChange={(e) => setTrigger(e.target.value as any)} style={input}>
+            <option value="comment">Comentário no post</option>
+            <option value="story_reply">Resposta ao story</option>
+          </select>
+        </label>
+      )}
       {trigger === "comment" && (
         <label style={{ fontSize: 12, display: "flex", gap: 8, alignItems: "center" }}>
           <input type="checkbox" checked={anyPost} onChange={(e) => setAnyPost(e.target.checked)} />
@@ -167,19 +179,24 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
         </label>
       )}
       {trigger === "comment" && (
-        <label style={{ fontSize: 12, display: "flex", gap: 8, alignItems: "center" }}>
-          <input type="checkbox" checked={alsoDm} onChange={(e) => setAlsoDm(e.target.checked)} />
-          Também na DM (mesma palavra)
+        <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input type="checkbox" checked={alsoDm} onChange={(e) => setAlsoDm(e.target.checked)} />
+            Também se a mesma palavra chegar na conversa privada
+          </span>
+          <span style={{ color: "var(--text-muted)" }}>
+            Isto não responde o comentário no Feed. Só manda DM automática.
+          </span>
         </label>
       )}
       {(anyPost || trigger === "story_reply") && (
         <div className="flex flex-col" style={{ gap: 8 }}>
           <label style={label}>
-            Palavra
+            Palavra no comentário (gatilho)
             <input value={keyword} onChange={(e) => setKeyword(e.target.value)} style={input} />
           </label>
           <label style={label}>
-            Texto da DM
+            Texto da DM que o sistema envia sozinho
             <textarea value={dm} onChange={(e) => setDm(e.target.value)} rows={3} style={input} />
           </label>
           <button
@@ -188,101 +205,101 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
             onClick={() => save.mutate()}
             style={primary}
           >
-            {save.isPending ? "Ligando…" : "Ligar"}
+            {save.isPending ? "Ligando…" : "Ligar regra"}
           </button>
         </div>
       )}
       {!(anyPost || trigger === "story_reply") && (
         <>
-      <div className="flex" style={{ gap: 6 }}>
-        <button type="button" onClick={() => setTab("local")} style={tab === "local" ? tabOn : tabOff}>
-          Deste app
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("external")}
-          style={tab === "external" ? tabOn : tabOff}
-        >
-          Já no Instagram
-        </button>
-      </div>
-
-      {tab === "external" && (
-        <div className="flex flex-col" style={{ gap: 8 }}>
-          <div className="flex" style={{ gap: 8 }}>
-            <input
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="Cole instagram.com/p/… ou reel"
-              style={{ ...input, flex: 1 }}
-            />
+          <div className="flex" style={{ gap: 6 }}>
+            <button type="button" onClick={() => setTab("local")} style={tab === "local" ? tabOn : tabOff}>
+              Deste app
+            </button>
             <button
               type="button"
-              disabled={sync.isPending || !isInstagramPermalink(url)}
-              onClick={() => sync.mutate(url.trim())}
-              style={ghost}
+              onClick={() => setTab("external")}
+              style={tab === "external" ? tabOn : tabOff}
             >
-              Buscar
+              Já no {networkLabel}
             </button>
           </div>
-          <button
-            type="button"
-            disabled={sync.isPending || cooling}
-            onClick={() => sync.mutate(undefined)}
-            style={ghost}
-          >
-            {cooling ? "Aguarde ~15s para atualizar de novo" : "Atualizar recentes"}
-          </button>
-        </div>
-      )}
 
-      {list.isLoading ? (
-        <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando posts…</p>
-      ) : posts.length === 0 ? (
-        <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
-          {tab === "local"
-            ? "Nenhum post publicado por aqui ainda. Use a aba Já no Instagram."
-            : "Nada encontrado. Cole o link do post ou toque em Atualizar."}
-        </p>
-      ) : (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))",
-            gap: 8,
-          }}
-        >
-          {posts.map((p) => (
-            <button
-              key={`${p.source}-${p.platformPostId}`}
-              type="button"
-              onClick={() => setSelected(p)}
+          {tab === "external" && platform === "instagram" && (
+            <div className="flex flex-col" style={{ gap: 8 }}>
+              <div className="flex" style={{ gap: 8 }}>
+                <input
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="Cole instagram.com/p/… ou reel"
+                  style={{ ...input, flex: 1 }}
+                />
+                <button
+                  type="button"
+                  disabled={sync.isPending || !isInstagramPermalink(url)}
+                  onClick={() => sync.mutate(url.trim())}
+                  style={ghost}
+                >
+                  Buscar
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={sync.isPending || cooling}
+                onClick={() => sync.mutate(undefined)}
+                style={ghost}
+              >
+                {cooling ? "Aguarde ~15s para atualizar de novo" : "Atualizar recentes"}
+              </button>
+            </div>
+          )}
+
+          {list.isLoading ? (
+            <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando posts…</p>
+          ) : posts.length === 0 ? (
+            <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
+              {tab === "local"
+                ? "Nenhum post publicado por aqui neste canal."
+                : "Nada encontrado. Atualize a lista ou publique neste canal."}
+            </p>
+          ) : (
+            <div
               style={{
-                padding: 0,
-                border: "1px solid var(--border)",
-                borderRadius: 8,
-                overflow: "hidden",
-                background: "var(--bg-surface)",
-                cursor: "pointer",
-                textAlign: "left",
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))",
+                gap: 8,
               }}
             >
-              <SocialPostThumb url={p.thumbnailUrl} />
-              <div
-                style={{
-                  padding: 6,
-                  fontSize: 11,
-                  color: "var(--text-muted)",
-                  height: 36,
-                  overflow: "hidden",
-                }}
-              >
-                {p.caption || "Sem legenda"}
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
+              {posts.map((p) => (
+                <button
+                  key={`${p.source}-${p.platformPostId}`}
+                  type="button"
+                  onClick={() => setSelected(p)}
+                  style={{
+                    padding: 0,
+                    border: "1px solid var(--border)",
+                    borderRadius: 8,
+                    overflow: "hidden",
+                    background: "var(--bg-surface)",
+                    cursor: "pointer",
+                    textAlign: "left",
+                  }}
+                >
+                  <SocialPostThumb url={p.thumbnailUrl} />
+                  <div
+                    style={{
+                      padding: 6,
+                      fontSize: 11,
+                      color: "var(--text-muted)",
+                      height: 36,
+                      overflow: "hidden",
+                    }}
+                  >
+                    {p.caption || "Sem legenda"}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </>
       )}
     </div>

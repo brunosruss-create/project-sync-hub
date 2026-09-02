@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
 import { zernioPublishing } from "@/lib/zernio-publishing.server";
+import { isFacebookGraphPostId } from "@/features/social-compose/social-session";
 import { requireSocialAccountOfWorkspace } from "@/lib/zernio-tenant.server";
 
 async function resolvePublishedTarget(
@@ -22,7 +23,14 @@ async function resolvePublishedTarget(
   if ((target as any).status !== "published") {
     throw new Error("Só dá para ver comentários depois de publicado.");
   }
-  const remotePostId = String((target as any).platform_post_id || (target as any).zernio_post_id || "");
+  const platformPostId = String((target as any).platform_post_id || "");
+  const zernioPostId = String((target as any).zernio_post_id || "");
+  const remotePostId = platformPostId || zernioPostId;
+  if (platform === "instagram" && isFacebookGraphPostId(platformPostId)) {
+    throw new Error(
+      "Este destino do Instagram está com o id do Facebook (formato página_post). Abra a aba Facebook para este post, ou publique de novo no Instagram.",
+    );
+  }
   if (!remotePostId) throw new Error("Este post ainda não tem id na rede.");
   const { data: conn } = await supabaseAdmin
     .from("social_account_connections")

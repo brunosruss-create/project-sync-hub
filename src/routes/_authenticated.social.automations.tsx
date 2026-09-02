@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import {
   toggleCommentAutomation,
 } from "@/lib/comment-automations.functions";
 import { NewCommentAutomationWizard } from "@/features/social-compose/new-comment-automation-wizard";
+import { CHANNEL_LABELS, parseSocialChannel } from "@/features/social-compose/social-session";
 
 export const Route = createFileRoute("/_authenticated/social/automations")({
   component: SocialAutomationsPage,
@@ -33,12 +34,17 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function SocialAutomationsPage() {
+  const search = useRouterState({ select: (s) => s.location.search }) as {
+    channel?: string;
+    postId?: string;
+  };
+  const channel = parseSocialChannel(search.channel);
   const { data: profile } = useProfile();
   const caps = parseWorkspaceCapabilities(profile?.capabilities);
   const listFn = useServerFn(listCommentAutomations);
   const toggleFn = useServerFn(toggleCommentAutomation);
   const qc = useQueryClient();
-  const [wizard, setWizard] = React.useState(false);
+  const [wizard, setWizard] = React.useState(Boolean(search.postId));
 
   const q = useQuery({
     queryKey: ["comment-automations"],
@@ -53,43 +59,44 @@ function SocialAutomationsPage() {
   });
 
   if (!caps.comment_to_dm) {
+    return <p style={{ fontSize: 14, color: "var(--text-muted)" }}>{PLAN_UPSELL_COPY}</p>;
+  }
+
+  if (channel === "youtube" || channel === "tiktok") {
     return (
-      <div className="flex flex-col" style={{ gap: 12, maxWidth: 520 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 600 }}>Automações</h1>
-        <p style={{ fontSize: 14, color: "var(--text-muted)" }}>{PLAN_UPSELL_COPY}</p>
-      </div>
+      <p style={{ fontSize: 14, color: "var(--text-muted)", maxWidth: 560 }}>
+        Comentário → DM automática só existe no Instagram e no Facebook. Troque o canal acima.
+      </p>
     );
   }
 
-  const rows = q.data?.automations ?? [];
+  const rows = (q.data?.automations ?? []).filter((r: any) => (r.platform ?? "instagram") === channel);
+  const locked = channel as "instagram" | "facebook";
 
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
-      <div className="flex flex-wrap items-start justify-between" style={{ gap: 12 }}>
-        <div>
-          <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>Automações</h1>
-          <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)", maxWidth: 560 }}>
-            Não publica posts. Só responde comentário no Instagram com uma DM. O conteúdo em si fica em
-            Publicações.
-          </p>
-        </div>
+      <div className="flex justify-end">
         <button type="button" onClick={() => setWizard((v) => !v)} style={primary}>
-          {wizard ? "Fechar" : "Nova automação"}
+          {wizard ? "Fechar" : "Nova regra"}
         </button>
       </div>
 
       {wizard && (
         <Card style={{ padding: 16 }}>
-          <NewCommentAutomationWizard onDone={() => setWizard(false)} />
+          <NewCommentAutomationWizard
+            platform={locked}
+            initialPostId={search.postId}
+            onDone={() => setWizard(false)}
+          />
         </Card>
       )}
 
       {rows.length === 0 && !wizard ? (
         <EmptyState
-          title="Nenhuma automação ainda"
-          description="Escolha um post já publicado (nesta app ou no Instagram) e defina a palavra que dispara a DM."
+          title={`Nenhuma regra no ${CHANNEL_LABELS[channel]}`}
+          description="Defina a palavra no comentário e o texto da DM. O sistema dispara sozinho."
           action={{
-            label: "Nova automação",
+            label: "Nova regra",
             onClick: () => setWizard(true),
           }}
         />
@@ -99,11 +106,14 @@ function SocialAutomationsPage() {
             <Card key={r.id} style={{ padding: 16 }}>
               <div className="flex items-start justify-between" style={{ gap: 12 }}>
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 600 }}>“{r.keyword}”</div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-                    {r.post_preview || "(sem texto)"}
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    {CHANNEL_LABELS[channel]} · {r.trigger === "story_reply" ? "resposta ao story" : "comentário no post"}
                   </div>
-                  <div style={{ fontSize: 12, marginTop: 8 }}>{r.dm_message}</div>
+                  <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>Palavra: “{r.keyword}”</div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
+                    Vale em: {r.post_preview || "qualquer post"}
+                  </div>
+                  <div style={{ fontSize: 12, marginTop: 8 }}>DM automática: {r.dm_message}</div>
                   {r.error_message && (
                     <div style={{ fontSize: 12, color: "#B45309", marginTop: 6 }}>{r.error_message}</div>
                   )}
@@ -122,8 +132,12 @@ function SocialAutomationsPage() {
                       Religar
                     </button>
                   )}
-                  <Link to="/social/posts" style={{ fontSize: 12, color: "var(--brand-400)" }}>
-                    Meus Posts
+                  <Link
+                    to="/social/posts"
+                    search={{ channel } as any}
+                    style={{ fontSize: 12, color: "var(--brand-400)" }}
+                  >
+                    Posts deste canal
                   </Link>
                 </div>
               </div>

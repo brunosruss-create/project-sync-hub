@@ -26,6 +26,7 @@ import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated.
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated.reports'
 import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticated.schedule'
 import { Route as AuthenticatedServicesRouteImport } from './routes/_authenticated.services'
+import { Route as AuthenticatedSocialRouteImport } from './routes/_authenticated.social'
 import { Route as AuthenticatedSuperAdminRouteImport } from './routes/_authenticated.super-admin'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as SocialCallbackRouteImport } from './routes/social.callback'
@@ -42,8 +43,10 @@ import { Route as AuthenticatedSettingsQuickRepliesRouteImport } from './routes/
 import { Route as AuthenticatedSettingsTeamRouteImport } from './routes/_authenticated.settings.team'
 import { Route as AuthenticatedSettingsWhatsappRouteImport } from './routes/_authenticated.settings.whatsapp'
 import { Route as AuthenticatedSettingsWorkspaceRouteImport } from './routes/_authenticated.settings.workspace'
+import { Route as AuthenticatedSocialIndexRouteImport } from './routes/_authenticated.social.index'
 import { Route as AuthenticatedSocialAccountsRouteImport } from './routes/_authenticated.social.accounts'
 import { Route as AuthenticatedSocialAutomationsRouteImport } from './routes/_authenticated.social.automations'
+import { Route as AuthenticatedSocialCommentsRouteImport } from './routes/_authenticated.social.comments'
 import { Route as AuthenticatedSocialComposeRouteImport } from './routes/_authenticated.social.compose'
 import { Route as AuthenticatedSocialPermissionsRouteImport } from './routes/_authenticated.social.permissions'
 import { Route as AuthenticatedSocialPostsRouteImport } from './routes/_authenticated.social.posts'
@@ -58,6 +61,8 @@ import { Route as ApiPublicSocialReconcileRouteImport } from './routes/api/publi
 import { Route as ApiPublicZernioRouteImport } from './routes/api/public/zernio'
 import { Route as ApiPublicZernioSocialRouteImport } from './routes/api/public/zernio-social'
 import { Route as AuthenticatedContentReviewAssetIdRouteImport } from './routes/_authenticated.content.review.$assetId'
+import { Route as AuthenticatedSocialPostsIndexRouteImport } from './routes/_authenticated.social.posts.index'
+import { Route as AuthenticatedSocialPostsPostIdRouteImport } from './routes/_authenticated.social.posts.$postId'
 import { Route as ApiPublicEvolutionInstanceIdRouteImport } from './routes/api/public/evolution.$instanceId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -144,6 +149,11 @@ const AuthenticatedScheduleRoute = AuthenticatedScheduleRouteImport.update({
 const AuthenticatedServicesRoute = AuthenticatedServicesRouteImport.update({
   id: '/services',
   path: '/services',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSocialRoute = AuthenticatedSocialRouteImport.update({
+  id: '/social',
+  path: '/social',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedSuperAdminRoute = AuthenticatedSuperAdminRouteImport.update({
@@ -239,35 +249,47 @@ const AuthenticatedSettingsWorkspaceRoute =
     path: '/settings/workspace',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedSocialIndexRoute =
+  AuthenticatedSocialIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedSocialRoute,
+  } as any)
 const AuthenticatedSocialAccountsRoute =
   AuthenticatedSocialAccountsRouteImport.update({
-    id: '/social/accounts',
-    path: '/social/accounts',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/accounts',
+    path: '/accounts',
+    getParentRoute: () => AuthenticatedSocialRoute,
   } as any)
 const AuthenticatedSocialAutomationsRoute =
   AuthenticatedSocialAutomationsRouteImport.update({
-    id: '/social/automations',
-    path: '/social/automations',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/automations',
+    path: '/automations',
+    getParentRoute: () => AuthenticatedSocialRoute,
+  } as any)
+const AuthenticatedSocialCommentsRoute =
+  AuthenticatedSocialCommentsRouteImport.update({
+    id: '/comments',
+    path: '/comments',
+    getParentRoute: () => AuthenticatedSocialRoute,
   } as any)
 const AuthenticatedSocialComposeRoute =
   AuthenticatedSocialComposeRouteImport.update({
-    id: '/social/compose',
-    path: '/social/compose',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/compose',
+    path: '/compose',
+    getParentRoute: () => AuthenticatedSocialRoute,
   } as any)
 const AuthenticatedSocialPermissionsRoute =
   AuthenticatedSocialPermissionsRouteImport.update({
-    id: '/social/permissions',
-    path: '/social/permissions',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/permissions',
+    path: '/permissions',
+    getParentRoute: () => AuthenticatedSocialRoute,
   } as any)
 const AuthenticatedSocialPostsRoute =
   AuthenticatedSocialPostsRouteImport.update({
-    id: '/social/posts',
-    path: '/social/posts',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/posts',
+    path: '/posts',
+    getParentRoute: () => AuthenticatedSocialRoute,
   } as any)
 const AuthenticatedSuperAdminBillingRoute =
   AuthenticatedSuperAdminBillingRouteImport.update({
@@ -332,6 +354,18 @@ const AuthenticatedContentReviewAssetIdRoute =
     path: '/review/$assetId',
     getParentRoute: () => AuthenticatedContentRoute,
   } as any)
+const AuthenticatedSocialPostsIndexRoute =
+  AuthenticatedSocialPostsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedSocialPostsRoute,
+  } as any)
+const AuthenticatedSocialPostsPostIdRoute =
+  AuthenticatedSocialPostsPostIdRouteImport.update({
+    id: '/$postId',
+    path: '/$postId',
+    getParentRoute: () => AuthenticatedSocialPostsRoute,
+  } as any)
 const ApiPublicEvolutionInstanceIdRoute =
   ApiPublicEvolutionInstanceIdRouteImport.update({
     id: '/api/public/evolution/$instanceId',
@@ -356,6 +390,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AuthenticatedReportsRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/services': typeof AuthenticatedServicesRoute
+  '/social': typeof AuthenticatedSocialRouteWithChildren
   '/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/social/callback': typeof SocialCallbackRoute
@@ -374,9 +409,10 @@ export interface FileRoutesByFullPath {
   '/settings/workspace': typeof AuthenticatedSettingsWorkspaceRoute
   '/social/accounts': typeof AuthenticatedSocialAccountsRoute
   '/social/automations': typeof AuthenticatedSocialAutomationsRoute
+  '/social/comments': typeof AuthenticatedSocialCommentsRoute
   '/social/compose': typeof AuthenticatedSocialComposeRoute
   '/social/permissions': typeof AuthenticatedSocialPermissionsRoute
-  '/social/posts': typeof AuthenticatedSocialPostsRoute
+  '/social/posts': typeof AuthenticatedSocialPostsRouteWithChildren
   '/super-admin/billing': typeof AuthenticatedSuperAdminBillingRoute
   '/super-admin/brand': typeof AuthenticatedSuperAdminBrandRoute
   '/super-admin/health': typeof AuthenticatedSuperAdminHealthRoute
@@ -387,8 +423,11 @@ export interface FileRoutesByFullPath {
   '/api/public/social-reconcile': typeof ApiPublicSocialReconcileRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
+  '/social/': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
+  '/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
+  '/social/posts/': typeof AuthenticatedSocialPostsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -425,9 +464,9 @@ export interface FileRoutesByTo {
   '/settings/workspace': typeof AuthenticatedSettingsWorkspaceRoute
   '/social/accounts': typeof AuthenticatedSocialAccountsRoute
   '/social/automations': typeof AuthenticatedSocialAutomationsRoute
+  '/social/comments': typeof AuthenticatedSocialCommentsRoute
   '/social/compose': typeof AuthenticatedSocialComposeRoute
   '/social/permissions': typeof AuthenticatedSocialPermissionsRoute
-  '/social/posts': typeof AuthenticatedSocialPostsRoute
   '/super-admin/billing': typeof AuthenticatedSuperAdminBillingRoute
   '/super-admin/brand': typeof AuthenticatedSuperAdminBrandRoute
   '/super-admin/health': typeof AuthenticatedSuperAdminHealthRoute
@@ -438,8 +477,11 @@ export interface FileRoutesByTo {
   '/api/public/social-reconcile': typeof ApiPublicSocialReconcileRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
+  '/social': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
+  '/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
+  '/social/posts': typeof AuthenticatedSocialPostsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -460,6 +502,7 @@ export interface FileRoutesById {
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/schedule': typeof AuthenticatedScheduleRoute
   '/_authenticated/services': typeof AuthenticatedServicesRoute
+  '/_authenticated/social': typeof AuthenticatedSocialRouteWithChildren
   '/_authenticated/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/social/callback': typeof SocialCallbackRoute
@@ -478,9 +521,10 @@ export interface FileRoutesById {
   '/_authenticated/settings/workspace': typeof AuthenticatedSettingsWorkspaceRoute
   '/_authenticated/social/accounts': typeof AuthenticatedSocialAccountsRoute
   '/_authenticated/social/automations': typeof AuthenticatedSocialAutomationsRoute
+  '/_authenticated/social/comments': typeof AuthenticatedSocialCommentsRoute
   '/_authenticated/social/compose': typeof AuthenticatedSocialComposeRoute
   '/_authenticated/social/permissions': typeof AuthenticatedSocialPermissionsRoute
-  '/_authenticated/social/posts': typeof AuthenticatedSocialPostsRoute
+  '/_authenticated/social/posts': typeof AuthenticatedSocialPostsRouteWithChildren
   '/_authenticated/super-admin/billing': typeof AuthenticatedSuperAdminBillingRoute
   '/_authenticated/super-admin/brand': typeof AuthenticatedSuperAdminBrandRoute
   '/_authenticated/super-admin/health': typeof AuthenticatedSuperAdminHealthRoute
@@ -491,8 +535,11 @@ export interface FileRoutesById {
   '/api/public/social-reconcile': typeof ApiPublicSocialReconcileRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
+  '/_authenticated/social/': typeof AuthenticatedSocialIndexRoute
   '/_authenticated/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
+  '/_authenticated/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
+  '/_authenticated/social/posts/': typeof AuthenticatedSocialPostsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -513,6 +560,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/schedule'
     | '/services'
+    | '/social'
     | '/super-admin'
     | '/auth/callback'
     | '/social/callback'
@@ -531,6 +579,7 @@ export interface FileRouteTypes {
     | '/settings/workspace'
     | '/social/accounts'
     | '/social/automations'
+    | '/social/comments'
     | '/social/compose'
     | '/social/permissions'
     | '/social/posts'
@@ -544,8 +593,11 @@ export interface FileRouteTypes {
     | '/api/public/social-reconcile'
     | '/api/public/zernio'
     | '/api/public/zernio-social'
+    | '/social/'
     | '/content/review/$assetId'
+    | '/social/posts/$postId'
     | '/api/public/evolution/$instanceId'
+    | '/social/posts/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -582,9 +634,9 @@ export interface FileRouteTypes {
     | '/settings/workspace'
     | '/social/accounts'
     | '/social/automations'
+    | '/social/comments'
     | '/social/compose'
     | '/social/permissions'
-    | '/social/posts'
     | '/super-admin/billing'
     | '/super-admin/brand'
     | '/super-admin/health'
@@ -595,8 +647,11 @@ export interface FileRouteTypes {
     | '/api/public/social-reconcile'
     | '/api/public/zernio'
     | '/api/public/zernio-social'
+    | '/social'
     | '/content/review/$assetId'
+    | '/social/posts/$postId'
     | '/api/public/evolution/$instanceId'
+    | '/social/posts'
   id:
     | '__root__'
     | '/'
@@ -616,6 +671,7 @@ export interface FileRouteTypes {
     | '/_authenticated/reports'
     | '/_authenticated/schedule'
     | '/_authenticated/services'
+    | '/_authenticated/social'
     | '/_authenticated/super-admin'
     | '/auth/callback'
     | '/social/callback'
@@ -634,6 +690,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/workspace'
     | '/_authenticated/social/accounts'
     | '/_authenticated/social/automations'
+    | '/_authenticated/social/comments'
     | '/_authenticated/social/compose'
     | '/_authenticated/social/permissions'
     | '/_authenticated/social/posts'
@@ -647,8 +704,11 @@ export interface FileRouteTypes {
     | '/api/public/social-reconcile'
     | '/api/public/zernio'
     | '/api/public/zernio-social'
+    | '/_authenticated/social/'
     | '/_authenticated/content/review/$assetId'
+    | '/_authenticated/social/posts/$postId'
     | '/api/public/evolution/$instanceId'
+    | '/_authenticated/social/posts/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -789,6 +849,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedServicesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/social': {
+      id: '/_authenticated/social'
+      path: '/social'
+      fullPath: '/social'
+      preLoaderRoute: typeof AuthenticatedSocialRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/super-admin': {
       id: '/_authenticated/super-admin'
       path: '/super-admin'
@@ -901,40 +968,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsWorkspaceRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/social/': {
+      id: '/_authenticated/social/'
+      path: '/'
+      fullPath: '/social/'
+      preLoaderRoute: typeof AuthenticatedSocialIndexRouteImport
+      parentRoute: typeof AuthenticatedSocialRoute
+    }
     '/_authenticated/social/accounts': {
       id: '/_authenticated/social/accounts'
-      path: '/social/accounts'
+      path: '/accounts'
       fullPath: '/social/accounts'
       preLoaderRoute: typeof AuthenticatedSocialAccountsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedSocialRoute
     }
     '/_authenticated/social/automations': {
       id: '/_authenticated/social/automations'
-      path: '/social/automations'
+      path: '/automations'
       fullPath: '/social/automations'
       preLoaderRoute: typeof AuthenticatedSocialAutomationsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedSocialRoute
+    }
+    '/_authenticated/social/comments': {
+      id: '/_authenticated/social/comments'
+      path: '/comments'
+      fullPath: '/social/comments'
+      preLoaderRoute: typeof AuthenticatedSocialCommentsRouteImport
+      parentRoute: typeof AuthenticatedSocialRoute
     }
     '/_authenticated/social/compose': {
       id: '/_authenticated/social/compose'
-      path: '/social/compose'
+      path: '/compose'
       fullPath: '/social/compose'
       preLoaderRoute: typeof AuthenticatedSocialComposeRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedSocialRoute
     }
     '/_authenticated/social/permissions': {
       id: '/_authenticated/social/permissions'
-      path: '/social/permissions'
+      path: '/permissions'
       fullPath: '/social/permissions'
       preLoaderRoute: typeof AuthenticatedSocialPermissionsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedSocialRoute
     }
     '/_authenticated/social/posts': {
       id: '/_authenticated/social/posts'
-      path: '/social/posts'
+      path: '/posts'
       fullPath: '/social/posts'
       preLoaderRoute: typeof AuthenticatedSocialPostsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedSocialRoute
     }
     '/_authenticated/super-admin/billing': {
       id: '/_authenticated/super-admin/billing'
@@ -1013,6 +1094,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedContentReviewAssetIdRouteImport
       parentRoute: typeof AuthenticatedContentRoute
     }
+    '/_authenticated/social/posts/': {
+      id: '/_authenticated/social/posts/'
+      path: '/'
+      fullPath: '/social/posts/'
+      preLoaderRoute: typeof AuthenticatedSocialPostsIndexRouteImport
+      parentRoute: typeof AuthenticatedSocialPostsRoute
+    }
+    '/_authenticated/social/posts/$postId': {
+      id: '/_authenticated/social/posts/$postId'
+      path: '/$postId'
+      fullPath: '/social/posts/$postId'
+      preLoaderRoute: typeof AuthenticatedSocialPostsPostIdRouteImport
+      parentRoute: typeof AuthenticatedSocialPostsRoute
+    }
     '/api/public/evolution/$instanceId': {
       id: '/api/public/evolution/$instanceId'
       path: '/api/public/evolution/$instanceId'
@@ -1040,6 +1135,45 @@ const AuthenticatedContentRouteChildren: AuthenticatedContentRouteChildren = {
 
 const AuthenticatedContentRouteWithChildren =
   AuthenticatedContentRoute._addFileChildren(AuthenticatedContentRouteChildren)
+
+interface AuthenticatedSocialPostsRouteChildren {
+  AuthenticatedSocialPostsPostIdRoute: typeof AuthenticatedSocialPostsPostIdRoute
+  AuthenticatedSocialPostsIndexRoute: typeof AuthenticatedSocialPostsIndexRoute
+}
+
+const AuthenticatedSocialPostsRouteChildren: AuthenticatedSocialPostsRouteChildren =
+  {
+    AuthenticatedSocialPostsPostIdRoute: AuthenticatedSocialPostsPostIdRoute,
+    AuthenticatedSocialPostsIndexRoute: AuthenticatedSocialPostsIndexRoute,
+  }
+
+const AuthenticatedSocialPostsRouteWithChildren =
+  AuthenticatedSocialPostsRoute._addFileChildren(
+    AuthenticatedSocialPostsRouteChildren,
+  )
+
+interface AuthenticatedSocialRouteChildren {
+  AuthenticatedSocialAccountsRoute: typeof AuthenticatedSocialAccountsRoute
+  AuthenticatedSocialAutomationsRoute: typeof AuthenticatedSocialAutomationsRoute
+  AuthenticatedSocialCommentsRoute: typeof AuthenticatedSocialCommentsRoute
+  AuthenticatedSocialComposeRoute: typeof AuthenticatedSocialComposeRoute
+  AuthenticatedSocialPermissionsRoute: typeof AuthenticatedSocialPermissionsRoute
+  AuthenticatedSocialPostsRoute: typeof AuthenticatedSocialPostsRouteWithChildren
+  AuthenticatedSocialIndexRoute: typeof AuthenticatedSocialIndexRoute
+}
+
+const AuthenticatedSocialRouteChildren: AuthenticatedSocialRouteChildren = {
+  AuthenticatedSocialAccountsRoute: AuthenticatedSocialAccountsRoute,
+  AuthenticatedSocialAutomationsRoute: AuthenticatedSocialAutomationsRoute,
+  AuthenticatedSocialCommentsRoute: AuthenticatedSocialCommentsRoute,
+  AuthenticatedSocialComposeRoute: AuthenticatedSocialComposeRoute,
+  AuthenticatedSocialPermissionsRoute: AuthenticatedSocialPermissionsRoute,
+  AuthenticatedSocialPostsRoute: AuthenticatedSocialPostsRouteWithChildren,
+  AuthenticatedSocialIndexRoute: AuthenticatedSocialIndexRoute,
+}
+
+const AuthenticatedSocialRouteWithChildren =
+  AuthenticatedSocialRoute._addFileChildren(AuthenticatedSocialRouteChildren)
 
 interface AuthenticatedSuperAdminRouteChildren {
   AuthenticatedSuperAdminBillingRoute: typeof AuthenticatedSuperAdminBillingRoute
@@ -1077,6 +1211,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedScheduleRoute: typeof AuthenticatedScheduleRoute
   AuthenticatedServicesRoute: typeof AuthenticatedServicesRoute
+  AuthenticatedSocialRoute: typeof AuthenticatedSocialRouteWithChildren
   AuthenticatedSuperAdminRoute: typeof AuthenticatedSuperAdminRouteWithChildren
   AuthenticatedConversationsBroadcastRoute: typeof AuthenticatedConversationsBroadcastRoute
   AuthenticatedSettingsBillingRoute: typeof AuthenticatedSettingsBillingRoute
@@ -1088,11 +1223,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSettingsTeamRoute: typeof AuthenticatedSettingsTeamRoute
   AuthenticatedSettingsWhatsappRoute: typeof AuthenticatedSettingsWhatsappRoute
   AuthenticatedSettingsWorkspaceRoute: typeof AuthenticatedSettingsWorkspaceRoute
-  AuthenticatedSocialAccountsRoute: typeof AuthenticatedSocialAccountsRoute
-  AuthenticatedSocialAutomationsRoute: typeof AuthenticatedSocialAutomationsRoute
-  AuthenticatedSocialComposeRoute: typeof AuthenticatedSocialComposeRoute
-  AuthenticatedSocialPermissionsRoute: typeof AuthenticatedSocialPermissionsRoute
-  AuthenticatedSocialPostsRoute: typeof AuthenticatedSocialPostsRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -1106,6 +1236,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedScheduleRoute: AuthenticatedScheduleRoute,
   AuthenticatedServicesRoute: AuthenticatedServicesRoute,
+  AuthenticatedSocialRoute: AuthenticatedSocialRouteWithChildren,
   AuthenticatedSuperAdminRoute: AuthenticatedSuperAdminRouteWithChildren,
   AuthenticatedConversationsBroadcastRoute:
     AuthenticatedConversationsBroadcastRoute,
@@ -1120,11 +1251,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSettingsTeamRoute: AuthenticatedSettingsTeamRoute,
   AuthenticatedSettingsWhatsappRoute: AuthenticatedSettingsWhatsappRoute,
   AuthenticatedSettingsWorkspaceRoute: AuthenticatedSettingsWorkspaceRoute,
-  AuthenticatedSocialAccountsRoute: AuthenticatedSocialAccountsRoute,
-  AuthenticatedSocialAutomationsRoute: AuthenticatedSocialAutomationsRoute,
-  AuthenticatedSocialComposeRoute: AuthenticatedSocialComposeRoute,
-  AuthenticatedSocialPermissionsRoute: AuthenticatedSocialPermissionsRoute,
-  AuthenticatedSocialPostsRoute: AuthenticatedSocialPostsRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

@@ -14,9 +14,11 @@ import { MediaDropzone } from "@/features/social-compose/media-dropzone";
 export function SocialPostEdit({
   post,
   ownerUserId,
+  alwaysOpen,
 }: {
   post: any;
   ownerUserId: string | null;
+  alwaysOpen?: boolean;
 }) {
   const qc = useQueryClient();
   const saveDraftFn = useServerFn(updateUnpublishedSocialContent);
@@ -27,7 +29,7 @@ export function SocialPostEdit({
   const [text, setText] = React.useState(String(post.base_text ?? ""));
   const [media, setMedia] = React.useState<StoredMediaItem[]>(initialMedia);
   const [ytTitle, setYtTitle] = React.useState("");
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(Boolean(alwaysOpen));
 
   const draftM = useMutation({
     mutationFn: () =>
@@ -41,7 +43,8 @@ export function SocialPostEdit({
     onSuccess: () => {
       toast.success("Rascunho/agendado atualizado na Zernio.");
       qc.invalidateQueries({ queryKey: ["social-posts"] });
-      setOpen(false);
+      qc.invalidateQueries({ queryKey: ["social-post", post.id] });
+      if (!alwaysOpen) setOpen(false);
     },
     onError: (e: any) => toast.error(e?.message ?? "Falha ao salvar"),
   });
@@ -96,7 +99,8 @@ export function SocialPostEdit({
   };
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div style={{ marginTop: alwaysOpen ? 12 : 12 }}>
+      {!alwaysOpen && (
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -111,6 +115,7 @@ export function SocialPostEdit({
       >
         {open ? "Fechar edição" : "Editar"}
       </button>
+      )}
       {open && (
         <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
           {policy.canEditCopyAndMedia ? (

@@ -14,6 +14,7 @@ import {
   Columns3,
   Plug,
   Megaphone,
+  Share2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
@@ -70,6 +71,7 @@ export function CommandPalette() {
       { id: "go-contacts", group: "Navegar", label: "Ir para Clientes", icon: Users, keywords: "contatos clientes crm cadastro", perform: () => navigate({ to: "/contacts" }) },
       { id: "go-reports", group: "Navegar", label: "Ir para Relatórios", icon: BarChart3, perform: () => navigate({ to: "/reports" }) },
       { id: "go-integrations", group: "Navegar", label: "Ir para Integrações", icon: Plug, keywords: "conexões conexoes whatsapp instagram facebook tiktok youtube", perform: () => navigate({ to: "/connections" }) },
+      { id: "go-social", group: "Navegar", label: "Ir para Redes", icon: Share2, keywords: "publicações posts instagram facebook comentarios automacoes", perform: () => navigate({ to: "/social/posts" as any }) },
       { id: "go-settings", group: "Ajustes", label: "Configurações do perfil", icon: Settings, perform: () => navigate({ to: "/settings/profile" }) },
       { id: "go-whatsapp", group: "Ajustes", label: "Conectar WhatsApp", icon: Settings, perform: () => navigate({ to: "/settings/whatsapp" }) },
       { id: "new-contact", group: "Ações", label: "Novo contato", icon: Plus, keywords: "criar adicionar", perform: () => { navigate({ to: "/inbox" }); window.dispatchEvent(new CustomEvent("zf:new-contact")); } },

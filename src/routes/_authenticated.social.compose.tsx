@@ -21,6 +21,7 @@ import {
   suggestPostType,
   mediaSubsetForPlatform,
   type StoredMediaItem,
+  type SocialPlatform,
 } from "@/lib/social-post-validation";
 import { PLAN_UPSELL_COPY, parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
 import { useProfile } from "@/hooks/use-profile";
@@ -28,8 +29,6 @@ import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { MediaDropzone } from "@/features/social-compose/media-dropzone";
 import { NetworkPicker, type TargetDraft } from "@/features/social-compose/network-picker";
 import { PreviewPanel } from "@/features/social-compose/preview-panel";
-import { upsertCommentAutomation } from "@/lib/comment-automations.functions";
-import { DraftCommentToDm } from "@/features/social-compose/comment-to-dm-panel";
 
 const ComposeSearchSchema = z.object({
   aiAssetId: z.string().optional(),
@@ -37,6 +36,8 @@ const ComposeSearchSchema = z.object({
   text: z.string().optional(),
   mediaUrl: z.string().url().optional(),
   hashtags: z.string().optional(),
+  channel: z.enum(["facebook", "instagram", "tiktok", "youtube"]).optional(),
+  postId: z.string().uuid().optional(),
 });
 
 export const Route = createFileRoute("/_authenticated/social/compose")({
@@ -54,7 +55,6 @@ function SocialComposePage() {
   const addTargetFn = useServerFn(addSocialPostTarget);
   const submitFn = useServerFn(submitSocialPost);
   const listAccountsFn = useServerFn(listSocialAccounts);
-  const upsertC2dmFn = useServerFn(upsertCommentAutomation);
 
   const accountsQ = useQuery({
     queryKey: ["social-accounts"],
@@ -89,8 +89,6 @@ function SocialComposePage() {
   const [scheduledFor, setScheduledFor] = React.useState("");
   const [timezone] = React.useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [showOverrides, setShowOverrides] = React.useState(false);
-  const [commentKeyword, setCommentKeyword] = React.useState("");
-  const [commentDm, setCommentDm] = React.useState("");
   const [aiHydrated, setAiHydrated] = React.useState(false);
 
   const mediaSig = media.map((m) => `${m.url}:${m.type}:${m.durationSec ?? ""}`).join("|");
@@ -234,22 +232,24 @@ function SocialComposePage() {
           })),
         },
       });
-      const igPicked = targets.some((t) => t.platform === "instagram");
-      if (caps.comment_to_dm && igPicked && commentKeyword.trim() && commentDm.trim()) {
-        try {
-          await upsertC2dmFn({
-            data: {
-              postId,
-              keyword: commentKeyword.trim(),
-              dmMessage: commentDm.trim(),
-            },
-          });
-        } catch (e: any) {
-          toast.error(e?.message ?? "Post saiu, mas a automação de comentário não ligou.");
-        }
-      }
+      const igOrFb = targets.find((t) => t.platform === "instagram" || t.platform === "facebook");
       toast.success(mode === "now" ? "Publicando..." : "Post agendado!");
-      navigate({ to: "/social/posts" as any });
+      if (caps.comment_to_dm && igOrFb) {
+        toast.message("Quer uma DM automática quando comentarem uma palavra?", {
+          action: {
+            label: "Criar regra",
+            onClick: () =>
+              navigate({
+                to: "/social/automations" as any,
+                search: { channel: igOrFb.platform, postId } as any,
+              }),
+          },
+        });
+      }
+      navigate({
+        to: "/social/posts" as any,
+        search: { channel: (targets[0]?.platform ?? "instagram") as any },
+      });
     } catch (e: any) {
       toast.error(e?.message ?? "Falha ao publicar.");
     } finally {
@@ -282,7 +282,6 @@ function SocialComposePage() {
         }
       `}</style>
       <div className="flex flex-col" style={{ gap: 16, minWidth: 0 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>Novo Post</h1>
 
         {aiFlowStuck ? (
           <Card style={{ padding: 14, background: "color-mix(in oklab, var(--danger, #EF4444) 8%, transparent)" }}>
@@ -500,17 +499,6 @@ function SocialComposePage() {
                 Agendar
               </button>
             </div>
-            {caps.comment_to_dm && (
-              <div style={{ marginTop: 14 }}>
-                <DraftCommentToDm
-                  keyword={commentKeyword}
-                  dm={commentDm}
-                  onKeyword={setCommentKeyword}
-                  onDm={setCommentDm}
-                  igSelected={targets.some((t) => t.platform === "instagram")}
-                />
-              </div>
-            )}
           </Card>
         )}
       </div>

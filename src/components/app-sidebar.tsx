@@ -14,6 +14,10 @@ import {
   Columns3,
   Share2,
   Plug,
+  FileText,
+  Plus,
+  MessageCircle,
+  Zap,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/use-profile";
@@ -57,7 +61,7 @@ const ALL_ITEMS: NavItem[] = [
   { label: "Serviços", to: "/services", icon: Tag, agentVisible: false },
   { label: "Clientes", to: "/contacts", icon: Users, agentVisible: true },
   { label: "Integrações", to: "/connections", icon: Plug, agentVisible: false },
-  { label: "Publicações", to: "/social/posts", icon: Share2, agentVisible: true },
+  { label: "Redes", to: "/social/posts", icon: Share2, agentVisible: true },
   { label: "Relatórios", to: "/reports", icon: BarChart3, agentVisible: false },
   { label: "Configurações", to: "/settings/profile", icon: Settings, agentVisible: true },
   { label: "Super Admin", to: "/super-admin/workspaces", icon: Shield, agentVisible: false },
@@ -77,14 +81,14 @@ export function AppSidebar() {
   });
   const items = (isAgent ? ALL_ITEMS.filter((i) => i.agentVisible) : ALL_ITEMS).filter(
     (i) => i.label !== "Super Admin" || isSuperAdmin,
-  ).filter((i) => i.label !== "Publicações" || caps.publish_social);
+  ).filter((i) => i.label !== "Redes" || caps.publish_social);
 
   /**
    * O rail é fixo — largura de ícone, sem alternador. Quem tem sub-itens
    * (só Configurações hoje) abre um flyout no hover, em vez de empurrar a
    * página inteira para o lado.
    */
-  const [flyoutOpen, setFlyoutOpen] = React.useState(false);
+  const [flyout, setFlyout] = React.useState<null | "settings" | "redes">(null);
   const closeTimer = React.useRef<number | null>(null);
 
   /**
@@ -110,12 +114,12 @@ export function AppSidebar() {
   }, []);
   const sidebarWidth = expanded ? EXPANDED_WIDTH : RAIL_WIDTH;
 
-  const openFlyout = React.useCallback(() => {
+  const openFlyout = React.useCallback((kind: "settings" | "redes") => {
     if (closeTimer.current !== null) {
       window.clearTimeout(closeTimer.current);
       closeTimer.current = null;
     }
-    setFlyoutOpen(true);
+    setFlyout(kind);
   }, []);
 
   /**
@@ -125,7 +129,7 @@ export function AppSidebar() {
    */
   const scheduleClose = React.useCallback(() => {
     if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => setFlyoutOpen(false), 180);
+    closeTimer.current = window.setTimeout(() => setFlyout(null), 180);
   }, []);
 
   React.useEffect(
@@ -138,7 +142,7 @@ export function AppSidebar() {
   // Navegar fecha o flyout: sem isto ele fica aberto sobre a página nova até
   // o mouse sair, escondendo justamente o conteúdo que acabou de ser aberto.
   React.useEffect(() => {
-    setFlyoutOpen(false);
+    setFlyout(null);
   }, [path]);
 
   const name =
@@ -222,16 +226,17 @@ export function AppSidebar() {
         <nav className="flex-1" style={{ padding: "8px" }}>
           <ul className="flex flex-col" style={{ gap: 2 }}>
             {items.map((item) => {
-              const hasFlyout = item.label === "Configurações";
-              const active = hasFlyout
+              const hasFlyout = item.label === "Configurações" || item.label === "Redes";
+              const flyoutKind = item.label === "Configurações" ? "settings" : item.label === "Redes" ? "redes" : null;
+              const active = hasFlyout && item.label === "Configurações"
                 ? isSettingsPath(path)
                 : item.to === "/dashboard"
                   ? path === "/dashboard"
-                  : item.label === "Publicações"
+                  : item.label === "Redes"
                     ? path.startsWith("/social")
                     : path.startsWith(item.to);
               const Icon = item.icon;
-              const highlighted = active || (hasFlyout && flyoutOpen);
+              const highlighted = active || (flyoutKind !== null && flyout === flyoutKind);
               const linkEl = (
                 <Link
                   to={item.to}
@@ -263,7 +268,7 @@ export function AppSidebar() {
               return (
                 <li
                   key={item.label}
-                  onMouseEnter={hasFlyout ? openFlyout : undefined}
+                  onMouseEnter={hasFlyout && flyoutKind ? () => openFlyout(flyoutKind) : undefined}
                   onMouseLeave={hasFlyout ? scheduleClose : undefined}
                 >
                   {/* Tooltip só faz sentido recolhido (rótulo já aparece
@@ -413,9 +418,9 @@ export function AppSidebar() {
       </aside>
 
       {/* Flyout de Configurações */}
-      {flyoutOpen && (
+      {flyout === "settings" && (
         <div
-          onMouseEnter={openFlyout}
+          onMouseEnter={() => openFlyout("settings")}
           onMouseLeave={scheduleClose}
           style={{
             position: "absolute",
@@ -482,6 +487,77 @@ export function AppSidebar() {
                     }}
                     onMouseLeave={(e) => {
                       if (!itemActive) e.currentTarget.style.background = "transparent";
+                    }}
+                  >
+                    <ItemIcon size={14} />
+                    <span>{it.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {flyout === "redes" && (
+        <div
+          onMouseEnter={() => openFlyout("redes")}
+          onMouseLeave={scheduleClose}
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: sidebarWidth,
+            width: 216,
+            background: "var(--bg-surface)",
+            borderRight: "1px solid var(--border)",
+            boxShadow: "8px 0 24px rgba(0,0,0,0.18)",
+            padding: "14px 10px",
+            overflowY: "auto",
+            zIndex: 45,
+            animation: "slideInLeft 140ms ease-out",
+          }}
+        >
+          <div
+            style={{
+              fontSize: 13,
+              fontWeight: 500,
+              color: "var(--text-primary)",
+              padding: "0 8px 12px",
+            }}
+          >
+            Redes
+          </div>
+          <ul className="flex flex-col" style={{ gap: 2 }}>
+            {(
+              [
+                { label: "Posts", to: "/social/posts", icon: FileText },
+                { label: "Novo post", to: "/social/compose", icon: Plus },
+                { label: "Comentários", to: "/social/comments", icon: MessageCircle },
+                ...(caps.comment_to_dm
+                  ? [{ label: "Automações", to: "/social/automations", icon: Zap }]
+                  : []),
+              ] as const
+            ).map((it) => {
+              const itemActive = path === it.to || (it.to !== "/social/posts" && path.startsWith(it.to));
+              const postsActive = it.to === "/social/posts" && (path === "/social/posts" || path.startsWith("/social/posts/"));
+              const on = it.to === "/social/posts" ? postsActive : itemActive;
+              const ItemIcon = it.icon;
+              return (
+                <li key={it.to}>
+                  <Link
+                    to={it.to as any}
+                    className="flex items-center gap-2 transition-colors"
+                    style={{
+                      height: 32,
+                      padding: "0 12px",
+                      borderRadius: "var(--radius-pill)",
+                      fontSize: 13,
+                      fontWeight: 500,
+                      color: on ? "var(--brand-400)" : "var(--text-primary)",
+                      background: on
+                        ? "color-mix(in oklab, var(--brand-400) 10%, transparent)"
+                        : "transparent",
                     }}
                   >
                     <ItemIcon size={14} />

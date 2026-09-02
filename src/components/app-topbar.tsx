@@ -30,6 +30,13 @@ const TITLES: Record<string, string> = {
   "quick-replies": "Respostas rápidas",
   professionals: "Profissionais",
   ia: "IA",
+  social: "Redes",
+  posts: "Posts",
+  compose: "Novo post",
+  comments: "Comentários",
+  automations: "Automações",
+  connections: "Integrações",
+  accounts: "Menus",
 };
 
 export function AppTopbar() {

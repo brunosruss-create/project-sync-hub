@@ -12,6 +12,8 @@ import {
   Columns3,
   X,
   Menu,
+  Plug,
+  Share2,
 } from "lucide-react";
 import { useRole } from "@/hooks/use-role";
 import { BrandLockup } from "@/components/brand-mark";
@@ -30,6 +32,8 @@ const ALL_ITEMS: NavItem[] = [
   { label: "Agenda", to: "/schedule", icon: Calendar, agentVisible: true },
   { label: "Serviços", to: "/services", icon: Tag, agentVisible: false },
   { label: "Clientes", to: "/contacts", icon: Users, agentVisible: true },
+  { label: "Integrações", to: "/connections", icon: Plug, agentVisible: false },
+  { label: "Redes", to: "/social/posts", icon: Share2, agentVisible: true },
   { label: "Relatórios", to: "/reports", icon: BarChart3, agentVisible: false },
   { label: "Configurações", to: "/settings/profile", icon: Settings, agentVisible: true },
   { label: "Super Admin", to: "/super-admin/workspaces", icon: Shield, agentVisible: false },
@@ -118,7 +122,11 @@ export function MobileSidebarTrigger() {
               <ul style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 {items.map((item) => {
                   const active =
-                    item.to === "/dashboard" ? path === "/dashboard" : path.startsWith(item.to);
+                    item.to === "/dashboard"
+                      ? path === "/dashboard"
+                      : item.to === "/social/posts"
+                        ? path.startsWith("/social")
+                        : path.startsWith(item.to);
                   const Icon = item.icon;
                   return (
                     <li key={item.label}>

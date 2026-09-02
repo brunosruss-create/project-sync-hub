@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -47,6 +47,7 @@ type ChannelDef = {
   onDisconnect: () => void;
   loading: boolean;
   gated?: boolean;
+  shortcuts?: Array<{ label: string; to: string; search?: Record<string, string> }>;
 };
 
 function ChannelCard({ ch }: { ch: ChannelDef }) {
@@ -92,6 +93,25 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
               <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{m.label}</div>
               <div style={{ fontSize: 12, fontWeight: 500 }}>{m.value}</div>
             </div>
+          ))}
+        </div>
+      )}
+
+      {isConnected && ch.shortcuts && ch.shortcuts.length > 0 && (
+        <div className="flex flex-wrap" style={{ gap: 6, marginBottom: 10 }}>
+          {ch.shortcuts.map((s) => (
+            <Link
+              key={`${s.label}-${s.to}`}
+              to={s.to as any}
+              search={s.search as any}
+              style={{
+                fontSize: 12,
+                color: "var(--brand-400)",
+                textDecoration: "none",
+              }}
+            >
+              {s.label}
+            </Link>
           ))}
         </div>
       )}
@@ -370,6 +390,7 @@ function ConnectionsPage() {
       onConnect: () => connectEvo.mutate(),
       onDisconnect: () => setConfirmDcEvo(true),
       loading: connectEvo.isPending,
+      shortcuts: evoStatus === "connected" ? [{ label: "Conversas", to: "/conversations-chat" }] : undefined,
     },
     {
       id: "wa-cloud",
@@ -386,6 +407,10 @@ function ConnectionsPage() {
       onDisconnect: () => setConfirmDcZernio("whatsapp"),
       loading: loadingZernio === "whatsapp",
       gated: !caps.chat_whatsapp_cloud,
+      shortcuts:
+        waCloud?.status === "connected"
+          ? [{ label: "Conversas", to: "/conversations-chat" }]
+          : undefined,
     },
     {
       id: "ig",
@@ -404,6 +429,20 @@ function ConnectionsPage() {
       onDisconnect: () => setConfirmDcZernio("instagram"),
       loading: loadingZernio === "instagram",
       gated: !caps.chat_instagram && !caps.publish_social,
+      shortcuts: igConnected
+        ? [
+            { label: "Conversas", to: "/conversations-chat" },
+            ...(caps.publish_social
+              ? [
+                  { label: "Publicar", to: "/social/compose", search: { channel: "instagram" } },
+                  { label: "Comentários", to: "/social/comments", search: { channel: "instagram" } },
+                ]
+              : []),
+            ...(caps.comment_to_dm
+              ? [{ label: "Automações", to: "/social/automations", search: { channel: "instagram" } }]
+              : []),
+          ]
+        : undefined,
     },
     {
       id: "fb",
@@ -422,6 +461,20 @@ function ConnectionsPage() {
       onDisconnect: () => setConfirmDcZernio("facebook"),
       loading: loadingZernio === "facebook",
       gated: !caps.chat_messenger && !caps.publish_social,
+      shortcuts: fbConnected
+        ? [
+            { label: "Conversas", to: "/conversations-chat" },
+            ...(caps.publish_social
+              ? [
+                  { label: "Publicar", to: "/social/compose", search: { channel: "facebook" } },
+                  { label: "Comentários", to: "/social/comments", search: { channel: "facebook" } },
+                ]
+              : []),
+            ...(caps.comment_to_dm
+              ? [{ label: "Automações", to: "/social/automations", search: { channel: "facebook" } }]
+              : []),
+          ]
+        : undefined,
     },
   ];
 
@@ -439,6 +492,9 @@ function ConnectionsPage() {
       onConnect: () => connectSocial.mutate("tiktok"),
       onDisconnect: () => { if (ttAcc?.id) setConfirmDcSocial(ttAcc.id); },
       loading: loadingSocial === "tiktok",
+      shortcuts: ttAcc
+        ? [{ label: "Publicar", to: "/social/compose", search: { channel: "tiktok" } }]
+        : undefined,
     },
     {
       id: "youtube",
@@ -453,6 +509,12 @@ function ConnectionsPage() {
       onConnect: () => connectSocial.mutate("youtube"),
       onDisconnect: () => { if (ytAcc?.id) setConfirmDcSocial(ytAcc.id); },
       loading: loadingSocial === "youtube",
+      shortcuts: ytAcc
+        ? [
+            { label: "Publicar", to: "/social/compose", search: { channel: "youtube" } },
+            { label: "Comentários", to: "/social/comments", search: { channel: "youtube" } },
+          ]
+        : undefined,
     },
   ];
 
@@ -463,7 +525,7 @@ function ConnectionsPage() {
           Integrações
         </h1>
         <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
-          Atendimento no inbox e redes para publicar. Instagram e Facebook valem para os dois.
+          Só liga e desliga canais. Atender DM é em Conversas. Posts, comentários e regras ficam em Redes.
         </p>
       </div>
 

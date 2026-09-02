@@ -6,6 +6,7 @@ import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
 import { zernioPublishing, getSocialProfileId } from "@/lib/zernio-publishing.server";
 import {
   getConnectedInstagramSocialAccount,
+  getConnectedSocialAccount,
   requireSocialAccountOfWorkspace,
 } from "@/lib/zernio-tenant.server";
 import { isInstagramPermalink, instagramShortcodeFromUrl } from "@/lib/instagram-permalink";
@@ -59,24 +60,35 @@ function postsArray(raw: any): any[] {
 
 export const getCommentAutomationPickerContext = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((input: unknown) =>
+    z.object({ platform: z.enum(["instagram", "facebook"]).optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
     await assertWorkspaceCapability(context.userId, "comment_to_dm");
-    const ig = await getConnectedInstagramSocialAccount(context.userId);
+    const platform = data.platform ?? "instagram";
+    const acc = await getConnectedSocialAccount(context.userId, platform);
     return {
-      connected: Boolean(ig?.account_id),
-      accountName: ig?.account_name ?? null,
+      connected: Boolean(acc?.account_id),
+      accountName: acc?.account_name ?? null,
+      platform,
     };
   });
 
 export const listCommentAutomationPickerPosts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ tab: z.enum(["local", "external"]) }).parse(input),
+    z
+      .object({
+        tab: z.enum(["local", "external"]),
+        platform: z.enum(["instagram", "facebook"]).optional(),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     await assertWorkspaceCapability(context.userId, "comment_to_dm");
-    const ig = await getConnectedInstagramSocialAccount(context.userId);
-    if (!ig?.account_id) {
+    const platform = data.platform ?? "instagram";
+    const acc = await getConnectedSocialAccount(context.userId, platform);
+    if (!acc?.account_id) {
       return { posts: [] as PickerPost[], connected: false };
     }
 
@@ -85,7 +97,7 @@ export const listCommentAutomationPickerPosts = createServerFn({ method: "POST" 
         .from("social_post_targets")
         .select("id,post_id,platform_post_id,media_urls,text,status")
         .eq("owner_user_id", context.userId)
-        .eq("platform", "instagram")
+        .eq("platform", platform)
         .eq("status", "published")
         .not("platform_post_id", "is", null)
         .order("published_at", { ascending: false })
@@ -100,7 +112,9 @@ export const listCommentAutomationPickerPosts = createServerFn({ method: "POST" 
           .in("id", postIds);
         captions = new Map((posts ?? []).map((p: any) => [p.id, p.base_text ?? ""]));
       }
-      const posts: PickerPost[] = (targets ?? []).map((t: any) => ({
+      const posts: PickerPost[] = (targets ?? [])
+        .filter((t: any) => platform !== "instagram" || !/^\d+_\d+$/.test(String(t.platform_post_id ?? "")))
+        .map((t: any) => ({
         source: "local" as const,
         postId: t.post_id as string,
         platformPostId: t.platform_post_id as string,
@@ -115,16 +129,16 @@ export const listCommentAutomationPickerPosts = createServerFn({ method: "POST" 
     const [externalRaw, zernioRaw] = await Promise.all([
       zernioPublishing.listPosts({
         profileId,
-        accountId: ig.account_id,
+        accountId: acc.account_id,
         source: "external",
-        platform: "instagram",
+        platform,
         limit: 48,
       }),
       zernioPublishing.listPosts({
         profileId,
-        accountId: ig.account_id,
+        accountId: acc.account_id,
         source: "zernio",
-        platform: "instagram",
+        platform,
         limit: 48,
       }),
     ]);

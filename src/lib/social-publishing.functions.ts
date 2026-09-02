@@ -463,6 +463,28 @@ export const listSocialPosts = createServerFn({ method: "POST" })
     };
   });
 
+export const getSocialPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ postId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: post, error } = await supabaseAdmin
+      .from("social_posts")
+      .select("id,base_text,status,created_at,updated_at")
+      .eq("id", data.postId)
+      .eq("owner_user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!post) throw new Error("Post não encontrado.");
+    const { data: targets } = await supabaseAdmin
+      .from("social_post_targets")
+      .select(
+        "id,post_id,platform,post_type,status,scheduled_for,published_at,error_message,platform_post_id,media_urls,media_items,zernio_post_id,text",
+      )
+      .eq("post_id", data.postId)
+      .eq("owner_user_id", context.userId);
+    return { post: { ...post, targets: targets ?? [] } };
+  });
+
 /** Consulta a Zernio e atualiza posts presos em Publicando (sem esperar webhook). */
 export const refreshSocialPublishingStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
