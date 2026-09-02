@@ -2,7 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { provisionWorkspaceMember } from "@/lib/provision-workspace-member.server";
+import {
+  provisionWorkspaceMember,
+  provisionWorkspaceOwner,
+} from "@/lib/provision-workspace-member.server";
 
 type AppRole = "super_admin" | "manager" | "agent";
 
@@ -186,6 +189,38 @@ export const getWorkspaceDetail = createServerFn({ method: "POST" })
 // ============================================================
 // MUTATIONS
 // ============================================================
+
+export const createWorkspace = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        email: z.string().email().max(255),
+        password: z.string().min(6).max(72),
+        full_name: z.string().min(1).max(120),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.userId);
+
+    const { owner_user_id } = await provisionWorkspaceOwner({
+      email: data.email,
+      password: data.password,
+      fullName: data.full_name,
+    });
+
+    await audit(
+      context.userId,
+      context.user.email ?? null,
+      "workspace.created",
+      "workspace",
+      owner_user_id,
+      { email: data.email.trim().toLowerCase() },
+    );
+
+    return { ok: true as const, owner_user_id };
+  });
 
 export const createWorkspaceUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

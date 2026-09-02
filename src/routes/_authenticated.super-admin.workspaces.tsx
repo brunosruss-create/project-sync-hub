@@ -1,14 +1,17 @@
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { Search, Eye, PauseCircle, Trash2 } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Search, Eye, PauseCircle, Trash2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { InspectWorkspaceDrawer } from "@/features/super-admin/inspect-workspace-drawer";
+import { createWorkspace } from "@/lib/super-admin-actions.functions";
 import {
   adminCard,
   adminInput,
+  adminBtn,
   adminBtnGhost,
   adminBtnDanger,
 } from "./_authenticated.super-admin";
@@ -36,6 +39,7 @@ function WorkspacesAdmin() {
   const [search, setSearch] = React.useState("");
   const [status, setStatus] = React.useState<"all" | "active" | "inactive">("all");
   const [inspectId, setInspectId] = React.useState<string | null>(null);
+  const [formOpen, setFormOpen] = React.useState(false);
 
   const { data: items = [], isLoading, error } = useQuery({
     queryKey: ["admin", "workspaces"],
@@ -59,12 +63,31 @@ function WorkspacesAdmin() {
 
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
-      <div>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>Workspaces</h2>
-        <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-          {isLoading ? "Carregando…" : `${filtered.length} de ${items.length} workspaces`}
-        </p>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h2 style={{ fontSize: 20, fontWeight: 600 }}>Workspaces</h2>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
+            {isLoading ? "Carregando…" : `${filtered.length} de ${items.length} workspaces`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setFormOpen((v) => !v)}
+          style={formOpen ? adminBtnGhost : adminBtn}
+          className="inline-flex items-center"
+        >
+          {formOpen ? (
+            "Fechar"
+          ) : (
+            <>
+              <Plus size={14} style={{ marginRight: 6 }} />
+              Novo workspace
+            </>
+          )}
+        </button>
       </div>
+
+      {formOpen && <CreateWorkspaceForm onDone={() => setFormOpen(false)} />}
 
       <div className="flex gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-1" style={{ minWidth: 240, ...adminInput, padding: "0 10px" }}>
@@ -156,6 +179,77 @@ function WorkspacesAdmin() {
       )}
       <InspectWorkspaceDrawer ownerId={inspectId} onClose={() => setInspectId(null)} />
     </div>
+  );
+}
+
+function CreateWorkspaceForm({ onDone }: { onDone: () => void }) {
+  const qc = useQueryClient();
+  const createFn = useServerFn(createWorkspace);
+  const [fullName, setFullName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+
+  const createMut = useMutation({
+    mutationFn: () =>
+      createFn({
+        data: { email, password, full_name: fullName },
+      }),
+    onSuccess: () => {
+      toast.success("Workspace criado. O dono já pode entrar com e-mail e senha.");
+      setFullName("");
+      setEmail("");
+      setPassword("");
+      qc.invalidateQueries({ queryKey: ["admin", "workspaces"] });
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+      onDone();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        createMut.mutate();
+      }}
+      style={{ ...adminCard, display: "flex", flexDirection: "column", gap: 10 }}
+    >
+      <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>
+        Empresa nova: o dono recebe a própria conta. Não entra em workspace que já existe.
+      </p>
+      <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+        Nome do dono
+        <input required value={fullName} onChange={(e) => setFullName(e.target.value)} style={adminInput} />
+      </label>
+      <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+        E-mail
+        <input
+          required
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          style={adminInput}
+        />
+      </label>
+      <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+        Senha
+        <input
+          required
+          type="password"
+          minLength={6}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          style={adminInput}
+        />
+      </label>
+      <button
+        type="submit"
+        disabled={createMut.isPending}
+        style={{ ...adminBtn, alignSelf: "flex-start", opacity: createMut.isPending ? 0.6 : 1 }}
+      >
+        {createMut.isPending ? "Criando…" : "Criar workspace"}
+      </button>
+    </form>
   );
 }
 

@@ -67,3 +67,70 @@ export async function provisionWorkspaceMember(opts: {
     throw e;
   }
 }
+
+/**
+ * Cria o DONO de um workspace novo (cadastro público está desligado).
+ * O trigger de signup já põe manager + linha self em workspace_members;
+ * aqui só garante profile e essa linha, sem anexar a outro tenant.
+ */
+export async function provisionWorkspaceOwner(opts: {
+  email: string;
+  password: string;
+  fullName: string;
+}): Promise<{ owner_user_id: string }> {
+  const email = opts.email.trim().toLowerCase();
+
+  const { data: existing } = await supabaseAdmin
+    .from("profiles")
+    .select("id")
+    .eq("email", email)
+    .maybeSingle();
+  if (existing) {
+    throw new Error("Já existe um usuário com este e-mail.");
+  }
+
+  const { data: created, error: authErr } = await supabaseAdmin.auth.admin.createUser({
+    email,
+    password: opts.password,
+    email_confirm: true,
+    user_metadata: { full_name: opts.fullName },
+  });
+  if (authErr || !created.user) {
+    const msg = authErr?.message || "Falha ao criar workspace.";
+    if (/already|registered|exists/i.test(msg)) {
+      throw new Error("Já existe um usuário com este e-mail.");
+    }
+    throw new Error(msg);
+  }
+  const ownerId = created.user.id;
+
+  try {
+    await supabaseAdmin.from("profiles").upsert({
+      id: ownerId,
+      email,
+      full_name: opts.fullName,
+    });
+
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", ownerId);
+    const { error: roleErr } = await supabaseAdmin.from("user_roles").insert({
+      user_id: ownerId,
+      role: "manager",
+    });
+    if (roleErr) throw new Error(roleErr.message);
+
+    const { error: memErr } = await supabaseAdmin.from("workspace_members").upsert(
+      {
+        workspace_owner_id: ownerId,
+        member_user_id: ownerId,
+        active: true,
+      },
+      { onConflict: "workspace_owner_id,member_user_id" },
+    );
+    if (memErr) throw new Error(memErr.message);
+
+    return { owner_user_id: ownerId };
+  } catch (e) {
+    await supabaseAdmin.auth.admin.deleteUser(ownerId).catch(() => {});
+    throw e;
+  }
+}
