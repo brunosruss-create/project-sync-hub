@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkAwayReply } from "@/lib/away-message.server";
 import { captureException } from "@/lib/sentry.server";
-import { downloadZernioMedia, sendZernioToContact } from "@/lib/zernio.server";
+import { downloadZernioMedia, persistZernioContactAvatar, sendZernioToContact } from "@/lib/zernio.server";
 
 // Mídia recebida via WhatsApp Zernio expira em ~7 dias e exige auth para baixar
 // (ver downloadZernioMedia). Baixamos no recebimento e persistimos no Storage,
@@ -199,15 +199,19 @@ function isRehostedAvatar(url: string | null | undefined): boolean {
  * WhatsApp) têm proteção anti-hotlink: carregar direto no <img> do browser dá
  * 403 e cai na inicial. Baixando no servidor e servindo do nosso domínio, a
  * foto aparece — mesmo motivo do re-host de mídia.
+ *
+ * Se o webhook não trouxe a URL, consulta a conversa na API da Zernio.
  */
 async function persistZernioAvatar(
   ownerUserId: string,
-  rawUrl: string,
+  conversationId: string,
+  rawUrl: string | null,
 ): Promise<string | null> {
-  const persisted = await persistZernioMedia(ownerUserId, rawUrl, null);
-  // persistZernioMedia devolve a URL crua como fallback se o download falhar;
-  // nesse caso não adianta (crua é hotlink-bloqueada), então descartamos.
-  return isRehostedAvatar(persisted.url) ? persisted.url : null;
+  return persistZernioContactAvatar({
+    ownerUserId,
+    conversationId,
+    webhookPicture: rawUrl,
+  });
 }
 
 async function upsertContact(params: {
@@ -230,8 +234,12 @@ async function upsertContact(params: {
   if (existing?.id) {
     // Só re-hospeda se ainda não temos um avatar nosso (não a cada mensagem).
     let avatarPatch: Record<string, unknown> = {};
-    if (params.picture && !isRehostedAvatar(existing.avatar_url as string | null)) {
-      const rehosted = await persistZernioAvatar(params.ownerUserId, params.picture);
+    if (!isRehostedAvatar(existing.avatar_url as string | null)) {
+      const rehosted = await persistZernioAvatar(
+        params.ownerUserId,
+        params.conversationId,
+        params.picture,
+      );
       if (rehosted) avatarPatch = { avatar_url: rehosted };
     }
     await supabaseAdmin
@@ -246,9 +254,11 @@ async function upsertContact(params: {
     return { id: existing.id as string, assignedAgentId: existing.assigned_agent_id as string | null };
   }
 
-  const rehosted = params.picture
-    ? await persistZernioAvatar(params.ownerUserId, params.picture)
-    : null;
+  const rehosted = await persistZernioAvatar(
+    params.ownerUserId,
+    params.conversationId,
+    params.picture,
+  );
 
   const { data: created, error } = await supabaseAdmin
     .from("contacts")

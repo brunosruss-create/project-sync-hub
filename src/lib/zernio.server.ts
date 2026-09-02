@@ -449,6 +449,102 @@ export async function ensureZernioProfile(workspaceLabel: string): Promise<strin
 // ============================================================
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
+export function isRehostedChatMediaUrl(url: string | null | undefined): boolean {
+  return !!url && /\/storage\/v1\/object\/public\/chat-media\//.test(url);
+}
+
+function pictureFromConversationPayload(raw: unknown): string | null {
+  const obj = (raw ?? {}) as Record<string, unknown>;
+  const nested =
+    (obj.conversation as Record<string, unknown> | undefined) ??
+    (obj.data as Record<string, unknown> | undefined) ??
+    obj;
+  return firstString(
+    nested.participantPicture,
+    (nested.participant as Record<string, unknown> | undefined)?.picture,
+    nested.picture,
+  );
+}
+
+/** Foto do participante via API — o webhook às vezes omite `participantPicture`. */
+export async function pictureFromZernioConversation(
+  conversationId: string,
+): Promise<string | null> {
+  try {
+    const raw = await zernio.getConversation(conversationId);
+    return pictureFromConversationPayload(raw);
+  } catch (e) {
+    console.warn(
+      "[zernio avatar] getConversation falhou:",
+      (e as Error)?.message ?? e,
+    );
+    return null;
+  }
+}
+
+async function downloadImageWithRetry(
+  url: string,
+  attempts = 3,
+): Promise<{ buffer: Buffer; mime: string } | null> {
+  for (let i = 0; i < attempts; i++) {
+    const dl = await downloadZernioMedia(url);
+    if (dl && dl.buffer.length > 32 && !dl.mime.startsWith("text/html")) {
+      return dl;
+    }
+    if (i < attempts - 1) {
+      await new Promise((r) => setTimeout(r, 200 * (i + 1)));
+    }
+  }
+  return null;
+}
+
+/**
+ * Copia a foto de perfil (CDN Meta, anti-hotlink) para o Storage público.
+ * Sem isso o <img> no browser toma 403 e cai na inicial.
+ */
+export async function rehostZernioProfilePicture(
+  ownerUserId: string,
+  rawUrl: string,
+): Promise<string | null> {
+  const dl = await downloadImageWithRetry(rawUrl);
+  if (!dl) return null;
+  const mime = dl.mime.startsWith("image/") ? dl.mime.split(";")[0].trim() : "image/jpeg";
+  const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
+  const path = `${ownerUserId}/avatars/${crypto.randomUUID()}.${ext}`;
+  const { error: upErr } = await supabaseAdmin.storage
+    .from("chat-media")
+    .upload(path, dl.buffer, { contentType: mime, upsert: false });
+  if (upErr) {
+    console.warn("[zernio avatar] upload falhou:", upErr.message);
+    return null;
+  }
+  const { data: pub } = supabaseAdmin.storage.from("chat-media").getPublicUrl(path);
+  return pub?.publicUrl && isRehostedChatMediaUrl(pub.publicUrl) ? pub.publicUrl : null;
+}
+
+/**
+ * Resolve a melhor URL disponível (webhook e/ou GET conversa) e re-hospeda.
+ */
+export async function persistZernioContactAvatar(args: {
+  ownerUserId: string;
+  conversationId: string;
+  webhookPicture?: string | null;
+}): Promise<string | null> {
+  const tried = new Set<string>();
+  const tryUrl = async (url: string | null | undefined) => {
+    const u = url?.trim();
+    if (!u || tried.has(u)) return null;
+    tried.add(u);
+    return rehostZernioProfilePicture(args.ownerUserId, u);
+  };
+
+  const fromWebhook = await tryUrl(args.webhookPicture);
+  if (fromWebhook) return fromWebhook;
+
+  const fromApi = await pictureFromZernioConversation(args.conversationId);
+  return tryUrl(fromApi);
+}
+
 type ZernioChannel = "whatsapp_cloud" | "instagram" | "facebook";
 
 function platformForChannel(channel: ZernioChannel): ZernioPlatform {

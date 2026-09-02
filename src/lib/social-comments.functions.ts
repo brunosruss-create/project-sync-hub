@@ -6,6 +6,10 @@ import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
 import { zernioPublishing } from "@/lib/zernio-publishing.server";
 import { isFacebookGraphPostId } from "@/features/social-compose/social-session";
 import { requireSocialAccountOfWorkspace } from "@/lib/zernio-tenant.server";
+import {
+  instagramPostIdFromZernioPlatforms,
+  unwrapZernioPost,
+} from "@/lib/zernio-post-shape";
 
 async function resolvePublishedTarget(
   userId: string,
@@ -14,7 +18,9 @@ async function resolvePublishedTarget(
 ) {
   const { data: target } = await supabaseAdmin
     .from("social_post_targets")
-    .select("id,status,platform,platform_post_id,zernio_post_id,social_account_connection_id")
+    .select(
+      "id,status,platform,platform_post_id,zernio_post_id,zernio_target_id,social_account_connection_id",
+    )
     .eq("post_id", postId)
     .eq("owner_user_id", userId)
     .eq("platform", platform)
@@ -23,15 +29,7 @@ async function resolvePublishedTarget(
   if ((target as any).status !== "published") {
     throw new Error("Só dá para ver comentários depois de publicado.");
   }
-  const platformPostId = String((target as any).platform_post_id || "");
-  const zernioPostId = String((target as any).zernio_post_id || "");
-  const remotePostId = platformPostId || zernioPostId;
-  if (platform === "instagram" && isFacebookGraphPostId(platformPostId)) {
-    throw new Error(
-      "Este destino do Instagram está com o id do Facebook (formato página_post). Abra a aba Facebook para este post, ou publique de novo no Instagram.",
-    );
-  }
-  if (!remotePostId) throw new Error("Este post ainda não tem id na rede.");
+
   const { data: conn } = await supabaseAdmin
     .from("social_account_connections")
     .select("account_id")
@@ -40,7 +38,54 @@ async function resolvePublishedTarget(
     .maybeSingle();
   if (!conn?.account_id) throw new Error("Conta social desconectada.");
   await requireSocialAccountOfWorkspace(userId, conn.account_id as string);
+
+  let platformPostId = String((target as any).platform_post_id || "");
+  const zernioPostId = String((target as any).zernio_post_id || "");
+
+  if (platform === "instagram" && (!platformPostId || isFacebookGraphPostId(platformPostId))) {
+    const repaired = await repairInstagramPlatformPostId({
+      targetId: (target as any).id as string,
+      zernioPostId,
+      zernioTargetId: ((target as any).zernio_target_id as string | null) ?? null,
+      accountId: conn.account_id as string,
+    });
+    if (repaired) platformPostId = repaired;
+  }
+
+  const remotePostId = platformPostId || zernioPostId;
+  if (platform === "instagram" && (!platformPostId || isFacebookGraphPostId(platformPostId))) {
+    throw new Error(
+      "Não foi possível achar o id do Instagram deste post. Atualize o post ou publique de novo no Instagram.",
+    );
+  }
+  if (!remotePostId) throw new Error("Este post ainda não tem id na rede.");
   return { remotePostId, accountId: conn.account_id as string, platform };
+}
+
+async function repairInstagramPlatformPostId(args: {
+  targetId: string;
+  zernioPostId: string;
+  zernioTargetId: string | null;
+  accountId: string;
+}): Promise<string | null> {
+  if (!args.zernioPostId) return null;
+  try {
+    const resp = await zernioPublishing.getPost(args.zernioPostId);
+    const post = unwrapZernioPost(resp);
+    const id = instagramPostIdFromZernioPlatforms(post?.platforms, {
+      zernioTargetId: args.zernioTargetId,
+      accountId: args.accountId,
+    });
+    if (!id) return null;
+    await supabaseAdmin
+      .from("social_post_targets")
+      .update({ platform_post_id: id, updated_at: new Date().toISOString() })
+      .eq("id", args.targetId);
+    return id;
+  } catch (e) {
+    console.warn("[social-comments] reparo Instagram falhou:", (e as Error)?.message ?? e);
+    return null;
+  }
 }
 
 export const listSocialPostComments = createServerFn({ method: "POST" })

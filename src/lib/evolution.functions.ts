@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { evo, extractQRCode, instanceNameForOwner, normalizeQRCodeImage, tryFetchProfilePicture, sendMediaToContact } from "@/lib/evolution.server";
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
-import { sendZernioToContact, zernio } from "@/lib/zernio.server";
+import { sendZernioToContact, persistZernioContactAvatar, isRehostedChatMediaUrl, zernio } from "@/lib/zernio.server";
 
 import { isZernioMessagingChannel, parseContactChannel, type ContactChannel } from "@/lib/contact-channel";
 
@@ -517,11 +517,33 @@ export const refreshContactAvatar = createServerFn({ method: "POST" })
     const name = instanceNameForOwner(ownerId);
     const { data: contact } = await supabaseAdmin
       .from("contacts")
-      .select("id,phone,avatar_url")
+      .select("id,phone,avatar_url,channel,external_conversation_id")
       .eq("id", data.contactId)
       .eq("owner_user_id", ownerId)
       .maybeSingle();
-    if (!contact?.phone) return { url: null as string | null, changed: false };
+    if (!contact) return { url: null as string | null, changed: false };
+
+    const channel = parseContactChannel(contact.channel as string | null);
+    if (isZernioMessagingChannel(channel) && contact.external_conversation_id) {
+      if (isRehostedChatMediaUrl(contact.avatar_url as string | null)) {
+        return { url: contact.avatar_url as string, changed: false };
+      }
+      const hosted = await persistZernioContactAvatar({
+        ownerUserId: ownerId,
+        conversationId: contact.external_conversation_id as string,
+        webhookPicture: null,
+      });
+      if (hosted && hosted !== contact.avatar_url) {
+        await supabaseAdmin
+          .from("contacts")
+          .update({ avatar_url: hosted })
+          .eq("id", contact.id);
+        return { url: hosted, changed: true };
+      }
+      return { url: (contact.avatar_url as string | null) ?? null, changed: false };
+    }
+
+    if (!contact.phone) return { url: null as string | null, changed: false };
     const number = String(contact.phone).replace(/\D/g, "");
     const url = await tryFetchProfilePicture(name, number);
     if (url && url !== contact.avatar_url) {

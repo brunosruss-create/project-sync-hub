@@ -1,5 +1,7 @@
 /** Formato real da Zernio: accountId pode ser string ou objeto populado; platforms[] muitas vezes sem _id. */
 
+import { pickInstagramPlatformPostId } from "@/lib/instagram-permalink";
+
 export function unwrapZernioPost(resp: any): any | null {
   if (!resp || typeof resp !== "object") return null;
   return resp.post ?? resp.data?.post ?? resp.existingPost ?? (resp._id || resp.id ? resp : null);
@@ -29,18 +31,21 @@ export function matchZernioPlatform(
   },
 ): any | null {
   const list = Array.isArray(platforms) ? platforms : [];
+  const plat = String(target.platform ?? "").toLowerCase();
+  const samePlat = (p: any) =>
+    !plat || String(p?.platform ?? "").toLowerCase() === plat;
+
   const tid = target.zernioTargetId;
   if (tid) {
     const byId = list.find((p) => zernioPlatformRowId(p) === tid);
-    if (byId) return byId;
+    // Id da linha Facebook não vale como destino Instagram (e vice-versa).
+    if (byId && samePlat(byId)) return byId;
   }
-  const plat = String(target.platform ?? "").toLowerCase();
-  const byPlat = plat
-    ? list.filter((p) => String(p?.platform ?? "").toLowerCase() === plat)
-    : [];
+  const byPlat = plat ? list.filter(samePlat) : [];
   if (target.accountId) {
     const sameAcc = (p: any) => zernioAccountId(p?.accountId) === target.accountId;
-    const hit = byPlat.find(sameAcc) ?? list.find(sameAcc);
+    const pool = plat ? byPlat : list;
+    const hit = pool.find(sameAcc);
     if (hit) return hit;
   }
   if (byPlat.length === 1) return byPlat[0];
@@ -96,4 +101,14 @@ export function interpretZernioPlatform(
     };
   }
   return { status: null, platformPostId, platformPostUrl, publishedAt, errorMessage };
+}
+
+export function instagramPostIdFromZernioPlatforms(
+  platforms: any[] | undefined,
+  target: { zernioTargetId?: string | null; accountId?: string | null },
+): string | null {
+  const row = matchZernioPlatform(platforms, { ...target, platform: "instagram" });
+  if (!row) return null;
+  const interpreted = interpretZernioPlatform(row);
+  return pickInstagramPlatformPostId(interpreted.platformPostId, interpreted.platformPostUrl);
 }

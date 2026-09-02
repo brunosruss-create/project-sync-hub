@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { instagramShortcodeFromUrl } from "@/lib/instagram-permalink";
+import { pickInstagramPlatformPostId } from "@/lib/instagram-permalink";
+import { isFacebookGraphPostId } from "@/features/social-compose/social-session";
 
 /**
  * Aplica o resultado de um post da Zernio no banco local.
@@ -28,16 +29,31 @@ export async function applyZernioPostResult(params: {
   }
 
   const currentStatus = (target as any).status as string;
-  if (currentStatus === "published" || (currentStatus === "failed" && params.status === "failed")) {
-    return;
-  }
+  const currentId = String((target as any).platform_post_id || "");
+  const targetPlatform = String((target as any).platform ?? params.platform ?? "");
 
   let platformPostId = params.platformPostId ?? null;
-  if (!platformPostId && params.platformPostUrl && (target as any).platform === "instagram") {
-    platformPostId = instagramShortcodeFromUrl(params.platformPostUrl);
-  }
-  if (!platformPostId && params.platformPostUrl && /^https?:/i.test(params.platformPostUrl) === false) {
+  if (targetPlatform === "instagram") {
+    platformPostId = pickInstagramPlatformPostId(platformPostId, params.platformPostUrl ?? null);
+  } else if (
+    !platformPostId &&
+    params.platformPostUrl &&
+    /^https?:/i.test(params.platformPostUrl) === false
+  ) {
     platformPostId = params.platformPostUrl;
+  }
+
+  const igNeedsFix =
+    targetPlatform === "instagram" &&
+    currentStatus === "published" &&
+    (!currentId || isFacebookGraphPostId(currentId));
+  const betterIgId = igNeedsFix && platformPostId && platformPostId !== currentId;
+
+  if (
+    (currentStatus === "published" && !betterIgId) ||
+    (currentStatus === "failed" && params.status === "failed")
+  ) {
+    return;
   }
 
   const update: Record<string, unknown> = {
@@ -46,8 +62,13 @@ export async function applyZernioPostResult(params: {
   };
   if (params.zernioTargetId) update.zernio_target_id = params.zernioTargetId;
   if (params.status === "published") {
-    update.platform_post_id = platformPostId;
-    update.published_at = params.publishedAt ?? new Date().toISOString();
+    if (targetPlatform === "instagram") {
+      if (platformPostId) update.platform_post_id = platformPostId;
+      else if (currentStatus !== "published") update.platform_post_id = null;
+    } else {
+      update.platform_post_id = platformPostId;
+    }
+    update.published_at = params.publishedAt ?? (target as any).published_at ?? new Date().toISOString();
     update.error_message = null;
   } else {
     update.error_message = params.errorMessage ?? "Falha reportada pela rede social.";
@@ -115,7 +136,7 @@ async function findSocialPostTarget(params: {
   platform?: string | null;
   localTargetId?: string | null;
 }) {
-  const cols = "id,status,post_id,owner_user_id,platform";
+  const cols = "id,status,post_id,owner_user_id,platform,platform_post_id,published_at";
 
   if (params.localTargetId) {
     const { data } = await supabaseAdmin
