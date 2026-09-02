@@ -21,6 +21,11 @@ const TEMPLATE_COLUMNS = [
   "msg_booking_cancelled_enabled",
   "msg_csat_text",
   "msg_csat_enabled",
+  "msg_booking_reminder_text",
+  "msg_booking_reminder_enabled",
+  "msg_booking_reminder_hours_1",
+  "msg_booking_reminder_hours_2",
+  "msg_booking_reminder_second_enabled",
 ].join(",");
 
 type Row = Record<string, unknown>;
@@ -77,6 +82,11 @@ function rowToTemplates(row: Row | null): Record<MessageKey, MessageTemplate> {
       enabled: getBool("msg_csat_enabled", false),
       text: get("msg_csat_text"),
     },
+    booking_reminder: {
+      key: "booking_reminder",
+      enabled: getBool("msg_booking_reminder_enabled", false),
+      text: get("msg_booking_reminder_text"),
+    },
   };
 }
 
@@ -91,6 +101,20 @@ export const getMessageTemplates = createServerFn({ method: "POST" })
     return {
       templates: rowToTemplates(data as Row | null),
       defaults: MESSAGE_DEFAULTS,
+      reminderHours: {
+        hours1:
+          typeof (data as Row | null)?.msg_booking_reminder_hours_1 === "number"
+            ? ((data as Row).msg_booking_reminder_hours_1 as number)
+            : 24,
+        hours2:
+          typeof (data as Row | null)?.msg_booking_reminder_hours_2 === "number"
+            ? ((data as Row).msg_booking_reminder_hours_2 as number)
+            : 1,
+        secondEnabled:
+          typeof (data as Row | null)?.msg_booking_reminder_second_enabled === "boolean"
+            ? ((data as Row).msg_booking_reminder_second_enabled as boolean)
+            : true,
+      },
     };
   });
 
@@ -119,6 +143,15 @@ const UpdateSchema = z.object({
   csat_survey: z
     .object({ enabled: z.boolean(), text: z.string().max(2000) })
     .optional(),
+  booking_reminder: z
+    .object({
+      enabled: z.boolean(),
+      text: z.string().max(2000),
+      hours1: z.number().int().min(1).max(168).optional(),
+      hours2: z.number().int().min(1).max(168).optional(),
+      secondEnabled: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 const COLUMN_MAP: Record<MessageKey, { text: string; enabled: string }> = {
@@ -142,6 +175,10 @@ const COLUMN_MAP: Record<MessageKey, { text: string; enabled: string }> = {
     enabled: "msg_booking_cancelled_enabled",
   },
   csat_survey: { text: "msg_csat_text", enabled: "msg_csat_enabled" },
+  booking_reminder: {
+    text: "msg_booking_reminder_text",
+    enabled: "msg_booking_reminder_enabled",
+  },
 };
 
 export const updateMessageTemplates = createServerFn({ method: "POST" })
@@ -155,6 +192,22 @@ export const updateMessageTemplates = createServerFn({ method: "POST" })
       const cols = COLUMN_MAP[k];
       update[cols.text] = entry.text;
       update[cols.enabled] = entry.enabled;
+      if (k === "booking_reminder") {
+        const extra = entry as {
+          hours1?: number;
+          hours2?: number;
+          secondEnabled?: boolean;
+        };
+        if (typeof extra.hours1 === "number") {
+          update.msg_booking_reminder_hours_1 = extra.hours1;
+        }
+        if (typeof extra.hours2 === "number") {
+          update.msg_booking_reminder_hours_2 = extra.hours2;
+        }
+        if (typeof extra.secondEnabled === "boolean") {
+          update.msg_booking_reminder_second_enabled = extra.secondEnabled;
+        }
+      }
     }
     if (Object.keys(update).length === 0) return { ok: true };
     const { error } = await supabaseAdmin

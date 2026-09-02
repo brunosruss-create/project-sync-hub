@@ -2099,6 +2099,7 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
           price_disclosure_policy: null,
           photo_send_policy: null,
           photos: [],
+          reminder_enabled: s.reminder_enabled !== false,
         })),
       );
       setLoaded(true);

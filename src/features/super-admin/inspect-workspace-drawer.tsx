@@ -17,6 +17,7 @@ import {
   suspendWorkspace,
   deleteWorkspace,
 } from "@/lib/super-admin-actions.functions";
+import { SupportAccessCard } from "@/features/super-admin/support-access-card";
 
 type Props = {
   ownerId: string | null;
@@ -273,6 +274,8 @@ function SummaryTab({ data }: { data: Detail }) {
         <Metric label="Agendamentos" value={data.summary.appointments.toLocaleString("pt-BR")} />
         <Metric label="Membros" value={data.summary.members} />
       </div>
+
+      <SupportAccessCard ownerId={data.owner.id} ownerEmail={data.owner.email} />
 
       <div style={card}>
         <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)", marginBottom: 10 }}>

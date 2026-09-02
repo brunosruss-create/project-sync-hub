@@ -7,6 +7,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { AppTopbar } from "@/components/app-topbar";
 import { CommandPalette } from "@/components/command-palette";
 import { useInboundNotifier } from "@/hooks/use-inbound-notifier";
+import { SupportAccessBanner } from "@/features/support/support-access-banner";
 
 export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
@@ -61,6 +62,7 @@ function AuthenticatedLayout() {
       <AppSidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <AppTopbar />
+        <SupportAccessBanner />
         <main
           className="flex-1 overflow-y-auto"
           style={{ padding: 24, background: "var(--bg-base)" }}

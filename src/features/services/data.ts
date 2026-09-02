@@ -30,6 +30,7 @@ export interface Service {
   // null = herda a política de envio de fotos do workspace (Agente IA).
   photo_send_policy: PhotoSendPolicy | null;
   photos: ServicePhoto[];
+  reminder_enabled: boolean;
 }
 
 export const PRESET_COLORS = [
@@ -57,6 +58,7 @@ export const SEED_SERVICES: Service[] = [
     price_disclosure_policy: null,
     photo_send_policy: null,
     photos: [],
+    reminder_enabled: true,
   },
   {
     id: "srv-2",
@@ -71,6 +73,7 @@ export const SEED_SERVICES: Service[] = [
     price_disclosure_policy: null,
     photo_send_policy: null,
     photos: [],
+    reminder_enabled: true,
   },
   {
     id: "srv-3",
@@ -85,6 +88,7 @@ export const SEED_SERVICES: Service[] = [
     price_disclosure_policy: null,
     photo_send_policy: null,
     photos: [],
+    reminder_enabled: true,
   },
   {
     id: "srv-4",
@@ -99,6 +103,7 @@ export const SEED_SERVICES: Service[] = [
     price_disclosure_policy: null,
     photo_send_policy: null,
     photos: [],
+    reminder_enabled: true,
   },
   {
     id: "srv-5",
@@ -113,6 +118,7 @@ export const SEED_SERVICES: Service[] = [
     price_disclosure_policy: null,
     photo_send_policy: null,
     photos: [],
+    reminder_enabled: true,
   },
 ];
 

@@ -4,6 +4,7 @@
 // em content_publishing_permissions.
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 
 export type ContentAction =
   | "brand_edit"
@@ -127,10 +128,5 @@ export async function assertContentCan(
  * Retorna o próprio userId se ele é dono; senão consulta workspace_members.
  */
 export async function resolveWorkspaceOwner(memberUserId: string): Promise<string> {
-  const { data: member } = await supabaseAdmin
-    .from("workspace_members")
-    .select("owner_user_id")
-    .eq("user_id", memberUserId)
-    .maybeSingle();
-  return (member as { owner_user_id?: string } | null)?.owner_user_id ?? memberUserId;
+  return resolveWorkspaceOwnerId(memberUserId);
 }

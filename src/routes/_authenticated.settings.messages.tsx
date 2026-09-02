@@ -34,7 +34,14 @@ export const Route = createFileRoute("/_authenticated/settings/messages")({
   ),
 });
 
-type Draft = Record<MessageKey, { enabled: boolean; text: string }>;
+type DraftItem = {
+  enabled: boolean;
+  text: string;
+  hours1?: number;
+  hours2?: number;
+  secondEnabled?: boolean;
+};
+type Draft = Record<MessageKey, DraftItem>;
 
 const MESSAGE_ENABLED_VARIANT: Record<"enabled" | "disabled", "success" | "neutral"> = {
   enabled: "success",
@@ -62,22 +69,39 @@ function MessagesPage() {
   React.useEffect(() => {
     if (!q.data) return;
     const t = q.data.templates as Record<MessageKey, MessageTemplate>;
+    const hours = q.data.reminderHours ?? { hours1: 24, hours2: 1, secondEnabled: true };
     const d = {} as Draft;
     for (const k of MESSAGE_ORDER) {
-      d[k] = { enabled: t[k].enabled, text: t[k].text };
+      d[k] = {
+        enabled: t[k]?.enabled ?? false,
+        text: t[k]?.text ?? "",
+      };
     }
+    d.booking_reminder = {
+      ...d.booking_reminder,
+      hours1: hours.hours1,
+      hours2: hours.hours2,
+      secondEnabled: hours.secondEnabled,
+    };
     setDraft(d);
   }, [q.data]);
 
   const dirty = React.useMemo(() => {
     if (!q.data || !draft) return false;
     const t = q.data.templates as Record<MessageKey, MessageTemplate>;
-    return MESSAGE_ORDER.some(
-      (k) => draft[k].enabled !== t[k].enabled || draft[k].text !== t[k].text,
-    );
+    return MESSAGE_ORDER.some((k) => {
+      if (draft[k].enabled !== t[k].enabled || draft[k].text !== t[k].text) return true;
+      if (k !== "booking_reminder") return false;
+      const hours = q.data.reminderHours ?? { hours1: 24, hours2: 1, secondEnabled: true };
+      return (
+        draft[k].hours1 !== hours.hours1 ||
+        draft[k].hours2 !== hours.hours2 ||
+        draft[k].secondEnabled !== hours.secondEnabled
+      );
+    });
   }, [draft, q.data]);
 
-  const set = (k: MessageKey, patch: Partial<{ enabled: boolean; text: string }>) =>
+  const set = (k: MessageKey, patch: Partial<DraftItem>) =>
     setDraft((d) => (d ? { ...d, [k]: { ...d[k], ...patch } } : d));
 
   const save = async () => {
@@ -105,10 +129,24 @@ function MessagesPage() {
             onClick={() => {
               if (!q.data) return;
               const t = q.data.templates as Record<MessageKey, MessageTemplate>;
+              const hours = q.data.reminderHours ?? {
+                hours1: 24,
+                hours2: 1,
+                secondEnabled: true,
+              };
               const d = {} as Draft;
               for (const k of MESSAGE_ORDER) {
-                d[k] = { enabled: t[k].enabled, text: t[k].text };
+                d[k] = {
+        enabled: t[k]?.enabled ?? false,
+        text: t[k]?.text ?? "",
+      };
               }
+              d.booking_reminder = {
+                ...d.booking_reminder,
+                hours1: hours.hours1,
+                hours2: hours.hours2,
+                secondEnabled: hours.secondEnabled,
+              };
               setDraft(d);
             }}
             disabled={!dirty || saving}
@@ -156,10 +194,10 @@ function MessageCard({
   onReset,
 }: {
   meta: (typeof MESSAGE_DEFAULTS)[MessageKey];
-  value: { enabled: boolean; text: string };
+  value: DraftItem;
   businessName: string | null;
   aiEnabled: boolean;
-  onChange: (patch: Partial<{ enabled: boolean; text: string }>) => void;
+  onChange: (patch: Partial<DraftItem>) => void;
   onReset: () => void;
 }) {
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -228,6 +266,73 @@ function MessageCard({
           </Badge>
         </label>
       </div>
+
+      {meta.key === "booking_reminder" && value.enabled && (
+        <div
+          className="flex flex-col"
+          style={{ gap: 10, marginBottom: 12 }}
+        >
+          <label
+            className="flex items-center"
+            style={{ gap: 8, fontSize: 13, color: "var(--text-secondary)" }}
+          >
+            <span style={{ minWidth: 140 }}>1º envio (horas antes)</span>
+            <input
+              type="number"
+              min={1}
+              max={168}
+              value={value.hours1 ?? 24}
+              onChange={(e) => {
+                const n = Math.min(168, Math.max(1, Number(e.target.value) || 1));
+                onChange({ hours1: n });
+              }}
+              style={{
+                width: 72,
+                height: 32,
+                padding: "0 8px",
+                fontSize: 13,
+                border: "1px solid var(--border-strong)",
+                borderRadius: "var(--radius-control)",
+                background: "var(--bg-base)",
+                color: "var(--text-primary)",
+              }}
+            />
+          </label>
+          <label
+            className="flex items-center"
+            style={{ gap: 8, fontSize: 13, color: "var(--text-secondary)", flexWrap: "wrap" }}
+          >
+            <input
+              type="checkbox"
+              checked={value.secondEnabled !== false}
+              onChange={(e) => onChange({ secondEnabled: e.target.checked })}
+            />
+            <span>2º envio (horas antes)</span>
+            <input
+              type="number"
+              min={1}
+              max={168}
+              disabled={value.secondEnabled === false}
+              value={value.hours2 ?? 1}
+              onChange={(e) => {
+                const n = Math.min(168, Math.max(1, Number(e.target.value) || 1));
+                onChange({ hours2: n });
+              }}
+              style={{
+                width: 72,
+                height: 32,
+                padding: "0 8px",
+                fontSize: 13,
+                border: "1px solid var(--border-strong)",
+                borderRadius: "var(--radius-control)",
+                background: "var(--bg-base)",
+                color: "var(--text-primary)",
+                opacity: value.secondEnabled === false ? 0.5 : 1,
+              }}
+            />
+          </label>
+        </div>
+      )}
 
       {meta.key === "welcome" && aiEnabled && value.enabled && (
         <div style={{ marginBottom: 12 }}>

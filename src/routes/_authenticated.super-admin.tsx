@@ -23,6 +23,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { useTheme } from "@/hooks/use-theme";
+import { SupportAccessBanner } from "@/features/support/support-access-banner";
 
 export const Route = createFileRoute("/_authenticated/super-admin")({
   component: SuperAdminLayout,
@@ -212,6 +213,7 @@ function SuperAdminLayout() {
           </div>
         </header>
 
+        <SupportAccessBanner />
         <main
           className="flex-1 overflow-y-auto"
           style={{ padding: 24, background: "var(--bg-base)" }}

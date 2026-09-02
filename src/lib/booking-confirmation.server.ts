@@ -299,6 +299,11 @@ const TEMPLATE_COLS: Record<MessageKey, TemplateColumns> = {
     // nasce desligada e o dono decide se quer perguntar.
     defaultEnabled: false,
   },
+  booking_reminder: {
+    text: "msg_booking_reminder_text",
+    enabled: "msg_booking_reminder_enabled",
+    defaultEnabled: false,
+  },
 };
 
 /** Exportada para o sender do CSAT — evita duplicar a lógica de fallback. */
@@ -640,6 +645,11 @@ export async function createAppointmentFromAI(
     .single();
   if (aerr || !appt) return { ok: false, reason: "appointment_create_failed" };
 
+  {
+    const { syncBookingReminderJobs } = await import("@/lib/booking-reminder.server");
+    await syncBookingReminderJobs(appt.id);
+  }
+
   // 6. appointment_services
   await supabaseAdmin.from("appointment_services").insert({
     appointment_id: appt.id,
@@ -937,6 +947,10 @@ export async function rescheduleAppointmentFromAI(
       })
       .eq("id", oldAppt.id)
       .eq("owner_user_id", profile.id);
+    {
+      const { syncBookingReminderJobs } = await import("@/lib/booking-reminder.server");
+      await syncBookingReminderJobs(oldAppt.id);
+    }
     return {
       ok: false,
       reason: `create:${createRes.reason ?? "failed"}`,
@@ -1033,6 +1047,11 @@ export async function cancelAppointmentFromAI(
     .eq("id", appt.id)
     .eq("owner_user_id", profile.id);
   if (uerr) return { ok: false, reason: "update_failed" };
+
+  {
+    const { cancelBookingReminderJobs } = await import("@/lib/booking-reminder.server");
+    await cancelBookingReminderJobs(appt.id);
+  }
 
   const svc = (appt as any).services as ServiceLite | null;
   const contact = (appt as any).contacts as { name: string; phone: string } | null;

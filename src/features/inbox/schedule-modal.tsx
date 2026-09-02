@@ -102,6 +102,7 @@ export function ScheduleModal({
           price_disclosure_policy: null,
           photo_send_policy: null,
           photos: [],
+          reminder_enabled: s.reminder_enabled !== false,
         })),
       );
     })();

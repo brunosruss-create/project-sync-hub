@@ -10,6 +10,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { processMessageJob, type MessageJobPayload } from "@/lib/message-processing.server";
 import { initSentry, captureException } from "@/lib/sentry.server";
 import { sendCsatSurvey } from "@/lib/csat.server";
+import { sendBookingReminder } from "@/lib/booking-reminder.server";
 import { runScheduledSend, type ScheduledSendPayload } from "@/lib/scheduled-send.server";
 import {
   processContentGenerationJob,
@@ -34,7 +35,8 @@ type JobType =
   | "csat_send"
   | "scheduled_send"
   | "content_generation"
-  | "render_composition";
+  | "render_composition"
+  | "booking_reminder";
 
 type JobRow = {
   id: string;
@@ -151,6 +153,11 @@ async function runJob(job: JobRow) {
         surveyId: String((job.payload as any)?.survey_id ?? ""),
         scheduledAt: job.scheduled_at,
         attempts: job.attempts,
+      });
+    } else if (job.job_type === "booking_reminder") {
+      await sendBookingReminder({
+        appointmentId: String((job.payload as any)?.appointment_id ?? ""),
+        scheduledAt: job.scheduled_at,
       });
     } else if (job.job_type === "scheduled_send") {
       // Mensagem agendada pelo atendente. Não passa pelo rate limit da IA:

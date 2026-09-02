@@ -20,6 +20,23 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
  * auto-referente em `workspace_members` é inserida por trigger no signup.
  */
 export async function resolveWorkspaceOwnerId(userId: string): Promise<string> {
+  const { data: session } = await supabaseAdmin
+    .from("support_sessions")
+    .select("workspace_owner_id, request_id")
+    .eq("supporter_user_id", userId)
+    .maybeSingle();
+  if (session?.workspace_owner_id && session.request_id) {
+    const { data: req } = await supabaseAdmin
+      .from("support_access_requests")
+      .select("status, expires_at")
+      .eq("id", session.request_id)
+      .maybeSingle();
+    const exp = req?.expires_at ? new Date(req.expires_at as string).getTime() : 0;
+    if (req?.status === "approved" && exp > Date.now()) {
+      return session.workspace_owner_id as string;
+    }
+  }
+
   const { data, error } = await supabaseAdmin
     .from("workspace_members")
     .select("workspace_owner_id")

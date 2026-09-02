@@ -117,7 +117,7 @@ function ServicesPage() {
         supabase
           .from("services")
           .select(
-            "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,created_at,price_disclosure_policy,photo_send_policy,photos",
+            "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,created_at,price_disclosure_policy,photo_send_policy,photos,reminder_enabled",
           )
           .eq("owner_user_id", workspaceOwnerId)
           .order("created_at", { ascending: true }),
@@ -152,6 +152,7 @@ function ServicesPage() {
           price_disclosure_policy: s.price_disclosure_policy ?? null,
           photo_send_policy: s.photo_send_policy ?? null,
           photos: Array.isArray(s.photos) ? s.photos : [],
+          reminder_enabled: s.reminder_enabled !== false,
         })),
       );
       setHydrated(true);
@@ -194,6 +195,7 @@ function ServicesPage() {
       price_disclosure_policy: draft.price_disclosure_policy,
       photo_send_policy: draft.photo_send_policy,
       photos: draft.photos,
+      reminder_enabled: draft.reminder_enabled !== false,
     };
     const query = exists
       ? supabase
@@ -659,6 +661,7 @@ function ServiceModal({
   const [bufferMinutes, setBufferMinutes] = React.useState(String(initial?.buffer_minutes ?? 0));
 
   const [status, setStatus] = React.useState<ServiceStatus>(initial?.status ?? "active");
+  const [reminderEnabled, setReminderEnabled] = React.useState(initial?.reminder_enabled !== false);
 
   // Lock scroll
   React.useEffect(() => {
@@ -735,6 +738,7 @@ function ServiceModal({
       price_disclosure_policy: priceDisclosurePolicy,
       photo_send_policy: photoSendPolicy,
       photos,
+      reminder_enabled: reminderEnabled,
     };
     onSubmit(draft);
   };
@@ -1002,6 +1006,24 @@ function ServiceModal({
                   <option value="on_request">Apenas quando o cliente pedir</option>
                   <option value="proactive">Proativamente ao mencionar o serviço</option>
                 </select>
+              </div>
+            </ModalField>
+
+            <ModalField label="Lembrete de horário">
+              <label
+                className="flex items-center"
+                style={{ gap: 8, fontSize: 13, color: "var(--text-secondary)" }}
+              >
+                <input
+                  type="checkbox"
+                  checked={reminderEnabled}
+                  onChange={(e) => setReminderEnabled(e.target.checked)}
+                />
+                Enviar lembrete deste serviço
+              </label>
+              <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
+                O texto e as horas de antecedência ficam em Configurações → Mensagens. Aqui só liga
+                ou desliga este serviço.
               </div>
             </ModalField>
 

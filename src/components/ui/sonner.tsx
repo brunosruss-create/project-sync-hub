@@ -3,6 +3,7 @@ import { Toaster as Sonner } from "sonner";
 export const Toaster = (props: React.ComponentProps<typeof Sonner>) => (
   <Sonner
     className="toaster group"
+    style={{ zIndex: 200 }}
     position="top-right"
     richColors
     closeButton

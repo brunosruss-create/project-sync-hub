@@ -10,7 +10,8 @@ export type MessageKey =
   | "booking_confirmed"
   | "booking_rescheduled"
   | "booking_cancelled"
-  | "csat_survey";
+  | "csat_survey"
+  | "booking_reminder";
 
 export type MessageMeta = {
   key: MessageKey;
@@ -157,6 +158,30 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
       "Oi {{cliente}}! Como você avalia o atendimento em *{{negocio}}*?\n\n" +
       "Responda com um número de *1 a 5* — sendo 1 péssimo e 5 excelente. 🙂",
   },
+  booking_reminder: {
+    key: "booking_reminder",
+    label: "Lembrete de horário",
+    description:
+      "Enviada antes do atendimento (não no momento em que agenda). O texto é o mesmo nos dois envios: o 1º costuma ser no dia anterior (reserva na agenda) e o 2º perto da hora (sai de casa). Nasce desativada. Em cada serviço você pode desligar só aquele item.",
+    placeholders: [
+      "{{cliente}}",
+      "{{negocio}}",
+      "{{data}}",
+      "{{hora}}",
+      "{{servico}}",
+      "{{profissional}}",
+    ],
+    preview: {
+      cliente: "João",
+      negocio: "Salão Bela Vista",
+      data: "segunda-feira, 10 de junho de 2026",
+      hora: "14:00",
+      servico: "Corte masculino",
+      profissional: "Carla",
+    },
+    default:
+      "Oi {{cliente}}, amanhã às {{hora}} você tem *{{servico}}* em {{negocio}}. Confirma sua presença?",
+  },
 };
 
 export const MESSAGE_ORDER: MessageKey[] = [
@@ -167,5 +192,6 @@ export const MESSAGE_ORDER: MessageKey[] = [
   "booking_confirmed",
   "booking_rescheduled",
   "booking_cancelled",
+  "booking_reminder",
   "csat_survey",
 ];

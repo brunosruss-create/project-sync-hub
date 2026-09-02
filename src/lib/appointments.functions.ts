@@ -7,6 +7,10 @@ import {
   sendBookingReschedule,
   sendBookingCancellation,
 } from "@/lib/booking-confirmation.server";
+import {
+  cancelBookingReminderJobs,
+  syncBookingReminderJobs,
+} from "@/lib/booking-reminder.server";
 
 const InputSchema = z.object({
   appointmentId: z.string().uuid(),
@@ -48,6 +52,12 @@ export const notifyAppointmentChange = createServerFn({ method: "POST" })
       starts_at: appt.starts_at,
       previous_starts_at: kind === "rescheduled" ? previousStartsAt ?? null : null,
     });
+
+    if (kind === "cancelled") {
+      await cancelBookingReminderJobs(appt.id);
+    } else {
+      await syncBookingReminderJobs(appt.id);
+    }
 
     if (!appt.notify_whatsapp) return { ok: true, notified: false };
 
