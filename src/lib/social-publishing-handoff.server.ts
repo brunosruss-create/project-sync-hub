@@ -21,6 +21,12 @@ import {
   type SocialPlatform,
   type ZernioCreatePostBody,
 } from "@/lib/zernio-publishing.server";
+import {
+  interpretZernioPlatform,
+  matchZernioPlatform,
+  unwrapZernioPost,
+  zernioPlatformRowId,
+} from "@/lib/zernio-post-shape";
 
 export type HandoffMode = "now" | "scheduled";
 
@@ -176,8 +182,14 @@ export async function handoffSocialPost(input: HandoffInput): Promise<HandoffRes
 
     try {
       const resp = await zernioPublishing.createPost(body);
-      const zPost = resp.post;
-      const zTarget = zPost.platforms[0];
+      const zPost = unwrapZernioPost(resp);
+      if (!zPost?._id && !zPost?.id) throw new Error("Zernio não devolveu o post.");
+      const zernioPostId = zPost._id ?? zPost.id;
+      const zTarget = matchZernioPlatform(zPost.platforms, {
+        accountId: conn.account_id,
+        platform: target.network,
+      });
+      const interpreted = interpretZernioPlatform(zTarget, zPost.status);
 
       await supabaseAdmin
         .from("social_post_targets")
@@ -185,8 +197,8 @@ export async function handoffSocialPost(input: HandoffInput): Promise<HandoffRes
           status: input.mode === "now" ? "publishing" : "scheduled",
           scheduled_for: input.scheduledFor ?? null,
           timezone: input.timezone ?? null,
-          zernio_post_id: zPost._id,
-          zernio_target_id: zTarget._id,
+          zernio_post_id: zernioPostId,
+          zernio_target_id: zernioPlatformRowId(zTarget),
           updated_at: new Date().toISOString(),
         })
         .eq("id", targetId);
@@ -198,6 +210,21 @@ export async function handoffSocialPost(input: HandoffInput): Promise<HandoffRes
         result: "pending",
         started_at: new Date().toISOString(),
       });
+
+      if (interpreted.status) {
+        const { applyZernioPostResult } = await import("@/lib/social-post-result.server");
+        await applyZernioPostResult({
+          localTargetId: targetId,
+          zernioPostId,
+          zernioTargetId: zernioPlatformRowId(zTarget),
+          platform: target.network,
+          status: interpreted.status,
+          platformPostId: interpreted.platformPostId,
+          platformPostUrl: interpreted.platformPostUrl,
+          publishedAt: interpreted.publishedAt,
+          errorMessage: interpreted.errorMessage,
+        });
+      }
 
       targetResults.push({ network: target.network, targetId, ok: true });
     } catch (err) {

@@ -11,6 +11,7 @@ import {
   addSocialPostTarget,
   submitSocialPost,
   listSocialAccounts,
+  listYoutubePlaylists,
 } from "@/lib/social-publishing.functions";
 import {
   validatePostTarget,
@@ -224,10 +225,12 @@ function SocialComposePage() {
       await submitFn({
         data: {
           postId,
-          targets: targetIds.map((id) => ({
+          targets: targetIds.map((id, i) => ({
             targetId: id,
             mode,
             ...(mode === "scheduled" ? { scheduledFor, timezone } : {}),
+            firstComment: targets[i]?.firstComment,
+            youtubePlaylistId: targets[i]?.youtubePlaylistId,
           })),
         },
       });
@@ -397,6 +400,47 @@ function SocialComposePage() {
             <NetworkPicker accounts={accounts} media={media} targets={targets} onChange={setTargets} />
           )}
         </Card>
+        {targets.some((t) => t.platform === "facebook" || t.platform === "youtube") && (
+          <Card style={{ padding: 16 }}>
+            {targets
+              .filter((t) => t.platform === "facebook" || t.platform === "youtube")
+              .map((t) => (
+                <div key={t.connectionId} style={{ marginBottom: 10 }}>
+                  {t.platform === "facebook" && (
+                    <label style={{ fontSize: 12 }}>
+                      Primeiro comentário no Facebook
+                      <input
+                        value={t.firstComment ?? ""}
+                        onChange={(e) =>
+                          setTargets((prev) =>
+                            prev.map((x) =>
+                              x.connectionId === t.connectionId ? { ...x, firstComment: e.target.value } : x,
+                            ),
+                          )
+                        }
+                        style={inputStyle}
+                      />
+                    </label>
+                  )}
+                  {t.platform === "youtube" && (
+                    <YoutubePlaylistField
+                      accountId={
+                        (accounts.find((a: any) => a.id === t.connectionId) as any)?.account_id ?? ""
+                      }
+                      value={t.youtubePlaylistId ?? ""}
+                      onChange={(youtubePlaylistId) =>
+                        setTargets((prev) =>
+                          prev.map((x) =>
+                            x.connectionId === t.connectionId ? { ...x, youtubePlaylistId } : x,
+                          ),
+                        )
+                      }
+                    />
+                  )}
+                </div>
+              ))}
+          </Card>
+        )}
 
         {targets.length > 0 && (
           <Card style={{ padding: 16 }}>
@@ -503,3 +547,34 @@ const inputStyle: React.CSSProperties = {
   color: "var(--text-primary)",
   fontSize: 14,
 };
+
+function YoutubePlaylistField({
+  accountId,
+  value,
+  onChange,
+}: {
+  accountId: string;
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const listFn = useServerFn(listYoutubePlaylists);
+  const q = useQuery({
+    queryKey: ["yt-playlists", accountId],
+    queryFn: () => listFn({ data: { accountId } }),
+    enabled: Boolean(accountId),
+  });
+  const playlists = q.data?.playlists ?? [];
+  return (
+    <label style={{ fontSize: 12, display: "block" }}>
+      Playlist YouTube
+      <select value={value} onChange={(e) => onChange(e.target.value)} style={inputStyle}>
+        <option value="">Nenhuma</option>
+        {playlists.map((p: any) => (
+          <option key={p.id ?? p.playlistId} value={String(p.id ?? p.playlistId)}>
+            {p.title ?? p.name ?? p.id}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

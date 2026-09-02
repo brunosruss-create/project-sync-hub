@@ -195,7 +195,7 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
               </div>
             ) : templates.length === 0 ? (
               <div style={{ padding: 24, textAlign: "center", color: "var(--text-secondary)", fontSize: 13 }}>
-                Nenhum template aprovado. Crie e aprove templates no WhatsApp Manager (Meta).
+            Nenhum template aprovado. Crie em Configurações → WhatsApp Cloud (a Meta precisa aprovar).
               </div>
             ) : (
               templates.map((t) => (

@@ -29,12 +29,15 @@ export async function requireZernioInboxAccountOfWorkspace(
   return data as any;
 }
 
-export async function getConnectedInstagramSocialAccount(ownerUserId: string) {
+export async function getConnectedSocialAccount(
+  ownerUserId: string,
+  platform: "instagram" | "facebook" | "youtube" | "tiktok",
+) {
   const { data } = await supabaseAdmin
     .from("social_account_connections")
-    .select("id,account_id,account_name,status")
+    .select("id,account_id,account_name,status,platform")
     .eq("owner_user_id", ownerUserId)
-    .eq("platform", "instagram")
+    .eq("platform", platform)
     .eq("status", "connected")
     .not("account_id", "is", null)
     .maybeSingle();
@@ -43,7 +46,12 @@ export async function getConnectedInstagramSocialAccount(ownerUserId: string) {
     account_id: string;
     account_name: string | null;
     status: string;
+    platform: string;
   } | null;
+}
+
+export async function getConnectedInstagramSocialAccount(ownerUserId: string) {
+  return getConnectedSocialAccount(ownerUserId, "instagram");
 }
 
 export async function listWorkspaceSocialAccountIds(ownerUserId: string): Promise<string[]> {

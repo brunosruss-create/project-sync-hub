@@ -11,6 +11,10 @@ import {
 } from "@/lib/comment-automation-picker.functions";
 import { upsertCommentAutomation } from "@/lib/comment-automations.functions";
 import { isInstagramPermalink } from "@/lib/instagram-permalink";
+import {
+  SocialPostMedia,
+  SocialPostThumb,
+} from "@/features/social-compose/social-post-media";
 
 const REFRESH_MS = 15_000;
 
@@ -27,6 +31,10 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
   const [dm, setDm] = React.useState("");
   const [url, setUrl] = React.useState("");
   const [refreshLocked, setRefreshLocked] = React.useState(false);
+  const [trigger, setTrigger] = React.useState<"comment" | "story_reply">("comment");
+  const [anyPost, setAnyPost] = React.useState(false);
+  const [alsoDm, setAlsoDm] = React.useState(false);
+  const [platform, setPlatform] = React.useState<"instagram" | "facebook">("instagram");
 
   React.useEffect(() => {
     if (!refreshLocked) return;
@@ -57,14 +65,19 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
 
   const save = useMutation({
     mutationFn: () => {
-      if (!selected) throw new Error("Escolha um post.");
+      const accountWide = !selected && (anyPost || trigger === "story_reply");
+      if (!accountWide && !selected) throw new Error("Escolha um post.");
       return upsertFn({
         data: {
-          postId: selected.postId ?? undefined,
-          platformPostId: selected.platformPostId,
-          captionPreview: selected.caption || undefined,
+          postId: accountWide ? undefined : selected?.postId ?? undefined,
+          platformPostId: accountWide ? undefined : selected?.platformPostId,
+          captionPreview: accountWide ? undefined : selected?.caption || undefined,
           keyword: keyword.trim(),
           dmMessage: dm.trim(),
+          trigger,
+          alsoMatchInDms: alsoDm,
+          platform,
+          anyPost: accountWide,
         },
       });
     },
@@ -100,9 +113,9 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
         <button type="button" onClick={() => setSelected(null)} style={ghost}>
           ← Trocar post
         </button>
-        <div className="flex" style={{ gap: 10, alignItems: "center" }}>
-          <Thumb url={selected.thumbnailUrl} />
-          <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
+        <div style={{ maxWidth: 320 }}>
+          <SocialPostMedia url={selected.thumbnailUrl} maxWidth={320} maxHeight={400} />
+          <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 10, whiteSpace: "pre-wrap" }}>
             {selected.caption || "Sem legenda"}
           </div>
         </div>
@@ -133,6 +146,53 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
       <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
         Conta: {ctx.data.accountName || "Instagram"}
       </p>
+      <label style={label}>
+        Rede
+        <select value={platform} onChange={(e) => setPlatform(e.target.value as any)} style={input}>
+          <option value="instagram">Instagram</option>
+          <option value="facebook">Facebook</option>
+        </select>
+      </label>
+      <label style={label}>
+        Quando
+        <select value={trigger} onChange={(e) => setTrigger(e.target.value as any)} style={input}>
+          <option value="comment">Comentário no post</option>
+          <option value="story_reply">Resposta ao story (Instagram)</option>
+        </select>
+      </label>
+      {trigger === "comment" && (
+        <label style={{ fontSize: 12, display: "flex", gap: 8, alignItems: "center" }}>
+          <input type="checkbox" checked={anyPost} onChange={(e) => setAnyPost(e.target.checked)} />
+          Qualquer post desta conta
+        </label>
+      )}
+      {trigger === "comment" && (
+        <label style={{ fontSize: 12, display: "flex", gap: 8, alignItems: "center" }}>
+          <input type="checkbox" checked={alsoDm} onChange={(e) => setAlsoDm(e.target.checked)} />
+          Também na DM (mesma palavra)
+        </label>
+      )}
+      {(anyPost || trigger === "story_reply") && (
+        <div className="flex flex-col" style={{ gap: 8 }}>
+          <label style={label}>
+            Palavra
+            <input value={keyword} onChange={(e) => setKeyword(e.target.value)} style={input} />
+          </label>
+          <label style={label}>
+            Texto da DM
+            <textarea value={dm} onChange={(e) => setDm(e.target.value)} rows={3} style={input} />
+          </label>
+          <button
+            type="button"
+            disabled={save.isPending || !keyword.trim() || !dm.trim()}
+            onClick={() => save.mutate()}
+            style={primary}
+          >
+            {save.isPending ? "Ligando…" : "Ligar"}
+          </button>
+        </div>
+      )}
+      {!(anyPost || trigger === "story_reply") && (
       <div className="flex" style={{ gap: 6 }}>
         <button type="button" onClick={() => setTab("local")} style={tab === "local" ? tabOn : tabOff}>
           Deste app
@@ -206,7 +266,7 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
                 textAlign: "left",
               }}
             >
-              <Thumb url={p.thumbnailUrl} tall />
+              <SocialPostThumb url={p.thumbnailUrl} />
               <div
                 style={{
                   padding: 6,
@@ -222,29 +282,8 @@ export function NewCommentAutomationWizard({ onDone }: { onDone: () => void }) {
           ))}
         </div>
       )}
+      )}
     </div>
-  );
-}
-
-function Thumb({ url, tall }: { url: string | null; tall?: boolean }) {
-  const h = tall ? 110 : 56;
-  if (!url) {
-    return (
-      <div
-        style={{
-          width: "100%",
-          height: h,
-          background: "var(--bg-overlay)",
-        }}
-      />
-    );
-  }
-  return (
-    <img
-      src={url}
-      alt=""
-      style={{ width: "100%", height: h, objectFit: "cover", display: "block" }}
-    />
   );
 }
 

@@ -57,7 +57,7 @@ const ALL_ITEMS: NavItem[] = [
   { label: "Serviços", to: "/services", icon: Tag, agentVisible: false },
   { label: "Clientes", to: "/contacts", icon: Users, agentVisible: true },
   { label: "Integrações", to: "/connections", icon: Plug, agentVisible: false },
-  { label: "Publicações", to: "/social/accounts", icon: Share2, agentVisible: true },
+  { label: "Publicações", to: "/social/posts", icon: Share2, agentVisible: true },
   { label: "Relatórios", to: "/reports", icon: BarChart3, agentVisible: false },
   { label: "Configurações", to: "/settings/profile", icon: Settings, agentVisible: true },
   { label: "Super Admin", to: "/super-admin/workspaces", icon: Shield, agentVisible: false },
@@ -227,7 +227,9 @@ export function AppSidebar() {
                 ? isSettingsPath(path)
                 : item.to === "/dashboard"
                   ? path === "/dashboard"
-                  : path.startsWith(item.to);
+                  : item.label === "Publicações"
+                    ? path.startsWith("/social")
+                    : path.startsWith(item.to);
               const Icon = item.icon;
               const highlighted = active || (hasFlyout && flyoutOpen);
               const linkEl = (

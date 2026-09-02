@@ -17,6 +17,8 @@ export type TargetDraft = {
   postType: PostType | null;
   textOverride?: string;
   title?: string;
+  firstComment?: string;
+  youtubePlaylistId?: string;
 };
 
 type Account = {

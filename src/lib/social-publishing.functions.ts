@@ -22,6 +22,14 @@ import {
   activeAccountIdsForWorkspace,
   isMeta,
 } from "@/lib/zernio-account-sync.server";
+import {
+  interpretZernioPlatform,
+  matchZernioPlatform,
+  unwrapZernioPost,
+  zernioPlatformRowId,
+} from "@/lib/zernio-post-shape";
+import { socialEditPolicy } from "@/lib/social-edit-policy";
+import { requireSocialAccountOfWorkspace } from "@/lib/zernio-tenant.server";
 
 // URL pública do app para montar o redirect do OAuth. Mesma lógica usada por
 // zernio.functions.ts e evolution.functions.ts — nunca hardcode outro projeto.
@@ -151,6 +159,23 @@ export const disconnectSocialAccount = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const listYoutubePlaylists = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ accountId: z.string().min(1) }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
+    await requireSocialAccountOfWorkspace(context.userId, data.accountId);
+    const raw = await zernioPublishing.listYouTubePlaylists(data.accountId);
+    const playlists = Array.isArray(raw?.playlists)
+      ? raw.playlists
+      : Array.isArray(raw?.items)
+        ? raw.items
+        : Array.isArray(raw)
+          ? raw
+          : [];
+    return { playlists };
+  });
+
 /**
  * Callback de OAuth bem-sucedido: grava a conexão na tabela.
  * Chamado pelo route handler de callback após extrair params da URL.
@@ -271,7 +296,8 @@ export const updateSocialPost = createServerFn({ method: "POST" })
       .from("social_posts")
       .update(update)
       .eq("id", data.postId)
-      .eq("owner_user_id", context.userId);
+      .eq("owner_user_id", context.userId)
+      .in("status", ["draft", "scheduled"]);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -415,7 +441,7 @@ export const listSocialPosts = createServerFn({ method: "POST" })
     if (postIds.length > 0) {
       const { data: t } = await supabaseAdmin
         .from("social_post_targets")
-        .select("id,post_id,platform,post_type,status,scheduled_for,published_at,error_message,platform_post_id")
+        .select("id,post_id,platform,post_type,status,scheduled_for,published_at,error_message,platform_post_id,media_urls,media_items,zernio_post_id,text")
         .in("post_id", postIds);
       targets = t ?? [];
     }
@@ -437,6 +463,158 @@ export const listSocialPosts = createServerFn({ method: "POST" })
     };
   });
 
+/** Consulta a Zernio e atualiza posts presos em Publicando (sem esperar webhook). */
+export const refreshSocialPublishingStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { reconcileStalePostTargets } = await import("@/lib/social-reconciliation.server");
+    return reconcileStalePostTargets({ ownerUserId: context.userId, ignoreAge: true });
+  });
+
+export const updateUnpublishedSocialContent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        postId: z.string().uuid(),
+        baseText: z.string().max(50000),
+        mediaUrls: z.array(z.string().min(8).max(2048)).max(35).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
+    const { data: targets, error } = await supabaseAdmin
+      .from("social_post_targets")
+      .select("id,status,zernio_post_id,platform,text,media_urls")
+      .eq("post_id", data.postId)
+      .eq("owner_user_id", context.userId);
+    if (error) throw new Error(error.message);
+    const rows = targets ?? [];
+    if (rows.length === 0) throw new Error("Post sem destinos.");
+    if (!socialEditPolicy(rows).canEditCopyAndMedia) {
+      throw new Error("Só dá para trocar copy e mídia em rascunho ou agendado. Publicado não troca foto/vídeo.");
+    }
+    await supabaseAdmin
+      .from("social_posts")
+      .update({ base_text: data.baseText, updated_at: new Date().toISOString() })
+      .eq("id", data.postId)
+      .eq("owner_user_id", context.userId);
+    const patch: Record<string, unknown> = {
+      text: data.baseText,
+      updated_at: new Date().toISOString(),
+    };
+    if (data.mediaUrls) {
+      patch.media_urls = data.mediaUrls;
+      patch.media_items = data.mediaUrls.map((url) => ({
+        url,
+        type: /\.(mp4|mov|webm)(\?|$)/i.test(url) ? "video" : "image",
+      }));
+    }
+    await supabaseAdmin
+      .from("social_post_targets")
+      .update(patch)
+      .eq("post_id", data.postId)
+      .eq("owner_user_id", context.userId);
+
+    const zIds = [...new Set(rows.map((t: any) => t.zernio_post_id).filter(Boolean))];
+    for (const zid of zIds) {
+      const body: Record<string, unknown> = { content: data.baseText };
+      if (data.mediaUrls) {
+        body.mediaItems = data.mediaUrls.map((url) => ({
+          url,
+          type: /\.(mp4|mov|webm)(\?|$)/i.test(url) ? "video" : "image",
+        }));
+      }
+      await zernioPublishing.updatePost(zid as string, body);
+    }
+    return { ok: true };
+  });
+
+export const editPublishedSocialCaption = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        postId: z.string().uuid(),
+        platform: z.enum(["facebook", "youtube"]),
+        content: z.string().min(1).max(50000),
+        title: z.string().max(100).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
+    const { data: target } = await supabaseAdmin
+      .from("social_post_targets")
+      .select("id,status,zernio_post_id,platform")
+      .eq("post_id", data.postId)
+      .eq("owner_user_id", context.userId)
+      .eq("platform", data.platform)
+      .maybeSingle();
+    if (!target?.zernio_post_id) throw new Error("Destino não encontrado na Zernio.");
+    if ((target as any).status !== "published") {
+      throw new Error("Este destino ainda não está publicado.");
+    }
+    const policy = socialEditPolicy([target as any]);
+    if (data.platform === "facebook" && !policy.canEditFacebookCaption) {
+      throw new Error("Instagram e TikTok não editam post publicado. Só Facebook (legenda) e YouTube.");
+    }
+    if (data.platform === "youtube" && !policy.canEditYoutubeCaption) {
+      throw new Error("Instagram e TikTok não editam post publicado. Só Facebook (legenda) e YouTube.");
+    }
+    await zernioPublishing.editPublishedPost((target as any).zernio_post_id, {
+      platform: data.platform,
+      content: data.content,
+    });
+    if (data.platform === "youtube" && data.title) {
+      await zernioPublishing.updatePostMetadata((target as any).zernio_post_id, {
+        platform: "youtube",
+        title: data.title,
+        description: data.content,
+      });
+    }
+    await supabaseAdmin
+      .from("social_post_targets")
+      .update({ text: data.content, updated_at: new Date().toISOString() })
+      .eq("id", (target as any).id);
+    await supabaseAdmin
+      .from("social_posts")
+      .update({ base_text: data.content, updated_at: new Date().toISOString() })
+      .eq("id", data.postId)
+      .eq("owner_user_id", context.userId);
+    return { ok: true };
+  });
+
+export const unpublishSocialPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        postId: z.string().uuid(),
+        platform: z.enum(["facebook", "youtube"]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
+    const { data: target } = await supabaseAdmin
+      .from("social_post_targets")
+      .select("id,status,zernio_post_id,platform")
+      .eq("post_id", data.postId)
+      .eq("owner_user_id", context.userId)
+      .eq("platform", data.platform)
+      .maybeSingle();
+    if (!target?.zernio_post_id) throw new Error("Destino não encontrado na Zernio.");
+    if ((target as any).status !== "published") throw new Error("Só despublica o que já saiu.");
+    await zernioPublishing.unpublishPost((target as any).zernio_post_id, data.platform);
+    await supabaseAdmin
+      .from("social_post_targets")
+      .update({ status: "failed", error_message: "Despublicado", updated_at: new Date().toISOString() })
+      .eq("id", (target as any).id);
+    return { ok: true };
+  });
+
 // ============================================================
 // Task 7: Agendamento e publicação
 // ============================================================
@@ -446,6 +624,8 @@ const SubmitTargetSchema = z.object({
   mode: z.enum(["now", "scheduled"]),
   scheduledFor: z.string().datetime().optional(),
   timezone: z.string().min(1).optional(),
+  firstComment: z.string().max(8000).optional(),
+  youtubePlaylistId: z.string().max(128).optional(),
 });
 
 const SubmitPostSchema = z.object({
@@ -565,6 +745,10 @@ export const submitSocialPost = createServerFn({ method: "POST" })
             it.row.platform,
             it.row.post_type as PostType,
             it.row.title,
+            {
+              firstComment: it.spec.firstComment,
+              youtubePlaylistId: it.spec.youtubePlaylistId,
+            },
           ),
         })),
         ...(first.spec.mode === "now" ? { publishNow: true } : {}),
@@ -575,21 +759,27 @@ export const submitSocialPost = createServerFn({ method: "POST" })
 
       try {
         const resp = await zernioPublishing.createPost(body);
-        const zernioPost = resp.post;
-        const byAccount = new Map(
-          (zernioPost.platforms ?? []).map((p: any) => [p.accountId, p]),
-        );
+        const zernioPost = unwrapZernioPost(resp);
+        if (!zernioPost?._id && !zernioPost?.id) throw new Error("Zernio não devolveu o post.");
+        const zernioPostId = zernioPost._id ?? zernioPost.id;
+        const { applyZernioPostResult } = await import("@/lib/social-post-result.server");
 
         for (const it of items) {
-          const zernioTarget = byAccount.get(it.conn.account_id) ?? zernioPost.platforms?.[0];
+          const zernioTarget = matchZernioPlatform(zernioPost.platforms, {
+            accountId: it.conn.account_id,
+            platform: it.row.platform,
+          });
+          const interpreted = interpretZernioPlatform(zernioTarget, zernioPost.status);
+          const initialStatus =
+            interpreted.status ?? (it.spec.mode === "now" ? "publishing" : "scheduled");
           await supabaseAdmin
             .from("social_post_targets")
             .update({
-              status: it.spec.mode === "now" ? "publishing" : "scheduled",
+              status: initialStatus === "published" || initialStatus === "failed" ? "publishing" : initialStatus,
               scheduled_for: it.spec.scheduledFor ?? null,
               timezone: it.spec.timezone ?? null,
-              zernio_post_id: zernioPost._id,
-              zernio_target_id: zernioTarget?._id ?? null,
+              zernio_post_id: zernioPostId,
+              zernio_target_id: zernioPlatformRowId(zernioTarget),
               updated_at: new Date().toISOString(),
             })
             .eq("id", it.row.id);
@@ -601,6 +791,19 @@ export const submitSocialPost = createServerFn({ method: "POST" })
             result: "pending",
             started_at: new Date().toISOString(),
           });
+          if (interpreted.status) {
+            await applyZernioPostResult({
+              localTargetId: it.row.id,
+              zernioPostId,
+              zernioTargetId: zernioPlatformRowId(zernioTarget),
+              platform: it.row.platform,
+              status: interpreted.status,
+              platformPostId: interpreted.platformPostId,
+              platformPostUrl: interpreted.platformPostUrl,
+              publishedAt: interpreted.publishedAt,
+              errorMessage: interpreted.errorMessage,
+            });
+          }
           results.push({ targetId: it.row.id, ok: true });
         }
       } catch (e: any) {
@@ -707,16 +910,22 @@ export const retrySocialPostTarget = createServerFn({ method: "POST" })
 
     try {
       const resp = await zernioPublishing.createPost(body);
-      const zernioPost = resp.post;
-      const zernioTarget = zernioPost.platforms[0];
+      const zernioPost = unwrapZernioPost(resp);
+      if (!zernioPost?._id && !zernioPost?.id) throw new Error("Zernio não devolveu o post.");
+      const zernioPostId = zernioPost._id ?? zernioPost.id;
+      const zernioTarget = matchZernioPlatform(zernioPost.platforms, {
+        accountId: (conn as any).account_id,
+        platform: row.platform,
+      });
+      const interpreted = interpretZernioPlatform(zernioTarget, zernioPost.status);
 
       await supabaseAdmin
         .from("social_post_targets")
         .update({
           status: "publishing",
           error_message: null,
-          zernio_post_id: zernioPost._id,
-          zernio_target_id: zernioTarget._id,
+          zernio_post_id: zernioPostId,
+          zernio_target_id: zernioPlatformRowId(zernioTarget),
           updated_at: new Date().toISOString(),
         })
         .eq("id", data.targetId);
@@ -728,6 +937,21 @@ export const retrySocialPostTarget = createServerFn({ method: "POST" })
         result: "pending",
         started_at: new Date().toISOString(),
       });
+
+      if (interpreted.status) {
+        const { applyZernioPostResult } = await import("@/lib/social-post-result.server");
+        await applyZernioPostResult({
+          localTargetId: data.targetId,
+          zernioPostId,
+          zernioTargetId: zernioPlatformRowId(zernioTarget),
+          platform: row.platform,
+          status: interpreted.status,
+          platformPostId: interpreted.platformPostId,
+          platformPostUrl: interpreted.platformPostUrl,
+          publishedAt: interpreted.publishedAt,
+          errorMessage: interpreted.errorMessage,
+        });
+      }
 
       return { ok: true };
     } catch (e: any) {

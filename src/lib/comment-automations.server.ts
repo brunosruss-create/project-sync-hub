@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { zernioPublishing, getSocialProfileId } from "@/lib/zernio-publishing.server";
-import { getConnectedInstagramSocialAccount } from "@/lib/zernio-tenant.server";
+import { getConnectedSocialAccount } from "@/lib/zernio-tenant.server";
 
 export async function activateCommentAutomationRow(rowId: string): Promise<void> {
   const { data: row, error } = await supabaseAdmin
@@ -13,6 +13,9 @@ export async function activateCommentAutomationRow(rowId: string): Promise<void>
 
   const ownerUserId = (row as any).owner_user_id as string;
   const postId = ((row as any).post_id as string | null) ?? null;
+  const trigger = ((row as any).trigger as string) === "story_reply" ? "story_reply" : "comment";
+  const alsoMatchInDms = Boolean((row as any).also_match_in_dms) && trigger === "comment";
+  const platform = ((row as any).platform as string) === "facebook" ? "facebook" : "instagram";
   let platformPostId = ((row as any).platform_post_id as string | null) ?? null;
   let zernioPostId: string | undefined;
   let targetId: string | null = (row as any).target_id ?? null;
@@ -24,7 +27,7 @@ export async function activateCommentAutomationRow(rowId: string): Promise<void>
       .from("social_post_targets")
       .select("id,platform_post_id,zernio_post_id,social_account_connection_id,status")
       .eq("post_id", postId)
-      .eq("platform", "instagram")
+      .eq("platform", platform)
       .eq("status", "published")
       .not("platform_post_id", "is", null)
       .maybeSingle();
@@ -40,7 +43,7 @@ export async function activateCommentAutomationRow(rowId: string): Promise<void>
         .eq("owner_user_id", ownerUserId)
         .maybeSingle();
       if (!conn?.account_id || (conn as any).status !== "connected") {
-        throw new Error("Instagram não está conectado. Ligue em Integrações.");
+        throw new Error("Conta da rede não está conectada. Ligue em Integrações.");
       }
       connectionId = (conn as any).id;
       accountId = conn.account_id as string;
@@ -48,15 +51,19 @@ export async function activateCommentAutomationRow(rowId: string): Promise<void>
   }
 
   if (!accountId) {
-    const conn = await getConnectedInstagramSocialAccount(ownerUserId);
+    const conn = await getConnectedSocialAccount(ownerUserId, platform);
     if (!conn?.account_id) {
-      throw new Error("Instagram não está conectado. Ligue em Integrações.");
+      throw new Error(
+        platform === "facebook"
+          ? "Facebook não está conectado. Ligue em Integrações."
+          : "Instagram não está conectado. Ligue em Integrações.",
+      );
     }
     connectionId = conn.id;
     accountId = conn.account_id;
   }
 
-  if (!platformPostId) {
+  if (!platformPostId && trigger === "comment" && postId) {
     await supabaseAdmin
       .from("social_comment_automations")
       .update({
@@ -75,13 +82,13 @@ export async function activateCommentAutomationRow(rowId: string): Promise<void>
   const resp = await zernioPublishing.createCommentAutomation({
     profileId,
     accountId,
-    trigger: "comment",
-    platformPostId,
-    postId: zernioPostId,
+    trigger,
+    ...(platformPostId ? { platformPostId, postId: zernioPostId } : {}),
     name: `chatzen: ${keyword}`,
     keywords: [keyword],
     matchMode: "word",
     dmMessage,
+    ...(alsoMatchInDms ? { alsoMatchInDms: true } : {}),
   });
 
   const remoteId = resp?.automation?.id ?? resp?.automation?._id;

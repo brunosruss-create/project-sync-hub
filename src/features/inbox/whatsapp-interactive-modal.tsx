@@ -1,0 +1,225 @@
+import * as React from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { sendWhatsAppCloudInteractive, listWhatsAppCloudFlows } from "@/lib/whatsapp-cloud.functions";
+
+type Kind =
+  | "buttons"
+  | "list"
+  | "cta"
+  | "location"
+  | "catalog"
+  | "flow"
+  | "contact"
+  | "product"
+  | "product_list"
+  | "carousel";
+
+export function WhatsAppInteractiveModal({
+  open,
+  contactId,
+  onClose,
+  onSent,
+}: {
+  open: boolean;
+  contactId: string | null;
+  onClose: () => void;
+  onSent?: () => void;
+}) {
+  const sendFn = useServerFn(sendWhatsAppCloudInteractive);
+  const flowsFn = useServerFn(listWhatsAppCloudFlows);
+  const [kind, setKind] = React.useState<Kind>("buttons");
+  const [body, setBody] = React.useState("Como podemos te ajudar?");
+  const [b1, setB1] = React.useState("Agendar");
+  const [b2, setB2] = React.useState("Valores");
+  const [b3, setB3] = React.useState("");
+  const [rows, setRows] = React.useState("Manhã\nTarde\nNoite");
+  const [ctaTitle, setCtaTitle] = React.useState("Abrir site");
+  const [ctaUrl, setCtaUrl] = React.useState("https://");
+  const [lat, setLat] = React.useState("-23.55");
+  const [lng, setLng] = React.useState("-46.63");
+  const [locName, setLocName] = React.useState("");
+  const [flowId, setFlowId] = React.useState("");
+  const [contactName, setContactName] = React.useState("");
+  const [contactPhone, setContactPhone] = React.useState("");
+  const [catalogId, setCatalogId] = React.useState("");
+  const [productId, setProductId] = React.useState("");
+  const [productIds, setProductIds] = React.useState("");
+
+  const flowsQ = useQuery({
+    queryKey: ["wa-cloud-flows"],
+    queryFn: () => flowsFn(),
+    enabled: open && kind === "flow",
+  });
+
+  const send = useMutation({
+    mutationFn: () => {
+      if (!contactId) throw new Error("Sem conversa.");
+      return sendFn({
+        data: {
+          contactId,
+          kind,
+          body,
+          buttons: [b1, b2, b3].filter((x) => x.trim()),
+          listRows: rows.split("\n").map((r) => r.trim()).filter(Boolean),
+          ctaTitle,
+          ctaUrl: kind === "cta" ? ctaUrl : undefined,
+          latitude: kind === "location" ? Number(lat) : undefined,
+          longitude: kind === "location" ? Number(lng) : undefined,
+          locationName: locName || undefined,
+          flowId: flowId || undefined,
+          contactName: kind === "contact" ? contactName : undefined,
+          contactPhone: kind === "contact" ? contactPhone : undefined,
+          catalogId: catalogId || undefined,
+          productRetailerId: kind === "product" ? productId : undefined,
+          productRetailerIds:
+            kind === "product_list" || kind === "carousel"
+              ? productIds.split("\n").map((x) => x.trim()).filter(Boolean)
+              : undefined,
+        },
+      });
+    },
+    onSuccess: () => {
+      toast.success("Enviado (só na janela de 24h, exceto se for Flow com template).");
+      onSent?.();
+      onClose();
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Falha ao enviar"),
+  });
+
+  if (!open) return null;
+
+  const field: React.CSSProperties = {
+    width: "100%",
+    marginTop: 4,
+    padding: "8px 10px",
+    borderRadius: 8,
+    border: "1px solid var(--border)",
+    background: "var(--bg-base)",
+    color: "var(--text-primary)",
+    fontSize: 13,
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        background: "rgba(0,0,0,0.55)",
+        zIndex: 80,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 16,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: "100%",
+          maxWidth: 420,
+          background: "var(--bg-surface)",
+          borderRadius: 12,
+          padding: 16,
+          border: "1px solid var(--border)",
+        }}
+      >
+        <div style={{ fontWeight: 600, marginBottom: 10 }}>WhatsApp extra (Cloud)</div>
+        <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} style={field}>
+          <option value="buttons">Botões de resposta</option>
+          <option value="list">Lista</option>
+          <option value="cta">Botão com link</option>
+          <option value="location">Enviar localização</option>
+          <option value="contact">Cartão de contato</option>
+          <option value="catalog">Catálogo Meta</option>
+          <option value="product">Um produto</option>
+          <option value="product_list">Lista de produtos</option>
+          <option value="carousel">Carrossel</option>
+          <option value="flow">Flow publicado</option>
+        </select>
+        <label style={{ fontSize: 12, display: "block", marginTop: 10 }}>
+          Texto
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} style={field} />
+        </label>
+        {kind === "buttons" && (
+          <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
+            <input value={b1} onChange={(e) => setB1(e.target.value)} placeholder="Botão 1" style={field} />
+            <input value={b2} onChange={(e) => setB2(e.target.value)} placeholder="Botão 2" style={field} />
+            <input value={b3} onChange={(e) => setB3(e.target.value)} placeholder="Botão 3 (opcional)" style={field} />
+          </div>
+        )}
+        {kind === "list" && (
+          <label style={{ fontSize: 12, display: "block", marginTop: 8 }}>
+            Itens (um por linha)
+            <textarea value={rows} onChange={(e) => setRows(e.target.value)} rows={4} style={field} />
+          </label>
+        )}
+        {kind === "cta" && (
+          <div style={{ marginTop: 8 }}>
+            <input value={ctaTitle} onChange={(e) => setCtaTitle(e.target.value)} style={field} />
+            <input value={ctaUrl} onChange={(e) => setCtaUrl(e.target.value)} style={field} />
+          </div>
+        )}
+        {kind === "location" && (
+          <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
+            <input value={lat} onChange={(e) => setLat(e.target.value)} placeholder="Latitude" style={field} />
+            <input value={lng} onChange={(e) => setLng(e.target.value)} placeholder="Longitude" style={field} />
+            <input value={locName} onChange={(e) => setLocName(e.target.value)} placeholder="Nome do lugar" style={field} />
+          </div>
+        )}
+        {kind === "contact" && (
+          <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
+            <input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Nome" style={field} />
+            <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="+5511999999999" style={field} />
+          </div>
+        )}
+        {kind === "catalog" && (
+          <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
+            Precisa de catálogo ligado à WABA no Commerce Manager da Meta.
+          </p>
+        )}
+        {(kind === "product" || kind === "product_list" || kind === "carousel") && (
+          <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
+            <input value={catalogId} onChange={(e) => setCatalogId(e.target.value)} placeholder="catalog_id" style={field} />
+            {kind === "product" ? (
+              <input value={productId} onChange={(e) => setProductId(e.target.value)} placeholder="product_retailer_id" style={field} />
+            ) : (
+              <textarea
+                value={productIds}
+                onChange={(e) => setProductIds(e.target.value)}
+                placeholder="Um product_retailer_id por linha"
+                rows={3}
+                style={field}
+              />
+            )}
+          </div>
+        )}
+        {kind === "flow" && (
+          <select value={flowId} onChange={(e) => setFlowId(e.target.value)} style={{ ...field, marginTop: 8 }}>
+            <option value="">Escolha um Flow</option>
+            {(flowsQ.data?.flows ?? []).map((f: any) => {
+              const id = String(f.id ?? f._id ?? "");
+              return (
+                <option key={id} value={id}>
+                  {f.name ?? id} ({f.status ?? "—"})
+                </option>
+              );
+            })}
+          </select>
+        )}
+        <div className="flex justify-end" style={{ gap: 8, marginTop: 14 }}>
+          <button type="button" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="button" className="btn-primary" disabled={send.isPending} onClick={() => send.mutate()}>
+            Enviar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

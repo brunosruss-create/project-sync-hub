@@ -23,6 +23,7 @@ import {
   listZernioAccounts,
   disconnectZernioAccount,
 } from "@/lib/zernio.functions";
+import { WhatsAppCloudPanel } from "@/features/whatsapp/whatsapp-cloud-panel";
 import { supabase } from "@/integrations/supabase/client";
 import { useProfile } from "@/hooks/use-profile";
 
@@ -401,6 +402,7 @@ function WhatsAppPage() {
       </Card>
 
       <ZernioChannels />
+      <WhatsAppCloudPanel />
 
       <ConfirmDialog
         open={confirmDc}

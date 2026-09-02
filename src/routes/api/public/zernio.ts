@@ -298,6 +298,15 @@ export const Route = createFileRoute("/api/public/zernio")({
         }
 
         const event = String(payload?.event ?? "");
+        if (event === "whatsapp.template.status_updated") {
+          console.log("[zernio] template status", {
+            name: payload?.template?.name ?? payload?.name,
+            status: payload?.status ?? payload?.template?.status,
+            reason: payload?.reason,
+          });
+          return new Response("ok", { status: 200 });
+        }
+
         const msg = payload?.message ?? {};
         const conv = payload?.conversation ?? {};
         const acct = payload?.account ?? {};
@@ -332,7 +341,20 @@ export const Route = createFileRoute("/api/public/zernio")({
             if (!conversationId) return new Response("ok", { status: 200 });
 
             const externalMessageId = firstString(msg?.platformMessageId, msg?.id, msg?.messageId);
-            const text = typeof msg?.text === "string" ? msg.text : "";
+            let text = typeof msg?.text === "string" ? msg.text : "";
+            const meta = (msg?.metadata ?? payload?.metadata ?? {}) as Record<string, unknown>;
+            if (meta.order && typeof meta.order === "object") {
+              const order = meta.order as any;
+              const items = Array.isArray(order.product_items)
+                ? order.product_items
+                    .map((it: any) => `${it.product_retailer_id ?? "item"} x${it.quantity ?? 1}`)
+                    .join(", ")
+                : "";
+              text = [text, `[Pedido catálogo] ${items}`].filter(Boolean).join("\n");
+            }
+            if (typeof meta.interactiveType === "string") {
+              text = [text, `[${meta.interactiveType}] ${meta.interactiveId ?? ""}`].filter(Boolean).join(" ").trim();
+            }
             const attachments: any[] = Array.isArray(msg?.attachments) ? msg.attachments : [];
             const first = attachments[0];
 

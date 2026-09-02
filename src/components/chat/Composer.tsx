@@ -16,6 +16,7 @@ import {
   LayoutTemplate,
   Clock,
   PackageSearch,
+  MousePointerClick,
 } from "lucide-react";
 import Picker from "@emoji-mart/react";
 import emojiData from "@emoji-mart/data";
@@ -57,8 +58,8 @@ type Props = {
   templateVars?: Record<string, string>;
   /** Só WhatsApp oficial (Zernio) tem templates. Ausente/false esconde o botão. */
   templatesEnabled?: boolean;
-  /** Abre o modal de templates (o estado/modal vivem no pai). */
   onOpenTemplates?: () => void;
+  onOpenWaInteractive?: () => void;
   /**
    * Membros do workspace para autocomplete de `@` em nota interna. Vazio
    * esconde o autocomplete. O composer só chama `onMentionsChange` com o
@@ -103,7 +104,7 @@ export type QuickReplyOption = {
   body: string;
 };
 
-export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendAttachments, onSendAudio, replyingTo, onCancelReply, mode = "reply", onModeChange, quickReplies = [], templateVars, templatesEnabled = false, onOpenTemplates, mentionCandidates = [], onMentionsChange, onTyping, onSchedule, onOpenCatalog }: Props) {
+export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendAttachments, onSendAudio, replyingTo, onCancelReply, mode = "reply", onModeChange, quickReplies = [], templateVars, templatesEnabled = false, onOpenTemplates, onOpenWaInteractive, mentionCandidates = [], onMentionsChange, onTyping, onSchedule, onOpenCatalog }: Props) {
   const isNote = mode === "note";
   const hasQuickReplies = quickReplies.length > 0;
   const hasText = draft.trim().length > 0;
@@ -784,6 +785,23 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
               >
                 <LayoutTemplate size={14} />
                 Templates
+              </button>
+            )}
+            {templatesEnabled && !isNote && onOpenWaInteractive && (
+              <button
+                type="button"
+                aria-label="WhatsApp extra"
+                title="Botões, lista, link, localização, catálogo, Flow"
+                onClick={() => {
+                  setShowEmoji(false);
+                  setShowAttachMenu(false);
+                  setShowQuick(false);
+                  onOpenWaInteractive();
+                }}
+                style={quickBtn}
+              >
+                <MousePointerClick size={14} />
+                Extra
               </button>
             )}
 

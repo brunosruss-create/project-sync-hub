@@ -8,7 +8,7 @@ import {
   getConnectedInstagramSocialAccount,
   requireSocialAccountOfWorkspace,
 } from "@/lib/zernio-tenant.server";
-import { isInstagramPermalink } from "@/lib/instagram-permalink";
+import { isInstagramPermalink, instagramShortcodeFromUrl } from "@/lib/instagram-permalink";
 
 export type PickerPost = {
   source: "local" | "external";
@@ -32,14 +32,22 @@ function firstThumb(p: any): string | null {
   return null;
 }
 
+function firstPermalink(p: any): string | null {
+  const u = p?.platformPostUrl ?? p?.permalink ?? p?.url ?? null;
+  return typeof u === "string" && u ? u : null;
+}
+
 function firstPlatformPostId(p: any): string | null {
   const id =
     p?.platformPostId ??
     p?.platforms?.[0]?.platformPostId ??
     p?.mediaId ??
-    p?.id ??
     null;
-  return typeof id === "string" && id ? id : null;
+  if (typeof id === "string" && id && !/^https?:/i.test(id)) return id;
+  const permalink = firstPermalink(p);
+  if (permalink) return instagramShortcodeFromUrl(permalink);
+  if (typeof p?.id === "string" && p.id) return p.id;
+  return null;
 }
 
 function postsArray(raw: any): any[] {
@@ -104,24 +112,37 @@ export const listCommentAutomationPickerPosts = createServerFn({ method: "POST" 
     }
 
     const profileId = await getSocialProfileId(context.userId);
-    const raw = await zernioPublishing.listPosts({
-      profileId,
-      accountId: ig.account_id,
-      source: "external",
-      platform: "instagram",
-      limit: 48,
-    });
-    const posts: PickerPost[] = postsArray(raw)
+    const [externalRaw, zernioRaw] = await Promise.all([
+      zernioPublishing.listPosts({
+        profileId,
+        accountId: ig.account_id,
+        source: "external",
+        platform: "instagram",
+        limit: 48,
+      }),
+      zernioPublishing.listPosts({
+        profileId,
+        accountId: ig.account_id,
+        source: "zernio",
+        platform: "instagram",
+        limit: 48,
+      }),
+    ]);
+    const seen = new Set<string>();
+    const posts: PickerPost[] = [...postsArray(externalRaw), ...postsArray(zernioRaw)]
       .map((p: any) => {
+        const permalink = firstPermalink(p);
         const platformPostId = firstPlatformPostId(p);
         if (!platformPostId) return null;
+        if (seen.has(platformPostId)) return null;
+        seen.add(platformPostId);
         return {
           source: "external" as const,
           postId: null,
           platformPostId,
           caption: String(p?.content ?? p?.caption ?? p?.text ?? "").slice(0, 120),
           thumbnailUrl: firstThumb(p),
-          permalink: p?.platformPostUrl ?? p?.permalink ?? p?.url ?? null,
+          permalink,
         };
       })
       .filter(Boolean) as PickerPost[];
@@ -149,6 +170,7 @@ export const syncExternalInstagramPosts = createServerFn({ method: "POST" })
     const result = await zernioPublishing.syncExternalPosts({
       accountId: ig.account_id,
       url: url || undefined,
+      postId: url ? instagramShortcodeFromUrl(url) ?? undefined : undefined,
     });
     return { ok: true, result };
   });

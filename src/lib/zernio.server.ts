@@ -111,6 +111,14 @@ export type ZernioSendBody = {
   // Instagram/Facebook: enviar fora da janela de 24h (HUMAN_AGENT → até 7 dias).
   messageTag?: "HUMAN_AGENT";
   messagingType?: "MESSAGE_TAG";
+  interactive?: Record<string, unknown>;
+  location?: {
+    latitude: number;
+    longitude: number;
+    name?: string;
+    address?: string;
+  };
+  contacts?: unknown[];
 };
 
 export const zernio = {
@@ -296,6 +304,94 @@ export const zernio = {
 
   sendBroadcast: (broadcastId: string) =>
     call<any>(`/broadcasts/${encodeURIComponent(broadcastId)}/send`, { method: "POST" }),
+
+  createWhatsAppTemplate: (body: Record<string, unknown>) =>
+    call<any>("/whatsapp/templates", { method: "POST", json: body }),
+
+  patchWhatsAppTemplate: (templateName: string, body: Record<string, unknown>) =>
+    call<any>(`/whatsapp/templates/${encodeURIComponent(templateName)}`, {
+      method: "PATCH",
+      json: body,
+    }),
+
+  deleteWhatsAppTemplate: (templateName: string, query: { accountId: string; language?: string }) =>
+    call<any>(`/whatsapp/templates/${encodeURIComponent(templateName)}`, {
+      method: "DELETE",
+      query: { accountId: query.accountId, language: query.language },
+    }),
+
+  lookupWhatsAppLibraryTemplate: (query: { accountId: string; name: string; language?: string }) =>
+    call<any>("/whatsapp/template-library", {
+      method: "GET",
+      query: { accountId: query.accountId, name: query.name, language: query.language },
+    }),
+
+  getWhatsAppBusinessProfile: (accountId: string) =>
+    call<any>("/whatsapp/business-profile", { method: "GET", query: { accountId } }),
+
+  updateWhatsAppBusinessProfile: (body: Record<string, unknown>) =>
+    call<any>("/whatsapp/business-profile", { method: "POST", json: body }),
+
+  getWhatsAppNumberInfo: (accountId: string) =>
+    call<any>("/whatsapp/number-info", { method: "GET", query: { accountId } }),
+
+  listWhatsAppFlows: (accountId: string) =>
+    call<any>("/whatsapp/flows", { method: "GET", query: { accountId } }),
+
+  createWhatsAppFlow: (body: Record<string, unknown>) =>
+    call<any>("/whatsapp/flows", { method: "POST", json: body }),
+
+  uploadWhatsAppFlowJson: (flowId: string, body: Record<string, unknown>) =>
+    call<any>(`/whatsapp/flows/${encodeURIComponent(flowId)}/json`, {
+      method: "PUT",
+      json: body,
+    }),
+
+  publishWhatsAppFlow: (flowId: string, accountId: string) =>
+    call<any>(`/whatsapp/flows/${encodeURIComponent(flowId)}/publish`, {
+      method: "POST",
+      json: { accountId },
+    }),
+
+  listWhatsAppFlowResponses: (query: { accountId: string; flowId: string }) =>
+    call<any>("/whatsapp/flow-responses", {
+      method: "GET",
+      query: { accountId: query.accountId, flowId: query.flowId },
+    }),
+
+  listWhatsAppGroups: (accountId: string) =>
+    call<any>("/whatsapp/groups", { method: "GET", query: { accountId } }),
+
+  createWhatsAppGroup: (body: { accountId: string; subject: string; description?: string }) =>
+    call<any>("/whatsapp/groups", { method: "POST", json: body }),
+
+  getWhatsAppCalling: (accountId: string) =>
+    call<any>("/whatsapp/calling", { method: "GET", query: { accountId } }),
+
+  enableWhatsAppCalling: (phoneNumberDocId: string, body: Record<string, unknown>) =>
+    call<any>(`/whatsapp/calling/${encodeURIComponent(phoneNumberDocId)}`, {
+      method: "POST",
+      json: body,
+    }),
+
+  uploadWhatsAppProfilePhoto: (body: { accountId: string; url: string }) =>
+    call<any>("/whatsapp/business-profile/photo", { method: "POST", json: body }),
+
+  addWhatsAppGroupParticipants: (
+    groupId: string,
+    body: { accountId: string; phoneNumbers: string[] },
+  ) =>
+    call<any>(`/whatsapp/wa-groups/${encodeURIComponent(groupId)}/participants`, {
+      method: "POST",
+      query: { accountId: body.accountId },
+      json: { phoneNumbers: body.phoneNumbers },
+    }),
+
+  createWhatsAppGroupInviteLink: (groupId: string, accountId: string) =>
+    call<any>(`/whatsapp/wa-groups/${encodeURIComponent(groupId)}/invite-link`, {
+      method: "POST",
+      query: { accountId },
+    }),
 };
 
 // ============================================================
@@ -367,6 +463,9 @@ export async function sendZernioToContact(params: {
   channel: ZernioChannel;
   text?: string;
   attachment?: { url: string; mime: string; name?: string; voiceNote?: boolean };
+  interactive?: Record<string, unknown>;
+  location?: ZernioSendBody["location"];
+  contacts?: unknown[];
   /** platformMessageId da mensagem citada (opcional). */
   replyToExternalId?: string;
   /** null quando quem envia é a IA; senão o id do atendente humano. */
@@ -414,6 +513,9 @@ export async function sendZernioToContact(params: {
     if (params.attachment.voiceNote && params.channel === "whatsapp_cloud") body.voiceNote = true;
   }
   if (params.replyToExternalId) body.replyTo = params.replyToExternalId;
+  if (params.interactive) body.interactive = params.interactive;
+  if (params.location) body.location = params.location;
+  if (params.contacts?.length) body.contacts = params.contacts;
 
   let externalId: string | null = null;
   try {

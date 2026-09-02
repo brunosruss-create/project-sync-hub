@@ -13,9 +13,13 @@ const UpsertSchema = z
     captionPreview: z.string().trim().max(200).optional(),
     keyword: z.string().trim().min(1).max(80),
     dmMessage: z.string().trim().min(1).max(1000),
+    trigger: z.enum(["comment", "story_reply"]).optional(),
+    alsoMatchInDms: z.boolean().optional(),
+    platform: z.enum(["instagram", "facebook"]).optional(),
+    anyPost: z.boolean().optional(),
   })
-  .refine((d) => Boolean(d.postId || d.platformPostId), {
-    message: "Escolha um post.",
+  .refine((d) => Boolean(d.postId || d.platformPostId || d.anyPost || d.trigger === "story_reply"), {
+    message: "Escolha um post, qualquer post, ou story.",
   });
 
 /** Cria ou atualiza a regra ManyChat (post do chatzen ou post já no Instagram). */
@@ -60,8 +64,11 @@ export const upsertCommentAutomation = createServerFn({ method: "POST" })
       keyword: data.keyword,
       dm_message: data.dmMessage,
       caption_preview: data.captionPreview ?? null,
-      platform_post_id: data.platformPostId ?? undefined,
-      post_id: data.postId ?? undefined,
+      platform_post_id: data.anyPost ? null : data.platformPostId ?? undefined,
+      post_id: data.anyPost ? null : data.postId ?? undefined,
+      trigger: data.trigger ?? "comment",
+      also_match_in_dms: data.trigger === "story_reply" ? false : Boolean(data.alsoMatchInDms),
+      platform: data.platform ?? "instagram",
       updated_at: new Date().toISOString(),
     };
 
@@ -79,11 +86,14 @@ export const upsertCommentAutomation = createServerFn({ method: "POST" })
         .from("social_comment_automations")
         .insert({
           owner_user_id: context.userId,
-          post_id: data.postId ?? null,
-          platform_post_id: data.platformPostId ?? null,
+          post_id: data.anyPost ? null : data.postId ?? null,
+          platform_post_id: data.anyPost ? null : data.platformPostId ?? null,
           caption_preview: data.captionPreview ?? null,
           keyword: data.keyword,
           dm_message: data.dmMessage,
+          trigger: data.trigger ?? "comment",
+          also_match_in_dms: data.trigger === "story_reply" ? false : Boolean(data.alsoMatchInDms),
+          platform: data.platform ?? "instagram",
           status: "pending",
         })
         .select("id")
@@ -133,7 +143,7 @@ export const listCommentAutomations = createServerFn({ method: "POST" })
     const { data, error } = await supabaseAdmin
       .from("social_comment_automations")
       .select(
-        "id,post_id,platform_post_id,caption_preview,keyword,dm_message,status,error_message,created_at,updated_at",
+        "id,post_id,platform_post_id,caption_preview,keyword,dm_message,status,error_message,created_at,updated_at,trigger,also_match_in_dms,platform",
       )
       .eq("owner_user_id", context.userId)
       .order("created_at", { ascending: false })

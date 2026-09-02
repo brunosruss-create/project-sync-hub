@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Plus, Share2, FileText, Settings2, Zap } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { listSocialAccounts } from "@/lib/social-publishing.functions";
+import { SocialMessengerSettings } from "@/features/social-compose/social-messenger-settings";
 import { PLAN_UPSELL_COPY, parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
 import { useProfile } from "@/hooks/use-profile";
 
@@ -43,7 +44,7 @@ function SocialAccountsPage() {
             Publicações
           </h1>
           <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
-            Crie, agende e acompanhe posts. As redes se conectam em Integrações.
+            Hub das redes. Os posts ficam em Meus Posts; comentário → DM fica em Automações.
           </p>
         </div>
         <div className="flex items-center" style={{ gap: 6 }}>
@@ -111,21 +112,24 @@ function SocialAccountsPage() {
       )}
 
       {hasConnected && (
-        <div style={{ marginTop: 8 }}>
-          <Link
-            to="/social/permissions"
-            className="inline-flex items-center"
-            style={{
-              gap: 6,
-              fontSize: 12,
-              color: "var(--text-muted)",
-              textDecoration: "none",
-            }}
-          >
-            <Settings2 size={14} />
-            Configurar permissões da equipe
-          </Link>
-        </div>
+        <>
+          <SocialMessengerSettings accounts={accounts} />
+          <div style={{ marginTop: 8 }}>
+            <Link
+              to="/social/permissions"
+              className="inline-flex items-center"
+              style={{
+                gap: 6,
+                fontSize: 12,
+                color: "var(--text-muted)",
+                textDecoration: "none",
+              }}
+            >
+              <Settings2 size={14} />
+              Configurar permissões da equipe
+            </Link>
+          </div>
+        </>
       )}
     </div>
   );

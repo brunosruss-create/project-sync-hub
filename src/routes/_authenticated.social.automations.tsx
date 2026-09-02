@@ -68,8 +68,9 @@ function SocialAutomationsPage() {
       <div className="flex flex-wrap items-start justify-between" style={{ gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>Automações</h1>
-          <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
-            Quem comentar a palavra no Instagram recebe a DM.
+          <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)", maxWidth: 560 }}>
+            Não publica posts. Só responde comentário no Instagram com uma DM. O conteúdo em si fica em
+            Publicações.
           </p>
         </div>
         <button type="button" onClick={() => setWizard((v) => !v)} style={primary}>
@@ -86,7 +87,7 @@ function SocialAutomationsPage() {
       {rows.length === 0 && !wizard ? (
         <EmptyState
           title="Nenhuma automação ainda"
-          description="Escolha um post publicado aqui ou um que já estava no Instagram."
+          description="Escolha um post já publicado (nesta app ou no Instagram) e defina a palavra que dispara a DM."
           action={{
             label: "Nova automação",
             onClick: () => setWizard(true),

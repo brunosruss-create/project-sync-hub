@@ -162,6 +162,18 @@ export const zernioPublishing = {
   getPost: (postId: string) =>
     call<{ post: any }>(`/posts/${encodeURIComponent(postId)}`),
 
+  updatePost: (postId: string, body: Record<string, unknown>) =>
+    call<any>(`/posts/${encodeURIComponent(postId)}`, { method: "PUT", json: body }),
+
+  editPublishedPost: (postId: string, body: { platform: string; content: string; accountId?: string }) =>
+    call<any>(`/posts/${encodeURIComponent(postId)}/edit`, { method: "POST", json: body }),
+
+  updatePostMetadata: (postId: string, body: Record<string, unknown>) =>
+    call<any>(`/posts/${encodeURIComponent(postId)}/update-metadata`, {
+      method: "POST",
+      json: body,
+    }),
+
   createCommentAutomation: (body: Record<string, unknown>) =>
     call<{ success?: boolean; automation: any }>("/comment-automations", {
       method: "POST",
@@ -231,6 +243,86 @@ export const zernioPublishing = {
   // ---------- YouTube Playlists ----------
   listYouTubePlaylists: (accountId: string) =>
     call<any>(`/accounts/${encodeURIComponent(accountId)}/youtube-playlists`),
+
+  unpublishPost: (postId: string, platform: "facebook" | "youtube") =>
+    call<any>(`/posts/${encodeURIComponent(postId)}/unpublish`, {
+      method: "POST",
+      json: { platform },
+    }),
+
+  listPostComments: (postId: string, query: { accountId: string; limit?: number; cursor?: string }) =>
+    call<any>(`/inbox/comments/${encodeURIComponent(postId)}`, {
+      method: "GET",
+      query: {
+        accountId: query.accountId,
+        limit: query.limit != null ? String(query.limit) : undefined,
+        cursor: query.cursor,
+      },
+    }),
+
+  replyToComment: (
+    postId: string,
+    body: { accountId: string; message: string; commentId?: string },
+  ) =>
+    call<any>(`/inbox/comments/${encodeURIComponent(postId)}`, {
+      method: "POST",
+      json: body,
+    }),
+
+  hideComment: (postId: string, commentId: string, accountId: string) =>
+    call<any>(
+      `/inbox/comments/${encodeURIComponent(postId)}/${encodeURIComponent(commentId)}/hide`,
+      { method: "POST", json: { accountId } },
+    ),
+
+  unhideComment: (postId: string, commentId: string, accountId: string) =>
+    call<any>(
+      `/inbox/comments/${encodeURIComponent(postId)}/${encodeURIComponent(commentId)}/unhide`,
+      { method: "POST", json: { accountId } },
+    ),
+
+  privateReplyToComment: (
+    postId: string,
+    commentId: string,
+    body: { accountId: string; message: string },
+  ) =>
+    call<any>(
+      `/inbox/comments/${encodeURIComponent(postId)}/${encodeURIComponent(commentId)}/private-reply`,
+      { method: "POST", json: body },
+    ),
+
+  moderateYoutubeComment: (
+    postId: string,
+    commentId: string,
+    body: { accountId: string; moderationStatus: "published" | "rejected" | "heldForReview" },
+  ) =>
+    call<any>(
+      `/inbox/comments/${encodeURIComponent(postId)}/${encodeURIComponent(commentId)}/moderation`,
+      { method: "POST", json: { ...body, platform: "youtube" } },
+    ),
+
+  getInstagramIceBreakers: (accountId: string) =>
+    call<any>(`/accounts/${encodeURIComponent(accountId)}/instagram-ice-breakers`, {
+      method: "GET",
+    }),
+
+  setInstagramIceBreakers: (
+    accountId: string,
+    ice_breakers: Array<{ question: string; payload?: string }>,
+  ) =>
+    call<any>(`/accounts/${encodeURIComponent(accountId)}/instagram-ice-breakers`, {
+      method: "PUT",
+      json: { ice_breakers },
+    }),
+
+  getMessengerMenu: (accountId: string) =>
+    call<any>(`/accounts/${encodeURIComponent(accountId)}/messenger-menu`, { method: "GET" }),
+
+  setMessengerMenu: (accountId: string, body: Record<string, unknown>) =>
+    call<any>(`/accounts/${encodeURIComponent(accountId)}/messenger-menu`, {
+      method: "PUT",
+      json: body,
+    }),
 };
 
 // Prefixo legado (OAuth antigo de publicação). Só usado na reconciliação

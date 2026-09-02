@@ -41,6 +41,7 @@ import { MessageActions } from "./message-actions";
 import { ForwardModal, type ForwardSource } from "./forward-modal";
 import { TransferConversationModal } from "./transfer-conversation-modal";
 import { TemplatePickerModal } from "./template-picker-modal";
+import { WhatsAppInteractiveModal } from "./whatsapp-interactive-modal";
 import { ScheduleSendModal } from "./schedule-send-modal";
 import { ScheduledList } from "./scheduled-list";
 import { CatalogPickerModal } from "./catalog-picker-modal";
@@ -454,6 +455,8 @@ export function ConversationPanel({
   const [forwardSource, setForwardSource] = React.useState<ForwardSource | null>(null);
   const [transferOpen, setTransferOpen] = React.useState(false);
   const [templatesOpen, setTemplatesOpen] = React.useState(false);
+  const [waInteractiveOpen, setWaInteractiveOpen] = React.useState(false);
+  const isWhatsAppCloud = contact?.channel === "whatsapp_cloud";
   const [scheduleSendOpen, setScheduleSendOpen] = React.useState(false);
   const [catalogOpen, setCatalogOpen] = React.useState(false);
   const actions = useContactActions();
@@ -496,6 +499,12 @@ export function ConversationPanel({
     setReplyingTo(null);
     setMessages(import.meta.env.DEV && contact.id.startsWith("c") ? seedMessages(contact) : []);
   }, [contact?.id]);
+
+  React.useEffect(() => {
+    if (isWhatsAppCloud) return;
+    setTemplatesOpen(false);
+    setWaInteractiveOpen(false);
+  }, [isWhatsAppCloud, contact?.id]);
 
   // Background: refresh foto do WhatsApp ao abrir o chat (silencioso)
   React.useEffect(() => {
@@ -1198,8 +1207,11 @@ export function ConversationPanel({
                   onModeChange={notesAvailable ? setComposerMode : undefined}
                   quickReplies={quickReplyOptions}
                   templateVars={templateVars}
-                  templatesEnabled={contact.channel === "whatsapp_cloud"}
-                  onOpenTemplates={() => setTemplatesOpen(true)}
+                  templatesEnabled={isWhatsAppCloud}
+                  onOpenTemplates={isWhatsAppCloud ? () => setTemplatesOpen(true) : undefined}
+                  onOpenWaInteractive={
+                    isWhatsAppCloud ? () => setWaInteractiveOpen(true) : undefined
+                  }
                   mentionCandidates={mentionCandidates}
                   onMentionsChange={setNoteMentions}
                   onTyping={presence.setTyping}
@@ -1270,11 +1282,20 @@ export function ConversationPanel({
           }
         }}
       />
-      <TemplatePickerModal
-        open={templatesOpen}
-        contactId={contact?.id ?? null}
-        onClose={() => setTemplatesOpen(false)}
-      />
+      {isWhatsAppCloud && (
+        <>
+          <TemplatePickerModal
+            open={templatesOpen}
+            contactId={contact?.id ?? null}
+            onClose={() => setTemplatesOpen(false)}
+          />
+          <WhatsAppInteractiveModal
+            open={waInteractiveOpen}
+            contactId={contact?.id ?? null}
+            onClose={() => setWaInteractiveOpen(false)}
+          />
+        </>
+      )}
       {contact && (
         <ScheduleSendModal
           open={scheduleSendOpen}

@@ -455,6 +455,7 @@ export function zernioPlatformSpecificData(
   platform: SocialPlatform,
   postType: PostType,
   title?: string | null,
+  extras?: { firstComment?: string | null; youtubePlaylistId?: string | null },
 ): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   if (platform === "instagram") {
@@ -467,12 +468,14 @@ export function zernioPlatformSpecificData(
     data.contentType = map[postType] ?? postType;
   } else if (platform === "facebook") {
     data.contentType = postType;
+    if (extras?.firstComment?.trim()) data.firstComment = extras.firstComment.trim();
   } else if (platform === "tiktok") {
     data.contentType = postType === "photo_carousel" ? "photo" : "video";
     if (postType === "photo_carousel" && title) data.title = title;
   } else if (platform === "youtube") {
     data.contentType = postType === "short" ? "short" : "video";
     if (title) data.title = title;
+    if (extras?.youtubePlaylistId) data.playlistId = extras.youtubePlaylistId;
   }
   return data;
 }
