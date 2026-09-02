@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { provisionWorkspaceMember } from "@/lib/provision-workspace-member.server";
 
 type AppRole = "super_admin" | "manager" | "agent";
 
@@ -185,6 +186,50 @@ export const getWorkspaceDetail = createServerFn({ method: "POST" })
 // ============================================================
 // MUTATIONS
 // ============================================================
+
+export const createWorkspaceUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        ownerId: z.string().uuid(),
+        email: z.string().email().max(255),
+        password: z.string().min(6).max(72),
+        full_name: z.string().min(1).max(120),
+        role: z.enum(["manager", "agent"]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.userId);
+
+    const { data: ownerRow } = await supabaseAdmin
+      .from("workspace_members")
+      .select("id")
+      .eq("workspace_owner_id", data.ownerId)
+      .eq("member_user_id", data.ownerId)
+      .maybeSingle();
+    if (!ownerRow) throw new Error("Workspace não encontrado.");
+
+    const { member_user_id } = await provisionWorkspaceMember({
+      ownerId: data.ownerId,
+      email: data.email,
+      password: data.password,
+      fullName: data.full_name,
+      role: data.role,
+    });
+
+    await audit(
+      context.userId,
+      context.user.email ?? null,
+      "workspace.member_created",
+      "workspace",
+      data.ownerId,
+      { member_user_id, email: data.email.trim().toLowerCase(), role: data.role },
+    );
+
+    return { ok: true as const, member_user_id };
+  });
 
 export const setUserRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

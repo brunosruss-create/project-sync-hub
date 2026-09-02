@@ -3,12 +3,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  X, Wifi, WifiOff, Loader2, MoreVertical,
+  X, Wifi, WifiOff, Loader2, MoreVertical, Plus,
   BarChart3, Users, MessageSquare, Settings, PauseCircle, Trash2,
   type LucideIcon,
 } from "lucide-react";
 import {
   getWorkspaceDetail,
+  createWorkspaceUser,
   setUserRole,
   setUserBlocked,
   resetUserPassword,
@@ -27,6 +28,16 @@ const card: React.CSSProperties = {
   border: "1px solid #1F1F23",
   borderRadius: "var(--radius-card)",
   padding: 14,
+};
+
+const drawerField: React.CSSProperties = {
+  height: 34,
+  padding: "0 10px",
+  borderRadius: "var(--radius-control)",
+  background: "#0A0A0A",
+  color: "#fff",
+  fontSize: 13,
+  border: "1px solid #1F1F23",
 };
 
 // `as const` sem anotação de propósito: TabId abaixo deriva daqui como union
@@ -334,9 +345,119 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 function MembersTab({ data, onChanged }: { data: Detail; onChanged: () => void }) {
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [fullName, setFullName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [role, setRole] = React.useState<"agent" | "manager">("agent");
+  const createFn = useServerFn(createWorkspaceUser);
+
+  const createMut = useMutation({
+    mutationFn: () =>
+      createFn({
+        data: {
+          ownerId: data.owner.id,
+          email,
+          password,
+          full_name: fullName,
+          role,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Usuário criado. Já pode entrar com e-mail e senha.");
+      setFullName("");
+      setEmail("");
+      setPassword("");
+      setRole("agent");
+      setFormOpen(false);
+      onChanged();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   return (
-    <div>
-      {data.members.length === 0 ? (
+    <div className="flex flex-col" style={{ gap: 14 }}>
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setFormOpen((v) => !v)}
+          style={formOpen ? btnGhost : btnPrimary}
+        >
+          {formOpen ? (
+            "Fechar"
+          ) : (
+            <span className="inline-flex items-center" style={{ gap: 6 }}>
+              <Plus size={12} aria-hidden />
+              Novo usuário
+            </span>
+          )}
+        </button>
+      </div>
+
+      {formOpen && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createMut.mutate();
+          }}
+          className="flex flex-col"
+          style={{ gap: 10, ...card }}
+        >
+          <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)" }}>
+            Entra direto neste workspace. Sem convite.
+          </div>
+          <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+            Nome
+            <input
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              style={drawerField}
+            />
+          </label>
+          <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+            E-mail
+            <input
+              required
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={drawerField}
+            />
+          </label>
+          <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+            Senha
+            <input
+              required
+              type="password"
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              style={drawerField}
+            />
+          </label>
+          <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+            Papel
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value as "agent" | "manager")}
+              style={drawerField}
+            >
+              <option value="agent">Agente</option>
+              <option value="manager">Manager</option>
+            </select>
+          </label>
+          <button
+            type="submit"
+            disabled={createMut.isPending}
+            style={{ ...btnPrimary, opacity: createMut.isPending ? 0.6 : 1, alignSelf: "flex-start" }}
+          >
+            {createMut.isPending ? "Criando…" : "Criar"}
+          </button>
+        </form>
+      )}
+
+      {data.members.length === 0 && !formOpen ? (
         <div style={{ fontSize: 13, color: "rgba(255,255,255,0.5)" }}>Sem membros.</div>
       ) : (
         data.members.map((m) => <MemberRow key={m.member_user_id} m={m} onChanged={onChanged} />)

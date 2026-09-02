@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { provisionWorkspaceMember } from "@/lib/provision-workspace-member.server";
 
 type AppRole = "manager" | "agent";
 
@@ -141,52 +142,14 @@ export const createTeamMember = createServerFn({ method: "POST" })
     const { userId } = context;
     await assertManager(userId);
     const ownerId = await getOwnerId(userId);
-
-    // 1) Create auth user (email pre-confirmed; agent can log in immediately)
-    const { data: created, error: authErr } = await supabaseAdmin.auth.admin.createUser({
+    const { member_user_id } = await provisionWorkspaceMember({
+      ownerId,
       email: data.email,
       password: data.password,
-      email_confirm: true,
-      user_metadata: { full_name: data.full_name },
+      fullName: data.full_name,
+      role: data.role,
     });
-    if (authErr || !created.user) {
-      throw new Error(authErr?.message || "Falha ao criar usuário.");
-    }
-    const newUserId = created.user.id;
-
-    try {
-      // 2) Insert profile (trigger may handle this, but make sure)
-      await supabaseAdmin.from("profiles").upsert({
-        id: newUserId,
-        email: data.email,
-        full_name: data.full_name,
-      });
-
-      // 3) Set role — replace any auto-created 'manager' role from trigger
-      await supabaseAdmin.from("user_roles").delete().eq("user_id", newUserId);
-      await supabaseAdmin.from("user_roles").insert({
-        user_id: newUserId,
-        role: data.role,
-      });
-
-      // 4) Add to this workspace; remove any auto-created self-workspace
-      await supabaseAdmin
-        .from("workspace_members")
-        .delete()
-        .eq("member_user_id", newUserId);
-      const { error: memErr } = await supabaseAdmin.from("workspace_members").insert({
-        workspace_owner_id: ownerId,
-        member_user_id: newUserId,
-        active: true,
-      });
-      if (memErr) throw new Error(memErr.message);
-
-      return { ok: true, member_user_id: newUserId };
-    } catch (e) {
-      // Rollback: delete the auth user we just created
-      await supabaseAdmin.auth.admin.deleteUser(newUserId).catch(() => {});
-      throw e;
-    }
+    return { ok: true, member_user_id };
   });
 
 const updateSchema = z.object({
