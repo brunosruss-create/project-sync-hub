@@ -1,17 +1,18 @@
 import * as React from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { MoreVertical, Clock, MessageCircle, CalendarCheck, AlertTriangle, CheckCircle2, Inbox, type LucideIcon } from "lucide-react";
+import { MoreVertical, Clock, MessageCircle, CalendarCheck, AlertTriangle, CheckCircle2, Inbox, UserRound, type LucideIcon } from "lucide-react";
 import { ContactCard } from "./contact-card";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
 import type { ContactCard as Contact, KanbanColumnDef } from "./data";
 
-// Ícone fixo só pras 5 colunas de sistema — colunas customizadas pelo
+// Ícone fixo só pras colunas de sistema — colunas customizadas pelo
 // usuário continuam usando o emoji livre que ele escolheu (EMPTY_STATES não
 // cobre slug custom mesmo, cai no fallback Inbox abaixo). Reusado também no
 // modal de novo contato e no menu "mover para coluna" do card.
 export const SYSTEM_COLUMN_ICON: Record<string, LucideIcon> = {
   waiting: Clock,
   in_progress: MessageCircle,
+  waiting_human: UserRound,
   scheduled: CalendarCheck,
   urgent: AlertTriangle,
   resolved: CheckCircle2,
@@ -24,7 +25,11 @@ const EMPTY_STATES: Record<string, { title: string; subtitle: string }> = {
   },
   in_progress: {
     title: "Sem atendimentos em andamento",
-    subtitle: "Mova uma conversa para cá quando começar a atender.",
+    subtitle: "A IA ou um atendente conversando aparece aqui.",
+  },
+  waiting_human: {
+    title: "Ninguém na fila humana",
+    subtitle: "Quando a IA transfere, o card vem para cá.",
   },
   scheduled: {
     title: "Nenhum agendamento confirmado",

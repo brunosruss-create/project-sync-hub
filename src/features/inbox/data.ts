@@ -51,16 +51,17 @@ export interface ContactCard {
 // Defaults aplicados quando o usuário ainda não tem colunas no banco.
 // is_system = true → não podem ser deletadas pelo UI.
 //
-// O `emoji` daqui é vestigial para estas 5: a UI renderiza SYSTEM_COLUMN_ICON
+// O `emoji` daqui é vestigial para as colunas de sistema: a UI renderiza SYSTEM_COLUMN_ICON
 // (kanban-column.tsx) por slug, não o emoji. Fica só porque `emoji` é NOT NULL
 // no shape e é o valor semeado no banco. Emoji livre vale só pras colunas que o
 // usuário cria (is_system = false), onde é personalização dele.
 export const DEFAULT_COLUMNS: KanbanColumnDef[] = [
-  { id: "waiting",     slug: "waiting",     label: "Aguardando",    emoji: "🟡", color: "#F59E0B", position: 0, is_system: true },
+  { id: "waiting", slug: "waiting", label: "Aguardando", emoji: "🟡", color: "#F59E0B", position: 0, is_system: true },
   { id: "in_progress", slug: "in_progress", label: "Em Atendimento", emoji: "🔵", color: "#3B82F6", position: 1, is_system: true },
-  { id: "scheduled",   slug: "scheduled",   label: "Agendado",      emoji: "📅", color: "#25C880", position: 2, is_system: true },
-  { id: "urgent",      slug: "urgent",      label: "Urgente",       emoji: "🔴", color: "#EF4444", position: 3, is_system: true },
-  { id: "resolved",    slug: "resolved",    label: "Resolvido",     emoji: "✅", color: "#64748B", position: 4, is_system: true },
+  { id: "waiting_human", slug: "waiting_human", label: "Aguardando humano", emoji: "👤", color: "#6366F1", position: 2, is_system: true },
+  { id: "scheduled", slug: "scheduled", label: "Agendado", emoji: "📅", color: "#25C880", position: 3, is_system: true },
+  { id: "urgent", slug: "urgent", label: "Urgente", emoji: "🔴", color: "#EF4444", position: 4, is_system: true },
+  { id: "resolved", slug: "resolved", label: "Resolvido", emoji: "✅", color: "#64748B", position: 5, is_system: true },
 ];
 
 // Compat: alguns lugares ainda importavam COLUMNS / COLUMN_COLOR.

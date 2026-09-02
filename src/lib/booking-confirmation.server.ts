@@ -17,6 +17,9 @@ import {
 import { looksLikeGenericName } from "@/lib/client-name";
 import { sendMediaToContact } from "@/lib/evolution.server";
 import { WHATSAPP_IMAGE_MIMES } from "@/features/services/data";
+import { sendZernioToContact } from "@/lib/zernio.server";
+import { isZernioMessagingChannel, parseContactChannel } from "@/lib/contact-channel";
+import { patchContactKanban } from "@/lib/kanban-contact.server";
 
 type ProfileLite = {
   id: string;
@@ -203,6 +206,55 @@ export function normalizePhone(raw: string): string {
   return `55${digits}`;
 }
 
+/** Envia texto no canal do contato (Zernio IG/FB/Cloud ou Evolution). */
+export async function deliverCustomerText(args: {
+  ownerUserId: string;
+  contactId?: string | null;
+  phone: string;
+  text: string;
+}): Promise<boolean> {
+  const contactId = args.contactId ?? null;
+  if (contactId) {
+    const { data: row } = await supabaseAdmin
+      .from("contacts")
+      .select("channel")
+      .eq("id", contactId)
+      .eq("owner_user_id", args.ownerUserId)
+      .maybeSingle();
+    const channel = parseContactChannel((row as { channel?: string } | null)?.channel);
+    if (isZernioMessagingChannel(channel)) {
+      await sendZernioToContact({
+        ownerUserId: args.ownerUserId,
+        contactId,
+        channel,
+        text: args.text,
+        sentBy: null,
+      });
+      await supabaseAdmin
+        .from("contacts")
+        .update({
+          last_message: args.text,
+          last_message_at: new Date().toISOString(),
+          last_direction: "outbound",
+        })
+        .eq("id", contactId);
+      return true;
+    }
+  }
+  const instanceName = await getConnectedInstance(args.ownerUserId);
+  if (!instanceName) return false;
+  const number = normalizePhone(args.phone);
+  if (!number) return false;
+  const r: any = await evo.sendText(instanceName, { number, text: args.text });
+  await persistOutboundMessage(
+    args.ownerUserId,
+    contactId,
+    args.text,
+    r?.key?.id ?? r?.messageId ?? null,
+  );
+  return true;
+}
+
 /** Exportada para o sender do CSAT. Retorna null se o WhatsApp não está conectado. */
 export async function getConnectedInstance(ownerId: string): Promise<string | null> {
   const instanceName = instanceNameForOwner(ownerId);
@@ -339,8 +391,6 @@ export async function sendBookingReschedule(args: {
   try {
     const tpl = await loadTemplate(profile.id, "booking_rescheduled");
     if (!tpl.enabled) return false;
-    const instanceName = await getConnectedInstance(profile.id);
-    if (!instanceName) return false;
     const tz = profile.business_timezone || "America/Sao_Paulo";
     const msg = renderTemplate(tpl.text, {
       cliente: client.client_name,
@@ -350,10 +400,12 @@ export async function sendBookingReschedule(args: {
       servico: service.name,
       profissional: professional?.name ?? "nosso profissional",
     });
-    const number = normalizePhone(client.client_phone);
-    const r: any = await evo.sendText(instanceName, { number, text: msg });
-    await persistOutboundMessage(profile.id, contactId, msg, r?.key?.id ?? r?.messageId ?? null);
-    return true;
+    return deliverCustomerText({
+      ownerUserId: profile.id,
+      contactId,
+      phone: client.client_phone,
+      text: msg,
+    });
   } catch (e) {
     console.warn("[booking] reagendamento WhatsApp falhou:", (e as Error)?.message ?? e);
     return false;
@@ -371,8 +423,6 @@ export async function sendBookingCancellation(args: {
   try {
     const tpl = await loadTemplate(profile.id, "booking_cancelled");
     if (!tpl.enabled) return false;
-    const instanceName = await getConnectedInstance(profile.id);
-    if (!instanceName) return false;
     const tz = profile.business_timezone || "America/Sao_Paulo";
     const msg = renderTemplate(tpl.text, {
       cliente: client.client_name,
@@ -381,10 +431,12 @@ export async function sendBookingCancellation(args: {
       hora: formatTimeBR(appointment.starts_at, tz),
       servico: service.name,
     });
-    const number = normalizePhone(client.client_phone);
-    const r: any = await evo.sendText(instanceName, { number, text: msg });
-    await persistOutboundMessage(profile.id, contactId, msg, r?.key?.id ?? r?.messageId ?? null);
-    return true;
+    return deliverCustomerText({
+      ownerUserId: profile.id,
+      contactId,
+      phone: client.client_phone,
+      text: msg,
+    });
   } catch (e) {
     console.warn("[booking] cancelamento WhatsApp falhou:", (e as Error)?.message ?? e);
     return false;
@@ -403,8 +455,6 @@ export async function sendBookingConfirmation(args: {
   try {
     const tpl = await loadTemplate(profile.id, "booking_confirmed");
     if (!tpl.enabled) return false;
-    const instanceName = await getConnectedInstance(profile.id);
-    if (!instanceName) return false;
     const tz = profile.business_timezone || "America/Sao_Paulo";
     const msg = renderTemplate(tpl.text, {
       cliente: client.client_name,
@@ -414,10 +464,12 @@ export async function sendBookingConfirmation(args: {
       servico: service.name,
       profissional: professional?.name ?? "nosso profissional",
     });
-    const number = normalizePhone(client.client_phone);
-    const r: any = await evo.sendText(instanceName, { number, text: msg });
-    await persistOutboundMessage(profile.id, contactId, msg, r?.key?.id ?? r?.messageId ?? null);
-    return true;
+    return deliverCustomerText({
+      ownerUserId: profile.id,
+      contactId,
+      phone: client.client_phone,
+      text: msg,
+    });
   } catch (e) {
     console.warn("[booking] confirmação WhatsApp falhou:", (e as Error)?.message ?? e);
     return false;
@@ -677,6 +729,10 @@ export async function createAppointmentFromAI(
     });
   }
 
+  if (contactId) {
+    await patchContactKanban(contactId, { kanban_column: "scheduled" });
+  }
+
   return {
     ok: true,
     appointment_id: appt.id,
@@ -778,14 +834,10 @@ async function sendBookingConfirmationBatch(args: {
   try {
     const tpl = await loadTemplate(profile.id, "booking_confirmed");
     if (!tpl.enabled) return false;
-    const instanceName = await getConnectedInstance(profile.id);
-    if (!instanceName) return false;
     const tz = profile.business_timezone || "America/Sao_Paulo";
 
     const okResults = results.filter((r) => r.ok && r.starts_at);
     if (okResults.length === 0) return false;
-    const phone = normalizePhone(okResults[0].client_phone ?? "");
-    if (!phone) return false;
     const cliente = okResults[0].client_name || "Cliente";
 
     const linhas = okResults.map(
@@ -805,15 +857,12 @@ async function sendBookingConfirmationBatch(args: {
       negocio: profile.business_name ?? "nosso estabelecimento",
       lista: linhas.join("\n"),
     });
-    const r: any = await evo.sendText(instanceName, { number: phone, text: msg });
-    // Todos os itens do mesmo turno compartilham o contato do WhatsApp da conversa atual.
-    await persistOutboundMessage(
-      profile.id,
-      okResults[0].contact_id,
-      msg,
-      r?.key?.id ?? r?.messageId ?? null,
-    );
-    return true;
+    return deliverCustomerText({
+      ownerUserId: profile.id,
+      contactId: okResults[0].contact_id,
+      phone: okResults[0].client_phone ?? "",
+      text: msg,
+    });
   } catch (e) {
     console.warn("[booking] confirmação em lote WhatsApp falhou:", (e as Error)?.message ?? e);
     return false;

@@ -18,6 +18,9 @@ function takeResult(table: string, op: Op): Result {
   const k = key(table, op);
   const arr = queue.get(k);
   if (!arr || arr.length === 0) {
+    if (table === "contacts" && op === "select") return { data: { kanban_column: "waiting", channel: null } };
+    if (table === "contacts" && op === "update") return { data: null, error: null };
+    if (table === "messages" && op === "insert") return { data: null, error: null };
     throw new Error(`No fixture queued for ${k}`);
   }
   return arr.shift()!;
@@ -43,6 +46,7 @@ function builder(table: string) {
     is: (c: string, v: unknown) => { filters[`is:${c}`] = v; return self; },
     order: () => self,
     limit: () => self,
+    filter: () => self,
     maybeSingle: () => {
       calls.push({ table, op, payload, filters: { ...filters } });
       return Promise.resolve(takeResult(table, op));
@@ -165,6 +169,7 @@ function seedCreateNew(opts: { conflict?: boolean }) {
   enqueue("contacts", "select", {
     data: { id: CONTACT_ID, name: "Bruno", phone: "+5511999999999" },
   });
+  enqueue("contacts", "select", { data: { kanban_column: "waiting", channel: null } });
   // anti-conflito: verifica se o slot novo está ocupado
   enqueue("appointments", "select", {
     data: opts.conflict ? { id: "conflict-x" } : null,

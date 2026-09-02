@@ -7,6 +7,7 @@ import { renderTemplate } from "@/lib/message-templates";
 // içado e só intercepta a resolução do módulo no topo.
 import { pickNextAgent } from "@/lib/rotation.server";
 import { sendZernioToContact } from "@/lib/zernio.server";
+import { patchContactKanban } from "@/lib/kanban-contact.server";
 
 export type MessageJobPayload = {
   phone: string;
@@ -238,40 +239,25 @@ export async function sendAiReplyAndPersist(
       });
     }
 
-    await supabaseAdmin
-      .from("contacts")
-      .update({
-        last_message: responseText,
-        last_message_at: new Date().toISOString(),
-        last_direction: "outbound",
-      })
-      .eq("id", contactId);
+    const afterReply: Record<string, unknown> = {
+      last_message: responseText,
+      last_message_at: new Date().toISOString(),
+      last_direction: "outbound",
+    };
     if (ai.action === "transfer_to_human") {
-      // Rodízio ponderado: escolhe o próximo atendente da fila do workspace.
-      // Try/catch obrigatório — se isto propagasse, o worker marcaria o job
-      // como erro e reprocessaria a IA INTEIRA até 5 vezes (job-worker.ts),
-      // e o cliente receberia a mensagem de transferência repetida. Falha aqui
-      // degrada para o comportamento anterior: sem responsável.
       let assigned: string | null = null;
       try {
         assigned = await pickNextAgent(ownerUserId);
       } catch (e: any) {
         console.warn(`[${logPrefix}] rodízio falhou, seguindo sem atribuir:`, e?.message ?? e);
       }
-      // Um update só, não dois: além de poupar round-trip, é o que mantém o
-      // contrato coberto por transfer-message.test.ts.
-      // `assigned_agent_id` só entra se houver alguém — nunca sobrescrever com
-      // null. (Aqui o contato não tem responsável: se tivesse, `humanInControl`
-      // no webhook teria impedido a IA de rodar.)
-      await supabaseAdmin
-        .from("contacts")
-        .update({
-          kanban_column: "waiting",
-          is_unread: true,
-          ...(assigned ? { assigned_agent_id: assigned } : {}),
-        })
-        .eq("id", contactId);
+      afterReply.kanban_column = "waiting_human";
+      afterReply.is_unread = true;
+      if (assigned) afterReply.assigned_agent_id = assigned;
+    } else {
+      afterReply.kanban_column = "in_progress";
     }
+    await patchContactKanban(contactId, afterReply);
   } else {
     console.log(`[${logPrefix}] skipped`, ai);
   }

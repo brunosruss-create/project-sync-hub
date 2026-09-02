@@ -73,6 +73,8 @@ export interface DashboardData {
 const COLUMN_FALLBACK: Record<string, { label: string; color: string }> = {
   waiting: { label: "Aguardando", color: "#F59E0B" },
   in_progress: { label: "Em Atendimento", color: "#3B82F6" },
+  waiting_human: { label: "Aguardando humano", color: "#6366F1" },
+  scheduled: { label: "Agendado", color: "#25C880" },
   done: { label: "Concluído", color: "#10B981" },
   archived: { label: "Arquivado", color: "#6B7280" },
   urgent: { label: "Urgente", color: "#EF4444" },

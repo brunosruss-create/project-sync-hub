@@ -1,11 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { evo, instanceNameForOwner } from "@/lib/evolution.server";
-import {
-  getConnectedInstance,
-  loadTemplate,
-  normalizePhone,
-  persistOutboundMessage,
-} from "@/lib/booking-confirmation.server";
+import { loadTemplate, deliverCustomerText } from "@/lib/booking-confirmation.server";
 import { renderTemplate } from "@/lib/message-templates";
 import { computeReminderSlots } from "@/lib/booking-reminder-slots";
 
@@ -195,11 +189,6 @@ export async function sendBookingReminder(args: {
   const tpl = await loadTemplate(appt.owner_user_id, "booking_reminder");
   if (!tpl.enabled) return;
 
-  const instanceName = await getConnectedInstance(appt.owner_user_id);
-  if (!instanceName) {
-    throw new Error("whatsapp_disconnected");
-  }
-
   const [{ data: profile }, { data: contact }, { data: professional }] = await Promise.all([
     supabaseAdmin
       .from("profiles")
@@ -221,7 +210,7 @@ export async function sendBookingReminder(args: {
           .maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
-  if (!profile || !contact?.phone) return;
+  if (!profile || !contact) return;
 
   const tz = profile.business_timezone || "America/Sao_Paulo";
   const msg = renderTemplate(tpl.text, {
@@ -232,12 +221,11 @@ export async function sendBookingReminder(args: {
     servico: service.name,
     profissional: professional?.name ?? "nosso profissional",
   });
-  const number = normalizePhone(contact.phone);
-  const r: any = await evo.sendText(instanceName, { number, text: msg });
-  await persistOutboundMessage(
-    appt.owner_user_id,
-    appt.contact_id,
-    msg,
-    r?.key?.id ?? r?.messageId ?? null,
-  );
+  const ok = await deliverCustomerText({
+    ownerUserId: appt.owner_user_id,
+    contactId: appt.contact_id,
+    phone: (contact as { phone?: string }).phone ?? "",
+    text: msg,
+  });
+  if (!ok) throw new Error("whatsapp_disconnected");
 }

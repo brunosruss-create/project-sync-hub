@@ -45,6 +45,10 @@ function builder(table: string) {
       filters[`eq:${c}`] = v;
       return self;
     },
+    maybeSingle: () => {
+      calls.push({ table, op, payload, filters: { ...filters } });
+      return Promise.resolve(takeResult(table, op));
+    },
     then: (resolve: (v: Result) => unknown, reject: (e: unknown) => unknown) => {
       try {
         calls.push({ table, op, payload, filters: { ...filters } });
@@ -98,10 +102,10 @@ beforeEach(() => {
 });
 
 describe("sendAiReplyAndPersist — transfer_to_human", () => {
-  it("envia a mensagem de transferência ao cliente (antes era descartada) e ainda marca waiting/unread", async () => {
+  it("envia a mensagem de transferência ao cliente (antes era descartada) e ainda marca waiting_human/unread", async () => {
     enqueue("messages", "insert", { data: null, error: null });
-    enqueue("contacts", "update", { data: null, error: null }); // last_message/last_direction
-    enqueue("contacts", "update", { data: null, error: null }); // kanban_column/is_unread
+    enqueue("contacts", "select", { data: { kanban_column: "waiting" } });
+    enqueue("contacts", "update", { data: null, error: null });
 
     const ai: AiRunResult = {
       action: "transfer_to_human",
@@ -128,16 +132,16 @@ describe("sendAiReplyAndPersist — transfer_to_human", () => {
     const contactUpdates = calls.filter((c) => c.table === "contacts" && c.op === "update");
     expect(contactUpdates.length).toBeGreaterThanOrEqual(1);
     const kanbanUpdate = contactUpdates.find(
-      (c) => (c.payload as any).kanban_column === "waiting",
+      (c) => (c.payload as any)?.kanban_column === "waiting_human",
     );
     expect(kanbanUpdate).toBeTruthy();
     expect((kanbanUpdate!.payload as any).is_unread).toBe(true);
   });
 
-  it("grava o atendente sorteado no MESMO update de waiting/unread", async () => {
+  it("grava o atendente sorteado no MESMO update de waiting_human/unread", async () => {
     (pickNextAgent as any).mockResolvedValueOnce("agent-7");
     enqueue("messages", "insert", { data: null, error: null });
-    enqueue("contacts", "update", { data: null, error: null });
+    enqueue("contacts", "select", { data: { kanban_column: "waiting" } });
     enqueue("contacts", "update", { data: null, error: null });
 
     const ai: AiRunResult = { action: "transfer_to_human", response: "Vou te transferir." };
@@ -151,7 +155,7 @@ describe("sendAiReplyAndPersist — transfer_to_human", () => {
     // Um update só carregando as três coisas — dois updates quebrariam as
     // fixtures e custariam um round-trip a mais no caminho da mensagem.
     const kanbanUpdate = calls.find(
-      (c) => c.table === "contacts" && (c.payload as any).kanban_column === "waiting",
+      (c) => c.table === "contacts" && (c.payload as any)?.kanban_column === "waiting_human",
     );
     expect(kanbanUpdate).toBeTruthy();
     expect((kanbanUpdate!.payload as any).assigned_agent_id).toBe("agent-7");
@@ -161,7 +165,7 @@ describe("sendAiReplyAndPersist — transfer_to_human", () => {
   it("sem ninguém elegível, não atribui e mantém o comportamento anterior", async () => {
     (pickNextAgent as any).mockResolvedValueOnce(null);
     enqueue("messages", "insert", { data: null, error: null });
-    enqueue("contacts", "update", { data: null, error: null });
+    enqueue("contacts", "select", { data: { kanban_column: "waiting" } });
     enqueue("contacts", "update", { data: null, error: null });
 
     const ai: AiRunResult = { action: "transfer_to_human", response: "Vou te transferir." };
@@ -173,7 +177,7 @@ describe("sendAiReplyAndPersist — transfer_to_human", () => {
     vi.useRealTimers();
 
     const kanbanUpdate = calls.find(
-      (c) => c.table === "contacts" && (c.payload as any).kanban_column === "waiting",
+      (c) => c.table === "contacts" && (c.payload as any)?.kanban_column === "waiting_human",
     );
     // A chave nem aparece — sobrescrever com null apagaria uma atribuição.
     expect("assigned_agent_id" in (kanbanUpdate!.payload as any)).toBe(false);
@@ -182,7 +186,7 @@ describe("sendAiReplyAndPersist — transfer_to_human", () => {
   it("falha no rodízio não propaga — senão o worker reprocessaria a IA 5x", async () => {
     (pickNextAgent as any).mockRejectedValueOnce(new Error("banco fora"));
     enqueue("messages", "insert", { data: null, error: null });
-    enqueue("contacts", "update", { data: null, error: null });
+    enqueue("contacts", "select", { data: { kanban_column: "waiting" } });
     enqueue("contacts", "update", { data: null, error: null });
 
     const ai: AiRunResult = { action: "transfer_to_human", response: "Vou te transferir." };
@@ -196,14 +200,15 @@ describe("sendAiReplyAndPersist — transfer_to_human", () => {
     vi.useRealTimers();
 
     const kanbanUpdate = calls.find(
-      (c) => c.table === "contacts" && (c.payload as any).kanban_column === "waiting",
+      (c) => c.table === "contacts" && (c.payload as any)?.kanban_column === "waiting_human",
     );
     expect(kanbanUpdate).toBeTruthy();
     expect("assigned_agent_id" in (kanbanUpdate!.payload as any)).toBe(false);
   });
 
-  it("send_message continua funcionando como antes (sem regressão)", async () => {
+  it("send_message move o card para em atendimento", async () => {
     enqueue("messages", "insert", { data: null, error: null });
+    enqueue("contacts", "select", { data: { kanban_column: "waiting" } });
     enqueue("contacts", "update", { data: null, error: null });
 
     const ai: AiRunResult = {
@@ -220,7 +225,6 @@ describe("sendAiReplyAndPersist — transfer_to_human", () => {
 
     expect(evo.sendText).toHaveBeenCalledTimes(1);
     const contactUpdates = calls.filter((c) => c.table === "contacts" && c.op === "update");
-    // send_message não deve mexer em kanban_column (isso é exclusivo do transfer).
-    expect(contactUpdates.every((c) => !("kanban_column" in (c.payload as any)))).toBe(true);
+    expect(contactUpdates.some((c) => (c.payload as any)?.kanban_column === "in_progress")).toBe(true);
   });
 });

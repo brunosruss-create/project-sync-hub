@@ -24,7 +24,12 @@ function enqueue(table: string, op: Op, result: Result) {
 function takeResult(table: string, op: Op): Result {
   const k = key(table, op);
   const arr = queue.get(k);
-  if (!arr || arr.length === 0) throw new Error(`No fixture queued for ${k}`);
+  if (!arr || arr.length === 0) {
+    if (table === "contacts" && op === "select") return { data: { kanban_column: "waiting", channel: null } };
+    if (table === "contacts" && op === "update") return { data: null, error: null };
+    if (table === "messages" && op === "insert") return { data: null, error: null };
+    throw new Error(`No fixture queued for ${k}`);
+  }
   return arr.shift()!;
 }
 
@@ -67,6 +72,7 @@ function builder(table: string) {
     },
     order: () => self,
     limit: () => self,
+    filter: () => self,
     maybeSingle: () => {
       calls.push({ table, op, payload, filters: { ...filters } });
       return Promise.resolve(takeResult(table, op));
@@ -156,6 +162,7 @@ function seedItem(opts: {
   enqueue("contacts", "select", {
     data: { id: opts.contactId, name: opts.contactId, phone: PHONE },
   });
+  enqueue("contacts", "select", { data: { kanban_column: "waiting", channel: null } });
   enqueue("appointments", "select", { data: opts.conflict ? { id: "conflict-x" } : null });
   if (!opts.conflict) {
     enqueue("appointments", "insert", {
@@ -226,6 +233,11 @@ describe("createAppointmentBatchFromAI", () => {
     // Cada agendamento persiste o titular correto (não o nome de quem está no WhatsApp).
     expect((inserts[0].payload as any).client_name).toBe("Bruno");
     expect((inserts[1].payload as any).client_name).toBe("Gabriela");
+
+    const kanbanMoves = calls.filter(
+      (c) => c.table === "contacts" && (c.payload as any)?.kanban_column === "scheduled",
+    );
+    expect(kanbanMoves).toHaveLength(2);
   });
 
   it("com buffer > 0, soma o intervalo ao encadear o próximo horário", async () => {

@@ -87,12 +87,12 @@ vi.mock("@/lib/evolution.server", () => ({
 }));
 
 const loadTemplate = vi.fn<(...a: any[]) => any>();
-const getConnectedInstance = vi.fn<(...a: any[]) => any>();
-const persistOutboundMessage = vi.fn<(...a: any[]) => any>(async () => undefined);
+const deliverCustomerText = vi.fn<(...a: any[]) => any>(async () => true);
 vi.mock("@/lib/booking-confirmation.server", () => ({
   loadTemplate: (...a: any[]) => loadTemplate(...a),
-  getConnectedInstance: (...a: any[]) => getConnectedInstance(...a),
-  persistOutboundMessage: (...a: any[]) => persistOutboundMessage(...a),
+  getConnectedInstance: vi.fn(),
+  persistOutboundMessage: vi.fn(),
+  deliverCustomerText: (...a: any[]) => deliverCustomerText(...a),
   normalizePhone: (s: string) => String(s).replace(/\D/g, ""),
 }));
 
@@ -109,14 +109,13 @@ describe("sendBookingReminder", () => {
     queue.clear();
     calls.length = 0;
     loadTemplate.mockReset();
-    getConnectedInstance.mockReset();
-    persistOutboundMessage.mockReset();
+    deliverCustomerText.mockReset();
+    deliverCustomerText.mockResolvedValue(true);
     (evo.sendText as any).mockClear();
     loadTemplate.mockResolvedValue({
       enabled: true,
       text: "Oi {{cliente}} às {{hora}} *{{servico}}*",
     });
-    getConnectedInstance.mockResolvedValue("zf_owner");
   });
 
   it("não envia se o agendamento foi cancelado", async () => {
@@ -198,7 +197,6 @@ describe("sendBookingReminder", () => {
       data: { name: "João", phone: "11999999999" },
     });
     await sendBookingReminder({ appointmentId: APPT, scheduledAt: new Date().toISOString() });
-    expect(evo.sendText).toHaveBeenCalledTimes(1);
-    expect(persistOutboundMessage).toHaveBeenCalled();
+    expect(deliverCustomerText).toHaveBeenCalledTimes(1);
   });
 });
