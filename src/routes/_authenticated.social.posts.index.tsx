@@ -17,6 +17,7 @@ import {
   firstMediaFromTargets,
 } from "@/features/social-compose/social-post-media";
 import { parseSocialChannel } from "@/features/social-compose/social-session";
+import { channelCapabilities } from "@/features/social-compose/social-channel-capabilities";
 
 export const Route = createFileRoute("/_authenticated/social/posts/")({
   component: SocialPostsPage,
@@ -43,6 +44,7 @@ const STATUS_LABEL: Record<string, string> = {
 function SocialPostsPage() {
   const search = useRouterState({ select: (s) => s.location.search }) as { channel?: string };
   const channel = parseSocialChannel(search.channel);
+  const cap = channelCapabilities(channel);
   const { data: profile } = useProfile();
   const caps = parseWorkspaceCapabilities(profile?.capabilities);
   const listFn = useServerFn(listSocialPosts);
@@ -177,7 +179,7 @@ function SocialPostsPage() {
                   >
                     Editar
                   </Link>
-                  {publishedHere && channel !== "tiktok" && (
+                  {publishedHere && cap.comments && (
                     <Link
                       to="/social/comments"
                       search={{ channel, postId: post.id } as any}
@@ -193,9 +195,7 @@ function SocialPostsPage() {
                       Comentários
                     </Link>
                   )}
-                  {caps.comment_to_dm &&
-                    publishedHere &&
-                    (channel === "instagram" || channel === "facebook") && (
+                  {caps.comment_to_dm && publishedHere && cap.commentToDmAutomation && (
                       <Link
                         to="/social/automations"
                         search={{ channel, postId: post.id } as any}

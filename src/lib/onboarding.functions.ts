@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { PRESET_COLORS } from "@/features/services/data";
 import { isValidDocument } from "@/lib/cpf-cnpj";
+import { resolveOnboardingGate } from "@/lib/onboarding-gate";
 
 export type BusinessHours = Record<
   string,
@@ -41,13 +42,36 @@ export const listActiveSegments = createServerFn({ method: "POST" })
 export const getOnboardingStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data } = await supabaseAdmin
-      .from("profiles")
-      .select("onboarding_completed,segment_id,business_name")
-      .eq("id", context.userId)
-      .maybeSingle();
+    const userId = context.userId;
+    const [{ data }, ownerRes, contactsRes] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select("onboarding_completed,segment_id,business_name")
+        .eq("id", userId)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("workspace_members")
+        .select("workspace_owner_id")
+        .eq("workspace_owner_id", userId)
+        .eq("member_user_id", userId)
+        .eq("active", true)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("contacts")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_user_id", userId),
+    ]);
+    const isWorkspaceOwner = !!ownerRes.data;
+    const contactCount = contactsRes.error ? 0 : (contactsRes.count ?? 0);
+    const gate = resolveOnboardingGate({
+      onboardingCompleted: data?.onboarding_completed ?? false,
+      isWorkspaceOwner,
+      contactCount,
+    });
     return {
-      completed: data?.onboarding_completed ?? false,
+      completed: gate.completed,
+      should_onboard: gate.shouldOnboard,
+      is_workspace_owner: isWorkspaceOwner,
       segment_id: data?.segment_id ?? null,
       business_name: data?.business_name ?? null,
     };
@@ -62,11 +86,15 @@ export const completeOnboarding = createServerFn({ method: "POST" })
         business_name: z.string().min(1).max(120),
         business_description: z.string().max(500).optional(),
         segment_id: z.string().uuid(),
+        // false = só marca concluído (o guia já gravou IA/horários nos passos).
+        // Default true preserva o contrato antigo de quem chama sem o campo.
+        apply_segment_defaults: z.boolean().optional(),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
     const userId = context.userId;
+    const applyDefaults = data.apply_segment_defaults !== false;
 
     const { data: segment } = await supabaseAdmin
       .from("ai_segments")
@@ -77,21 +105,25 @@ export const completeOnboarding = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!segment) throw new Error("Segmento inválido");
 
-    // Update profile com defaults do segmento + ativa IA
+    const profileUpdate: Record<string, unknown> = {
+      onboarding_completed: true,
+      business_name: data.business_name,
+      business_description: data.business_description ?? null,
+      segment_id: segment.id,
+    };
+    if (applyDefaults) {
+      profileUpdate.ai_enabled = true;
+      profileUpdate.ai_assistant_name = segment.default_assistant_name ?? "Sofia";
+      profileUpdate.ai_tone = segment.default_tone ?? "Amigável";
+      profileUpdate.ai_transfer_keywords =
+        segment.default_transfer_keywords ?? ["humano", "atendente", "reclamação"];
+      profileUpdate.ai_transfer_after_messages =
+        segment.default_transfer_after_messages ?? 5;
+    }
+
     const { error: pErr } = await supabaseAdmin
       .from("profiles")
-      .update({
-        onboarding_completed: true,
-        business_name: data.business_name,
-        business_description: data.business_description ?? null,
-        segment_id: segment.id,
-        ai_enabled: true,
-        ai_assistant_name: segment.default_assistant_name ?? "Sofia",
-        ai_tone: segment.default_tone ?? "Amigável",
-        ai_transfer_keywords:
-          segment.default_transfer_keywords ?? ["humano", "atendente", "reclamação"],
-        ai_transfer_after_messages: segment.default_transfer_after_messages ?? 5,
-      })
+      .update(profileUpdate)
       .eq("id", userId);
     if (pErr) throw new Error(pErr.message);
 

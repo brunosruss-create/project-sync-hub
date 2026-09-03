@@ -2,6 +2,7 @@ import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { saveZernioConnection } from "@/lib/zernio.functions";
+import { consumeOnboardingOAuthReturn } from "@/features/onboarding/onboarding-steps";
 
 export const Route = createFileRoute("/zernio-callback")({
   component: ZernioCallback,
@@ -25,8 +26,9 @@ function ZernioCallback() {
     // workspace autenticado — retrocompatível.
     const profileId = qs.get("profileId") ?? undefined;
 
-    const done = (to: "/connections") =>
-      setTimeout(() => navigate({ to }), 1200);
+    const backToOnboarding = consumeOnboardingOAuthReturn();
+    const done = (to: "/connections" | "/onboarding") =>
+      setTimeout(() => navigate({ to: backToOnboarding ? "/onboarding" : to }), 1200);
 
     if ((platform !== "whatsapp" && platform !== "instagram" && platform !== "facebook") || !accountId) {
       const err = qs.get("error") ?? qs.get("error_description");

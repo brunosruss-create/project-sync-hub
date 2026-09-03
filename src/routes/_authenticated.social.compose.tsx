@@ -131,6 +131,30 @@ function SocialComposePage() {
     setAiHydrated(true);
   }, [aiHydrated, search.aiAssetId, search.network, accounts, mediaSig]);
 
+  React.useEffect(() => {
+    if (search.aiAssetId) return;
+    if (targets.length > 0) return;
+    if (accounts.length === 0) return;
+    const ch = search.channel;
+    if (!ch) return;
+    const conn = accounts.find((a: any) => a.platform === ch);
+    if (!conn) return;
+    const fit = describeComposeFit(ch as SocialPlatform, mediaItems);
+    const suggested =
+      media.length > 0
+        ? suggestPostType(ch as SocialPlatform, mediaItems)
+        : (fit.postTypes[0] ?? null);
+    setTargets([
+      {
+        connectionId: conn.id,
+        platform: ch as SocialPlatform,
+        accountName: conn.account_name ?? conn.platform,
+        postType: suggested,
+      },
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só pré-marca com destinos vazios
+  }, [accounts, search.channel, search.aiAssetId, targets.length]);
+
   const cameFromAiFlow = Boolean(search.aiAssetId);
   const aiFlowStuck =
     cameFromAiFlow && !accountsQ.isLoading && targets.length === 0 && aiHydrated;
@@ -404,10 +428,13 @@ function SocialComposePage() {
             {targets
               .filter((t) => t.platform === "facebook" || t.platform === "youtube")
               .map((t) => (
-                <div key={t.connectionId} style={{ marginBottom: 10 }}>
+                <div key={t.connectionId} style={{ marginBottom: 14 }}>
+                  <div style={labelStyle}>
+                    {t.platform === "facebook" ? "Opções do Facebook" : "Opções do YouTube"}
+                  </div>
                   {t.platform === "facebook" && (
                     <label style={{ fontSize: 12 }}>
-                      Primeiro comentário no Facebook
+                      Primeiro comentário na Página (opcional)
                       <input
                         value={t.firstComment ?? ""}
                         onChange={(e) =>

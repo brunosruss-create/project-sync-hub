@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/password-input";
 import { GoogleButton } from "@/components/google-button";
 import { AuthLayout } from "@/components/auth-layout";
+import { isGoogleAuthEnabled } from "@/lib/google-auth-enabled";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -116,22 +117,26 @@ function LoginPage() {
         </Button>
       </form>
 
-      <div
-        className="flex items-center"
-        style={{
-          gap: 12,
-          margin: "20px 0",
-          fontSize: 11,
-          color: "var(--text-muted)",
-          textTransform: "uppercase",
-          letterSpacing: "0.06em",
-        }}
-      >
-        <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
-        ou
-        <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
-      </div>
-      <GoogleButton label="Entrar com Google" />
+      {isGoogleAuthEnabled() && (
+        <>
+          <div
+            className="flex items-center"
+            style={{
+              gap: 12,
+              margin: "20px 0",
+              fontSize: 11,
+              color: "var(--text-muted)",
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+            }}
+          >
+            <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
+            ou
+            <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
+          </div>
+          <GoogleButton label="Entrar com Google" />
+        </>
+      )}
     </AuthLayout>
   );
 }

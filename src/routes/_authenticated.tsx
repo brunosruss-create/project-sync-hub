@@ -1,5 +1,7 @@
-import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,14 +10,31 @@ import { AppTopbar } from "@/components/app-topbar";
 import { CommandPalette } from "@/components/command-palette";
 import { useInboundNotifier } from "@/hooks/use-inbound-notifier";
 import { SupportAccessBanner } from "@/features/support/support-access-banner";
+import { getOnboardingStatus } from "@/lib/onboarding.functions";
 
 export const Route = createFileRoute("/_authenticated")({
+  // Sessão vive no localStorage: no servidor não há cookie. beforeLoad só
+  // decide no browser — senão o SSR mandaria todo mundo para o login.
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
   component: AuthenticatedLayout,
 });
 
 function AuthenticatedLayout() {
   const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const isOnboarding = path === "/onboarding";
+  const getOnboardingStatusFn = useServerFn(getOnboardingStatus);
+  const onboardingQ = useQuery({
+    queryKey: ["onboarding-status"],
+    queryFn: () => getOnboardingStatusFn(),
+    enabled: !!user,
+    staleTime: 30_000,
+  });
 
   // Notificações globais (title, som, web push) — hook único no layout raiz.
   // Chama sempre; o hook decide internamente se dispara efeitos.
@@ -46,7 +65,19 @@ function AuthenticatedLayout() {
     };
   }, [user, signOut, navigate]);
 
-  if (loading || !user) {
+  React.useEffect(() => {
+    if (!user || onboardingQ.isLoading) return;
+    if (!onboardingQ.data?.should_onboard) return;
+    if (isOnboarding) return;
+    navigate({ to: "/onboarding" });
+  }, [user, onboardingQ.isLoading, onboardingQ.data?.should_onboard, isOnboarding, navigate]);
+
+  const waitingOnboarding =
+    !!user &&
+    !isOnboarding &&
+    (onboardingQ.isLoading || !!onboardingQ.data?.should_onboard);
+
+  if (loading || !user || waitingOnboarding) {
     return (
       <div
         className="flex min-h-screen items-center justify-center"
@@ -55,6 +86,10 @@ function AuthenticatedLayout() {
         <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando…</p>
       </div>
     );
+  }
+
+  if (isOnboarding) {
+    return <Outlet />;
   }
 
   return (

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Check, Download, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,9 @@ import {
 import { ManagerOnly } from "@/components/manager-only";
 
 export const Route = createFileRoute("/_authenticated/settings/billing")({
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/profile" });
+  },
   component: () => (
     <ManagerOnly>
       <BillingPage />

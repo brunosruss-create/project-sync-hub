@@ -16,7 +16,13 @@ import {
   jobTitle,
   parseSocialChannel,
   type SocialChannel,
+  type SocialJobId,
 } from "@/features/social-compose/social-session";
+import {
+  isSocialJobEnabled,
+  socialJobDisabledTitle,
+  socialJobHint,
+} from "@/features/social-compose/social-channel-capabilities";
 
 export function SocialSessionChrome() {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -36,6 +42,7 @@ export function SocialSessionChrome() {
     ? searchChannel
     : firstConnectedChannel(accounts);
   const job = jobFromPath(path);
+  const plan = { commentToDmPlan: caps.comment_to_dm };
   const heading = /^\/social\/posts\/[^/]+$/.test(path)
     ? "Editar post"
     : path.startsWith("/social/accounts")
@@ -44,11 +51,15 @@ export function SocialSessionChrome() {
         ? "Permissões"
         : jobTitle(job);
   const accountName = connectedAccountName(accounts, channel);
+  const hint = socialJobHint(job, channel);
 
-  const go = (to: string, nextChannel: SocialChannel, extra?: Record<string, string>) => {
+  const go = (to: string, nextChannel: SocialChannel) => {
+    const nextJob = jobFromPath(to);
+    const dest =
+      isSocialJobEnabled(nextJob, nextChannel, plan) ? to : "/social/posts";
     navigate({
-      to: to as any,
-      search: { channel: nextChannel, ...extra } as any,
+      to: dest as any,
+      search: { channel: nextChannel } as any,
     });
   };
 
@@ -64,32 +75,60 @@ export function SocialSessionChrome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountsQ.data, channel, path, (rawSearch as { channel?: string }).channel]);
 
+  React.useEffect(() => {
+    if (!accountsQ.data) return;
+    if (path.startsWith("/social/accounts") || path.startsWith("/social/permissions")) return;
+    if (isSocialJobEnabled(job, channel, plan)) return;
+    navigate({
+      to: "/social/posts" as any,
+      search: { ...(rawSearch as object), channel } as any,
+      replace: true,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountsQ.data, job, channel, caps.comment_to_dm, path]);
+
   const jobs = SOCIAL_JOBS.filter((j) => j.id !== "automations" || caps.comment_to_dm);
+
+  const jobStyle = (on: boolean, enabled: boolean): React.CSSProperties => ({
+    height: 32,
+    padding: "0 12px",
+    borderRadius: "var(--radius-pill)",
+    fontSize: 13,
+    fontWeight: 500,
+    textDecoration: "none",
+    display: "inline-flex",
+    alignItems: "center",
+    border: on && enabled ? "none" : "1px solid var(--border)",
+    cursor: enabled ? "pointer" : "not-allowed",
+    opacity: enabled ? 1 : 0.45,
+    color: on && enabled ? "#fff" : "var(--text-primary)",
+    background: on && enabled ? "var(--brand-400)" : "transparent",
+  });
 
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
       <div className="flex flex-col" style={{ gap: 10 }}>
         <div className="flex flex-wrap" style={{ gap: 6 }}>
           {jobs.map((j) => {
+            const enabled = isSocialJobEnabled(j.id as SocialJobId, channel, plan);
             const on = j.id === job;
+            if (!enabled) {
+              return (
+                <span
+                  key={j.id}
+                  title={socialJobDisabledTitle(j.id as SocialJobId, channel, plan)}
+                  style={jobStyle(on, false)}
+                >
+                  {j.label}
+                </span>
+              );
+            }
             return (
               <Link
                 key={j.id}
                 to={j.to as any}
                 search={{ channel } as any}
-                style={{
-                  height: 32,
-                  padding: "0 12px",
-                  borderRadius: "var(--radius-pill)",
-                  fontSize: 13,
-                  fontWeight: 500,
-                  textDecoration: "none",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  color: on ? "#fff" : "var(--text-primary)",
-                  background: on ? "var(--brand-400)" : "transparent",
-                  border: on ? "none" : "1px solid var(--border)",
-                }}
+                style={jobStyle(on, true)}
               >
                 {j.label}
               </Link>
@@ -137,20 +176,9 @@ export function SocialSessionChrome() {
             {heading} · {CHANNEL_LABELS[channel]}
             {accountName ? ` · ${accountName}` : ""}
           </h1>
-          {job === "automations" && path.startsWith("/social/automations") && (
+          {hint && path.startsWith("/social/accounts") === false && path.startsWith("/social/permissions") === false && (
             <p style={{ marginTop: 4, fontSize: 13, color: "var(--text-muted)", maxWidth: 640 }}>
-              Isto não publica e não é você respondendo agora. Quando alguém comentar a palavra neste
-              canal, o sistema manda a DM sozinho.
-            </p>
-          )}
-          {job === "comments" && path.startsWith("/social/comments") && (
-            <p style={{ marginTop: 4, fontSize: 13, color: "var(--text-muted)", maxWidth: 640 }}>
-              Comentários do Feed deste canal. Mensagem privada continua em Conversas.
-            </p>
-          )}
-          {job === "posts" && path === "/social/posts" && (
-            <p style={{ marginTop: 4, fontSize: 13, color: "var(--text-muted)", maxWidth: 640 }}>
-              Publicações deste canal. Editar e comentários abrem em telas próprias.
+              {hint}
             </p>
           )}
         </div>

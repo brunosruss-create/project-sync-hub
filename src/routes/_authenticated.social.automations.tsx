@@ -14,6 +14,7 @@ import {
 } from "@/lib/comment-automations.functions";
 import { NewCommentAutomationWizard } from "@/features/social-compose/new-comment-automation-wizard";
 import { CHANNEL_LABELS, parseSocialChannel } from "@/features/social-compose/social-session";
+import { channelCapabilities } from "@/features/social-compose/social-channel-capabilities";
 
 export const Route = createFileRoute("/_authenticated/social/automations")({
   component: SocialAutomationsPage,
@@ -62,11 +63,12 @@ function SocialAutomationsPage() {
     return <p style={{ fontSize: 14, color: "var(--text-muted)" }}>{PLAN_UPSELL_COPY}</p>;
   }
 
-  if (channel === "youtube" || channel === "tiktok") {
+  if (!channelCapabilities(channel).commentToDmAutomation) {
     return (
-      <p style={{ fontSize: 14, color: "var(--text-muted)", maxWidth: 560 }}>
-        Comentário → DM automática só existe no Instagram e no Facebook. Troque o canal acima.
-      </p>
+      <EmptyState
+        title={`Sem automação no ${CHANNEL_LABELS[channel]}`}
+        description="Comentário → DM automática só existe no Instagram e no Facebook. Troque o canal acima."
+      />
     );
   }
 
