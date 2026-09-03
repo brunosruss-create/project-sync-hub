@@ -66,8 +66,8 @@ export const ONBOARDING_STEPS: OnboardingStepDef[] = [
     label: "WhatsApp",
     optional: true,
     what: "Ligar o número que vai receber e enviar mensagens no chatzen.",
-    why: "Sem um canal conectado, Conversas fica vazio. Existem dois jeitos: oficial (Cloud) e QR.",
-    how: "Prefira WhatsApp Oficial (Cloud). QR é mais rápido de testar, mas não é a API da Meta.",
+    why: "Sem um canal conectado, Conversas fica vazio. Há dois jeitos: API oficial (Cloud) e QR.",
+    how: "Prefira a API oficial da Meta. O QR é mais rápido para testar, mas não é a API oficial.",
   },
   {
     id: "ai_personality",

@@ -6,8 +6,6 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { HintCallout } from "@/components/field-hint";
-import { useProfile } from "@/hooks/use-profile";
-import { parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
 import {
   connectInstance,
   getInstance,
@@ -19,8 +17,6 @@ import { buttonPrimary, buttonSecondary } from "@/features/onboarding/onboarding
 
 export function WhatsAppOnboardingPanel() {
   const qc = useQueryClient();
-  const { data: profile } = useProfile();
-  const caps = parseWorkspaceCapabilities((profile as { capabilities?: unknown } | undefined)?.capabilities);
   const fetchInstance = useServerFn(getInstance);
   const doConnect = useServerFn(connectInstance);
   const doRefresh = useServerFn(refreshInstanceStatus);
@@ -41,7 +37,6 @@ export function WhatsAppOnboardingPanel() {
   const instance = data?.instance ?? null;
   const status = (instance?.status as string) ?? "disconnected";
   const waCloud = (zernioQ.data?.accounts ?? []).find((a: { platform?: string }) => a.platform === "whatsapp");
-  const ig = (zernioQ.data?.accounts ?? []).find((a: { platform?: string }) => a.platform === "instagram");
   const cloudConnected = waCloud?.status === "connected";
   const qrConnected = status === "connected";
 
@@ -96,9 +91,9 @@ export function WhatsAppOnboardingPanel() {
   });
 
   const connectCloud = useMutation({
-    mutationFn: (platform: "whatsapp" | "instagram") => {
+    mutationFn: () => {
       markOnboardingOAuthReturn();
-      return doZernioConnect({ data: { platform } });
+      return doZernioConnect({ data: { platform: "whatsapp" as const } });
     },
     onSuccess: (r: { authUrl?: string }) => {
       if (r?.authUrl) window.location.href = r.authUrl;
@@ -110,16 +105,17 @@ export function WhatsAppOnboardingPanel() {
   return (
     <div className="flex flex-col" style={{ gap: 12 }}>
       <HintCallout variant="warning">
-        <strong>Dois jeitos, um número.</strong> Oficial (Cloud) é a API da Meta — estável, sem
-        banimento por “aparelho conectado”. QR liga o WhatsApp do celular como se fosse o
-        WhatsApp Web: serve para testar, mas o chatzen não se responsabiliza por bloqueios.
-        Instagram (Direct) é outro canal oficial, opcional neste passo.
+        <strong>Dois jeitos, um número.</strong> A API oficial (Cloud) é a da Meta — estável, sem
+        banimento por “aparelho conectado”. O QR liga o WhatsApp do celular como o WhatsApp Web:
+        serve para testar, mas o chatzen não se responsabiliza por bloqueios. Escolha um.
+        Instagram e outras redes ficam em Integrações, depois do guia.
       </HintCallout>
 
+      <div className="grid gap-3 md:grid-cols-2">
       <Card style={{ padding: 16 }}>
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>WhatsApp Oficial (Cloud)</div>
+            <div style={{ fontSize: 14, fontWeight: 600 }}>API oficial (Cloud)</div>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
               Recomendado para produção. Você autoriza o número na Meta e volta para cá.
             </div>
@@ -132,21 +128,16 @@ export function WhatsAppOnboardingPanel() {
           <div style={{ fontSize: 13, marginTop: 12 }}>
             Número: <strong>{waCloud?.username ?? "conectado"}</strong>
           </div>
-        ) : caps.chat_whatsapp_cloud ? (
+        ) : (
           <button
             type="button"
             style={{ ...buttonPrimary, marginTop: 14 }}
             disabled={connectCloud.isPending}
-            onClick={() => connectCloud.mutate("whatsapp")}
+            onClick={() => connectCloud.mutate()}
           >
             {connectCloud.isPending ? <Loader2 size={14} className="animate-spin" /> : null}
-            Conectar WhatsApp Oficial
+            Conectar API oficial
           </button>
-        ) : (
-          <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 12 }}>
-            Este plano ainda não libera a Cloud. Use o QR abaixo para começar, ou fale com o
-            suporte do chatzen sobre o número oficial.
-          </p>
         )}
       </Card>
 
@@ -212,36 +203,7 @@ export function WhatsAppOnboardingPanel() {
           </button>
         )}
       </Card>
-
-      <Card style={{ padding: 16 }}>
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>Instagram (Direct) — opcional</div>
-            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-              A mesma caixa de Conversas recebe DM do Instagram. Publicar posts é outra tela (Redes).
-            </div>
-          </div>
-          <Badge variant={ig?.status === "connected" ? "success" : "neutral"} withDot>
-            {ig?.status === "connected" ? "Conectado" : "Não conectado"}
-          </Badge>
-        </div>
-        {ig?.status === "connected" ? (
-          <div style={{ fontSize: 13, marginTop: 12 }}>@{ig?.username ?? "instagram"}</div>
-        ) : caps.chat_instagram ? (
-          <button
-            type="button"
-            style={{ ...buttonSecondary, marginTop: 14 }}
-            disabled={connectCloud.isPending}
-            onClick={() => connectCloud.mutate("instagram")}
-          >
-            Conectar Instagram
-          </button>
-        ) : (
-          <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 12 }}>
-            Disponível conforme o plano. Você pode ligar depois em Integrações.
-          </p>
-        )}
-      </Card>
+      </div>
     </div>
   );
 }

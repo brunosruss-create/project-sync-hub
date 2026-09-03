@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/card";
 import { TimeSelect } from "@/components/time-select";
 import { ToggleRow } from "@/components/toggle-row";
 import { HintCallout } from "@/components/field-hint";
+import { useViaCep } from "@/hooks/use-viacep";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import {
@@ -109,9 +110,11 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const [hours, setHours] = React.useState<BusinessHours>(() => defaultBusinessHours());
   const [timezone, setTimezone] = React.useState("America/Sao_Paulo");
 
+  const viaCep = useViaCep();
   const [cep, setCep] = React.useState("");
   const [street, setStreet] = React.useState("");
   const [number, setNumber] = React.useState("");
+  const [neighborhood, setNeighborhood] = React.useState("");
   const [city, setCity] = React.useState("");
   const [stateUf, setStateUf] = React.useState("");
   const [phone, setPhone] = React.useState("");
@@ -195,9 +198,10 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       setAppliedSegmentId(p.segment_id ?? null);
       setHours(mergeBusinessHours(p.business_hours, defaultBusinessHours()));
       setTimezone(p.business_timezone || "America/Sao_Paulo");
-      setCep(p.business_cep ?? "");
+      setCep(viaCep.formatCep(p.business_cep ?? ""));
       setStreet(p.business_street || p.business_address || "");
       setNumber(p.business_address_number ?? "");
+      setNeighborhood(p.business_neighborhood ?? "");
       setCity(p.business_city ?? "");
       setStateUf(p.business_state ?? "");
       setPhone(p.business_phone ?? "");
@@ -246,6 +250,19 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
     setStep(Math.min(Math.max(next, 0), ONBOARDING_STEP_IDS.length - 1));
   };
 
+  const handleCepChange = (v: string) => {
+    setCep(viaCep.formatCep(v));
+    const digits = v.replace(/\D/g, "");
+    if (digits.length !== 8) return;
+    void viaCep.lookup(digits).then((r) => {
+      if (!r) return;
+      if (r.street) setStreet(r.street);
+      if (r.neighborhood) setNeighborhood(r.neighborhood);
+      if (r.city) setCity(r.city);
+      if (r.stateUf) setStateUf(r.stateUf);
+    });
+  };
+
   const persistIdentity = async (applyDefaults: boolean) => {
     const name = businessName.trim();
     if (!name) throw new Error("Informe o nome do negócio");
@@ -273,9 +290,10 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
         business_cep: cep.trim(),
         business_street: street.trim(),
         business_address_number: number.trim(),
+        business_neighborhood: neighborhood.trim(),
         business_city: city.trim(),
         business_state: stateUf.trim().toUpperCase(),
-        business_address: [street.trim(), number.trim(), city.trim(), stateUf.trim()]
+        business_address: [street.trim(), number.trim(), neighborhood.trim(), city.trim(), stateUf.trim()]
           .filter(Boolean)
           .join(", "),
         business_phone: phone.trim(),
@@ -613,12 +631,22 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                     “informar dados do negócio” estiver ligada (já vem ligada).
                   </HintCallout>
                   <div className="grid gap-3 md:grid-cols-2">
-                    <Field label="CEP">
+                    <Field
+                      label="CEP"
+                      hint={
+                        viaCep.error ??
+                        (viaCep.loading
+                          ? "Buscando endereço…"
+                          : "Ao completar 8 dígitos, rua, bairro, cidade e UF preenchem sozinhos.")
+                      }
+                    >
                       <input
                         style={inputStyle}
                         value={cep}
-                        onChange={(e) => setCep(e.target.value)}
+                        onChange={(e) => handleCepChange(e.target.value)}
                         placeholder="00000-000"
+                        inputMode="numeric"
+                        maxLength={9}
                       />
                     </Field>
                     <Field label="Telefone comercial">
@@ -632,10 +660,19 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                   <Field label="Rua">
                     <input style={inputStyle} value={street} onChange={(e) => setStreet(e.target.value)} />
                   </Field>
-                  <div className="grid gap-3 md:grid-cols-3">
+                  <div className="grid gap-3 md:grid-cols-2">
                     <Field label="Número">
                       <input style={inputStyle} value={number} onChange={(e) => setNumber(e.target.value)} />
                     </Field>
+                    <Field label="Bairro">
+                      <input
+                        style={inputStyle}
+                        value={neighborhood}
+                        onChange={(e) => setNeighborhood(e.target.value)}
+                      />
+                    </Field>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-3">
                     <Field label="Cidade">
                       <input style={inputStyle} value={city} onChange={(e) => setCity(e.target.value)} />
                     </Field>
@@ -1284,7 +1321,7 @@ function FinishBody({
       <p style={{ fontSize: 14, lineHeight: 1.55, margin: 0 }}>
         {reviewMode
           ? "Salvar de novo só atualiza o que você mudou nesta revisão."
-          : "Ao concluir, o guia não trava mais a entrada. O próximo destino é Conversas — é lá que o cliente aparece."}
+          : "Ao concluir, o guia não trava mais a entrada. O próximo destino é Conversas — é lá que o WhatsApp aparece. Instagram, Facebook e publicar posts ficam em Integrações e Redes, quando você quiser — o sistema não interrompe com um login extra."}
       </p>
       <Card style={{ padding: 14 }}>
         {rows.map((r) => (
