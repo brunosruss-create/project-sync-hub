@@ -457,7 +457,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
 
   return (
     <div
-      className="min-h-screen flex flex-col"
+      className="flex h-dvh max-h-dvh flex-col overflow-hidden"
       style={{ background: "var(--bg-base)", color: "var(--text-primary)" }}
     >
       <header
@@ -548,7 +548,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
           })}
         </nav>
 
-        <main className="flex-1 overflow-y-auto" style={{ padding: "28px 20px 120px" }}>
+        <main className="min-h-0 flex-1 overflow-y-auto" style={{ padding: "28px 20px 32px" }}>
           <div style={{ maxWidth: 680, margin: "0 auto" }}>
             <StepFrame step={current}>
               {currentId === "welcome" && <WelcomeBody reviewMode={reviewMode} />}
@@ -1037,10 +1037,8 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       </div>
 
       <footer
-        className="flex items-center justify-between gap-2 flex-wrap"
+        className="flex flex-shrink-0 flex-wrap items-center justify-between gap-2"
         style={{
-          position: "sticky",
-          bottom: 0,
           padding: "12px 20px",
           borderTop: "1px solid var(--border)",
           background: "var(--bg-surface)",
