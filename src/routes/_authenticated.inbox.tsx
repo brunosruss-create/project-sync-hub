@@ -674,6 +674,7 @@ function InboxPage() {
   return (
     <div className="flex flex-col" style={{ gap: 16, height: "calc(100vh - 48px - 48px)" }}>
       {/* Header */}
+      <div className="flex flex-col" style={{ gap: 16 }}>
       <div className="flex flex-wrap items-center justify-between" style={{ gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
@@ -684,17 +685,25 @@ function InboxPage() {
             {urgentCount} urgente{urgentCount === 1 ? "" : "s"}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setNewContactOpen(true)}
+          className="btn-primary"
+        >
+          <Plus size={14} />
+          Novo Contato
+        </button>
+      </div>
 
-        <div className="flex flex-wrap items-center" style={{ gap: 8 }}>
-          {/* Filter pills */}
+      <div className="flex flex-wrap items-end justify-between" style={{ gap: 12 }}>
+          {/* Filter tabs */}
           <div
-            className="flex items-center"
+            className="flex min-w-0 flex-1"
+            role="tablist"
             style={{
-              gap: 2,
-              padding: 2,
-              background: "var(--bg-overlay)",
-              borderRadius: "var(--radius-pill)",
-              border: "1px solid var(--border)",
+              gap: 4,
+              borderBottom: "1px solid var(--border)",
+              overflowX: "auto",
             }}
           >
             {(
@@ -703,28 +712,35 @@ function InboxPage() {
                 { id: "mine", label: "Meus" },
                 ...(isAgent ? [] : [{ id: "unassigned" as const, label: "Sem atendente" }]),
               ] as Array<{ id: Filter; label: string }>
-            ).map((f) => (
+            ).map((f) => {
+              const active = filter === f.id;
+              return (
               <button
                 key={f.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setFilter(f.id)}
+                className="inline-flex items-center"
                 style={{
-                  height: 26,
+                  height: 36,
                   padding: "0 12px",
-                  borderRadius: "var(--radius-pill)",
-                  fontSize: 12,
+                  background: "transparent",
+                  color: active ? "var(--brand-400)" : "var(--text-muted)",
+                  border: "none",
+                  borderBottom: active ? "2px solid var(--brand-400)" : "2px solid transparent",
+                  fontSize: 13,
                   fontWeight: 500,
-                  background: filter === f.id ? "var(--bg-surface)" : "transparent",
-                  color:
-                    filter === f.id ? "var(--text-primary)" : "var(--text-muted)",
-                  border: filter === f.id ? "1px solid var(--border)" : "1px solid transparent",
+                  whiteSpace: "nowrap",
                 }}
               >
                 {f.label}
               </button>
-            ))}
+              );
+            })}
           </div>
 
+        <div className="flex flex-wrap items-center" style={{ gap: 8, paddingBottom: 4 }}>
           {/* Search */}
           <div className="relative" ref={searchBoxRef}>
             <Search
@@ -898,16 +914,8 @@ function InboxPage() {
               </option>
             ))}
           </select>
-
-          <button
-            type="button"
-            onClick={() => setNewContactOpen(true)}
-            className="btn-primary"
-          >
-            <Plus size={14} />
-            Novo Contato
-          </button>
         </div>
+      </div>
       </div>
 
       {/* Kanban */}

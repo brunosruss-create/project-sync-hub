@@ -308,6 +308,7 @@ function SchedulePage() {
   return (
     <div className="flex flex-col" style={{ gap: 16, height: "calc(100vh - 48px - 48px)" }}>
       {/* Header */}
+      <div className="flex flex-col" style={{ gap: 16 }}>
       <div className="flex flex-wrap items-center justify-between" style={{ gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>Agenda</h1>
@@ -318,45 +319,46 @@ function SchedulePage() {
               : ` · ${agents.length} ${agents.length === 1 ? "profissional" : "profissionais"}`}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setEditing({ mode: "create" })}
+          className="btn-primary"
+        >
+          <Plus size={14} />
+          Novo Agendamento
+        </button>
+      </div>
 
-        <div className="flex flex-wrap items-center" style={{ gap: 8 }}>
-          <ViewTabs view={view} onChange={setView} />
-          <div className="relative inline-flex items-center" style={{ gap: 6 }}>
-            <Filter size={14} style={{ color: "var(--text-muted)" }} />
-            <select
-              value={agentFilter}
-              onChange={(e) => setAgentFilter(e.target.value)}
-              aria-label="Filtrar por profissional"
-              style={{
-                height: 32,
-                padding: "0 28px 0 10px",
-                borderRadius: "var(--radius-control)",
-                border: "1px solid var(--border-strong)",
-                background: "var(--bg-surface)",
-                color: "var(--text-primary)",
-                fontSize: 13,
-                fontWeight: 500,
-                cursor: "pointer",
-              }}
-            >
-              <option value="all">Todos os profissionais</option>
-              <option value="unassigned">Sem profissional</option>
-              {agents.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <button
-            type="button"
-            onClick={() => setEditing({ mode: "create" })}
-            className="btn-primary"
+      <div className="flex items-end justify-between" style={{ gap: 12, flexWrap: "wrap" }}>
+        <ViewTabs view={view} onChange={setView} />
+        <div className="relative inline-flex items-center" style={{ gap: 6, paddingBottom: 6 }}>
+          <Filter size={14} style={{ color: "var(--text-muted)" }} />
+          <select
+            value={agentFilter}
+            onChange={(e) => setAgentFilter(e.target.value)}
+            aria-label="Filtrar por profissional"
+            style={{
+              height: 32,
+              padding: "0 28px 0 10px",
+              borderRadius: "var(--radius-control)",
+              border: "1px solid var(--border)",
+              background: "transparent",
+              color: "var(--text-primary)",
+              fontSize: 13,
+              fontWeight: 500,
+              cursor: "pointer",
+            }}
           >
-            <Plus size={14} />
-            Novo Agendamento
-          </button>
+            <option value="all">Todos os profissionais</option>
+            <option value="unassigned">Sem profissional</option>
+            {agents.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
         </div>
+      </div>
       </div>
 
       {/* Toolbar */}
@@ -496,34 +498,36 @@ function ViewTabs({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode) 
   ];
   return (
     <div
-      className="flex items-center"
-      style={{
-        gap: 2,
-        padding: 2,
-        background: "var(--bg-overlay)",
-        borderRadius: "var(--radius-pill)",
-        border: "1px solid var(--border)",
-      }}
+      className="flex min-w-0 flex-1"
+      role="tablist"
+      style={{ borderBottom: "1px solid var(--border)", gap: 4, overflowX: "auto" }}
     >
-      {tabs.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          onClick={() => onChange(t.id)}
-          style={{
-            height: 26,
-            padding: "0 12px",
-            borderRadius: "var(--radius-pill)",
-            fontSize: 12,
-            fontWeight: 500,
-            background: view === t.id ? "var(--bg-surface)" : "transparent",
-            color: view === t.id ? "var(--text-primary)" : "var(--text-muted)",
-            border: view === t.id ? "1px solid var(--border)" : "1px solid transparent",
-          }}
-        >
-          {t.label}
-        </button>
-      ))}
+      {tabs.map((t) => {
+        const active = view === t.id;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(t.id)}
+            className="inline-flex items-center"
+            style={{
+              height: 36,
+              padding: "0 12px",
+              background: "transparent",
+              color: active ? "var(--brand-400)" : "var(--text-muted)",
+              border: "none",
+              borderBottom: active ? "2px solid var(--brand-400)" : "2px solid transparent",
+              fontSize: 13,
+              fontWeight: 500,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {t.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

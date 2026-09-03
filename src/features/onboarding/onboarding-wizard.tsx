@@ -78,7 +78,6 @@ type SegmentRow = {
   id: string;
   name: string;
   description?: string | null;
-  icon?: string | null;
   suggested_services?: SuggestedService[] | null;
 };
 
@@ -595,7 +594,6 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       </option>
                       {segments.map((s) => (
                         <option key={s.id} value={s.id}>
-                          {s.icon ? `${s.icon} ` : ""}
                           {s.name}
                         </option>
                       ))}

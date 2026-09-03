@@ -262,15 +262,16 @@ export function ConversationList({
         </div>
       </div>
 
-      {/* Filtros — escopo (single-select) na primeira linha, toggles e
-          avançado na segunda. Duas linhas de propósito: manter cada uma
-          curta o suficiente pra não fazer wrap em telas de 360px. */}
+      {/* Filtros — abas lineares (como Relatórios). Escopo numa linha;
+          toggles e avançado na seguinte, sem pílula. */}
       <div
         className="flex items-center"
+        role="tablist"
         style={{
           gap: 4,
-          padding: "0 10px 6px",
-          flexWrap: "wrap",
+          padding: "0 10px",
+          borderBottom: "1px solid var(--border)",
+          overflowX: "auto",
         }}
       >
         {([
@@ -280,7 +281,7 @@ export function ConversationList({
         ] as const).map((f) => {
           const active = filter === f.id;
           return (
-            <FilterPill
+            <FilterTab
               key={f.id}
               label={f.label}
               active={active}
@@ -293,18 +294,18 @@ export function ConversationList({
       <div
         className="flex items-center"
         style={{
-          gap: 4,
-          padding: "0 10px 8px",
+          gap: 8,
+          padding: "6px 10px 10px",
           flexWrap: "wrap",
           position: "relative",
         }}
       >
-        <FilterPill
+        <FilterTab
           label="Não lidas"
           active={onlyUnread}
           onClick={() => setOnlyUnread((v) => !v)}
         />
-        <FilterPill
+        <FilterTab
           label="Urgentes"
           active={onlyUrgent}
           onClick={() => setOnlyUrgent((v) => !v)}
@@ -319,21 +320,23 @@ export function ConversationList({
               aria-haspopup="dialog"
               aria-expanded={advancedOpen}
               style={{
-                gap: 4,
+                gap: 6,
+                height: 32,
+                padding: "0 8px",
                 fontSize: 12,
                 fontWeight: 500,
-                padding: "4px 8px 4px 10px",
-                borderRadius: "var(--radius-pill)",
-                border: "1px solid",
-                borderColor: advancedActive || advancedOpen ? "var(--brand-400)" : "var(--border)",
-                background: advancedActive
-                  ? "color-mix(in oklab, var(--brand-400) 14%, transparent)"
-                  : "transparent",
-                color: advancedActive ? "var(--brand-400)" : "var(--text-muted)",
+                background: "transparent",
+                color: advancedActive || advancedOpen ? "var(--brand-400)" : "var(--text-muted)",
+                border: "none",
+                borderBottom:
+                  advancedActive || advancedOpen
+                    ? "2px solid var(--brand-400)"
+                    : "2px solid transparent",
                 cursor: "pointer",
+                whiteSpace: "nowrap",
               }}
             >
-              <SlidersHorizontal size={11} />
+              <SlidersHorizontal size={12} />
               Filtros
               {advancedActive && (
                 <span
@@ -383,13 +386,13 @@ export function ConversationList({
                       Canal
                     </div>
                     <div className="flex" style={{ gap: 4, flexWrap: "wrap" }}>
-                      <FilterPill
+                      <FilterTab
                         label="Todos"
                         active={channelFilter === "all"}
                         onClick={() => setChannelFilter("all")}
                       />
                       {availableChannels.map((ch) => (
-                        <FilterPill
+                        <FilterTab
                           key={ch}
                           label={CHANNEL_LABEL[ch]}
                           active={channelFilter === ch}
@@ -442,7 +445,7 @@ export function ConversationList({
                       style={{ gap: 4, flexWrap: "wrap", maxHeight: 140, overflowY: "auto" }}
                     >
                       {availableTags.map((t) => (
-                        <FilterPill
+                        <FilterTab
                           key={t}
                           label={t}
                           active={tagFilter === t}
@@ -597,7 +600,7 @@ export function ConversationList({
   );
 }
 
-function FilterPill({
+function FilterTab({
   label,
   active,
   onClick,
@@ -610,18 +613,20 @@ function FilterPill({
     <button
       type="button"
       onClick={onClick}
+      role="tab"
+      aria-selected={active}
+      className="inline-flex items-center"
       style={{
+        height: 32,
+        padding: "0 10px",
+        background: "transparent",
+        color: active ? "var(--brand-400)" : "var(--text-muted)",
+        border: "none",
+        borderBottom: active ? "2px solid var(--brand-400)" : "2px solid transparent",
         fontSize: 12,
         fontWeight: 500,
-        padding: "4px 10px",
-        borderRadius: "var(--radius-pill)",
-        border: "1px solid",
-        borderColor: active ? "var(--brand-400)" : "var(--border)",
-        background: active
-          ? "color-mix(in oklab, var(--brand-400) 14%, transparent)"
-          : "transparent",
-        color: active ? "var(--brand-400)" : "var(--text-muted)",
         cursor: "pointer",
+        whiteSpace: "nowrap",
       }}
     >
       {label}

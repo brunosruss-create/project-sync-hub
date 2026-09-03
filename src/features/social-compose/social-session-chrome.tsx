@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Image, MessageSquare, Plus, Zap } from "lucide-react";
 import { listSocialAccounts } from "@/lib/social-publishing.functions";
 import { parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
 import { useProfile } from "@/hooks/use-profile";
@@ -23,6 +24,12 @@ import {
   socialJobDisabledTitle,
   socialJobHint,
 } from "@/features/social-compose/social-channel-capabilities";
+
+const JOB_ICONS = {
+  posts: Image,
+  comments: MessageSquare,
+  automations: Zap,
+} as const;
 
 export function SocialSessionChrome() {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -87,38 +94,49 @@ export function SocialSessionChrome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountsQ.data, job, channel, caps.comment_to_dm, path]);
 
-  const jobs = SOCIAL_JOBS.filter((j) => j.id !== "automations" || caps.comment_to_dm);
+  const jobs = SOCIAL_JOBS.filter((j) => j.id !== "compose").filter(
+    (j) => j.id !== "automations" || caps.comment_to_dm,
+  );
 
-  const jobStyle = (on: boolean, enabled: boolean): React.CSSProperties => ({
-    height: 32,
+  const jobTabStyle = (on: boolean, enabled: boolean): React.CSSProperties => ({
+    gap: 6,
+    height: 36,
     padding: "0 12px",
-    borderRadius: "var(--radius-pill)",
     fontSize: 13,
     fontWeight: 500,
     textDecoration: "none",
     display: "inline-flex",
     alignItems: "center",
-    border: on && enabled ? "none" : "1px solid var(--border)",
+    whiteSpace: "nowrap",
+    background: "transparent",
+    border: "none",
+    borderBottom: on && enabled ? "2px solid var(--brand-400)" : "2px solid transparent",
     cursor: enabled ? "pointer" : "not-allowed",
     opacity: enabled ? 1 : 0.45,
-    color: on && enabled ? "#fff" : "var(--text-primary)",
-    background: on && enabled ? "var(--brand-400)" : "transparent",
+    color: on && enabled ? "var(--brand-400)" : "var(--text-muted)",
   });
 
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
-      <div className="flex flex-col" style={{ gap: 10 }}>
-        <div className="flex flex-wrap" style={{ gap: 6 }}>
+      <div className="flex flex-col" style={{ gap: 16 }}>
+        <div className="flex items-end justify-between" style={{ gap: 12, flexWrap: "wrap" }}>
+        <div
+          className="flex min-w-0 flex-1"
+          role="tablist"
+          style={{ borderBottom: "1px solid var(--border)", gap: 4, overflowX: "auto" }}
+        >
           {jobs.map((j) => {
             const enabled = isSocialJobEnabled(j.id as SocialJobId, channel, plan);
             const on = j.id === job;
+            const Icon = JOB_ICONS[j.id as keyof typeof JOB_ICONS];
             if (!enabled) {
               return (
                 <span
                   key={j.id}
                   title={socialJobDisabledTitle(j.id as SocialJobId, channel, plan)}
-                  style={jobStyle(on, false)}
+                  style={jobTabStyle(on, false)}
                 >
+                  {Icon ? <Icon size={14} /> : null}
                   {j.label}
                 </span>
               );
@@ -128,15 +146,42 @@ export function SocialSessionChrome() {
                 key={j.id}
                 to={j.to as any}
                 search={{ channel } as any}
-                style={jobStyle(on, true)}
+                role="tab"
+                aria-selected={on}
+                style={jobTabStyle(on, true)}
               >
+                {Icon ? <Icon size={14} /> : null}
                 {j.label}
               </Link>
             );
           })}
         </div>
-        <div className="flex flex-wrap" style={{ gap: 6, alignItems: "center" }}>
-          <span style={{ fontSize: 11, color: "var(--text-muted)", marginRight: 4 }}>Canal</span>
+        <Link
+          to="/social/compose"
+          search={{ channel } as any}
+          className="inline-flex items-center"
+          style={{
+            gap: 6,
+            height: 32,
+            padding: "0 14px",
+            marginBottom: 2,
+            borderRadius: "var(--radius-pill)",
+            border: job === "compose" ? "none" : "1px solid var(--border-strong)",
+            background: job === "compose" ? "var(--brand-400)" : "transparent",
+            color: job === "compose" ? "#fff" : "var(--text-primary)",
+            fontSize: 13,
+            fontWeight: 500,
+            textDecoration: "none",
+            flexShrink: 0,
+            whiteSpace: "nowrap",
+          }}
+        >
+          <Plus size={14} />
+          Novo post
+        </Link>
+        </div>
+        <div className="flex flex-wrap" style={{ gap: 10, alignItems: "center" }}>
+          <span style={{ fontSize: 12, color: "var(--text-muted)", marginRight: 4 }}>Canal</span>
           {SOCIAL_CHANNELS.map((ch) => {
             const connected = isChannelConnected(accounts, ch);
             const on = ch === channel;
@@ -148,17 +193,17 @@ export function SocialSessionChrome() {
                 onClick={() => go(path, ch)}
                 title={connected ? CHANNEL_LABELS[ch] : "Conecte em Integrações"}
                 style={{
-                  height: 28,
-                  padding: "0 10px",
-                  borderRadius: "var(--radius-pill)",
+                  height: 32,
+                  padding: "0 8px",
                   fontSize: 12,
+                  fontWeight: 500,
+                  background: "transparent",
+                  border: "none",
+                  borderBottom: on && connected ? "2px solid var(--brand-400)" : "2px solid transparent",
                   cursor: connected ? "pointer" : "not-allowed",
                   opacity: connected ? 1 : 0.45,
-                  color: on ? "var(--brand-400)" : "var(--text-primary)",
-                  background: on
-                    ? "color-mix(in oklab, var(--brand-400) 12%, transparent)"
-                    : "transparent",
-                  border: on ? "1px solid var(--brand-400)" : "1px solid var(--border)",
+                  color: on && connected ? "var(--brand-400)" : "var(--text-muted)",
+                  whiteSpace: "nowrap",
                 }}
               >
                 {CHANNEL_LABELS[ch]}
