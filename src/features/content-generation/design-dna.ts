@@ -217,6 +217,25 @@ export const DESIGN_DNA_BY_SEGMENT: Record<string, DesignDNA> = {
       "athletic person doing intense workout in a modern gym with dramatic lighting",
     atmosphereEn: "high-contrast black backgrounds with amber rim lighting",
   },
+  "Academia, pilates e personal": {
+    segment: "Academia, pilates e personal",
+    palette: {
+      primary: "#F59E0B",
+      secondary: "#0A0A0A",
+      support: "#EF4444",
+      accent: "#78350F",
+      highlight: "#FBBF24",
+    },
+    displayFont: "Bebas Neue",
+    bodyFont: "Inter",
+    typographyStyle: "sans-chunky",
+    moodPt: "energia, potência, motivação, superação, força",
+    photoStyleEn:
+      "dynamic fitness photography, dramatic gym lighting with rim light, cinematic style, athletic body in motion, intense energy, sweat and muscle definition, professional sports magazine quality, hyper-detailed",
+    subjectHintEn:
+      "athletic person doing intense workout in a modern gym with dramatic lighting",
+    atmosphereEn: "high-contrast black backgrounds with amber rim lighting",
+  },
   "Clínica de Fisioterapia": {
     segment: "Clínica de Fisioterapia",
     palette: {

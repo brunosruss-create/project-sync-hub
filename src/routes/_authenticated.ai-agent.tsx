@@ -408,7 +408,7 @@ function AIAgentPage() {
           {configQ.data?.segment?.segment_prompt && (
             <div style={{ marginTop: 16 }}>
               <Field
-                label={`Prompt do segmento (${configQ.data.segment.icon ?? ""} ${configQ.data.segment.name}) — aplicado pelo Super Admin`}
+                label={`Prompt do segmento (${configQ.data.segment.name}) — aplicado pelo Super Admin`}
               >
                 <textarea
                   readOnly

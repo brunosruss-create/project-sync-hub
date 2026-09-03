@@ -207,7 +207,7 @@ function buildViralPrompt(input: CopyBundleInput): string {
     "'Beautiful confident young woman with wavy chestnut hair looking at her reflection in a large ornate mirror in a modern luxury hair salon, warm golden hour lighting streaming through window, marble countertops with gold accents, editorial fashion photography, shallow depth of field, aspirational atmosphere, cinematic quality, hyper-detailed 8k'",
   );
   parts.push("");
-  parts.push("Exemplo pra 'Academia e Personal / musculação':");
+  parts.push("Exemplo pra 'Academia, pilates e personal / musculação':");
   parts.push(
     "'Athletic muscular man performing intense dumbbell workout in a modern industrial gym, dramatic amber rim lighting, sweat glistening on skin, black background with sparks of light, professional sports magazine photography, cinematic style, hyper-detailed action shot, 8k quality'",
   );

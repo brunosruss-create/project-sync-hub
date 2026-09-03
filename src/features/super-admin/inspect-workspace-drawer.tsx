@@ -54,7 +54,7 @@ type TabId = (typeof tabs)[number]["id"];
 const PLANS = ["trial", "starter", "pro", "enterprise"] as const;
 
 const ROLE_META: Record<string, { label: string; color: string }> = {
-  super_admin: { label: "Super Admin", color: "#7C3AED" },
+  super_admin: { label: "Super Admin", color: "var(--brand-400)" },
   manager: { label: "Manager", color: "#10B981" },
   agent: { label: "Agente", color: "#F59E0B" },
 };
@@ -169,7 +169,7 @@ export function InspectWorkspaceDrawer({ ownerId, onClose }: Props) {
                     border: 0,
                     color: tab === t.id ? "#fff" : "rgba(255,255,255,0.55)",
                     borderBottom:
-                      tab === t.id ? "2px solid #7C3AED" : "2px solid transparent",
+                      tab === t.id ? "2px solid var(--brand-400)" : "2px solid transparent",
                     cursor: "pointer",
                     display: "inline-flex",
                     alignItems: "center",
@@ -295,7 +295,7 @@ function SummaryTab({ data }: { data: Detail }) {
                 fontWeight: 600,
                 padding: "3px 8px",
                 borderRadius: "var(--radius-pill)",
-                background: "color-mix(in oklab, #7C3AED 18%, transparent)",
+                background: "color-mix(in oklab, var(--brand-400) 18%, transparent)",
                 color: "#A78BFA",
                 textTransform: "capitalize",
               }}
@@ -822,7 +822,7 @@ const btnPrimary: React.CSSProperties = {
   height: 34,
   padding: "0 14px",
   borderRadius: "var(--radius-control)",
-  background: "#7C3AED",
+  background: "var(--brand-400)",
   border: 0,
   color: "#fff",
   fontSize: 12,

@@ -180,7 +180,7 @@ const btn: React.CSSProperties = {
   height: 34,
   padding: "0 14px",
   borderRadius: "var(--radius-control)",
-  background: "#7C3AED",
+  background: "var(--brand-400)",
   border: 0,
   color: "#fff",
   fontSize: 12,

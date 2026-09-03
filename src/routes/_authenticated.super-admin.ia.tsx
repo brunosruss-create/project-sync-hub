@@ -61,7 +61,7 @@ function SuperAdminAIPage() {
             style={{
               ...adminBtnGhost,
               border: 0,
-              borderBottom: tab === k ? "2px solid #7C3AED" : "2px solid transparent",
+              borderBottom: tab === k ? "2px solid var(--brand-400)" : "2px solid transparent",
               borderRadius: 0,
               color: tab === k ? "var(--text-primary)" : "var(--text-muted)",
             }}
@@ -278,13 +278,10 @@ function SegmentsTab() {
         {(q.data?.segments ?? []).map((s: any) => (
           <div key={s.id} style={adminCard}>
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span style={{ fontSize: 22 }}>{s.icon}</span>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 600 }}>{s.name}</div>
-                  <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                    {s.description}
-                  </div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600 }}>{s.name}</div>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                  {s.description}
                 </div>
               </div>
               <div className="flex flex-col items-end" style={{ gap: 6 }}>
@@ -457,15 +454,7 @@ function SegmentEditor({
         </>
       }
     >
-        <div className="grid gap-3" style={{ gridTemplateColumns: "60px 1fr" }}>
-          <Field label="Ícone">
-            <input
-              maxLength={4}
-              style={adminInput}
-              value={s.icon}
-              onChange={(e) => setS({ ...s, icon: e.target.value })}
-            />
-          </Field>
+        <div className="grid gap-3">
           <Field label="Nome">
             <input
               style={adminInput}

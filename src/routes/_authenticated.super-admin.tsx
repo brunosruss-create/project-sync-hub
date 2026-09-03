@@ -95,7 +95,7 @@ function SuperAdminLayout() {
               width: 26,
               height: 26,
               borderRadius: "var(--radius-pill)",
-              background: "#7C3AED",
+              background: "var(--brand-400)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -124,9 +124,9 @@ function SuperAdminLayout() {
                       fontWeight: 500,
                       color: active ? "var(--text-primary)" : "var(--text-muted)",
                       background: active
-                        ? "color-mix(in oklab, #7C3AED 25%, transparent)"
+                        ? "color-mix(in oklab, var(--brand-400) 25%, transparent)"
                         : "transparent",
-                      borderLeft: active ? "2px solid #7C3AED" : "2px solid transparent",
+                      borderLeft: active ? "2px solid var(--brand-400)" : "2px solid transparent",
                       paddingLeft: active ? 8 : 10,
                     }}
                     onMouseEnter={(e) => {
@@ -181,9 +181,9 @@ function SuperAdminLayout() {
                 letterSpacing: "0.08em",
                 padding: "3px 8px",
                 borderRadius: "var(--radius-pill)",
-                background: "color-mix(in oklab, #7C3AED 25%, transparent)",
-                color: "#A78BFA",
-                border: "1px solid color-mix(in oklab, #7C3AED 50%, transparent)",
+                background: "color-mix(in oklab, var(--brand-400) 25%, transparent)",
+                color: "var(--brand-400)",
+                border: "1px solid color-mix(in oklab, var(--brand-400) 50%, transparent)",
               }}
             >
               Super Admin
@@ -248,7 +248,7 @@ export const adminBtn: React.CSSProperties = {
   height: 32,
   padding: "0 12px",
   borderRadius: "var(--radius-control)",
-  background: "#7C3AED",
+  background: "var(--brand-400)",
   color: "#fff",
   fontSize: 12,
   fontWeight: 500,

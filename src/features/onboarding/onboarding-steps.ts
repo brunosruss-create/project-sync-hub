@@ -41,9 +41,9 @@ export const ONBOARDING_STEPS: OnboardingStepDef[] = [
     id: "identity",
     label: "Seu negócio",
     optional: false,
-    what: "Nome do negócio e o segmento (tipo de empresa). Isso escolhe o jeito padrão da IA.",
-    why: "A IA usa o nome nas conversas e o segmento define tom, perguntas e serviços sugeridos.",
-    how: "Preencha o nome, escolha o segmento mais próximo e avance. Você pode trocar depois em Configurações → Negócio.",
+    what: "Nome do negócio e o segmento (tipo de empresa). Isso escolhe tom, perguntas e serviços sugeridos.",
+    why: "A IA usa o nome nas conversas. Ela marca horário — quem atende é o profissional. Em saúde e jurídico ela não dá conselho clínico nem parecer.",
+    how: "Preencha o nome, escolha o segmento mais próximo e avance. Depois: Configurações → Negócio.",
   },
   {
     id: "business_hours",

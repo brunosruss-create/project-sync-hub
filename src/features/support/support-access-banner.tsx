@@ -112,7 +112,7 @@ export function SupportAccessBanner() {
 
   if (sessionQ.data && isSuperAdmin) {
     return (
-      <div style={bar("#7C3AED")}>
+      <div style={bar("var(--brand-400)")}>
         <span>
           Você está no workspace do cliente (suporte). As ações valem nessa empresa.
         </span>
@@ -162,7 +162,7 @@ export function SupportAccessBanner() {
     }
     if (approved && ownerSessionQ.data) {
       return (
-        <div style={bar("#7C3AED")}>
+        <div style={bar("var(--brand-400)")}>
           <span>Suporte está neste workspace agora.</span>
           <button
             type="button"
