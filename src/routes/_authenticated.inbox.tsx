@@ -937,7 +937,7 @@ function InboxPage() {
             icon={<MessageSquare size={48} style={{ color: "var(--brand-400)" }} aria-hidden="true" />}
             title="WhatsApp não conectado"
             description="Conecte seu WhatsApp para começar a receber conversas dos seus clientes."
-            action={{ label: "Conectar WhatsApp", onClick: () => (window.location.href = "/settings/whatsapp") }}
+            action={{ label: "Conectar WhatsApp", onClick: () => (window.location.href = "/connections") }}
           />
         </div>
       ) : (

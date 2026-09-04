@@ -1269,7 +1269,7 @@ function WelcomeBody({ reviewMode }: { reviewMode: boolean }) {
 function TourBody() {
   const rest = [
     { icon: Users, title: "Profissionais", where: "Configurações → Profissionais", text: "Quem aparece na Agenda (pode ser o mesmo da Equipe ou só o cabeleireiro, o médico…)." },
-    { icon: Building2, title: "Departamentos", where: "Configurações → Departamentos", text: "Agrupa a equipe (vendas, suporte). Útil no rodízio e na transferência." },
+    { icon: Building2, title: "Departamentos", where: "Configurações → Equipe", text: "Agrupa a equipe (vendas, suporte). Útil no rodízio e na transferência." },
     { icon: MessageSquare, title: "Mensagens prontas", where: "Configurações → Mensagens", text: "Confirmação de horário, lembrete, pesquisa de satisfação, ausência." },
     { icon: Share2, title: "Redes", where: "Redes no menu", text: "Publicar, comentários e automação comentário→DM. Integrações só liga a conta." },
     { icon: Columns3, title: "Kanban", where: "Kanban no menu", text: "Mova o card conforme o atendimento anda. É a mesma conversa de Conversas." },

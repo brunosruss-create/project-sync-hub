@@ -121,7 +121,7 @@ function MessagesPage() {
   return (
     <SettingsLayout
       title="Mensagens automáticas"
-      description="Edite todas as mensagens que o sistema envia para o cliente final no WhatsApp. Use {{variáveis}} para personalizar."
+      description="Com o agente ligado, a saudação é da IA. Horário, lembrete e pesquisa usam os textos abaixo."
       footer={
         <>
           <button
@@ -208,6 +208,8 @@ function MessageCard({
   };
   const preview = renderTemplate(effective, previewVars);
 
+  const welcomeByAi = meta.key === "welcome" && aiEnabled;
+
   const insertPlaceholder = (ph: string) => {
     const el = textareaRef.current;
     const current = value.text || meta.default;
@@ -252,19 +254,23 @@ function MessageCard({
             {meta.description}
           </div>
         </div>
-        <label
-          className="flex items-center"
-          style={{ gap: 8, fontSize: 12, color: "var(--text-secondary)" }}
-        >
-          <input
-            type="checkbox"
-            checked={value.enabled}
-            onChange={(e) => onChange({ enabled: e.target.checked })}
-          />
-          <Badge variant={MESSAGE_ENABLED_VARIANT[value.enabled ? "enabled" : "disabled"]}>
-            {value.enabled ? "Ativa" : "Desativada"}
-          </Badge>
-        </label>
+        {welcomeByAi ? (
+          <Badge variant="neutral">A IA cumprimenta</Badge>
+        ) : (
+          <label
+            className="flex items-center"
+            style={{ gap: 8, fontSize: 12, color: "var(--text-secondary)" }}
+          >
+            <input
+              type="checkbox"
+              checked={value.enabled}
+              onChange={(e) => onChange({ enabled: e.target.checked })}
+            />
+            <Badge variant={MESSAGE_ENABLED_VARIANT[value.enabled ? "enabled" : "disabled"]}>
+              {value.enabled ? "Ativa" : "Desativada"}
+            </Badge>
+          </label>
+        )}
       </div>
 
       {meta.key === "booking_reminder" && value.enabled && (
@@ -334,7 +340,7 @@ function MessageCard({
         </div>
       )}
 
-      {meta.key === "welcome" && aiEnabled && value.enabled && (
+      {welcomeByAi && (
         <div style={{ marginBottom: 12 }}>
           <HintCallout variant="warning">
             A IA está ativa — esta mensagem <strong>não será enviada</strong>. A própria IA faz a
@@ -343,6 +349,65 @@ function MessageCard({
         </div>
       )}
 
+      {welcomeByAi ? (
+        <details>
+          <summary
+            style={{
+              fontSize: 13,
+              color: "var(--text-secondary)",
+              cursor: "pointer",
+              marginBottom: 12,
+            }}
+          >
+            Texto de boas-vindas (só vale com a IA desligada)
+          </summary>
+          <WelcomeEditor
+            meta={meta}
+            value={value}
+            preview={preview}
+            textareaRef={textareaRef}
+            insertPlaceholder={insertPlaceholder}
+            onChange={onChange}
+            onReset={onReset}
+            forceEdit
+          />
+        </details>
+      ) : (
+        <WelcomeEditor
+          meta={meta}
+          value={value}
+          preview={preview}
+          textareaRef={textareaRef}
+          insertPlaceholder={insertPlaceholder}
+          onChange={onChange}
+          onReset={onReset}
+        />
+      )}
+    </Card>
+  );
+}
+
+function WelcomeEditor({
+  meta,
+  value,
+  preview,
+  textareaRef,
+  insertPlaceholder,
+  onChange,
+  onReset,
+  forceEdit,
+}: {
+  meta: (typeof MESSAGE_DEFAULTS)[MessageKey];
+  value: DraftItem;
+  preview: string;
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+  insertPlaceholder: (ph: string) => void;
+  onChange: (patch: Partial<DraftItem>) => void;
+  onReset: () => void;
+  forceEdit?: boolean;
+}) {
+  const active = forceEdit || value.enabled;
+  return (
       <div
         className="grid"
         style={{ gridTemplateColumns: "1fr 1fr", gap: 12 }}
@@ -350,10 +415,10 @@ function MessageCard({
         <div>
           <textarea
             ref={textareaRef}
-            style={{ ...textareaStyle, minHeight: 140, opacity: value.enabled ? 1 : 0.6 }}
+            style={{ ...textareaStyle, minHeight: 140, opacity: active ? 1 : 0.6 }}
             value={value.text || meta.default}
             onChange={(e) => onChange({ text: e.target.value })}
-            disabled={!value.enabled}
+            disabled={!active}
             placeholder={meta.default}
           />
           <div
@@ -365,7 +430,7 @@ function MessageCard({
                 key={ph}
                 type="button"
                 onClick={() => insertPlaceholder(ph)}
-                disabled={!value.enabled}
+                disabled={!active}
                 style={{
                   fontSize: 11,
                   padding: "3px 8px",
@@ -373,7 +438,7 @@ function MessageCard({
                   border: "1px solid var(--border)",
                   background: "var(--bg-overlay)",
                   color: "var(--text-secondary)",
-                  cursor: value.enabled ? "pointer" : "not-allowed",
+                  cursor: active ? "pointer" : "not-allowed",
                   fontFamily: "monospace",
                 }}
                 title={`Inserir ${ph}`}
@@ -425,13 +490,12 @@ function MessageCard({
               wordBreak: "break-word",
               fontFamily:
                 "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-              opacity: value.enabled ? 1 : 0.6,
+              opacity: active ? 1 : 0.6,
             }}
           >
             {preview}
           </div>
         </div>
       </div>
-    </Card>
   );
 }

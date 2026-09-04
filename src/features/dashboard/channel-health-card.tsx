@@ -83,7 +83,7 @@ export function ChannelHealthCard() {
           {anyIssue && <Badge variant="warning">Atenção</Badge>}
         </div>
         <Link
-          to="/settings/whatsapp"
+          to="/connections"
           style={{
             fontSize: 12,
             color: "var(--brand-400)",

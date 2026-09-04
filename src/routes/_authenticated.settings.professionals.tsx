@@ -107,7 +107,7 @@ function ProfessionalsPage() {
   return (
     <SettingsLayout
       title="Profissionais"
-      description="Pessoas que executam os atendimentos. Aparecem como opção ao criar agendamentos."
+      description="Quem aparece na Agenda ao marcar horário. Não é a mesma lista da Equipe (login e transferência de conversas)."
     >
       {items.length > 0 && (
         <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>

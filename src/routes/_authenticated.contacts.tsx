@@ -362,7 +362,7 @@ function ContactsPage() {
           description="Conecte seu WhatsApp para começar a receber conversas — depois preencha a ficha de quem virar cliente."
           action={{
             label: "Conectar WhatsApp",
-            onClick: () => (window.location.href = "/settings/whatsapp"),
+            onClick: () => (window.location.href = "/connections"),
           }}
         />
       ) : clients.length === 0 ? (

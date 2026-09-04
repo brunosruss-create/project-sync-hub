@@ -73,7 +73,7 @@ export function CommandPalette() {
       { id: "go-integrations", group: "Navegar", label: "Ir para Integrações", icon: Plug, keywords: "conexões conexoes whatsapp instagram facebook tiktok youtube", perform: () => navigate({ to: "/connections" }) },
       { id: "go-social", group: "Navegar", label: "Ir para Redes", icon: Share2, keywords: "publicações posts instagram facebook comentarios automacoes", perform: () => navigate({ to: "/social/posts" as any }) },
       { id: "go-settings", group: "Ajustes", label: "Configurações do perfil", icon: Settings, perform: () => navigate({ to: "/settings/profile" }) },
-      { id: "go-whatsapp", group: "Ajustes", label: "Conectar WhatsApp", icon: Settings, perform: () => navigate({ to: "/settings/whatsapp" }) },
+      { id: "go-whatsapp", group: "Ajustes", label: "Conectar WhatsApp", icon: Settings, perform: () => navigate({ to: "/connections" }) },
       { id: "new-contact", group: "Ações", label: "Novo contato", icon: Plus, keywords: "criar adicionar", perform: () => { navigate({ to: "/inbox" }); window.dispatchEvent(new CustomEvent("zf:new-contact")); } },
       { id: "new-appointment", group: "Ações", label: "Novo agendamento", icon: Plus, keywords: "criar agendar", perform: () => { navigate({ to: "/schedule" }); window.dispatchEvent(new CustomEvent("zf:new-appointment")); } },
       { id: "new-service", group: "Ações", label: "Novo serviço", icon: Plus, perform: () => { navigate({ to: "/services" }); window.dispatchEvent(new CustomEvent("zf:new-service")); } },

@@ -83,6 +83,13 @@ function Dashboard() {
           </h1>
           <p style={{ marginTop: 4, fontSize: 13, color: "var(--text-muted)" }}>
             Aqui está o resumo do seu workspace.
+            {" "}
+            <Link
+              to="/onboarding"
+              style={{ color: "var(--brand-400)", textDecoration: "none", fontWeight: 500 }}
+            >
+              Refazer guia inicial
+            </Link>
           </p>
         </div>
         <PeriodFilter value={period} onChange={setPeriod} />

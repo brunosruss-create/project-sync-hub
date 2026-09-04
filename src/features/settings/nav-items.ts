@@ -3,12 +3,10 @@ import {
   User as UserIcon,
   Building2,
   Users,
-  MessageCircle,
   MessageSquare,
   Briefcase,
   Bot,
   Zap,
-  Compass,
 } from "lucide-react";
 
 /**
@@ -21,17 +19,15 @@ export type SettingsEntry =
   | { kind: "item"; label: string; to: string; icon: React.ComponentType<{ size?: number }> };
 
 export const SETTINGS_ITEMS: SettingsEntry[] = [
-  { kind: "section", label: "Acesso ao sistema" },
+  { kind: "section", label: "Conta" },
   { kind: "item", label: "Perfil", to: "/settings/profile", icon: UserIcon },
-  { kind: "item", label: "Guia inicial", to: "/onboarding", icon: Compass },
   { kind: "item", label: "Negócio", to: "/settings/workspace", icon: Building2 },
   { kind: "item", label: "Agente IA", to: "/ai-agent", icon: Bot },
+  { kind: "section", label: "Pessoas" },
   { kind: "item", label: "Equipe", to: "/settings/team", icon: Users },
-  { kind: "item", label: "Departamentos", to: "/settings/departments", icon: Building2 },
-  { kind: "section", label: "Agenda" },
   { kind: "item", label: "Profissionais", to: "/settings/professionals", icon: Briefcase },
+  { kind: "section", label: "Textos" },
   { kind: "item", label: "Mensagens", to: "/settings/messages", icon: MessageSquare },
-  { kind: "item", label: "WhatsApp Cloud", to: "/settings/whatsapp", icon: MessageCircle },
   { kind: "item", label: "Respostas rápidas", to: "/settings/quick-replies", icon: Zap },
 ];
 

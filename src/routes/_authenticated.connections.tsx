@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ManagerOnly } from "@/components/manager-only";
 import { useProfile } from "@/hooks/use-profile";
+import { PLAN_UPSELL_COPY, parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
 import {
   getInstance,
   connectInstance,
@@ -25,7 +26,12 @@ import {
   disconnectSocialAccount,
 } from "@/lib/social-publishing.functions";
 import { type SocialPlatform } from "@/lib/social-post-validation";
-import { PLAN_UPSELL_COPY, parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
+import { Modal } from "@/components/ui/modal";
+import { WhatsAppCloudPanel } from "@/features/whatsapp/whatsapp-cloud-panel";
+import {
+  EvolutionPendingQr,
+  EvolutionQrConfigureBody,
+} from "@/features/whatsapp/evolution-qr-configure";
 
 export const Route = createFileRoute("/_authenticated/connections")({
   component: () => (
@@ -48,6 +54,8 @@ type ChannelDef = {
   loading: boolean;
   gated?: boolean;
   shortcuts?: Array<{ label: string; to: string; search?: Record<string, string> }>;
+  onConfigure?: () => void;
+  configureLabel?: string;
 };
 
 function ChannelCard({ ch }: { ch: ChannelDef }) {
@@ -117,25 +125,46 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
       )}
 
       {isConnected ? (
-        <div className="flex items-center justify-between" style={{ marginTop: "auto", paddingTop: 8 }}>
+        <div className="flex items-center justify-between" style={{ marginTop: "auto", paddingTop: 8, gap: 8 }}>
           <Badge variant="success" withDot>Conectado</Badge>
-          <button
-            type="button"
-            onClick={ch.onDisconnect}
-            style={{
-              height: 28,
-              padding: "0 10px",
-              borderRadius: "var(--radius-pill)",
-              border: "1px solid color-mix(in oklab, #EF4444 40%, var(--border))",
-              background: "transparent",
-              color: "#EF4444",
-              fontSize: 12,
-              fontWeight: 500,
-              cursor: "pointer",
-            }}
-          >
-            Desconectar
-          </button>
+          <div className="flex items-center" style={{ gap: 8 }}>
+            {ch.onConfigure && (
+              <button
+                type="button"
+                onClick={ch.onConfigure}
+                style={{
+                  height: 28,
+                  padding: "0 10px",
+                  borderRadius: "var(--radius-pill)",
+                  border: "1px solid var(--border-strong)",
+                  background: "var(--bg-surface)",
+                  color: "var(--text-primary)",
+                  fontSize: 12,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                }}
+              >
+                {ch.configureLabel ?? "Configurar"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={ch.onDisconnect}
+              style={{
+                height: 28,
+                padding: "0 10px",
+                borderRadius: "var(--radius-pill)",
+                border: "1px solid color-mix(in oklab, #EF4444 40%, var(--border))",
+                background: "transparent",
+                color: "#EF4444",
+                fontSize: 12,
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+            >
+              Desconectar
+            </button>
+          </div>
         </div>
       ) : ch.gated ? (
         <div
@@ -271,7 +300,9 @@ function ConnectionsPage() {
   const igConnected = igDm?.status === "connected" || !!igSocial;
   const fbConnected = fbMs?.status === "connected" || !!fbSocial;
 
-  const [confirmDcEvo, setConfirmDcEvo] = React.useState(false);
+  const [configureQr, setConfigureQr] = React.useState(false);
+  const [configureCloud, setConfigureCloud] = React.useState(false);
+  const [showPendingQr, setShowPendingQr] = React.useState(false);
   const [confirmDcZernio, setConfirmDcZernio] = React.useState<"whatsapp" | "instagram" | "facebook" | null>(null);
   const [confirmDcSocial, setConfirmDcSocial] = React.useState<string | null>(null);
   const [loadingZernio, setLoadingZernio] = React.useState<string | null>(null);
@@ -295,6 +326,13 @@ function ConnectionsPage() {
     qc.invalidateQueries({ queryKey: ["zernio-accounts"] });
     qc.invalidateQueries({ queryKey: ["social-accounts"] });
   };
+
+  React.useEffect(() => {
+    if (evoStatus === "pending") setShowPendingQr(true);
+    if (evoStatus === "connected") setShowPendingQr(false);
+  }, [evoStatus]);
+
+  const [confirmDcEvo, setConfirmDcEvo] = React.useState(false);
 
   const connectEvo = useMutation({
     mutationFn: () => doConnect({ data: undefined as never }),
@@ -391,6 +429,8 @@ function ConnectionsPage() {
       onDisconnect: () => setConfirmDcEvo(true),
       loading: connectEvo.isPending,
       shortcuts: evoStatus === "connected" ? [{ label: "Conversas", to: "/conversations-chat" }] : undefined,
+      onConfigure: evoStatus === "connected" ? () => setConfigureQr(true) : undefined,
+      configureLabel: "Configurar",
     },
     {
       id: "wa-cloud",
@@ -411,6 +451,9 @@ function ConnectionsPage() {
         waCloud?.status === "connected"
           ? [{ label: "Conversas", to: "/conversations-chat" }]
           : undefined,
+      onConfigure:
+        waCloud?.status === "connected" ? () => setConfigureCloud(true) : undefined,
+      configureLabel: "Configurar",
     },
     {
       id: "ig",
@@ -540,6 +583,34 @@ function ConnectionsPage() {
           <ChannelGrid channels={publicar} />
         </div>
       )}
+
+      <Modal
+        open={configureQr}
+        onOpenChange={setConfigureQr}
+        title="WhatsApp (QR)"
+        description="Foto do perfil e reconectar o aparelho."
+        size="lg"
+      >
+        <EvolutionQrConfigureBody />
+      </Modal>
+      <Modal
+        open={showPendingQr}
+        onOpenChange={setShowPendingQr}
+        title="Conectar WhatsApp (QR)"
+        description="Escaneie o código no celular."
+        size="md"
+      >
+        <EvolutionPendingQr />
+      </Modal>
+      <Modal
+        open={configureCloud}
+        onOpenChange={setConfigureCloud}
+        title="WhatsApp Oficial"
+        description="Templates da Meta, perfil e ferramentas da API oficial."
+        size="xl"
+      >
+        <WhatsAppCloudPanel />
+      </Modal>
 
       <ConfirmDialog
         open={confirmDcEvo}

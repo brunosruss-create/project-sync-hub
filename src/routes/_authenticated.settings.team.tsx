@@ -25,6 +25,7 @@ import {
   removeTeamMember,
   type TeamMember,
 } from "@/lib/team.functions";
+import { DepartmentsPanel } from "@/features/settings/departments-panel";
 
 export const Route = createFileRoute("/_authenticated/settings/team")({
   component: () => (
@@ -215,10 +216,19 @@ function TeamPage() {
     eligible.map((m) => ({ userId: m.member_user_id, weight: m.rotation_weight })),
   );
 
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.hash !== "#departamentos") return;
+    const id = window.setTimeout(() => {
+      document.getElementById("departamentos")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+    return () => window.clearTimeout(id);
+  }, []);
+
   return (
     <SettingsLayout
       title="Equipe"
-      description="Gerencie quem tem acesso ao sistema e atende pelo WhatsApp."
+      description="Quem faz login no sistema e para quem você transfere conversas. Departamentos ficam nesta página — não confundir com Profissionais da Agenda."
     >
       <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
         <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
@@ -521,6 +531,8 @@ function TeamPage() {
         }
         destructive={confirm?.kind === "remove"}
       />
+
+      <DepartmentsPanel />
     </SettingsLayout>
   );
 }

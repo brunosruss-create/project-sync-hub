@@ -26,7 +26,7 @@ const TITLES: Record<string, string> = {
   health: "Saúde",
   users: "Usuários",
   workspaces: "Workspaces",
-  messages: "Mensagens",
+  messages: "Mensagens automáticas",
   "quick-replies": "Respostas rápidas",
   professionals: "Profissionais",
   ia: "IA",

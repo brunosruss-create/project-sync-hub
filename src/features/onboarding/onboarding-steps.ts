@@ -130,7 +130,7 @@ export const ONBOARDING_STEPS: OnboardingStepDef[] = [
     label: "Pronto",
     optional: false,
     what: "Confirmar que o essencial está feito e abrir Conversas.",
-    why: "Isso marca o guia como concluído. Você pode voltar em Configurações → Guia inicial.",
+    why: "Isso marca o guia como concluído. Você pode voltar pelo Dashboard, em Refazer guia inicial.",
     how: "Revise o resumo e entre no sistema. Ajustes finos ficam nas telas de Configurações.",
   },
 ];

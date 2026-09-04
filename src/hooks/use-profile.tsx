@@ -11,6 +11,9 @@ export type Profile = {
   stripe_customer_id: string | null;
   created_at: string;
   capabilities?: unknown;
+  onboarding_completed?: boolean | null;
+  ai_enabled?: boolean | null;
+  business_name?: string | null;
 };
 
 export function useProfile() {
