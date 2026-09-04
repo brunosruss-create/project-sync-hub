@@ -6,6 +6,7 @@ import { renderTemplate } from "@/lib/message-templates";
 // Import estático (e não dinâmico dentro do if) porque o `vi.mock` dos testes é
 // içado e só intercepta a resolução do módulo no topo.
 import { pickNextAgent } from "@/lib/rotation.server";
+import { shouldRunAi } from "@/lib/workspace-capabilities.server";
 import { sendZernioToContact } from "@/lib/zernio.server";
 import { patchContactKanban } from "@/lib/kanban-contact.server";
 import {
@@ -283,6 +284,13 @@ async function processTextJob(job: MessageJobInput) {
   await maybeSendWelcomeMessage(workspaceOwnerId, contactId, instanceName, phone, pushName);
 
   try {
+    if (!(await shouldRunAi(workspaceOwnerId))) {
+      await patchContactKanban(contactId, {
+        kanban_column: "waiting_human",
+        is_unread: true,
+      });
+      return;
+    }
     const { conversation_history, aiSummary } = await buildConversationContext(
       workspaceOwnerId,
       contactId,
@@ -314,10 +322,17 @@ async function processTextJob(job: MessageJobInput) {
 async function processAudioJob(job: MessageJobInput) {
   const { workspaceOwnerId, contactId, instanceName, payload } = job;
   const { phone, pushName, caption, mediaUrl, mediaMime, waMessageId } = payload;
-  if (!mediaUrl) return;
+    if (!mediaUrl) return;
 
-  try {
-    const audioResp = await fetch(mediaUrl);
+    try {
+      if (!(await shouldRunAi(workspaceOwnerId))) {
+        await patchContactKanban(contactId, {
+          kanban_column: "waiting_human",
+          is_unread: true,
+        });
+        return;
+      }
+      const audioResp = await fetch(mediaUrl);
     if (!audioResp.ok) {
       console.error("[evolution ai audio] download falhou:", audioResp.status);
       return;
@@ -373,6 +388,13 @@ async function processImageJob(job: MessageJobInput) {
   await maybeSendWelcomeMessage(workspaceOwnerId, contactId, instanceName, phone, pushName);
 
   try {
+    if (!(await shouldRunAi(workspaceOwnerId))) {
+      await patchContactKanban(contactId, {
+        kanban_column: "waiting_human",
+        is_unread: true,
+      });
+      return;
+    }
     const imgResp = await fetch(mediaUrl);
     if (!imgResp.ok) {
       console.error("[evolution ai image] download falhou:", imgResp.status);

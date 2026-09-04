@@ -1240,7 +1240,7 @@ function WelcomeBody({ reviewMode }: { reviewMode: boolean }) {
     { icon: Calendar, title: "Agenda e Serviços", text: "Horários e o que vocês vendem. A IA só agenda o que estiver cadastrado." },
     { icon: Bot, title: "Agente IA", text: "Robô com regras: horário próprio, transferência e personalidade." },
     { icon: Plug, title: "Integrações", text: "Liga e desliga canais (QR, Cloud, redes). Não é a tela de atender." },
-    { icon: Users, title: "Equipe", text: "Managers configuram; agentes atendem. Departamentos e rodízio são extras." },
+    { icon: Users, title: "Atendentes", text: "Managers configuram; agentes atendem. Departamentos e rodízio são extras." },
   ];
   return (
     <div className="flex flex-col" style={{ gap: 12 }}>
@@ -1268,8 +1268,8 @@ function WelcomeBody({ reviewMode }: { reviewMode: boolean }) {
 
 function TourBody() {
   const rest = [
-    { icon: Users, title: "Profissionais", where: "Configurações → Profissionais", text: "Quem aparece na Agenda (pode ser o mesmo da Equipe ou só o cabeleireiro, o médico…)." },
-    { icon: Building2, title: "Departamentos", where: "Configurações → Equipe", text: "Agrupa a equipe (vendas, suporte). Útil no rodízio e na transferência." },
+    { icon: Users, title: "Profissionais", where: "Configurações → Profissionais", text: "Quem aparece na Agenda (pode ser o mesmo dos Atendentes ou só o cabeleireiro, o médico…)." },
+    { icon: Building2, title: "Departamentos", where: "Configurações → Atendentes", text: "Agrupa atendentes (vendas, suporte). Útil no rodízio e na transferência." },
     { icon: MessageSquare, title: "Mensagens prontas", where: "Configurações → Mensagens", text: "Confirmação de horário, lembrete, pesquisa de satisfação, ausência." },
     { icon: Share2, title: "Redes", where: "Redes no menu", text: "Publicar, comentários e automação comentário→DM. Integrações só liga a conta." },
     { icon: Columns3, title: "Kanban", where: "Kanban no menu", text: "Mova o card conforme o atendimento anda. É a mesma conversa de Conversas." },

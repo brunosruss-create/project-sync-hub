@@ -3,6 +3,10 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { provisionWorkspaceMember } from "@/lib/provision-workspace-member.server";
+import {
+  assertSeatAvailable,
+  assertWorkspaceCapability,
+} from "@/lib/workspace-capabilities.server";
 
 type AppRole = "manager" | "agent";
 
@@ -142,6 +146,7 @@ export const createTeamMember = createServerFn({ method: "POST" })
     const { userId } = context;
     await assertManager(userId);
     const ownerId = await getOwnerId(userId);
+    await assertSeatAvailable(ownerId);
     const { member_user_id } = await provisionWorkspaceMember({
       ownerId,
       email: data.email,
@@ -169,6 +174,12 @@ export const updateTeamMember = createServerFn({ method: "POST" })
     const { userId } = context;
     await assertManager(userId);
     const ownerId = await getOwnerId(userId);
+    if (typeof data.rotation_enabled === "boolean" || typeof data.rotation_weight === "number") {
+      await assertWorkspaceCapability(userId, "rotation");
+    }
+    if (data.department_id !== undefined) {
+      await assertWorkspaceCapability(userId, "departments");
+    }
 
     // O dono não pode se desativar nem mudar o próprio papel — isso o trancaria
     // fora do workspace. Mas PODE ajustar a própria participação no rodízio,

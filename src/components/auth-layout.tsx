@@ -60,7 +60,14 @@ export function AuthLayout({ title, subtitle, children, footer }: Props) {
         </div>
 
         <div style={{ fontSize: 11, color: "var(--text-muted)", textAlign: "center" }}>
-          © {new Date().getFullYear()} chatzen · Todos os direitos reservados
+          © {new Date().getFullYear()} chatzen ·{" "}
+          <Link to="/termos" style={{ color: "var(--text-muted)" }}>
+            Termos
+          </Link>
+          {" · "}
+          <Link to="/privacidade" style={{ color: "var(--text-muted)" }}>
+            Privacidade
+          </Link>
         </div>
       </div>
 

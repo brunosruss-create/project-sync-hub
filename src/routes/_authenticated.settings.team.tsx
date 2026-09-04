@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -26,6 +26,8 @@ import {
   type TeamMember,
 } from "@/lib/team.functions";
 import { DepartmentsPanel } from "@/features/settings/departments-panel";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { UpgradeCta } from "@/features/settings/upgrade-cta";
 
 export const Route = createFileRoute("/_authenticated/settings/team")({
   component: () => (
@@ -126,6 +128,8 @@ const MEMBER_STATUS_VARIANT: Record<"active" | "inactive", "success" | "neutral"
 };
 
 function TeamPage() {
+  const navigate = useNavigate();
+  const { caps, data: planState } = useWorkspacePlan();
   const qc = useQueryClient();
   const fetchList = useServerFn(listTeamMembers);
   const fetchDepartments = useServerFn(listDepartments);
@@ -148,6 +152,7 @@ function TeamPage() {
   const departmentsQ = useQuery({
     queryKey: ["departments"],
     queryFn: () => fetchDepartments(),
+    enabled: caps.departments,
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["team-members"] });
@@ -227,25 +232,45 @@ function TeamPage() {
 
   return (
     <SettingsLayout
-      title="Equipe"
-      description="Quem faz login no sistema e para quem você transfere conversas. Departamentos ficam nesta página — não confundir com Profissionais da Agenda."
+      title="Atendentes"
+      description="Quem faz login e para quem você transfere conversas. Departamentos ficam nesta página. Profissionais da Agenda são outra lista."
     >
       <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
         <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
           {listQ.isLoading
             ? "Carregando…"
-            : `${members.length} ${members.length === 1 ? "membro" : "membros"}`}
+            : `${members.length} ${members.length === 1 ? "membro" : "membros"}${
+                planState ? ` · ${planState.seatsUsed}/${planState.maxSeats} assentos` : ""
+              }`}
         </p>
         <button
           style={buttonPrimary}
           className="flex items-center gap-2"
-          onClick={() => setOpenInvite(true)}
+          onClick={() => {
+            if (planState && planState.seatsUsed >= planState.maxSeats) {
+              void navigate({ to: "/settings/plano", search: { need: "seats" } });
+              return;
+            }
+            setOpenInvite(true);
+          }}
+          title={
+            planState && planState.seatsUsed >= planState.maxSeats
+              ? `O plano ${planState.planLabel} permite ${planState.maxSeats} pessoas.`
+              : undefined
+          }
         >
           <Plus size={14} /> Adicionar membro
         </button>
       </div>
 
-      {!listQ.isLoading && members.length > 0 && (
+      {!caps.rotation && (
+        <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 12 }}>
+          Departamentos, rodízio e templates da Meta entram a partir do plano Recepção.{" "}
+          <UpgradeCta need="rotation" />
+        </p>
+      )}
+
+      {!listQ.isLoading && members.length > 0 && caps.rotation && (
         <Card style={{ padding: 16, marginBottom: 12 }}>
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>
             Distribuição automática
@@ -388,7 +413,7 @@ function TeamPage() {
                 </div>
                 {/* Só aparece se o workspace tem departamentos — sem eles a
                     linha continua idêntica ao que era antes da feature. */}
-                {departments.length > 0 && (
+                {caps.departments && departments.length > 0 && (
                   <select
                     aria-label={`Departamento de ${m.full_name || m.email}`}
                     value={m.department_id ?? ""}
@@ -449,6 +474,7 @@ function TeamPage() {
               </div>
 
               {/* Rodízio — alinhado sob o nome (avatar 36 + gap 12). */}
+              {caps.rotation ? (
               <div
                 className="flex flex-wrap items-center"
                 style={{ paddingLeft: 48, gap: 10, fontSize: 12, color: "var(--text-muted)" }}
@@ -489,6 +515,7 @@ function TeamPage() {
                 )}
                 {!m.rotation_enabled && m.active && <span>fora do rodízio</span>}
               </div>
+              ) : null}
               </div>
             );
           })}

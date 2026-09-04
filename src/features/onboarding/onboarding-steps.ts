@@ -111,11 +111,11 @@ export const ONBOARDING_STEPS: OnboardingStepDef[] = [
   },
   {
     id: "team",
-    label: "Equipe",
+    label: "Atendentes",
     optional: true,
     what: "Convidar quem vai atender. Manager configura; agente só atende.",
     why: "Conversas podem ir para a pessoa certa (rodízio, departamento). Sozinho, você é o único atendente.",
-    how: "Convide se já tiver time. Senão pule — Configurações → Equipe depois.",
+    how: "Convide se já tiver time. Senão pule — Configurações → Atendentes depois.",
   },
   {
     id: "tour",

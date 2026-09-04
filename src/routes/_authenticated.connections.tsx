@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -8,8 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ManagerOnly } from "@/components/manager-only";
-import { useProfile } from "@/hooks/use-profile";
-import { PLAN_UPSELL_COPY, parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { PLAN_UPSELL_COPY, upsellCopy } from "@/lib/workspace-capabilities";
 import {
   getInstance,
   connectInstance,
@@ -53,6 +53,7 @@ type ChannelDef = {
   onDisconnect: () => void;
   loading: boolean;
   gated?: boolean;
+  gateHint?: string;
   shortcuts?: Array<{ label: string; to: string; search?: Record<string, string> }>;
   onConfigure?: () => void;
   configureLabel?: string;
@@ -175,7 +176,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
             color: "var(--text-muted)",
           }}
         >
-          {PLAN_UPSELL_COPY}
+          {ch.gateHint ?? PLAN_UPSELL_COPY}
         </div>
       ) : (
         <button
@@ -254,8 +255,10 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 function ConnectionsPage() {
   const qc = useQueryClient();
-  const { data: profile } = useProfile();
-  const caps = parseWorkspaceCapabilities((profile as any)?.capabilities);
+  const navigate = useNavigate();
+  const { caps } = useWorkspacePlan();
+  const goUpgrade = (need: "chat_instagram" | "chat_messenger" | "publish_social") =>
+    navigate({ to: "/settings/plano", search: { need } });
   const fetchInstance = useServerFn(getInstance);
   const doConnect = useServerFn(connectInstance);
   const doDisconnect = useServerFn(disconnectInstance);
@@ -428,6 +431,11 @@ function ConnectionsPage() {
       onConnect: () => connectEvo.mutate(),
       onDisconnect: () => setConfirmDcEvo(true),
       loading: connectEvo.isPending,
+      gated: !caps.chat_whatsapp_qr || waCloud?.status === "connected",
+      gateHint:
+        waCloud?.status === "connected"
+          ? "Já existe WhatsApp Oficial. Só vale 1 número."
+          : upsellCopy("chat_whatsapp_qr"),
       shortcuts: evoStatus === "connected" ? [{ label: "Conversas", to: "/conversations-chat" }] : undefined,
       onConfigure: evoStatus === "connected" ? () => setConfigureQr(true) : undefined,
       configureLabel: "Configurar",
@@ -446,7 +454,11 @@ function ConnectionsPage() {
       onConnect: () => connectZernio.mutate("whatsapp"),
       onDisconnect: () => setConfirmDcZernio("whatsapp"),
       loading: loadingZernio === "whatsapp",
-      gated: !caps.chat_whatsapp_cloud,
+      gated: !caps.chat_whatsapp_cloud || evoStatus === "connected",
+      gateHint:
+        evoStatus === "connected"
+          ? "Já existe WhatsApp por QR. Só vale 1 número."
+          : upsellCopy("chat_whatsapp_cloud"),
       shortcuts:
         waCloud?.status === "connected"
           ? [{ label: "Conversas", to: "/conversations-chat" }]
@@ -460,30 +472,27 @@ function ConnectionsPage() {
       icon: <Instagram size={20} style={{ color: "#E1306C" }} />,
       title: "Instagram",
       subtitle: igConnected
-        ? `${igName} · inbox e publicações`
-        : "Inbox e publicações",
+        ? `${igName} · ${caps.publish_social ? "inbox e publicações" : "inbox"}`
+        : caps.publish_social
+          ? "Inbox e publicações"
+          : "Direct no inbox",
       badge: "official",
       status: igConnected ? "connected" : "disconnected",
       meta: igConnected ? [
         { label: "Username", value: igName },
         { label: "Conectado em", value: igConnectedAt ? new Date(igConnectedAt).toLocaleString("pt-BR") : "—" },
       ] : undefined,
-      onConnect: () => connectZernio.mutate("instagram"),
+      onConnect: () =>
+        caps.chat_instagram ? connectZernio.mutate("instagram") : void goUpgrade("chat_instagram"),
       onDisconnect: () => setConfirmDcZernio("instagram"),
       loading: loadingZernio === "instagram",
-      gated: !caps.chat_instagram && !caps.publish_social,
+      gated: false,
       shortcuts: igConnected
         ? [
             { label: "Conversas", to: "/conversations-chat" },
-            ...(caps.publish_social
-              ? [
-                  { label: "Publicar", to: "/social/compose", search: { channel: "instagram" } },
-                  { label: "Comentários", to: "/social/comments", search: { channel: "instagram" } },
-                ]
-              : []),
-            ...(caps.comment_to_dm
-              ? [{ label: "Automações", to: "/social/automations", search: { channel: "instagram" } }]
-              : []),
+            { label: "Publicar", to: "/social/compose", search: { channel: "instagram" } },
+            { label: "Comentários", to: "/social/comments", search: { channel: "instagram" } },
+            { label: "Automações", to: "/social/automations", search: { channel: "instagram" } },
           ]
         : undefined,
     },
@@ -492,30 +501,27 @@ function ConnectionsPage() {
       icon: <Facebook size={20} style={{ color: "#1877F2" }} />,
       title: "Facebook / Messenger",
       subtitle: fbConnected
-        ? `${fbName} · inbox e publicações`
-        : "Inbox e publicações",
+        ? `${fbName} · ${caps.publish_social ? "inbox e publicações" : "inbox"}`
+        : caps.publish_social
+          ? "Inbox e publicações"
+          : "Messenger no inbox",
       badge: "official",
       status: fbConnected ? "connected" : "disconnected",
       meta: fbConnected ? [
         { label: "Página", value: fbName },
         { label: "Conectado em", value: fbConnectedAt ? new Date(fbConnectedAt).toLocaleString("pt-BR") : "—" },
       ] : undefined,
-      onConnect: () => connectZernio.mutate("facebook"),
+      onConnect: () =>
+        caps.chat_messenger ? connectZernio.mutate("facebook") : void goUpgrade("chat_messenger"),
       onDisconnect: () => setConfirmDcZernio("facebook"),
       loading: loadingZernio === "facebook",
-      gated: !caps.chat_messenger && !caps.publish_social,
+      gated: false,
       shortcuts: fbConnected
         ? [
             { label: "Conversas", to: "/conversations-chat" },
-            ...(caps.publish_social
-              ? [
-                  { label: "Publicar", to: "/social/compose", search: { channel: "facebook" } },
-                  { label: "Comentários", to: "/social/comments", search: { channel: "facebook" } },
-                ]
-              : []),
-            ...(caps.comment_to_dm
-              ? [{ label: "Automações", to: "/social/automations", search: { channel: "facebook" } }]
-              : []),
+            { label: "Publicar", to: "/social/compose", search: { channel: "facebook" } },
+            { label: "Comentários", to: "/social/comments", search: { channel: "facebook" } },
+            { label: "Automações", to: "/social/automations", search: { channel: "facebook" } },
           ]
         : undefined,
     },
@@ -532,7 +538,8 @@ function ConnectionsPage() {
         { label: "Conta", value: ttAcc.account_name ?? "—" },
         { label: "Conectado em", value: ttAcc.connected_at ? new Date(ttAcc.connected_at).toLocaleString("pt-BR") : "—" },
       ] : undefined,
-      onConnect: () => connectSocial.mutate("tiktok"),
+      onConnect: () =>
+        caps.publish_social ? connectSocial.mutate("tiktok") : void goUpgrade("publish_social"),
       onDisconnect: () => { if (ttAcc?.id) setConfirmDcSocial(ttAcc.id); },
       loading: loadingSocial === "tiktok",
       shortcuts: ttAcc
@@ -549,7 +556,8 @@ function ConnectionsPage() {
         { label: "Canal", value: ytAcc.account_name ?? "—" },
         { label: "Conectado em", value: ytAcc.connected_at ? new Date(ytAcc.connected_at).toLocaleString("pt-BR") : "—" },
       ] : undefined,
-      onConnect: () => connectSocial.mutate("youtube"),
+      onConnect: () =>
+        caps.publish_social ? connectSocial.mutate("youtube") : void goUpgrade("publish_social"),
       onDisconnect: () => { if (ytAcc?.id) setConfirmDcSocial(ytAcc.id); },
       loading: loadingSocial === "youtube",
       shortcuts: ytAcc
@@ -577,12 +585,10 @@ function ConnectionsPage() {
         <ChannelGrid channels={atendimento} />
       </div>
 
-      {caps.publish_social && (
-        <div className="flex flex-col" style={{ gap: 10 }}>
-          <SectionLabel>Publicar</SectionLabel>
-          <ChannelGrid channels={publicar} />
-        </div>
-      )}
+      <div className="flex flex-col" style={{ gap: 10 }}>
+        <SectionLabel>Publicar</SectionLabel>
+        <ChannelGrid channels={publicar} />
+      </div>
 
       <Modal
         open={configureQr}

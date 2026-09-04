@@ -31,7 +31,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { SETTINGS_ITEMS, isSettingsPath } from "@/features/settings/nav-items";
 
 /** Largura recolhida (só ícones) e expandida (ícones + rótulos). */
@@ -71,7 +71,7 @@ export function AppSidebar() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { user } = useAuth();
   const { data: profile } = useProfile();
-  const caps = parseWorkspaceCapabilities(profile?.capabilities);
+  const { caps } = useWorkspacePlan();
   const { isAgent } = useRole();
   const { isSuperAdmin } = useIsSuperAdmin();
   const getWorkspaceProfileFn = useServerFn(getWorkspaceProfile);
@@ -81,7 +81,7 @@ export function AppSidebar() {
   });
   const items = (isAgent ? ALL_ITEMS.filter((i) => i.agentVisible) : ALL_ITEMS).filter(
     (i) => i.label !== "Super Admin" || isSuperAdmin,
-  ).filter((i) => i.label !== "Redes" || caps.publish_social);
+  );
 
   /**
    * O rail é fixo — largura de ícone, sem alternador. Quem tem sub-itens

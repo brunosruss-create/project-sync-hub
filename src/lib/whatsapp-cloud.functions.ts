@@ -40,6 +40,7 @@ function templatesFrom(raw: any): any[] {
 export const listWhatsAppCloudTemplates = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await assertWorkspaceCapability(context.userId, "meta_templates");
     const acc = await findCloudAccount(context.userId);
     if (!acc) return { templates: [], connected: false as const };
     const raw = await zernio.listTemplates(acc.accountId);
@@ -73,6 +74,7 @@ export const createWhatsAppCloudTemplate = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "meta_templates");
     const { accountId } = await requireCloudAccount(context.userId);
     const name = slugTemplateName(data.libraryName || data.name);
     if (!name) throw new Error("Nome inválido. Use letras, números e _.");
@@ -125,6 +127,7 @@ export const importWhatsAppLibraryTemplate = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "meta_templates");
     const { accountId } = await requireCloudAccount(context.userId);
     const lib = await zernio.lookupWhatsAppLibraryTemplate({
       accountId,
@@ -152,6 +155,7 @@ export const deleteWhatsAppCloudTemplate = createServerFn({ method: "POST" })
     z.object({ name: z.string().min(1), language: z.string().min(2).optional() }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "meta_templates");
     const { accountId } = await requireCloudAccount(context.userId);
     await zernio.deleteWhatsAppTemplate(data.name, {
       accountId,
@@ -524,6 +528,7 @@ export const patchWhatsAppCloudTemplate = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "meta_templates");
     const { accountId } = await requireCloudAccount(context.userId);
     await zernio.patchWhatsAppTemplate(data.name, {
       accountId,

@@ -21,6 +21,8 @@ import { Route as ChatRoute } from "@/routes/_authenticated.conversations-chat";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
 import { ConversationList } from "./ConversationList";
 import { ConversationPanel } from "@/features/inbox/conversation-panel";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { isInboxChannelAllowed } from "@/lib/workspace-capabilities";
 
 const mapRow = mapContactRow;
 
@@ -28,6 +30,7 @@ export function ChatView() {
   const { user, signOut } = useAuth();
   const { theme, toggle } = useTheme();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
+  const { caps } = useWorkspacePlan();
   const navigate = useNavigate({ from: "/conversations-chat" });
   const rootNavigate = useNavigate();
   const search = ChatRoute.useSearch();
@@ -189,9 +192,13 @@ export function ChatView() {
     };
   }, [workspaceOwnerId]);
 
+  const visibleContacts = React.useMemo(
+    () => contacts.filter((c) => isInboxChannelAllowed(c.channel, caps)),
+    [contacts, caps],
+  );
   const activeContact = React.useMemo(
-    () => (activeId ? contacts.find((c) => c.id === activeId) ?? null : null),
-    [contacts, activeId],
+    () => (activeId ? visibleContacts.find((c) => c.id === activeId) ?? null : null),
+    [visibleContacts, activeId],
   );
 
   const handleSelect = (id: string) => {
@@ -225,7 +232,7 @@ export function ChatView() {
           }}
         >
           <ConversationList
-            contacts={contacts}
+            contacts={visibleContacts}
             columns={columns}
             activeId={activeId}
             currentUserId={user?.id ?? null}

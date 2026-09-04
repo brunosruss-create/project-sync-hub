@@ -198,6 +198,7 @@ export const completeSocialConnect = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
     // Valida que o profileId do callback bate com o profile deste workspace.
     // getSocialProfileId é estável para o mesmo workspace ao longo do tempo
     // (busca linha existente ou reusa profile pelo nome canônico).
@@ -290,6 +291,7 @@ export const updateSocialPost = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => UpdatePostSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (data.baseText !== undefined) update.base_text = data.baseText;
     const { error } = await supabaseAdmin
@@ -365,6 +367,7 @@ export const updateSocialPostTarget = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => UpdateTargetSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (data.text !== undefined) update.text = data.text;
     if (data.title !== undefined) update.title = data.title;
@@ -387,6 +390,7 @@ export const removeSocialPostTarget = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => RemoveTargetSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
     const { error } = await supabaseAdmin
       .from("social_post_targets")
       .delete()
@@ -404,6 +408,7 @@ export const deleteSocialPost = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => DeletePostSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await assertWorkspaceCapability(context.userId, "publish_social");
     // Verifica se todos os targets estão em draft
     const { data: targets } = await supabaseAdmin
       .from("social_post_targets")

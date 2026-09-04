@@ -5,6 +5,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { evo, extractQRCode, instanceNameForOwner, normalizeQRCodeImage, tryFetchProfilePicture, sendMediaToContact } from "@/lib/evolution.server";
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
+import {
+  assertExclusiveWhatsApp,
+  assertWorkspaceCapability,
+} from "@/lib/workspace-capabilities.server";
 import { sendZernioToContact, persistZernioContactAvatar, isRehostedChatMediaUrl, zernio } from "@/lib/zernio.server";
 
 import { isZernioMessagingChannel, parseContactChannel, type ContactChannel } from "@/lib/contact-channel";
@@ -175,7 +179,9 @@ export const getInstance = createServerFn({ method: "GET" })
 export const connectInstance = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const row = await getOrCreateRow(context.userId);
+    const ownerId = await assertWorkspaceCapability(context.userId, "chat_whatsapp_qr");
+    await assertExclusiveWhatsApp(ownerId, "qr");
+    const row = await getOrCreateRow(ownerId);
     const name = row.instance_name as string;
     const baseUrl = publicBaseUrl();
     const webhookUrl = baseUrl ? `${baseUrl}/api/public/evolution/${row.id}` : null;

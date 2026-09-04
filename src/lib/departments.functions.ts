@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
+import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
 
 /**
  * Departamentos (Vendas, Financeiro, Suporte…). Agrupam membros da equipe e
@@ -87,6 +88,7 @@ export const createDepartment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<Department> => {
     const { supabase, userId } = context;
     await assertManager(supabase, userId);
+    await assertWorkspaceCapability(userId, "departments");
     const ownerId = await resolveWorkspaceOwnerId(userId);
     if (ownerId !== userId) {
       throw new Error("Apenas o dono do workspace pode criar departamentos.");
@@ -135,6 +137,7 @@ export const updateDepartment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<Department> => {
     const { supabase, userId } = context;
     await assertManager(supabase, userId);
+    await assertWorkspaceCapability(userId, "departments");
     const ownerId = await resolveWorkspaceOwnerId(userId);
     const { id, ...patch } = data;
     if (typeof patch.name === "string") patch.name = patch.name.trim();
@@ -167,6 +170,7 @@ export const deleteDepartment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertManager(supabase, userId);
+    await assertWorkspaceCapability(userId, "departments");
     const ownerId = await resolveWorkspaceOwnerId(userId);
 
     const { error } = await supabaseAdmin

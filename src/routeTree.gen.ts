@@ -13,8 +13,10 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as TermosRouteImport } from './routes/termos'
 import { Route as ZernioCallbackRouteImport } from './routes/zernio-callback'
 import { Route as AuthenticatedAiAgentRouteImport } from './routes/_authenticated.ai-agent'
 import { Route as AuthenticatedConnectionsRouteImport } from './routes/_authenticated.connections'
@@ -38,6 +40,7 @@ import { Route as AuthenticatedConversationsBroadcastRouteImport } from './route
 import { Route as AuthenticatedSettingsBillingRouteImport } from './routes/_authenticated.settings.billing'
 import { Route as AuthenticatedSettingsDepartmentsRouteImport } from './routes/_authenticated.settings.departments'
 import { Route as AuthenticatedSettingsMessagesRouteImport } from './routes/_authenticated.settings.messages'
+import { Route as AuthenticatedSettingsPlanoRouteImport } from './routes/_authenticated.settings.plano'
 import { Route as AuthenticatedSettingsProfessionalsRouteImport } from './routes/_authenticated.settings.professionals'
 import { Route as AuthenticatedSettingsProfileRouteImport } from './routes/_authenticated.settings.profile'
 import { Route as AuthenticatedSettingsQuickRepliesRouteImport } from './routes/_authenticated.settings.quick-replies'
@@ -62,6 +65,8 @@ import { Route as ApiPublicSocialReconcileRouteImport } from './routes/api/publi
 import { Route as ApiPublicZernioRouteImport } from './routes/api/public/zernio'
 import { Route as ApiPublicZernioSocialRouteImport } from './routes/api/public/zernio-social'
 import { Route as AuthenticatedContentReviewAssetIdRouteImport } from './routes/_authenticated.content.review.$assetId'
+import { Route as AuthenticatedSettingsPlanoIndexRouteImport } from './routes/_authenticated.settings.plano.index'
+import { Route as AuthenticatedSettingsPlanoCheckoutRouteImport } from './routes/_authenticated.settings.plano.checkout'
 import { Route as AuthenticatedSocialPostsIndexRouteImport } from './routes/_authenticated.social.posts.index'
 import { Route as AuthenticatedSocialPostsPostIdRouteImport } from './routes/_authenticated.social.posts.$postId'
 import { Route as ApiPublicEvolutionInstanceIdRouteImport } from './routes/api/public/evolution.$instanceId'
@@ -85,6 +90,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -93,6 +103,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ZernioCallbackRoute = ZernioCallbackRouteImport.update({
@@ -217,6 +232,12 @@ const AuthenticatedSettingsMessagesRoute =
   AuthenticatedSettingsMessagesRouteImport.update({
     id: '/settings/messages',
     path: '/settings/messages',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSettingsPlanoRoute =
+  AuthenticatedSettingsPlanoRouteImport.update({
+    id: '/settings/plano',
+    path: '/settings/plano',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedSettingsProfessionalsRoute =
@@ -360,6 +381,18 @@ const AuthenticatedContentReviewAssetIdRoute =
     path: '/review/$assetId',
     getParentRoute: () => AuthenticatedContentRoute,
   } as any)
+const AuthenticatedSettingsPlanoIndexRoute =
+  AuthenticatedSettingsPlanoIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedSettingsPlanoRoute,
+  } as any)
+const AuthenticatedSettingsPlanoCheckoutRoute =
+  AuthenticatedSettingsPlanoCheckoutRouteImport.update({
+    id: '/checkout',
+    path: '/checkout',
+    getParentRoute: () => AuthenticatedSettingsPlanoRoute,
+  } as any)
 const AuthenticatedSocialPostsIndexRoute =
   AuthenticatedSocialPostsIndexRouteImport.update({
     id: '/',
@@ -383,8 +416,10 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/termos': typeof TermosRoute
   '/zernio-callback': typeof ZernioCallbackRoute
   '/ai-agent': typeof AuthenticatedAiAgentRoute
   '/connections': typeof AuthenticatedConnectionsRoute
@@ -408,6 +443,7 @@ export interface FileRoutesByFullPath {
   '/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/settings/departments': typeof AuthenticatedSettingsDepartmentsRoute
   '/settings/messages': typeof AuthenticatedSettingsMessagesRoute
+  '/settings/plano': typeof AuthenticatedSettingsPlanoRouteWithChildren
   '/settings/professionals': typeof AuthenticatedSettingsProfessionalsRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
   '/settings/quick-replies': typeof AuthenticatedSettingsQuickRepliesRoute
@@ -432,16 +468,20 @@ export interface FileRoutesByFullPath {
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
   '/social/': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
+  '/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
   '/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
+  '/settings/plano/': typeof AuthenticatedSettingsPlanoIndexRoute
   '/social/posts/': typeof AuthenticatedSocialPostsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/termos': typeof TermosRoute
   '/zernio-callback': typeof ZernioCallbackRoute
   '/ai-agent': typeof AuthenticatedAiAgentRoute
   '/connections': typeof AuthenticatedConnectionsRoute
@@ -487,8 +527,10 @@ export interface FileRoutesByTo {
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
   '/social': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
+  '/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
   '/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
+  '/settings/plano': typeof AuthenticatedSettingsPlanoIndexRoute
   '/social/posts': typeof AuthenticatedSocialPostsIndexRoute
 }
 export interface FileRoutesById {
@@ -497,8 +539,10 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/termos': typeof TermosRoute
   '/zernio-callback': typeof ZernioCallbackRoute
   '/_authenticated/ai-agent': typeof AuthenticatedAiAgentRoute
   '/_authenticated/connections': typeof AuthenticatedConnectionsRoute
@@ -522,6 +566,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/_authenticated/settings/departments': typeof AuthenticatedSettingsDepartmentsRoute
   '/_authenticated/settings/messages': typeof AuthenticatedSettingsMessagesRoute
+  '/_authenticated/settings/plano': typeof AuthenticatedSettingsPlanoRouteWithChildren
   '/_authenticated/settings/professionals': typeof AuthenticatedSettingsProfessionalsRoute
   '/_authenticated/settings/profile': typeof AuthenticatedSettingsProfileRoute
   '/_authenticated/settings/quick-replies': typeof AuthenticatedSettingsQuickRepliesRoute
@@ -546,8 +591,10 @@ export interface FileRoutesById {
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
   '/_authenticated/social/': typeof AuthenticatedSocialIndexRoute
   '/_authenticated/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
+  '/_authenticated/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
   '/_authenticated/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
+  '/_authenticated/settings/plano/': typeof AuthenticatedSettingsPlanoIndexRoute
   '/_authenticated/social/posts/': typeof AuthenticatedSocialPostsIndexRoute
 }
 export interface FileRouteTypes {
@@ -556,8 +603,10 @@ export interface FileRouteTypes {
     | '/'
     | '/forgot-password'
     | '/login'
+    | '/privacidade'
     | '/reset-password'
     | '/signup'
+    | '/termos'
     | '/zernio-callback'
     | '/ai-agent'
     | '/connections'
@@ -581,6 +630,7 @@ export interface FileRouteTypes {
     | '/settings/billing'
     | '/settings/departments'
     | '/settings/messages'
+    | '/settings/plano'
     | '/settings/professionals'
     | '/settings/profile'
     | '/settings/quick-replies'
@@ -605,16 +655,20 @@ export interface FileRouteTypes {
     | '/api/public/zernio-social'
     | '/social/'
     | '/content/review/$assetId'
+    | '/settings/plano/checkout'
     | '/social/posts/$postId'
     | '/api/public/evolution/$instanceId'
+    | '/settings/plano/'
     | '/social/posts/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/forgot-password'
     | '/login'
+    | '/privacidade'
     | '/reset-password'
     | '/signup'
+    | '/termos'
     | '/zernio-callback'
     | '/ai-agent'
     | '/connections'
@@ -660,8 +714,10 @@ export interface FileRouteTypes {
     | '/api/public/zernio-social'
     | '/social'
     | '/content/review/$assetId'
+    | '/settings/plano/checkout'
     | '/social/posts/$postId'
     | '/api/public/evolution/$instanceId'
+    | '/settings/plano'
     | '/social/posts'
   id:
     | '__root__'
@@ -669,8 +725,10 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/forgot-password'
     | '/login'
+    | '/privacidade'
     | '/reset-password'
     | '/signup'
+    | '/termos'
     | '/zernio-callback'
     | '/_authenticated/ai-agent'
     | '/_authenticated/connections'
@@ -694,6 +752,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/billing'
     | '/_authenticated/settings/departments'
     | '/_authenticated/settings/messages'
+    | '/_authenticated/settings/plano'
     | '/_authenticated/settings/professionals'
     | '/_authenticated/settings/profile'
     | '/_authenticated/settings/quick-replies'
@@ -718,8 +777,10 @@ export interface FileRouteTypes {
     | '/api/public/zernio-social'
     | '/_authenticated/social/'
     | '/_authenticated/content/review/$assetId'
+    | '/_authenticated/settings/plano/checkout'
     | '/_authenticated/social/posts/$postId'
     | '/api/public/evolution/$instanceId'
+    | '/_authenticated/settings/plano/'
     | '/_authenticated/social/posts/'
   fileRoutesById: FileRoutesById
 }
@@ -728,8 +789,10 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
+  TermosRoute: typeof TermosRoute
   ZernioCallbackRoute: typeof ZernioCallbackRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   SocialCallbackRoute: typeof SocialCallbackRoute
@@ -770,6 +833,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -782,6 +852,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/zernio-callback': {
@@ -943,6 +1020,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/messages'
       fullPath: '/settings/messages'
       preLoaderRoute: typeof AuthenticatedSettingsMessagesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/settings/plano': {
+      id: '/_authenticated/settings/plano'
+      path: '/settings/plano'
+      fullPath: '/settings/plano'
+      preLoaderRoute: typeof AuthenticatedSettingsPlanoRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/settings/professionals': {
@@ -1113,6 +1197,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedContentReviewAssetIdRouteImport
       parentRoute: typeof AuthenticatedContentRoute
     }
+    '/_authenticated/settings/plano/': {
+      id: '/_authenticated/settings/plano/'
+      path: '/'
+      fullPath: '/settings/plano/'
+      preLoaderRoute: typeof AuthenticatedSettingsPlanoIndexRouteImport
+      parentRoute: typeof AuthenticatedSettingsPlanoRoute
+    }
+    '/_authenticated/settings/plano/checkout': {
+      id: '/_authenticated/settings/plano/checkout'
+      path: '/checkout'
+      fullPath: '/settings/plano/checkout'
+      preLoaderRoute: typeof AuthenticatedSettingsPlanoCheckoutRouteImport
+      parentRoute: typeof AuthenticatedSettingsPlanoRoute
+    }
     '/_authenticated/social/posts/': {
       id: '/_authenticated/social/posts/'
       path: '/'
@@ -1219,6 +1317,23 @@ const AuthenticatedSuperAdminRouteWithChildren =
     AuthenticatedSuperAdminRouteChildren,
   )
 
+interface AuthenticatedSettingsPlanoRouteChildren {
+  AuthenticatedSettingsPlanoCheckoutRoute: typeof AuthenticatedSettingsPlanoCheckoutRoute
+  AuthenticatedSettingsPlanoIndexRoute: typeof AuthenticatedSettingsPlanoIndexRoute
+}
+
+const AuthenticatedSettingsPlanoRouteChildren: AuthenticatedSettingsPlanoRouteChildren =
+  {
+    AuthenticatedSettingsPlanoCheckoutRoute:
+      AuthenticatedSettingsPlanoCheckoutRoute,
+    AuthenticatedSettingsPlanoIndexRoute: AuthenticatedSettingsPlanoIndexRoute,
+  }
+
+const AuthenticatedSettingsPlanoRouteWithChildren =
+  AuthenticatedSettingsPlanoRoute._addFileChildren(
+    AuthenticatedSettingsPlanoRouteChildren,
+  )
+
 interface AuthenticatedRouteChildren {
   AuthenticatedAiAgentRoute: typeof AuthenticatedAiAgentRoute
   AuthenticatedConnectionsRoute: typeof AuthenticatedConnectionsRoute
@@ -1237,6 +1352,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSettingsBillingRoute: typeof AuthenticatedSettingsBillingRoute
   AuthenticatedSettingsDepartmentsRoute: typeof AuthenticatedSettingsDepartmentsRoute
   AuthenticatedSettingsMessagesRoute: typeof AuthenticatedSettingsMessagesRoute
+  AuthenticatedSettingsPlanoRoute: typeof AuthenticatedSettingsPlanoRouteWithChildren
   AuthenticatedSettingsProfessionalsRoute: typeof AuthenticatedSettingsProfessionalsRoute
   AuthenticatedSettingsProfileRoute: typeof AuthenticatedSettingsProfileRoute
   AuthenticatedSettingsQuickRepliesRoute: typeof AuthenticatedSettingsQuickRepliesRoute
@@ -1264,6 +1380,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSettingsBillingRoute: AuthenticatedSettingsBillingRoute,
   AuthenticatedSettingsDepartmentsRoute: AuthenticatedSettingsDepartmentsRoute,
   AuthenticatedSettingsMessagesRoute: AuthenticatedSettingsMessagesRoute,
+  AuthenticatedSettingsPlanoRoute: AuthenticatedSettingsPlanoRouteWithChildren,
   AuthenticatedSettingsProfessionalsRoute:
     AuthenticatedSettingsProfessionalsRoute,
   AuthenticatedSettingsProfileRoute: AuthenticatedSettingsProfileRoute,
@@ -1283,8 +1400,10 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
+  TermosRoute: TermosRoute,
   ZernioCallbackRoute: ZernioCallbackRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   SocialCallbackRoute: SocialCallbackRoute,

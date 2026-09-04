@@ -6,8 +6,8 @@ import { Share2, Settings2 } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { listSocialAccounts } from "@/lib/social-publishing.functions";
 import { SocialMessengerSettings } from "@/features/social-compose/social-messenger-settings";
-import { PLAN_UPSELL_COPY, parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
-import { useProfile } from "@/hooks/use-profile";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { UpgradePrompt } from "@/features/settings/upgrade-cta";
 
 export const Route = createFileRoute("/_authenticated/social/accounts")({
   component: SocialAccountsPage,
@@ -15,8 +15,7 @@ export const Route = createFileRoute("/_authenticated/social/accounts")({
 
 function SocialAccountsPage() {
   const navigate = useNavigate();
-  const { data: profile } = useProfile();
-  const caps = parseWorkspaceCapabilities(profile?.capabilities);
+  const { caps } = useWorkspacePlan();
   const listFn = useServerFn(listSocialAccounts);
 
   const q = useQuery({
@@ -28,7 +27,7 @@ function SocialAccountsPage() {
   const hasConnected = accounts.some((a: any) => a.status === "connected");
 
   if (!caps.publish_social) {
-    return <p style={{ fontSize: 14, color: "var(--text-muted)" }}>{PLAN_UPSELL_COPY}</p>;
+    return <UpgradePrompt need="publish_social" />;
   }
 
   return (

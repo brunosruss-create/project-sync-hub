@@ -1,12 +1,7 @@
-// Plan_Quota_Hook — ponto único de decisão para limites por plano.
-//
-// Nesta fase, sempre retorna permitido. Trocar o corpo desta função no futuro
-// implementa enforcement real de plano sem mudar nenhum call site.
-// Requirements 15.5, 15.6.
-
 import type { UsageMetric } from "@/features/content-generation/types";
+import { syncConversationQuota } from "@/lib/workspace-capabilities.server";
 
-export type QuotaMetric = UsageMetric | "content_brief_submit" | "asset_approve";
+export type QuotaMetric = UsageMetric | "content_brief_submit" | "asset_approve" | "conversations";
 
 export interface QuotaCheckResult {
   allowed: boolean;
@@ -14,22 +9,25 @@ export interface QuotaCheckResult {
   remaining?: number;
 }
 
-/**
- * Verifica se um workspace pode consumir um determinado metric no período atual.
- * Nesta fase, sempre retorna { allowed: true }. Substituir por consulta real
- * a planos/limites quando o modelo de cobrança for definido.
- */
 export async function checkQuota(
-  _workspaceOwnerId: string,
-  _metric: QuotaMetric,
+  workspaceOwnerId: string,
+  metric: QuotaMetric,
 ): Promise<QuotaCheckResult> {
+  if (metric === "conversations") {
+    const state = await syncConversationQuota(workspaceOwnerId);
+    return {
+      allowed: !state.aiBlocked,
+      remaining: Math.max(0, state.limit - state.used),
+      reason: state.aiBlocked
+        ? "Limite de conversas do mês atingido. A secretária parou de responder automaticamente."
+        : state.exceededAt
+          ? "Limite de conversas atingido. A secretária ainda responde por mais alguns dias."
+          : undefined,
+    };
+  }
   return { allowed: true };
 }
 
-/**
- * Consulta e joga erro descritivo se negado. Usado em call sites que preferem
- * lançamento imediato à checagem manual.
- */
 export async function enforceQuota(
   workspaceOwnerId: string,
   metric: QuotaMetric,

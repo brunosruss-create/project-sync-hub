@@ -23,6 +23,9 @@ import {
   createWhatsAppCloudGroupInvite,
   listWhatsAppCloudFlowResponses,
 } from "@/lib/whatsapp-cloud.functions";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { upsellCopy } from "@/lib/workspace-capabilities";
+import { UpgradeCta } from "@/features/settings/upgrade-cta";
 
 const STATUS_LABEL: Record<string, string> = {
   PENDING: "Em análise na Meta",
@@ -35,6 +38,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function WhatsAppCloudPanel() {
+  const { caps } = useWorkspacePlan();
   const qc = useQueryClient();
   const listTpl = useServerFn(listWhatsAppCloudTemplates);
   const createTpl = useServerFn(createWhatsAppCloudTemplate);
@@ -57,6 +61,7 @@ export function WhatsAppCloudPanel() {
   const tplQ = useQuery({
     queryKey: ["wa-cloud-templates"],
     queryFn: () => listTpl(),
+    enabled: caps.meta_templates,
     retry: false,
   });
   const connected = tplQ.data?.connected !== false && !tplQ.isError;
@@ -242,9 +247,17 @@ export function WhatsAppCloudPanel() {
       <Card style={{ padding: 16 }}>
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>WhatsApp Cloud — templates</h2>
         <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-          A Meta analisa o texto. Só templates Aprovados entram no envio da conversa. Não é o
-          WhatsApp QR.
+          {caps.meta_templates
+            ? "A Meta analisa o texto. Só templates Aprovados entram no envio da conversa. Não é o WhatsApp QR."
+            : (
+              <>
+                {upsellCopy("meta_templates")}{" "}
+                <UpgradeCta need="meta_templates" />
+              </>
+            )}
         </p>
+        {caps.meta_templates ? (
+        <>
         <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
           <label style={{ fontSize: 12 }}>
             Nome interno (letras, números, _)
@@ -332,6 +345,8 @@ export function WhatsAppCloudPanel() {
             ))
           )}
         </div>
+        </>
+        ) : null}
       </Card>
 
       <Card style={{ padding: 16 }}>

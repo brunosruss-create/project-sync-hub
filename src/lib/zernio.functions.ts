@@ -5,7 +5,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { zernio, ensureZernioProfile, type ZernioPlatform } from "@/lib/zernio.server";
 import { chatCapabilityForZernioPlatform } from "@/lib/workspace-capabilities";
-import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
+import {
+  assertExclusiveWhatsApp,
+  assertWorkspaceCapability,
+} from "@/lib/workspace-capabilities.server";
 import {
   upsertPairedMetaConnection,
   reconcileDuplicateMetaAccounts,
@@ -46,9 +49,14 @@ export const getZernioConnectUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => platformInput.parse(d))
   .handler(async ({ data, context }) => {
-    const ownerUserId = context.userId;
     const platform = data.platform as ZernioPlatform;
-    await assertWorkspaceCapability(ownerUserId, chatCapabilityForZernioPlatform(platform));
+    const ownerUserId = await assertWorkspaceCapability(
+      context.userId,
+      chatCapabilityForZernioPlatform(platform),
+    );
+    if (platform === "whatsapp") {
+      await assertExclusiveWhatsApp(ownerUserId, "cloud");
+    }
 
     const profileId = await ensureZernioProfile(ownerUserId);
 
@@ -349,7 +357,7 @@ function normalizeTemplates(raw: any): NormalizedTemplate[] {
 export const listZernioTemplates = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const ownerId = await resolveWorkspaceOwnerId(context.userId);
+    const ownerId = await assertWorkspaceCapability(context.userId, "meta_templates");
     const accountId = await whatsappCloudAccountId(ownerId);
     const raw = await zernio.listTemplates(accountId);
     const templates = normalizeTemplates(raw)
@@ -377,7 +385,7 @@ export const sendZernioTemplate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => sendTemplateInput.parse(d))
   .handler(async ({ data, context }) => {
-    const ownerId = await resolveWorkspaceOwnerId(context.userId);
+    const ownerId = await assertWorkspaceCapability(context.userId, "meta_templates");
 
     const { data: contact } = await supabaseAdmin
       .from("contacts")

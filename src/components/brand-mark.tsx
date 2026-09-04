@@ -4,20 +4,21 @@ import { useTheme } from "@/hooks/use-theme";
 import { themedBrandSrc } from "@/lib/brand-image-crop";
 import type { PlatformBrand } from "@/lib/platform-brand.functions";
 
-function StylizedZ({ size }: { size: number }) {
+/** Mesmo Z do favicon: duas barras e o corte em duas peças, sem a haste do meio. */
+export function StylizedZ({ size }: { size: number }) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 15 18"
       aria-hidden
       style={{ display: "block", flexShrink: 0 }}
     >
       <g fill="currentColor">
-        <rect x="1.4" y="2.4" width="21.2" height="3.1" rx="0.2" />
-        <rect x="1.4" y="18.5" width="21.2" height="3.1" rx="0.2" />
-        <polygon points="18.6,5.5 22.6,5.5 5.4,18.5 1.4,18.5" />
-        <rect x="1.4" y="10.45" width="21.2" height="3.1" rx="0.2" />
+        <rect x="0" y="0" width="15" height="2.6" />
+        <rect x="0" y="15.4" width="15" height="2.6" />
+        <polygon points="12.4,2.5 15,2.5 9.2,8.2 6.6,8.2" />
+        <polygon points="8,10 10.6,10 2.6,15.5 0,15.5" />
       </g>
     </svg>
   );

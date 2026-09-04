@@ -16,6 +16,8 @@ import {
   deleteDepartment,
   type Department,
 } from "@/lib/departments.functions";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { UpgradeCta } from "@/features/settings/upgrade-cta";
 
 /** Cores sugeridas — mesma paleta dos rótulos do Kanban. */
 const CORES = ["#3654FF", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#64748B"];
@@ -24,6 +26,7 @@ type Editing = { mode: "create" } | { mode: "edit"; dept: Department } | null;
 
 /** CRUD de departamentos — fica na página Equipe (transferência e rodízio). */
 export function DepartmentsPanel() {
+  const { caps } = useWorkspacePlan();
   const qc = useQueryClient();
   const listFn = useServerFn(listDepartments);
   const createFn = useServerFn(createDepartment);
@@ -87,9 +90,15 @@ export function DepartmentsPanel() {
             rodízio dele decide quem atende.
           </p>
         </div>
-        <Button onClick={() => setEditing({ mode: "create" })}>
-          <Plus size={14} /> Novo departamento
-        </Button>
+        {caps.departments ? (
+          <Button onClick={() => setEditing({ mode: "create" })}>
+            <Plus size={14} /> Novo departamento
+          </Button>
+        ) : (
+          <div style={{ maxWidth: 280, textAlign: "right" }}>
+            <UpgradeCta need="departments" />
+          </div>
+        )}
       </div>
 
       <div className="flex items-center" style={{ marginBottom: 12 }}>
@@ -109,7 +118,11 @@ export function DepartmentsPanel() {
           icon={<Building2 size={40} style={{ color: "var(--brand-400)" }} aria-hidden />}
           title="Nenhum departamento ainda"
           description="Crie áreas como Vendas, Suporte ou Financeiro e distribua a equipe entre elas. Sem nenhum departamento, a transferência continua sendo direto para uma pessoa."
-          action={{ label: "Criar departamento", onClick: () => setEditing({ mode: "create" }) }}
+          action={
+            caps.departments
+              ? { label: "Criar departamento", onClick: () => setEditing({ mode: "create" }) }
+              : undefined
+          }
         />
       ) : (
         <div style={{ ...card, padding: 0 }}>
@@ -148,6 +161,8 @@ export function DepartmentsPanel() {
                 </div>
               </div>
 
+              {caps.departments ? (
+              <>
               <button
                 type="button"
                 onClick={() => updateM.mutate({ id: d.id, is_active: !d.is_active })}
@@ -198,6 +213,8 @@ export function DepartmentsPanel() {
               >
                 <Trash2 size={14} />
               </button>
+              </>
+              ) : null}
             </div>
           ))}
         </div>

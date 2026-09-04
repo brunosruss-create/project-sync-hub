@@ -5,6 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { listSocialPosts } from "@/lib/social-publishing.functions";
 import { parseSocialChannel } from "@/features/social-compose/social-session";
 import { channelCapabilities } from "@/features/social-compose/social-channel-capabilities";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { UpgradePrompt } from "@/features/settings/upgrade-cta";
 import { SocialPostThumb, firstMediaFromTargets } from "@/features/social-compose/social-post-media";
 import { SocialCommentThread } from "@/features/social-compose/social-comment-thread";
 
@@ -18,6 +20,7 @@ function SocialCommentsPage() {
     postId?: string;
   };
   const channel = parseSocialChannel(search.channel);
+  const { caps } = useWorkspacePlan();
   const cap = channelCapabilities(channel);
   const listFn = useServerFn(listSocialPosts);
   const postsQ = useQuery({
@@ -38,6 +41,10 @@ function SocialCommentsPage() {
   }, [channel, search.postId, posts[0]?.id]);
 
   const selected = posts.find((p: any) => p.id === selectedId) ?? null;
+
+  if (!caps.publish_social) {
+    return <UpgradePrompt need="publish_social" />;
+  }
 
   if (!cap.comments) {
     return (

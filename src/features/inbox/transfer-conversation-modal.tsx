@@ -9,6 +9,7 @@ import {
   type AssignableMember,
 } from "@/lib/assignment.functions";
 import { listDepartments } from "@/lib/departments.functions";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 
 interface Props {
   open: boolean;
@@ -27,6 +28,7 @@ export function TransferConversationModal({
   onClose,
   onAssigned,
 }: Props) {
+  const { caps } = useWorkspacePlan();
   const fetchMembers = useServerFn(listAssignableMembers);
   const fetchDepartments = useServerFn(listDepartments);
   const assignFn = useServerFn(assignContact);
@@ -45,7 +47,7 @@ export function TransferConversationModal({
   const deptQ = useQuery({
     queryKey: ["departments"],
     queryFn: () => fetchDepartments(),
-    enabled: open,
+    enabled: open && caps.departments,
     staleTime: 60_000,
   });
 
@@ -201,7 +203,7 @@ export function TransferConversationModal({
 
         {/* Departamento — some inteiro se o workspace não tem nenhum, para a
             transferência continuar sendo um passo só nesse caso. */}
-        {departments.length > 0 && (
+        {caps.departments && departments.length > 0 && (
           <div style={{ padding: "10px 12px 0" }}>
             <div
               style={{

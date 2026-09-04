@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Image, MessageSquare, Plus, Zap } from "lucide-react";
 import { listSocialAccounts } from "@/lib/social-publishing.functions";
-import { parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
-import { useProfile } from "@/hooks/use-profile";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { UpgradePrompt } from "@/features/settings/upgrade-cta";
 import {
   CHANNEL_LABELS,
   SOCIAL_CHANNELS,
@@ -35,13 +35,13 @@ export function SocialSessionChrome() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const rawSearch = useRouterState({ select: (s) => s.location.search });
   const navigate = useNavigate();
-  const { data: profile } = useProfile();
-  const caps = parseWorkspaceCapabilities(profile?.capabilities);
+  const { caps } = useWorkspacePlan();
   const listFn = useServerFn(listSocialAccounts);
   const accountsQ = useQuery({
     queryKey: ["social-accounts"],
     queryFn: () => listFn(),
     staleTime: 30_000,
+    enabled: caps.publish_social,
   });
   const accounts = accountsQ.data?.accounts ?? [];
   const searchChannel = parseSocialChannel((rawSearch as any)?.channel);
@@ -93,6 +93,10 @@ export function SocialSessionChrome() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountsQ.data, job, channel, caps.comment_to_dm, path]);
+
+  if (!caps.publish_social) {
+    return <UpgradePrompt need="publish_social" />;
+  }
 
   const jobs = SOCIAL_JOBS.filter((j) => j.id !== "compose").filter(
     (j) => j.id !== "automations" || caps.comment_to_dm,

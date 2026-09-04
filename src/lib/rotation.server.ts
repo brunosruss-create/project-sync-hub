@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { expandSlots, pickFromSlots, slotsSignature, type RotationMember } from "@/lib/rotation";
+import { loadWorkspaceCapabilities } from "@/lib/workspace-capabilities.server";
 
 /**
  * Escolhe o próximo atendente do rodízio ponderado do workspace.
@@ -22,6 +23,8 @@ export async function pickNextAgent(
    */
   departmentId?: string | null,
 ): Promise<string | null> {
+  const caps = await loadWorkspaceCapabilities(ownerId);
+  if (!caps.rotation) return null;
   const COLS = "member_user_id, rotation_weight, created_at";
   const build = (cols: string) => {
     let q = supabaseAdmin

@@ -10,8 +10,7 @@ import { EmptyState } from "@/components/empty-state";
 import { SkeletonCard } from "@/components/skeleton";
 import { listSocialPosts, refreshSocialPublishingStatus } from "@/lib/social-publishing.functions";
 import { PLATFORM_LABELS, POST_TYPE_LABELS } from "@/lib/social-post-validation";
-import { parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
-import { useProfile } from "@/hooks/use-profile";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import {
   SocialPostMedia,
   firstMediaFromTargets,
@@ -45,8 +44,7 @@ function SocialPostsPage() {
   const search = useRouterState({ select: (s) => s.location.search }) as { channel?: string };
   const channel = parseSocialChannel(search.channel);
   const cap = channelCapabilities(channel);
-  const { data: profile } = useProfile();
-  const caps = parseWorkspaceCapabilities(profile?.capabilities);
+  const { caps } = useWorkspacePlan();
   const listFn = useServerFn(listSocialPosts);
   const refreshFn = useServerFn(refreshSocialPublishingStatus);
   const qc = useQueryClient();

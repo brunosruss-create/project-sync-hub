@@ -1,24 +1,165 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 import {
-  parseWorkspaceCapabilities,
+  upsellCopy,
   type WorkspaceCapabilities,
   type WorkspaceCapabilityKey,
 } from "@/lib/workspace-capabilities";
+import {
+  capabilitiesForPlan,
+  CONVERSATION_GRACE_MS,
+  limitsForPlan,
+  normalizeProductPlan,
+  startOfMonthSaoPaulo,
+  type ConversationQuotaState,
+  type ProductPlanId,
+} from "@/lib/workspace-plan";
 
-export async function loadWorkspaceCapabilities(ownerUserId: string): Promise<WorkspaceCapabilities> {
+export async function loadWorkspacePlan(ownerUserId: string): Promise<ProductPlanId> {
   const { data } = await supabaseAdmin
     .from("profiles")
-    .select("capabilities")
+    .select("plan")
     .eq("id", ownerUserId)
     .maybeSingle();
-  return parseWorkspaceCapabilities((data as any)?.capabilities);
+  return normalizeProductPlan((data as { plan?: unknown } | null)?.plan);
+}
+
+export async function loadWorkspaceCapabilities(ownerUserId: string): Promise<WorkspaceCapabilities> {
+  const plan = await loadWorkspacePlan(ownerUserId);
+  return capabilitiesForPlan(plan);
 }
 
 export async function assertWorkspaceCapability(
-  ownerUserId: string,
+  userId: string,
   key: WorkspaceCapabilityKey,
-  message = "Esta função não está disponível no plano atual.",
+  message?: string,
+): Promise<string> {
+  const ownerId = await resolveWorkspaceOwnerId(userId);
+  const caps = await loadWorkspaceCapabilities(ownerId);
+  if (!caps[key]) throw new Error(message ?? upsellCopy(key));
+  return ownerId;
+}
+
+export async function assertExclusiveWhatsApp(
+  ownerId: string,
+  kind: "qr" | "cloud",
 ): Promise<void> {
-  const caps = await loadWorkspaceCapabilities(ownerUserId);
-  if (!caps[key]) throw new Error(message);
+  if (kind === "qr") {
+    const { data } = await supabaseAdmin
+      .from("zernio_accounts")
+      .select("id")
+      .eq("owner_user_id", ownerId)
+      .eq("platform", "whatsapp")
+      .eq("status", "connected")
+      .maybeSingle();
+    if (data) {
+      throw new Error("Este workspace já tem WhatsApp Oficial. Só vale 1 número — desconecte o Oficial para usar QR.");
+    }
+    return;
+  }
+
+  const { data } = await supabaseAdmin
+    .from("whatsapp_instances")
+    .select("id")
+    .eq("owner_user_id", ownerId)
+    .eq("status", "connected")
+    .maybeSingle();
+  if (data) {
+    throw new Error("Este workspace já tem WhatsApp por QR. Só vale 1 número — desconecte o QR para usar o Oficial.");
+  }
+}
+
+export async function countActiveSeats(ownerId: string): Promise<number> {
+  const { count } = await supabaseAdmin
+    .from("workspace_members")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_owner_id", ownerId)
+    .eq("active", true);
+  return count ?? 0;
+}
+
+export async function assertSeatAvailable(ownerId: string): Promise<void> {
+  const plan = await loadWorkspacePlan(ownerId);
+  const { maxSeats } = limitsForPlan(plan);
+  const used = await countActiveSeats(ownerId);
+  if (used >= maxSeats) {
+    throw new Error(
+      `O plano ${plan === "comecar" ? "Começar" : plan === "recepcao" ? "Recepção" : "Operação"} permite ${maxSeats} pessoas. Peça o upgrade para convidar mais.`,
+    );
+  }
+}
+
+export async function countMonthlyConversations(ownerId: string): Promise<number> {
+  const from = startOfMonthSaoPaulo().toISOString();
+  const { data, error } = await supabaseAdmin.rpc("count_monthly_conversations", {
+    p_owner: ownerId,
+    p_from: from,
+  });
+  if (!error && typeof data === "number") return data;
+
+  const { data: rows } = await supabaseAdmin
+    .from("messages")
+    .select("contact_id")
+    .eq("owner_user_id", ownerId)
+    .eq("direction", "inbound")
+    .eq("is_internal", false)
+    .gte("created_at", from);
+  return new Set((rows ?? []).map((r: { contact_id?: string }) => r.contact_id).filter(Boolean)).size;
+}
+
+export async function syncConversationQuota(ownerId: string): Promise<ConversationQuotaState> {
+  const plan = await loadWorkspacePlan(ownerId);
+  const { maxConversationsMonth } = limitsForPlan(plan);
+  const used = await countMonthlyConversations(ownerId);
+
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("conversation_quota_exceeded_at")
+    .eq("id", ownerId)
+    .maybeSingle();
+  let exceededAt = (profile as { conversation_quota_exceeded_at?: string | null } | null)
+    ?.conversation_quota_exceeded_at ?? null;
+
+  if (used < maxConversationsMonth) {
+    if (exceededAt) {
+      await supabaseAdmin
+        .from("profiles")
+        .update({ conversation_quota_exceeded_at: null })
+        .eq("id", ownerId);
+      exceededAt = null;
+    }
+    return {
+      used,
+      limit: maxConversationsMonth,
+      exceededAt: null,
+      graceEndsAt: null,
+      inGrace: false,
+      aiBlocked: false,
+    };
+  }
+
+  if (!exceededAt) {
+    const now = new Date().toISOString();
+    await supabaseAdmin
+      .from("profiles")
+      .update({ conversation_quota_exceeded_at: now })
+      .eq("id", ownerId);
+    exceededAt = now;
+  }
+
+  const graceEnds = new Date(new Date(exceededAt).getTime() + CONVERSATION_GRACE_MS);
+  const inGrace = Date.now() < graceEnds.getTime();
+  return {
+    used,
+    limit: maxConversationsMonth,
+    exceededAt,
+    graceEndsAt: graceEnds.toISOString(),
+    inGrace,
+    aiBlocked: !inGrace,
+  };
+}
+
+export async function shouldRunAi(ownerId: string): Promise<boolean> {
+  const state = await syncConversationQuota(ownerId);
+  return !state.aiBlocked;
 }

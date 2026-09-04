@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/empty-state";
-import { PLAN_UPSELL_COPY, parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
-import { useProfile } from "@/hooks/use-profile";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { UpgradePrompt } from "@/features/settings/upgrade-cta";
 import {
   listCommentAutomations,
   toggleCommentAutomation,
@@ -40,8 +40,7 @@ function SocialAutomationsPage() {
     postId?: string;
   };
   const channel = parseSocialChannel(search.channel);
-  const { data: profile } = useProfile();
-  const caps = parseWorkspaceCapabilities(profile?.capabilities);
+  const { caps } = useWorkspacePlan();
   const listFn = useServerFn(listCommentAutomations);
   const toggleFn = useServerFn(toggleCommentAutomation);
   const qc = useQueryClient();
@@ -60,7 +59,7 @@ function SocialAutomationsPage() {
   });
 
   if (!caps.comment_to_dm) {
-    return <p style={{ fontSize: 14, color: "var(--text-muted)" }}>{PLAN_UPSELL_COPY}</p>;
+    return <UpgradePrompt need="comment_to_dm" />;
   }
 
   if (!channelCapabilities(channel).commentToDmAutomation) {

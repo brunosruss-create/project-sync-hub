@@ -18,6 +18,7 @@ import {
   deleteWorkspace,
 } from "@/lib/super-admin-actions.functions";
 import { SupportAccessCard } from "@/features/super-admin/support-access-card";
+import { PRODUCT_PLAN_IDS, PRODUCT_PLAN_LABELS, type ProductPlanId } from "@/lib/workspace-plan";
 
 type Props = {
   ownerId: string | null;
@@ -51,7 +52,7 @@ const tabs = [
 ] as const satisfies ReadonlyArray<{ id: string; label: string; Icon: LucideIcon }>;
 type TabId = (typeof tabs)[number]["id"];
 
-const PLANS = ["trial", "starter", "pro", "enterprise"] as const;
+const PLANS = PRODUCT_PLAN_IDS;
 
 const ROLE_META: Record<string, { label: string; color: string }> = {
   super_admin: { label: "Super Admin", color: "var(--brand-400)" },
@@ -270,9 +271,16 @@ function SummaryTab({ data }: { data: Detail }) {
     <div className="flex flex-col" style={{ gap: 16 }}>
       <div className="grid grid-cols-2" style={{ gap: 10 }}>
         <Metric label="Contatos" value={data.summary.contacts.toLocaleString("pt-BR")} />
+        <Metric
+          label="Conversas (mês)"
+          value={`${(data.summary.conversations_month ?? 0).toLocaleString("pt-BR")} / ${(data.summary.conversation_limit ?? 0).toLocaleString("pt-BR")}`}
+        />
         <Metric label="Mensagens (mês)" value={data.summary.messages_month.toLocaleString("pt-BR")} />
         <Metric label="Agendamentos" value={data.summary.appointments.toLocaleString("pt-BR")} />
-        <Metric label="Membros" value={data.summary.members} />
+        <Metric
+          label="Assentos"
+          value={`${data.summary.members} / ${data.summary.seat_limit ?? "—"}`}
+        />
       </div>
 
       <SupportAccessCard ownerId={data.owner.id} ownerEmail={data.owner.email} />
@@ -300,7 +308,7 @@ function SummaryTab({ data }: { data: Detail }) {
                 textTransform: "capitalize",
               }}
             >
-              {data.owner.plan ?? "trial"}
+              {data.owner.plan_label ?? PRODUCT_PLAN_LABELS[data.owner.plan] ?? data.owner.plan}
             </span>
           }
         />
@@ -384,7 +392,17 @@ function MembersTab({ data, onChanged }: { data: Detail; onChanged: () => void }
         <button
           type="button"
           onClick={() => setFormOpen((v) => !v)}
-          style={formOpen ? btnGhost : btnPrimary}
+          disabled={data.summary.members >= (data.summary.seat_limit ?? Number.POSITIVE_INFINITY)}
+          title={
+            data.summary.members >= (data.summary.seat_limit ?? Number.POSITIVE_INFINITY)
+              ? `O plano ${data.owner.plan_label ?? data.owner.plan} permite ${data.summary.seat_limit} pessoas.`
+              : undefined
+          }
+          style={{
+            ...(formOpen ? btnGhost : btnPrimary),
+            opacity:
+              data.summary.members >= (data.summary.seat_limit ?? Number.POSITIVE_INFINITY) ? 0.5 : 1,
+          }}
         >
           {formOpen ? (
             "Fechar"
@@ -668,7 +686,10 @@ function SettingsTab({
   onChanged: () => void;
   onClose: () => void;
 }) {
-  const [plan, setPlan] = React.useState<string>(data.owner.plan ?? "trial");
+  const [plan, setPlan] = React.useState<ProductPlanId>(data.owner.plan);
+  React.useEffect(() => {
+    setPlan(data.owner.plan);
+  }, [data.owner.plan]);
   const planFn = useServerFn(setWorkspacePlan);
   const suspendFn = useServerFn(suspendWorkspace);
   const deleteFn = useServerFn(deleteWorkspace);
@@ -676,7 +697,7 @@ function SettingsTab({
   const planMut = useMutation({
     mutationFn: () =>
       planFn({
-        data: { ownerId: data.owner.id, plan: plan as "trial" | "starter" | "pro" | "enterprise" },
+        data: { ownerId: data.owner.id, plan },
       }),
     onSuccess: () => {
       toast.success("Plano atualizado");
@@ -741,7 +762,7 @@ function SettingsTab({
         <div className="flex items-center gap-2">
           <select
             value={plan}
-            onChange={(e) => setPlan(e.target.value)}
+            onChange={(e) => setPlan(e.target.value as ProductPlanId)}
             style={{
               flex: 1,
               height: 34,
@@ -755,7 +776,7 @@ function SettingsTab({
           >
             {PLANS.map((p) => (
               <option key={p} value={p}>
-                {p}
+                {PRODUCT_PLAN_LABELS[p]}
               </option>
             ))}
           </select>
@@ -766,6 +787,14 @@ function SettingsTab({
           >
             {planMut.isPending ? "Salvando…" : "Salvar"}
           </button>
+        </div>
+        <div style={{ marginTop: 12, fontSize: 12, color: "rgba(255,255,255,0.55)", lineHeight: 1.5 }}>
+          Pessoas: {data.summary.members} / {data.summary.seat_limit ?? "—"}
+          <br />
+          Conversas no mês: {data.summary.conversations_month ?? 0} / {data.summary.conversation_limit ?? "—"}
+          {data.owner.conversation_quota_exceeded_at
+            ? ` · cota estourada em ${new Date(data.owner.conversation_quota_exceeded_at).toLocaleString("pt-BR")}`
+            : null}
         </div>
       </div>
 

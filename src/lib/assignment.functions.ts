@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { pickNextAgent } from "@/lib/rotation.server";
+import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
 
 type AppRole = "manager" | "agent";
 
@@ -127,6 +128,9 @@ export const assignContact = createServerFn({ method: "POST" })
     }> => {
       const { userId, supabase } = context;
       const ownerId = await resolveOwnerId(supabase, userId);
+      if (data.departmentId) {
+        await assertWorkspaceCapability(userId, "departments");
+      }
 
       // Only managers (donos de workspace) can transfer/assign conversations.
       const { data: isManager } = await supabaseAdmin

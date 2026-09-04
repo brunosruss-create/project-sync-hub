@@ -6,6 +6,17 @@ import {
   provisionWorkspaceMember,
   provisionWorkspaceOwner,
 } from "@/lib/provision-workspace-member.server";
+import {
+  assertSeatAvailable,
+  countMonthlyConversations,
+} from "@/lib/workspace-capabilities.server";
+import {
+  capabilitiesForPlan,
+  limitsForPlan,
+  normalizeProductPlan,
+  PRODUCT_PLAN_IDS,
+  PRODUCT_PLAN_LABELS,
+} from "@/lib/workspace-plan";
 
 type AppRole = "super_admin" | "manager" | "agent";
 
@@ -64,7 +75,7 @@ export const getWorkspaceDetail = createServerFn({ method: "POST" })
       supabaseAdmin.auth.admin.getUserById(ownerId),
       supabaseAdmin
         .from("profiles")
-        .select("id, email, full_name, plan, is_blocked")
+        .select("id, email, full_name, plan, is_blocked, conversation_quota_exceeded_at")
         .eq("id", ownerId)
         .maybeSingle(),
       supabaseAdmin
@@ -141,6 +152,9 @@ export const getWorkspaceDetail = createServerFn({ method: "POST" })
       }),
     );
     const authEmailMap = new Map(memberAuth.map((m) => [m.id, m.email]));
+    const plan = normalizeProductPlan(profile?.plan);
+    const conversationsMonth = await countMonthlyConversations(ownerId);
+    const limits = limitsForPlan(plan);
 
     return {
       owner: {
@@ -151,11 +165,18 @@ export const getWorkspaceDetail = createServerFn({ method: "POST" })
           profile?.full_name ??
           null,
         created_at: ownerUser?.user?.created_at ?? null,
-        plan: profile?.plan ?? "trial",
+        plan,
+        plan_label: PRODUCT_PLAN_LABELS[plan],
+        conversation_quota_exceeded_at:
+          (profile as { conversation_quota_exceeded_at?: string | null } | null)
+            ?.conversation_quota_exceeded_at ?? null,
       },
       summary: {
         contacts: contactCount ?? 0,
         messages_month: monthMessages ?? 0,
+        conversations_month: conversationsMonth,
+        conversation_limit: limits.maxConversationsMonth,
+        seat_limit: limits.maxSeats,
         appointments: apptCount ?? 0,
         members: members?.length ?? 0,
       },
@@ -245,6 +266,7 @@ export const createWorkspaceUser = createServerFn({ method: "POST" })
       .eq("member_user_id", data.ownerId)
       .maybeSingle();
     if (!ownerRow) throw new Error("Workspace não encontrado.");
+    await assertSeatAvailable(data.ownerId);
 
     const { member_user_id } = await provisionWorkspaceMember({
       ownerId: data.ownerId,
@@ -359,7 +381,7 @@ export const setWorkspacePlan = createServerFn({ method: "POST" })
     z
       .object({
         ownerId: z.string().uuid(),
-        plan: z.enum(["trial", "starter", "pro", "enterprise"]),
+        plan: z.enum(PRODUCT_PLAN_IDS),
       })
       .parse(input),
   )
@@ -368,7 +390,11 @@ export const setWorkspacePlan = createServerFn({ method: "POST" })
 
     const { error } = await supabaseAdmin
       .from("profiles")
-      .update({ plan: data.plan })
+      .update({
+        plan: data.plan,
+        capabilities: capabilitiesForPlan(data.plan),
+        conversation_quota_exceeded_at: null,
+      })
       .eq("id", data.ownerId);
     if (error) throw new Error(error.message);
 

@@ -62,6 +62,7 @@ import { listQuickReplies } from "@/lib/quick-replies.functions";
 import { getWorkspaceProfile } from "@/lib/onboarding.functions";
 import { listAssignableMembers } from "@/lib/assignment.functions";
 import { useConversationPresence } from "@/hooks/use-conversation-presence";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 
 
 type Tab = "conversation" | "contact" | "services" | "history";
@@ -456,7 +457,9 @@ export function ConversationPanel({
   const [transferOpen, setTransferOpen] = React.useState(false);
   const [templatesOpen, setTemplatesOpen] = React.useState(false);
   const [waInteractiveOpen, setWaInteractiveOpen] = React.useState(false);
+  const { caps } = useWorkspacePlan();
   const isWhatsAppCloud = contact?.channel === "whatsapp_cloud";
+  const canUseMetaTemplates = isWhatsAppCloud && caps.meta_templates;
   const [scheduleSendOpen, setScheduleSendOpen] = React.useState(false);
   const [catalogOpen, setCatalogOpen] = React.useState(false);
   const actions = useContactActions();
@@ -1207,8 +1210,8 @@ export function ConversationPanel({
                   onModeChange={notesAvailable ? setComposerMode : undefined}
                   quickReplies={quickReplyOptions}
                   templateVars={templateVars}
-                  templatesEnabled={isWhatsAppCloud}
-                  onOpenTemplates={isWhatsAppCloud ? () => setTemplatesOpen(true) : undefined}
+                  templatesEnabled={canUseMetaTemplates}
+                  onOpenTemplates={canUseMetaTemplates ? () => setTemplatesOpen(true) : undefined}
                   onOpenWaInteractive={
                     isWhatsAppCloud ? () => setWaInteractiveOpen(true) : undefined
                   }

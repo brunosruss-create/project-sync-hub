@@ -23,8 +23,8 @@ import {
   type StoredMediaItem,
   type SocialPlatform,
 } from "@/lib/social-post-validation";
-import { PLAN_UPSELL_COPY, parseWorkspaceCapabilities } from "@/lib/workspace-capabilities";
-import { useProfile } from "@/hooks/use-profile";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { UpgradePrompt } from "@/features/settings/upgrade-cta";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { MediaDropzone } from "@/features/social-compose/media-dropzone";
 import { NetworkPicker, type TargetDraft } from "@/features/social-compose/network-picker";
@@ -48,9 +48,8 @@ export const Route = createFileRoute("/_authenticated/social/compose")({
 function SocialComposePage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const { data: profile } = useProfile();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
-  const caps = parseWorkspaceCapabilities(profile?.capabilities);
+  const { caps } = useWorkspacePlan();
   const createDraftFn = useServerFn(createSocialDraft);
   const addTargetFn = useServerFn(addSocialPostTarget);
   const submitFn = useServerFn(submitSocialPost);
@@ -285,7 +284,7 @@ function SocialComposePage() {
     return (
       <div className="flex flex-col" style={{ gap: 12, maxWidth: 520 }}>
         <h1 style={{ fontSize: 22, fontWeight: 600 }}>Novo Post</h1>
-        <p style={{ fontSize: 14, color: "var(--text-muted)" }}>{PLAN_UPSELL_COPY}</p>
+        <UpgradePrompt need="publish_social" />
       </div>
     );
   }

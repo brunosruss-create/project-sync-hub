@@ -109,6 +109,18 @@ export async function provisionWorkspaceOwner(opts: {
       id: ownerId,
       email,
       full_name: opts.fullName,
+      plan: "comecar",
+      capabilities: {
+        chat_whatsapp_qr: true,
+        chat_whatsapp_cloud: true,
+        chat_instagram: false,
+        chat_messenger: false,
+        publish_social: false,
+        comment_to_dm: false,
+        departments: false,
+        rotation: false,
+        meta_templates: false,
+      },
     });
 
     await supabaseAdmin.from("user_roles").delete().eq("user_id", ownerId);
