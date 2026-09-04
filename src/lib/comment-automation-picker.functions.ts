@@ -10,6 +10,7 @@ import {
   requireSocialAccountOfWorkspace,
 } from "@/lib/zernio-tenant.server";
 import { isInstagramPermalink, instagramShortcodeFromUrl } from "@/lib/instagram-permalink";
+import { isVideoMediaUrl } from "@/lib/social-post-validation";
 
 export type PickerPost = {
   source: "local" | "external";
@@ -17,19 +18,45 @@ export type PickerPost = {
   platformPostId: string;
   caption: string;
   thumbnailUrl: string | null;
+  mediaType?: "image" | "video";
   permalink: string | null;
 };
 
-function firstThumb(p: any): string | null {
-  const fromMedia =
-    p?.mediaItems?.[0]?.thumbnail ??
-    p?.mediaItems?.[0]?.url ??
+function asMediaItems(p: any): any[] {
+  if (Array.isArray(p?.mediaItems)) return p.mediaItems;
+  if (Array.isArray(p?.media_items)) return p.media_items;
+  return [];
+}
+
+function itemIsVideo(it: any): boolean {
+  const t = String(it?.type ?? it?.mime ?? "").toLowerCase();
+  const url = typeof it?.url === "string" ? it.url : "";
+  return t === "video" || t.startsWith("video/") || (url ? isVideoMediaUrl(url) : false);
+}
+
+function firstThumbMedia(p: any): { url: string; type: "image" | "video" } | null {
+  const items = asMediaItems(p);
+  const cover =
+    items[0]?.thumbnail ??
     p?.thumbnailUrl ??
     p?.thumbnail ??
+    p?.picture ??
+    p?.full_picture ??
     null;
-  if (typeof fromMedia === "string" && fromMedia) return fromMedia;
+  if (typeof cover === "string" && cover && !isVideoMediaUrl(cover)) {
+    return { url: cover, type: "image" };
+  }
+
+  const image = items.find((it: any) => typeof it?.url === "string" && it.url && !itemIsVideo(it));
+  if (image?.url) return { url: String(image.url), type: "image" };
+
+  const video = items.find((it: any) => typeof it?.url === "string" && it.url && itemIsVideo(it));
+  if (video?.url) return { url: String(video.url), type: "video" };
+
   const urls = p?.media_urls;
-  if (Array.isArray(urls) && typeof urls[0] === "string") return urls[0];
+  if (Array.isArray(urls) && typeof urls[0] === "string" && urls[0]) {
+    return { url: urls[0], type: isVideoMediaUrl(urls[0]) ? "video" : "image" };
+  }
   return null;
 }
 
@@ -95,7 +122,7 @@ export const listCommentAutomationPickerPosts = createServerFn({ method: "POST" 
     if (data.tab === "local") {
       const { data: targets } = await supabaseAdmin
         .from("social_post_targets")
-        .select("id,post_id,platform_post_id,media_urls,text,status")
+        .select("id,post_id,platform_post_id,media_urls,media_items,text,status")
         .eq("owner_user_id", context.userId)
         .eq("platform", platform)
         .eq("status", "published")
@@ -114,14 +141,18 @@ export const listCommentAutomationPickerPosts = createServerFn({ method: "POST" 
       }
       const posts: PickerPost[] = (targets ?? [])
         .filter((t: any) => platform !== "instagram" || !/^\d+_\d+$/.test(String(t.platform_post_id ?? "")))
-        .map((t: any) => ({
-        source: "local" as const,
-        postId: t.post_id as string,
-        platformPostId: t.platform_post_id as string,
-        caption: String(t.text || captions.get(t.post_id) || "").slice(0, 120),
-        thumbnailUrl: firstThumb(t),
-        permalink: null,
-      }));
+        .map((t: any) => {
+          const media = firstThumbMedia(t);
+          return {
+            source: "local" as const,
+            postId: t.post_id as string,
+            platformPostId: t.platform_post_id as string,
+            caption: String(t.text || captions.get(t.post_id) || "").slice(0, 120),
+            thumbnailUrl: media?.url ?? null,
+            mediaType: media?.type,
+            permalink: null,
+          };
+        });
       return { posts, connected: true };
     }
 
@@ -150,12 +181,14 @@ export const listCommentAutomationPickerPosts = createServerFn({ method: "POST" 
         if (!platformPostId) return null;
         if (seen.has(platformPostId)) return null;
         seen.add(platformPostId);
+        const media = firstThumbMedia(p);
         return {
           source: "external" as const,
           postId: null,
           platformPostId,
           caption: String(p?.content ?? p?.caption ?? p?.text ?? "").slice(0, 120),
-          thumbnailUrl: firstThumb(p),
+          thumbnailUrl: media?.url ?? null,
+          mediaType: media?.type,
           permalink,
         };
       })

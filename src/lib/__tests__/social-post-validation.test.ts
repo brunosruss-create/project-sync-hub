@@ -10,6 +10,7 @@ import {
   intersectLimits,
   suggestPostType,
   describePlatformFit,
+  isVideoMediaUrl,
   type SocialPlatform,
   type PostType,
 } from "@/lib/social-post-validation";
@@ -230,6 +231,13 @@ describe("social-post-validation", () => {
           { type: "image", mime: "image/jpeg" },
         ]),
       ).toBe("feed");
+    });
+  });
+
+  describe("isVideoMediaUrl", () => {
+    it("reconhece vídeo com query string de URL assinada", () => {
+      expect(isVideoMediaUrl("https://cdn.example/clip.mp4?token=abc")).toBe(true);
+      expect(isVideoMediaUrl("https://cdn.example/foto.jpg?token=abc")).toBe(false);
     });
   });
 });

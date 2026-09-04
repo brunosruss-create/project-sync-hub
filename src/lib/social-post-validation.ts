@@ -341,8 +341,12 @@ export function validatePostTarget(target: PostTargetInput): ValidationResult {
   return { valid: violations.length === 0, violations };
 }
 
+export function isVideoMediaUrl(url: string): boolean {
+  return /\.(mp4|mov|webm|avi|3gp)(\?|#|$)/i.test(url);
+}
+
 export function mediaTypeFromUrl(url: string): MediaType {
-  return /\.(mp4|mov|webm|avi|3gp)$/i.test(url) ? "video" : "image";
+  return isVideoMediaUrl(url) ? "video" : "image";
 }
 
 export function mediaTypeFromMimeOrUrl(mime?: string | null, url?: string): MediaType {

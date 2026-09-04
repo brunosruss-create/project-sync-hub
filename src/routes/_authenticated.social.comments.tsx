@@ -92,7 +92,7 @@ function SocialCommentsPage() {
                   }}
                 >
                   <div style={{ width: 48, flexShrink: 0 }}>
-                    <SocialPostThumb url={media?.url ?? null} />
+                    <SocialPostThumb url={media?.url ?? null} type={media?.type} />
                   </div>
                   <div style={{ fontSize: 13, minWidth: 0 }}>
                     {(p.base_text || "Sem texto").slice(0, 120)}

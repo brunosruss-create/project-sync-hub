@@ -130,7 +130,12 @@ export function NewCommentAutomationWizard({
           ← Trocar post
         </button>
         <div style={{ maxWidth: 320 }}>
-          <SocialPostMedia url={selected.thumbnailUrl} maxWidth={320} maxHeight={400} />
+          <SocialPostMedia
+            url={selected.thumbnailUrl}
+            type={selected.mediaType}
+            maxWidth={320}
+            maxHeight={400}
+          />
           <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 10, whiteSpace: "pre-wrap" }}>
             {selected.caption || "Sem legenda"}
           </div>
@@ -284,7 +289,7 @@ export function NewCommentAutomationWizard({
                     textAlign: "left",
                   }}
                 >
-                  <SocialPostThumb url={p.thumbnailUrl} />
+                  <SocialPostThumb url={p.thumbnailUrl} type={p.mediaType} />
                   <div
                     style={{
                       padding: 6,

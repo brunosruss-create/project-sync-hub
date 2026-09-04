@@ -1,6 +1,15 @@
 import * as React from "react";
+import { isVideoMediaUrl } from "@/lib/social-post-validation";
 
 type Media = { url: string; type?: string };
+
+function mediaIsVideo(url: string, type?: string): boolean {
+  return type === "video" || type?.startsWith("video/") === true || isVideoMediaUrl(url);
+}
+
+function videoPreviewSrc(url: string): string {
+  return url.includes("#") ? url : `${url}#t=0.1`;
+}
 
 /** Prévia no formato do post (não estica). object-fit contain, proporção natural. */
 export function SocialPostMedia({
@@ -27,7 +36,7 @@ export function SocialPostMedia({
       />
     );
   }
-  const isVideo = type === "video" || /\.(mp4|mov|webm)(\?|$)/i.test(url);
+  const isVideo = mediaIsVideo(url, type);
   const frame: React.CSSProperties = {
     width: "100%",
     maxWidth,
@@ -57,11 +66,54 @@ export function SocialPostMedia({
   );
 }
 
-/** Miniatura quadrada da grade (capa, sem esticar). */
-export function SocialPostThumb({ url }: { url: string | null }) {
+function VideoThumbFill({ url }: { url: string }) {
+  const ref = React.useRef<HTMLVideoElement>(null);
+  const src = videoPreviewSrc(url);
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let cancelled = false;
+    const paint = async () => {
+      if (cancelled) return;
+      try {
+        if (el.currentTime < 0.05) el.currentTime = 0.25;
+        await el.play();
+        el.pause();
+      } catch {
+        /* autoplay bloqueado: o frame de metadata ainda pode pintar */
+      }
+    };
+    if (el.readyState >= 2) void paint();
+    else el.addEventListener("loadeddata", paint, { once: true });
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+  return (
+    <video
+      ref={ref}
+      src={src}
+      muted
+      playsInline
+      preload="auto"
+      style={{
+        width: "100%",
+        height: "100%",
+        objectFit: "contain",
+        display: "block",
+        background: "#111",
+      }}
+    />
+  );
+}
+
+/** Miniatura quadrada da grade (capa, sem esticar). Vídeo usa <video>, não <img>. */
+export function SocialPostThumb({ url, type }: { url: string | null; type?: string }) {
+  const isVideo = Boolean(url && mediaIsVideo(url, type));
   return (
     <div
       style={{
+        position: "relative",
         width: "100%",
         aspectRatio: "1 / 1",
         background: "var(--bg-overlay)",
@@ -69,11 +121,36 @@ export function SocialPostThumb({ url }: { url: string | null }) {
       }}
     >
       {url ? (
-        <img
-          src={url}
-          alt=""
-          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-        />
+        isVideo ? (
+          <VideoThumbFill url={url} />
+        ) : (
+          <img
+            src={url}
+            alt=""
+            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+          />
+        )
+      ) : null}
+      {isVideo ? (
+        <span
+          aria-hidden
+          style={{
+            position: "absolute",
+            right: 6,
+            bottom: 6,
+            width: 22,
+            height: 22,
+            borderRadius: "50%",
+            background: "rgba(0,0,0,0.55)",
+            color: "#fff",
+            fontSize: 10,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          ▶
+        </span>
       ) : null}
     </div>
   );
