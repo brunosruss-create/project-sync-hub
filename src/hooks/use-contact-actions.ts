@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
+import { RESOLVE_CONTACT_PATCH } from "@/lib/assignment-policy";
 
 /**
  * Hook único para mutações de contato.
@@ -22,6 +23,8 @@ export type ContactPatch = {
   priority?: "normal" | "urgent";
   kanban_column?: string;
   assigned_agent_id?: string | null;
+  /** Alias do estado local (`Contact.assignedAgent`) para o evento zf:contact-updated. */
+  assignedAgent?: string | null;
   is_blocked?: boolean;
   is_archived?: boolean;
   document_type?: "pessoa_fisica" | "pessoa_juridica" | null;
@@ -112,6 +115,20 @@ export function useContactActions() {
       toast.success(
         next === "urgent" ? "Marcado como urgente" : "Urgência removida",
       );
+      return true;
+    },
+    [],
+  );
+
+  const resolveContact = React.useCallback(
+    async (id: string) => {
+      const error = await update(id, { ...RESOLVE_CONTACT_PATCH });
+      if (error) {
+        toast.error(error.message ?? "Erro ao resolver conversa");
+        return false;
+      }
+      emitUpdate(id, { kanban_column: "resolved", assignedAgent: null });
+      toast.success("Conversa resolvida");
       return true;
     },
     [],
@@ -290,6 +307,7 @@ export function useContactActions() {
     removeTag,
     toggleUrgent,
     moveToColumn,
+    resolveContact,
     assignAgent,
     transferToAgent,
     toggleBlock,

@@ -473,6 +473,7 @@ function ReportTab({
         </ReportCard>
 
         <KpiCard label="Taxa de cancelamento" value={r.cancelPct} delta={r.cancelDelta.label} good={!r.cancelDelta.good} />
+        <KpiCard label="Taxa de falta" value={r.noShowPct} delta={r.noShowDelta.label} good={!r.noShowDelta.good} />
         <KpiCard label="Receita estimada" value={formatBRL(r.revenueCents)} delta={r.revenueDelta.label} good={r.revenueDelta.good} />
 
         <ReportCard title="Top serviços agendados" span={2}>

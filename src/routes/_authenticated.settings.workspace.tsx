@@ -29,6 +29,8 @@ import { YesNoToggle } from "@/components/toggle-row";
 import { YesNoCatalogEditor } from "@/components/yes-no-catalog-editor";
 import { GENERAL_INFO_LABELS, GENERAL_INFO_NOTE_PLACEHOLDERS } from "@/lib/general-info-labels";
 import { formatDocument, isValidDocument, type DocumentType } from "@/lib/cpf-cnpj";
+import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
+import { uploadChatMedia } from "@/lib/chat-media";
 
 type CustomFact = { id: string; label: string; value: boolean | null; note?: string };
 
@@ -54,6 +56,7 @@ type Hours = Record<string, { active: boolean; start: string; end: string }>;
 
 function WorkspacePage() {
   const qc = useQueryClient();
+  const { workspaceOwnerId } = useWorkspaceOwnerId();
   const listSegmentsFn = useServerFn(listActiveSegments);
   const getProfileFn = useServerFn(getWorkspaceProfile);
   const updateProfileFn = useServerFn(updateWorkspaceProfile);
@@ -105,6 +108,9 @@ function WorkspacePage() {
       ]),
     ),
   );
+  const [logoUrl, setLogoUrl] = React.useState("");
+  const [uploadingLogo, setUploadingLogo] = React.useState(false);
+  const logoInputRef = React.useRef<HTMLInputElement>(null);
   const [saving, setSaving] = React.useState(false);
   const [confirmSwitch, setConfirmSwitch] = React.useState<null | {
     name: string;
@@ -123,6 +129,7 @@ function WorkspacePage() {
           business_address?: string;
           business_phone?: string;
           business_website?: string;
+          business_logo_url?: string;
           business_cep?: string;
           business_street?: string;
           business_address_number?: string;
@@ -170,6 +177,7 @@ function WorkspacePage() {
     setStateUf(p.business_state ?? "");
     if (typeof p.business_phone === "string") setPhone(p.business_phone);
     if (typeof p.business_website === "string") setSite(p.business_website);
+    setLogoUrl(typeof p.business_logo_url === "string" ? p.business_logo_url : "");
     setDocumentType(p.business_document_type ?? "");
     setDocumentNumber(p.business_document_number ?? "");
     setLegalName(p.business_legal_name ?? "");
@@ -358,6 +366,7 @@ function WorkspacePage() {
             .join(""),
           business_phone: phone.trim(),
           business_website: site.trim(),
+          business_logo_url: logoUrl.trim(),
           business_document_type: documentType || null,
           business_document_number: documentType ? documentNumber.trim() : "",
           business_legal_name: documentType === "pessoa_juridica" ? legalName.trim() : "",
@@ -404,6 +413,44 @@ function WorkspacePage() {
     await persist(false);
   };
 
+  const handleLogo = async (file: File) => {
+    if (!workspaceOwnerId) {
+      toast.error("Carregando sua conta… tente novamente em instantes.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Imagem deve ter até 2 MB");
+      return;
+    }
+    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
+      toast.error("Use JPG, PNG ou WEBP");
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      const { url } = await uploadChatMedia(file, workspaceOwnerId);
+      setLogoUrl(url);
+      if (name.trim() && segmentId) {
+        await updateProfileFn({
+          data: {
+            business_name: name.trim(),
+            segment_id: segmentId,
+            business_hours: hours,
+            business_logo_url: url,
+          },
+        });
+        await qc.invalidateQueries({ queryKey: ["workspace-profile"] });
+        toast.success("Logo atualizada");
+      } else {
+        toast.success("Logo enviada. Clique em Salvar para confirmar.");
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha no upload");
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
   return (
     <SettingsLayout
       title="Negócio"
@@ -419,27 +466,55 @@ function WorkspacePage() {
     >
       <FieldGroup label="Identidade">
         <div className="flex items-center gap-4">
-          <div
-            style={{
-              width: 64,
-              height: 64,
-              borderRadius: "var(--radius-modal)",
-              background: "var(--bg-overlay)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontWeight: 600,
-              fontSize: 20,
+          {logoUrl ? (
+            <img
+              src={logoUrl}
+              alt={name || "Logo"}
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: "var(--radius-modal)",
+                objectFit: "cover",
+                border: "1px solid var(--border)",
+                background: "var(--bg-overlay)",
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: "var(--radius-modal)",
+                background: "var(--bg-overlay)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 600,
+                fontSize: 20,
+              }}
+            >
+              {name.charAt(0).toUpperCase()}
+            </div>
+          )}
+          <input
+            ref={logoInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            style={{ display: "none" }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleLogo(file);
+              e.target.value = "";
             }}
-          >
-            {name.charAt(0).toUpperCase()}
-          </div>
+          />
           <button
+            type="button"
             style={buttonSecondary}
             className="flex items-center gap-2"
-            onClick={() => toast("Upload de logo em breve")}
+            disabled={uploadingLogo}
+            onClick={() => logoInputRef.current?.click()}
           >
-            <Upload size={14} /> Enviar logo
+            <Upload size={14} /> {uploadingLogo ? "Enviando…" : logoUrl ? "Trocar logo" : "Enviar logo"}
           </button>
         </div>
         <Field label="Nome do negócio">

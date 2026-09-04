@@ -4,6 +4,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkAwayReply } from "@/lib/away-message.server";
 import { captureException } from "@/lib/sentry.server";
 import { downloadZernioMedia, persistZernioContactAvatar, sendZernioToContact } from "@/lib/zernio.server";
+import { isWorkspaceAiEnabled, pickAgentForWaiting } from "@/lib/rotation.server";
+import { patchOnReopenFromTerminal } from "@/lib/assignment-policy";
 
 // Mídia recebida via WhatsApp Zernio expira em ~7 dias e exige auth para baixar
 // (ver downloadZernioMedia). Baixamos no recebimento e persistimos no Storage,
@@ -226,7 +228,7 @@ async function upsertContact(params: {
 }) {
   const { data: existing } = await supabaseAdmin
     .from("contacts")
-    .select("id,assigned_agent_id,avatar_url")
+    .select("id,assigned_agent_id,avatar_url,kanban_column")
     .eq("owner_user_id", params.ownerUserId)
     .eq("external_conversation_id", params.conversationId)
     .maybeSingle();
@@ -242,16 +244,33 @@ async function upsertContact(params: {
       );
       if (rehosted) avatarPatch = { avatar_url: rehosted };
     }
+    let assignedAgentId = existing.assigned_agent_id as string | null;
+    const kanbanColumn = existing.kanban_column as string | null | undefined;
+    const updatePayload: Record<string, unknown> = {
+      is_unread: true,
+      last_message: params.preview,
+      last_message_at: new Date().toISOString(),
+      ...avatarPatch,
+    };
+    if (kanbanColumn === "resolved" || kanbanColumn === "archived") {
+      const autoAssign = !assignedAgentId
+        ? await pickAgentForWaiting(params.ownerUserId)
+        : null;
+      const reopen = patchOnReopenFromTerminal({
+        aiEnabled: await isWorkspaceAiEnabled(params.ownerUserId),
+        currentAssignedId: assignedAgentId,
+        autoAssign,
+      });
+      Object.assign(updatePayload, reopen);
+      if (reopen.assigned_agent_id !== undefined) {
+        assignedAgentId = reopen.assigned_agent_id;
+      }
+    }
     await supabaseAdmin
       .from("contacts")
-      .update({
-        is_unread: true,
-        last_message: params.preview,
-        last_message_at: new Date().toISOString(),
-        ...avatarPatch,
-      })
+      .update(updatePayload)
       .eq("id", existing.id);
-    return { id: existing.id as string, assignedAgentId: existing.assigned_agent_id as string | null };
+    return { id: existing.id as string, assignedAgentId };
   }
 
   const rehosted = await persistZernioAvatar(

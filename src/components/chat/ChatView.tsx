@@ -8,7 +8,6 @@ import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import {
   DEFAULT_COLUMNS,
   type ContactCard as Contact,
-  type KanbanColumnDef,
 } from "@/features/inbox/data";
 import {
   CONTACT_COLUMNS,
@@ -63,7 +62,6 @@ export function ChatView() {
   );
 
   const [contacts, setContacts] = React.useState<Contact[]>([]);
-  const [columns, setColumns] = React.useState<KanbanColumnDef[]>(DEFAULT_COLUMNS);
   const [newContactOpen, setNewContactOpen] = React.useState(false);
   const [isMobile, setIsMobile] = React.useState(false);
 
@@ -165,33 +163,6 @@ export function ChatView() {
     };
   }, [workspaceOwnerId]);
 
-  // Carrega colunas (apenas para cor do indicador de status)
-  React.useEffect(() => {
-    if (!workspaceOwnerId) return;
-    let cancelled = false;
-    (async () => {
-      const { data, error } = await supabase
-        .from("kanban_columns")
-        .select("id,slug,label,emoji,color,position,is_system")
-        .order("position", { ascending: true });
-      if (cancelled || error || !data || data.length === 0) return;
-      setColumns(
-        data.map((r: any) => ({
-          id: r.id,
-          slug: r.slug,
-          label: r.label,
-          emoji: r.emoji ?? "📌",
-          color: r.color ?? "#6B7280",
-          position: typeof r.position === "number" ? r.position : 0,
-          is_system: !!r.is_system,
-        })),
-      );
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [workspaceOwnerId]);
-
   const visibleContacts = React.useMemo(
     () => contacts.filter((c) => isInboxChannelAllowed(c.channel, caps)),
     [contacts, caps],
@@ -233,7 +204,7 @@ export function ChatView() {
         >
           <ConversationList
             contacts={visibleContacts}
-            columns={columns}
+            columns={DEFAULT_COLUMNS}
             activeId={activeId}
             currentUserId={user?.id ?? null}
             onSelect={handleSelect}

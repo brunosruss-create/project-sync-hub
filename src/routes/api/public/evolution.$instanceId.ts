@@ -9,7 +9,8 @@ import {
 } from "@/lib/evolution.server";
 import type { MessageJobPayload } from "@/lib/message-processing.server";
 import { captureException } from "@/lib/sentry.server";
-import { pickAgentForWaiting } from "@/lib/rotation.server";
+import { isWorkspaceAiEnabled, pickAgentForWaiting } from "@/lib/rotation.server";
+import { patchOnReopenFromTerminal } from "@/lib/assignment-policy";
 import { parseCsatRating } from "@/lib/csat";
 import { checkAwayReply } from "@/lib/away-message.server";
 
@@ -426,8 +427,15 @@ export const Route = createFileRoute("/api/public/evolution/$instanceId")({
                   last_message_at: new Date().toISOString(),
                 };
                 if (kanbanColumn === "resolved" || kanbanColumn === "archived") {
-                  updatePayload.kanban_column = "waiting";
-                  if (autoAssign) updatePayload.assigned_agent_id = autoAssign;
+                  const reopen = patchOnReopenFromTerminal({
+                    aiEnabled: await isWorkspaceAiEnabled(row.owner_user_id as string),
+                    currentAssignedId: assignedAgentId ?? null,
+                    autoAssign,
+                  });
+                  Object.assign(updatePayload, reopen);
+                  if (reopen.assigned_agent_id !== undefined) {
+                    assignedAgentId = reopen.assigned_agent_id;
+                  }
                 }
                 const { error: updErr } = await supabaseAdmin
                   .from("contacts")

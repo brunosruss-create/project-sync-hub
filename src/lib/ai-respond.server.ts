@@ -830,7 +830,7 @@ function buildContactAppointmentsLayer(rows: ContactApptRow[], tz: string): stri
   for (const r of rows) {
     const d = new Date(r.starts_at);
     const status =
-      r.status === "cancelled" ? " (CANCELADO)" : r.status === "completed" ? " (CONCLUÍDO)" : "";
+      r.status === "cancelled" ? " (CANCELADO)" : r.status === "completed" ? " (COMPARECEU)" : r.status === "no_show" ? " (FALTOU)" : "";
     const svc = r.service_name ?? "atendimento";
     const pro = r.professional_name ? ` com ${r.professional_name}` : "";
     const titular = r.client_name ? ` (para ${r.client_name})` : "";

@@ -31,6 +31,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
         notify_email: z.boolean().optional(),
         notify_push: z.boolean().optional(),
         notify_sound_enabled: z.boolean().optional(),
+        avatar_url: z.string().url().max(500).optional().nullable(),
       })
       .parse(input),
   )

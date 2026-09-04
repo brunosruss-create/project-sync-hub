@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { InspectWorkspaceDrawer } from "@/features/super-admin/inspect-workspace-drawer";
 import { createWorkspace } from "@/lib/super-admin-actions.functions";
+import { ListPagination } from "@/components/list-pagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
 import {
   adminCard,
   adminInput,
@@ -60,6 +62,11 @@ function WorkspacesAdmin() {
     }
     return true;
   });
+
+  const { page, totalPages, pageItems, setPage, total, showPager } = useListPagination(
+    filtered,
+    `${search}|${status}`,
+  );
 
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
@@ -139,7 +146,7 @@ function WorkspacesAdmin() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((w) => (
+                pageItems.map((w) => (
                   <tr key={w.workspace_owner_id} style={{ borderTop: "1px solid var(--border)" }}>
                     <Td style={{ fontWeight: 500 }}>{w.owner_name ?? "—"}</Td>
                     <Td style={{ color: "var(--text-muted)" }}>{w.owner_email ?? "—"}</Td>
@@ -175,6 +182,14 @@ function WorkspacesAdmin() {
               )}
             </tbody>
           </table>
+          {showPager && (
+            <ListPagination
+              page={page}
+              totalPages={totalPages}
+              total={total}
+              onPage={setPage}
+            />
+          )}
         </div>
       )}
       <InspectWorkspaceDrawer ownerId={inspectId} onClose={() => setInspectId(null)} />

@@ -223,7 +223,7 @@ export function AppSidebar() {
         )}
 
         {/* Nav */}
-        <nav className="flex-1" style={{ padding: "8px" }}>
+        <nav className="flex-1" style={{ padding: "8px 0" }}>
           <ul className="flex flex-col" style={{ gap: 2 }}>
             {items.map((item) => {
               const hasFlyout = item.label === "Configurações" || item.label === "Redes";
@@ -244,9 +244,8 @@ export function AppSidebar() {
                   style={{
                     height: 40,
                     ...(expanded
-                      ? { width: "100%", padding: "0 12px", gap: 12, justifyContent: "flex-start" }
-                      : { width: 40, margin: "0 auto", justifyContent: "center" }),
-                    borderRadius: "var(--radius-pill)",
+                      ? { width: "100%", padding: "0 16px", gap: 12, justifyContent: "flex-start", borderRadius: 0 }
+                      : { width: 40, margin: "0 auto", justifyContent: "center", borderRadius: "var(--radius-pill)" }),
                     color: highlighted ? "var(--brand-400)" : "var(--text-primary)",
                     background: highlighted
                       ? "color-mix(in oklab, var(--brand-400) 10%, transparent)"
@@ -431,7 +430,7 @@ export function AppSidebar() {
             background: "var(--bg-surface)",
             borderRight: "1px solid var(--border)",
             boxShadow: "8px 0 24px rgba(0,0,0,0.18)",
-            padding: "14px 10px",
+            padding: "14px 0",
             overflowY: "auto",
             zIndex: 45,
             animation: "slideInLeft 140ms ease-out",
@@ -442,7 +441,7 @@ export function AppSidebar() {
               fontSize: 13,
               fontWeight: 500,
               color: "var(--text-primary)",
-              padding: "0 8px 12px",
+              padding: "0 16px 12px",
             }}
           >
             Configurações
@@ -457,7 +456,7 @@ export function AppSidebar() {
                       fontSize: 12,
                       fontWeight: 500,
                       color: "var(--text-muted)",
-                      padding: idx === 0 ? "2px 8px 6px" : "10px 8px 6px",
+                      padding: idx === 0 ? "2px 16px 6px" : "10px 16px 6px",
                     }}
                   >
                     {it.label}
@@ -473,8 +472,8 @@ export function AppSidebar() {
                     className="flex items-center gap-2 transition-colors"
                     style={{
                       height: 32,
-                      padding: "0 12px",
-                      borderRadius: "var(--radius-pill)",
+                      padding: "0 16px",
+                      borderRadius: 0,
                       fontSize: 13,
                       fontWeight: 500,
                       color: itemActive ? "var(--brand-400)" : "var(--text-primary)",
@@ -512,7 +511,7 @@ export function AppSidebar() {
             background: "var(--bg-surface)",
             borderRight: "1px solid var(--border)",
             boxShadow: "8px 0 24px rgba(0,0,0,0.18)",
-            padding: "14px 10px",
+            padding: "14px 0",
             overflowY: "auto",
             zIndex: 45,
             animation: "slideInLeft 140ms ease-out",
@@ -523,7 +522,7 @@ export function AppSidebar() {
               fontSize: 13,
               fontWeight: 500,
               color: "var(--text-primary)",
-              padding: "0 8px 12px",
+              padding: "0 16px 12px",
             }}
           >
             Redes
@@ -550,14 +549,20 @@ export function AppSidebar() {
                     className="flex items-center gap-2 transition-colors"
                     style={{
                       height: 32,
-                      padding: "0 12px",
-                      borderRadius: "var(--radius-pill)",
+                      padding: "0 16px",
+                      borderRadius: 0,
                       fontSize: 13,
                       fontWeight: 500,
                       color: on ? "var(--brand-400)" : "var(--text-primary)",
                       background: on
                         ? "color-mix(in oklab, var(--brand-400) 10%, transparent)"
                         : "transparent",
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!on) e.currentTarget.style.background = "var(--bg-overlay)";
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!on) e.currentTarget.style.background = "transparent";
                     }}
                   >
                     <ItemIcon size={14} />

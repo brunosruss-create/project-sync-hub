@@ -22,6 +22,8 @@ import { ContactAvatar } from "@/features/inbox/contact-avatar";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
 import { SkeletonCard } from "@/components/skeleton";
 import { Card } from "@/components/ui/card";
+import { ListPagination } from "@/components/list-pagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
 import { NewContactModal } from "@/features/inbox/new-contact-modal";
 
 /**
@@ -189,6 +191,10 @@ function ContactsPage() {
   }, [clients, tagFilter, debouncedQuery]);
 
   const isFiltering = !!tagFilter || !!debouncedQuery;
+  const { page, totalPages, pageItems, setPage, total, showPager } = useListPagination(
+    filtered,
+    `${debouncedQuery}|${tagFilter ?? ""}`,
+  );
 
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
@@ -382,7 +388,20 @@ function ContactsPage() {
           description="Tente ajustar a busca ou a etiqueta selecionada."
         />
       ) : (
-        <ContactTable rows={filtered} onOpen={setOpenContact} />
+        <ContactTable
+          rows={pageItems}
+          onOpen={setOpenContact}
+          footer={
+            showPager ? (
+              <ListPagination
+                page={page}
+                totalPages={totalPages}
+                total={total}
+                onPage={setPage}
+              />
+            ) : null
+          }
+        />
       )}
 
       <ConversationPanel
@@ -474,9 +493,11 @@ function formatCityCell(c: ContactCard): string {
 function ContactTable({
   rows,
   onOpen,
+  footer,
 }: {
   rows: ContactCard[];
   onOpen: (c: ContactCard) => void;
+  footer?: React.ReactNode;
 }) {
   return (
     <Card style={{ overflow: "hidden" }}>
@@ -553,6 +574,7 @@ function ContactTable({
           </tbody>
         </table>
       </div>
+      {footer}
     </Card>
   );
 }

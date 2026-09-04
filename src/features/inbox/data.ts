@@ -48,21 +48,38 @@ export interface ContactCard {
   state_uf?: string | null;
 }
 
-// Defaults aplicados quando o usuário ainda não tem colunas no banco.
-// is_system = true → não podem ser deletadas pelo UI.
-//
-// O `emoji` daqui é vestigial para as colunas de sistema: a UI renderiza SYSTEM_COLUMN_ICON
-// (kanban-column.tsx) por slug, não o emoji. Fica só porque `emoji` é NOT NULL
-// no shape e é o valor semeado no banco. Emoji livre vale só pras colunas que o
-// usuário cria (is_system = false), onde é personalização dele.
+// Colunas de sistema — o quadro do dia não é personalizável. `emoji` fica
+// porque a linha no banco exige NOT NULL; a UI usa SYSTEM_COLUMN_ICON por slug.
 export const DEFAULT_COLUMNS: KanbanColumnDef[] = [
   { id: "waiting", slug: "waiting", label: "Aguardando", emoji: "🟡", color: "#F59E0B", position: 0, is_system: true },
   { id: "in_progress", slug: "in_progress", label: "Em Atendimento", emoji: "🔵", color: "#3B82F6", position: 1, is_system: true },
   { id: "waiting_human", slug: "waiting_human", label: "Aguardando humano", emoji: "👤", color: "#6366F1", position: 2, is_system: true },
-  { id: "scheduled", slug: "scheduled", label: "Agendado", emoji: "📅", color: "#25C880", position: 3, is_system: true },
-  { id: "urgent", slug: "urgent", label: "Urgente", emoji: "🔴", color: "#EF4444", position: 4, is_system: true },
+  { id: "urgent", slug: "urgent", label: "Urgente", emoji: "🔴", color: "#EF4444", position: 3, is_system: true },
+  { id: "scheduled", slug: "scheduled", label: "Agendado", emoji: "📅", color: "#25C880", position: 4, is_system: true },
   { id: "resolved", slug: "resolved", label: "Resolvido", emoji: "✅", color: "#64748B", position: 5, is_system: true },
 ];
+
+/** Colunas do quadro do dia. Resolvido existe como desfecho, não como sala. */
+export const BOARD_COLUMN_SLUGS = [
+  "waiting",
+  "in_progress",
+  "waiting_human",
+  "urgent",
+  "scheduled",
+] as const;
+
+export type BoardColumnSlug = (typeof BOARD_COLUMN_SLUGS)[number];
+
+export function isBoardColumn(slug: string | null | undefined): slug is BoardColumnSlug {
+  return !!slug && (BOARD_COLUMN_SLUGS as readonly string[]).includes(slug);
+}
+
+export const BOARD_COLUMNS: KanbanColumnDef[] = DEFAULT_COLUMNS.filter((c) => isBoardColumn(c.slug));
+
+export function systemColumnDef(slug: string | null | undefined): KanbanColumnDef | undefined {
+  if (!slug) return undefined;
+  return DEFAULT_COLUMNS.find((c) => c.slug === slug);
+}
 
 // Compat: alguns lugares ainda importavam COLUMNS / COLUMN_COLOR.
 // Mantidos como fallback estático — o estado real vem do Supabase.
@@ -70,15 +87,6 @@ export const COLUMNS = DEFAULT_COLUMNS;
 export const COLUMN_COLOR: Record<string, string> = Object.fromEntries(
   DEFAULT_COLUMNS.map((c) => [c.slug, c.color]),
 );
-
-export const COLUMN_PALETTE = [
-  "#F59E0B", "#3B82F6", "#25C880", "#EF4444",
-  "#8B5CF6", "#EC4899", "#14B8A6", "#6B7280",
-];
-
-export const EMOJI_SUGGESTIONS = [
-  "📌","🟡","🔵","🟢","🔴","🟣","⭐","📅","💬","🔥","🚀","✅","⏰","💼","🎯","👀",
-];
 
 const now = Date.now();
 const min = (n: number) => new Date(now - n * 60_000);
@@ -154,12 +162,3 @@ export function initials(name: string) {
     .join("");
 }
 
-// Slugify simples para criar slug a partir do label
-export function slugify(label: string): string {
-  return (label || "")
-    .toLowerCase()
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 40) || `col_${Math.random().toString(36).slice(2, 7)}`;
-}

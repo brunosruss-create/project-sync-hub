@@ -138,3 +138,101 @@ export const notifyAppointmentChange = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+
+const AttendanceSchema = z.object({
+  appointmentId: z.string().uuid(),
+  outcome: z.enum(["completed", "no_show"]),
+});
+
+/** Compareceu / Faltou: mesmo status da Agenda, sem WhatsApp, card some se não houver outro horário aberto. */
+export const markAppointmentAttendance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => AttendanceSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    try {
+    const { userId } = context;
+    const { appointmentId, outcome } = data;
+
+    const { data: appt } = await supabaseAdmin
+      .from("appointments")
+      .select("id,owner_user_id,contact_id,service_id,starts_at,status")
+      .eq("id", appointmentId)
+      .maybeSingle();
+    if (!appt) return { ok: false as const, reason: "appointment_not_found" };
+
+    const { supabase } = context;
+    const { data: ownerId } = await supabase.rpc("get_my_workspace_owner");
+    const allowedOwner = (ownerId as string | null) ?? userId;
+    const owner = appt.owner_user_id as string | null;
+    if (owner && owner !== allowedOwner && owner !== userId) {
+      const { data: member } = await supabaseAdmin
+        .from("workspace_members")
+        .select("member_user_id")
+        .eq("workspace_owner_id", owner)
+        .eq("member_user_id", userId)
+        .eq("active", true)
+        .maybeSingle();
+      if (!member) return { ok: false as const, reason: "forbidden" };
+    }
+
+    if (appt.status === "cancelled") {
+      return { ok: false as const, reason: "already_cancelled" };
+    }
+
+    const ownerFilter = appt.owner_user_id ?? allowedOwner;
+    if (appt.status !== outcome) {
+      const upd = supabaseAdmin
+        .from("appointments")
+        .update({ status: outcome })
+        .eq("id", appointmentId);
+      const { error: updErr } = ownerFilter
+        ? await upd.eq("owner_user_id", ownerFilter)
+        : await upd;
+      if (updErr) return { ok: false as const, reason: updErr.message };
+    }
+
+    const serviceId =
+      typeof appt.service_id === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        appt.service_id,
+      )
+        ? appt.service_id
+        : null;
+
+    const { error: evErr } = await supabaseAdmin.from("appointment_events").insert({
+      appointment_id: appt.id,
+      owner_user_id: appt.owner_user_id ?? allowedOwner,
+      contact_id: appt.contact_id,
+      service_id: serviceId,
+      kind: outcome,
+      starts_at: appt.starts_at,
+    });
+    if (evErr) console.warn("[attendance] evento não gravado:", evErr.message);
+
+    await cancelBookingReminderJobs(appt.id);
+
+    let resolvedContact = false;
+    if (appt.contact_id) {
+      const { count } = await supabaseAdmin
+        .from("appointments")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_user_id", allowedOwner)
+        .eq("contact_id", appt.contact_id)
+        .in("status", ["scheduled", "confirmed", "in_progress"]);
+      if ((count ?? 0) === 0) {
+        const { error: kanbanErr } = await supabaseAdmin
+          .from("contacts")
+          .update({ kanban_column: "resolved" })
+          .eq("id", appt.contact_id)
+          .eq("owner_user_id", allowedOwner);
+        if (!kanbanErr) resolvedContact = true;
+      }
+    }
+
+    return { ok: true as const, resolvedContact, outcome };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "falha interna";
+      console.warn("[attendance]", message);
+      return { ok: false as const, reason: message };
+    }
+  });

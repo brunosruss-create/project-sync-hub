@@ -304,6 +304,8 @@ export interface AppointmentsReport {
   series: { d: string; v: number }[];
   cancelPct: string;
   cancelDelta: ReturnType<typeof deltaPct>;
+  noShowPct: string;
+  noShowDelta: ReturnType<typeof deltaPct>;
   revenueCents: number;
   revenueDelta: ReturnType<typeof deltaPct>;
   topServices: { name: string; qty: number; revenue: string }[];
@@ -326,6 +328,14 @@ export async function getAppointmentsReport(period: Period): Promise<Appointment
   const cancelDelta = deltaPct(
     appts.length ? cancelled / appts.length : 0,
     prevAppts.length ? prevCancelled / prevAppts.length : 0,
+  );
+
+  const noShows = appts.filter((a) => a.status === "no_show").length;
+  const prevNoShows = prevAppts.filter((a) => a.status === "no_show").length;
+  const noShowPct = pct(noShows, appts.length);
+  const noShowDelta = deltaPct(
+    appts.length ? noShows / appts.length : 0,
+    prevAppts.length ? prevNoShows / prevAppts.length : 0,
   );
 
   const billable = (a: ApptRow) => a.status === "confirmed" || a.status === "in_progress" || a.status === "completed";
@@ -355,6 +365,8 @@ export async function getAppointmentsReport(period: Period): Promise<Appointment
     series,
     cancelPct,
     cancelDelta,
+    noShowPct,
+    noShowDelta,
     revenueCents,
     revenueDelta,
     topServices,

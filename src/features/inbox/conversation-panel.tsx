@@ -60,9 +60,11 @@ import { useContactActions } from "@/hooks/use-contact-actions";
 import { useQuery } from "@tanstack/react-query";
 import { listQuickReplies } from "@/lib/quick-replies.functions";
 import { getWorkspaceProfile } from "@/lib/onboarding.functions";
-import { listAssignableMembers } from "@/lib/assignment.functions";
+import { assignContact, listAssignableMembers } from "@/lib/assignment.functions";
 import { useConversationPresence } from "@/hooks/use-conversation-presence";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { KanbanStageBadge } from "./kanban-stage-badge";
+import { AppointmentOutcomeBar } from "./appointment-outcome-bar";
 
 
 type Tab = "conversation" | "contact" | "services" | "history";
@@ -415,6 +417,8 @@ export function ConversationPanel({
   // (retry:false): sem os membros o Composer só esconde o autocomplete, o
   // resto continua funcionando.
   const listAssignableMembersFn = useServerFn(listAssignableMembers);
+  const assignFn = useServerFn(assignContact);
+  const [releasingAi, setReleasingAi] = React.useState(false);
   const membersQuery = useQuery({
     queryKey: ["assignable-members"],
     queryFn: () => listAssignableMembersFn(),
@@ -463,6 +467,22 @@ export function ConversationPanel({
   const [scheduleSendOpen, setScheduleSendOpen] = React.useState(false);
   const [catalogOpen, setCatalogOpen] = React.useState(false);
   const actions = useContactActions();
+
+  const releaseToAi = React.useCallback(async () => {
+    if (!contact?.assignedAgent || releasingAi) return;
+    setReleasingAi(true);
+    try {
+      await assignFn({ data: { contactId: contact.id, agentUserId: null } });
+      onContactUpdate?.(contact.id, { assignedAgent: null, kanban_column: "waiting" });
+      toast.success("Conversa devolvida para a IA");
+    } catch (e: unknown) {
+      toast.error("Não foi possível devolver para a IA", {
+        description: e instanceof Error ? e.message : String(e),
+      });
+    } finally {
+      setReleasingAi(false);
+    }
+  }, [assignFn, contact, onContactUpdate, releasingAi]);
   
   const open = !!contact;
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
@@ -893,6 +913,10 @@ export function ConversationPanel({
                   )}
                 </div>
               </div>
+              <KanbanStageBadge
+                contact={contact}
+                onMoved={(column) => onContactUpdate?.(contact.id, { kanban_column: column })}
+              />
               {/* Avatares dos outros atendentes vendo essa conversa AGORA —
                   sinal visual de que não estou sozinho aqui, evita resposta
                   duplicada. Empilhados sobrepostos, estilo Slack/Notion. */}
@@ -988,6 +1012,11 @@ export function ConversationPanel({
               </div>
 
               <div className="flex items-center" style={{ gap: 6, flexShrink: 0 }}>
+                {contact.assignedAgent && (
+                  <HeaderButton onClick={() => void releaseToAi()} disabled={releasingAi}>
+                    {releasingAi ? "Devolvendo…" : "Devolver para a IA"}
+                  </HeaderButton>
+                )}
                 <HeaderButton onClick={() => setTransferOpen(true)}>
                   Transferir
                 </HeaderButton>
@@ -1024,6 +1053,15 @@ export function ConversationPanel({
                   <MenuItem icon={<UserPlus size={14} />} onClick={() => { setMenuOpen(false); setTransferOpen(true); }}>
                     Transferir para agente
                   </MenuItem>
+                  {contact.assignedAgent && (
+                    <MenuItem
+                      icon={<Bot size={14} />}
+                      onClick={() => { setMenuOpen(false); void releaseToAi(); }}
+                      disabled={releasingAi}
+                    >
+                      Devolver para a IA
+                    </MenuItem>
+                  )}
                   <MenuItem
                     icon={<AlertOctagon size={14} style={{ color: contact.priority === "urgent" ? "var(--text-muted)" : "#EF4444" }} />}
                     onClick={() => { setMenuOpen(false); void actions.toggleUrgent(contact.id, contact.priority); }}
@@ -1038,7 +1076,7 @@ export function ConversationPanel({
                   </MenuItem>
                   <MenuItem
                     icon={<CheckCheck size={14} style={{ color: "#64748B" }} />}
-                    onClick={() => { setMenuOpen(false); void actions.moveToColumn(contact.id, "resolved"); }}
+                    onClick={() => { setMenuOpen(false); void actions.resolveContact(contact.id); }}
                     disabled={contact.kanban_column === "resolved"}
                   >
                     Resolver conversa
@@ -1070,6 +1108,13 @@ export function ConversationPanel({
                 </div>
               )}
             </div>
+
+            <AppointmentOutcomeBar
+              contactId={contact.id}
+              onResolved={() =>
+                onContactUpdate?.(contact.id, { kanban_column: "resolved", assignedAgent: null })
+              }
+            />
 
             {/* Body */}
             {tab === "conversation" ? (
@@ -1281,7 +1326,10 @@ export function ConversationPanel({
         onClose={() => setTransferOpen(false)}
         onAssigned={(agentUserId) => {
           if (contact) {
-            onContactUpdate?.(contact.id, { assignedAgent: agentUserId });
+            onContactUpdate?.(contact.id, {
+              assignedAgent: agentUserId,
+              ...(agentUserId ? {} : { kanban_column: "waiting" as const }),
+            });
           }
         }}
       />
@@ -1967,15 +2015,18 @@ function HeaderButton({
   children,
   onClick,
   primary,
+  disabled,
 }: {
   children: React.ReactNode;
   onClick?: () => void;
   primary?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       style={{
         height: 28,
         padding: "0 12px",
@@ -1986,6 +2037,8 @@ function HeaderButton({
         color: primary ? "#fff" : "var(--text-primary)",
         border: primary ? "none" : "1px solid var(--border-strong)",
         transition: "background 150ms ease",
+        opacity: disabled ? 0.6 : 1,
+        cursor: disabled ? "wait" : "pointer",
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.background = primary
@@ -2236,7 +2289,7 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
 
 interface HistoryEvent {
   id: string;
-  kind: "created" | "rescheduled" | "cancelled";
+  kind: "created" | "rescheduled" | "cancelled" | "completed" | "no_show";
   created_at: Date;
   starts_at: Date | null;
   previous_starts_at: Date | null;
@@ -2247,6 +2300,8 @@ const EVENT_LABEL: Record<HistoryEvent["kind"], { label: string; color: string }
   created: { label: "Agendado", color: "#3B82F6" },
   rescheduled: { label: "Reagendado", color: "#F59E0B" },
   cancelled: { label: "Cancelado", color: "#EF4444" },
+  completed: { label: "Compareceu", color: "#25C880" },
+  no_show: { label: "Faltou", color: "#F59E0B" },
 };
 
 function fmtDT(d: Date) {
@@ -2314,7 +2369,7 @@ function HistoryTab({ contactId }: { contactId: string }) {
   return (
     <div className="flex flex-col" style={{ gap: 10 }}>
       {items.map((it) => {
-        const meta = EVENT_LABEL[it.kind];
+        const meta = EVENT_LABEL[it.kind] ?? { label: it.kind, color: "#6B7280" };
         return (
           <div
             key={it.id}

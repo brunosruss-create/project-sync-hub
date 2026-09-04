@@ -14,6 +14,7 @@ import {
 } from "@/features/settings/settings-layout";
 import { useAuth } from "@/hooks/use-auth";
 import { getMyProfile, updateMyProfile } from "@/lib/profile.functions";
+import { uploadChatMedia } from "@/lib/chat-media";
 
 export const Route = createFileRoute("/_authenticated/settings/profile")({
   component: ProfilePage,
@@ -44,6 +45,8 @@ function ProfilePage() {
   const [pwd2, setPwd2] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [pwdSaving, setPwdSaving] = React.useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
+  const photoInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     const p = profileQ.data?.profile as
@@ -118,6 +121,35 @@ function ProfilePage() {
     toast.success("Senha atualizada");
   };
 
+  const handlePhoto = async (file: File) => {
+    if (!user?.id) {
+      toast.error("Sessão expirada.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Imagem deve ter até 2 MB");
+      return;
+    }
+    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
+      toast.error("Use JPG, PNG ou WEBP");
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      const { url } = await uploadChatMedia(file, user.id);
+      await updateMyProfileFn({ data: { avatar_url: url } });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["my-profile"] }),
+        qc.invalidateQueries({ queryKey: ["profile"] }),
+      ]);
+      toast.success("Foto atualizada");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha no upload");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const initials = (name || user?.email || "U").charAt(0).toUpperCase();
 
   return (
@@ -172,12 +204,25 @@ function ProfilePage() {
               {initials}
             </div>
           )}
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            style={{ display: "none" }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handlePhoto(file);
+              e.target.value = "";
+            }}
+          />
           <button
+            type="button"
             style={buttonSecondary}
-            onClick={() => toast("Upload de avatar em breve")}
+            onClick={() => photoInputRef.current?.click()}
+            disabled={uploadingPhoto}
             className="flex items-center gap-2"
           >
-            <Camera size={14} /> Trocar foto
+            <Camera size={14} /> {uploadingPhoto ? "Enviando…" : "Trocar foto"}
           </button>
         </div>
       </FieldGroup>

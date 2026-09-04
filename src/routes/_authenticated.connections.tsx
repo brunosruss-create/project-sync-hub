@@ -62,34 +62,35 @@ type ChannelDef = {
 function ChannelCard({ ch }: { ch: ChannelDef }) {
   const isConnected = ch.status === "connected";
   return (
-    <Card style={{ padding: 20, display: "flex", flexDirection: "column" }}>
-      <div className="flex items-center" style={{ gap: 12, marginBottom: 14 }}>
+    <Card style={{ padding: 20, display: "flex", flexDirection: "column", minWidth: 0, overflow: "hidden" }}>
+      <div className="flex items-center min-w-0" style={{ gap: 12, marginBottom: 14 }}>
         <div
           className="flex items-center justify-center"
           style={{
             width: 40,
             height: 40,
+            flexShrink: 0,
             borderRadius: "var(--radius-pill)",
             background: "var(--bg-overlay)",
           }}
         >
           {ch.icon}
         </div>
-        <div>
-          <div className="flex items-center" style={{ gap: 6 }}>
-            <span style={{ fontSize: 14, fontWeight: 600 }}>{ch.title}</span>
+        <div className="min-w-0">
+          <div className="flex items-center min-w-0" style={{ gap: 6 }}>
+            <span className="truncate" style={{ fontSize: 14, fontWeight: 600 }}>{ch.title}</span>
             {ch.badge === "official" && (
-              <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: "var(--radius-pill)", background: "color-mix(in oklab, var(--success) 14%, transparent)", color: "var(--success)" }}>
+              <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: "var(--radius-pill)", background: "color-mix(in oklab, var(--success) 14%, transparent)", color: "var(--success)", flexShrink: 0 }}>
                 OFICIAL
               </span>
             )}
             {ch.badge === "qr" && (
-              <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: "var(--radius-pill)", background: "color-mix(in oklab, var(--warning) 14%, transparent)", color: "#B45309" }}>
+              <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: "var(--radius-pill)", background: "color-mix(in oklab, var(--warning) 14%, transparent)", color: "#B45309", flexShrink: 0 }}>
                 QR
               </span>
             )}
           </div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 1 }}>
+          <div className="truncate" style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 1 }}>
             {ch.subtitle}
           </div>
         </div>
@@ -126,9 +127,9 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
       )}
 
       {isConnected ? (
-        <div className="flex items-center justify-between" style={{ marginTop: "auto", paddingTop: 8, gap: 8 }}>
+        <div className="flex flex-wrap items-center justify-between min-w-0" style={{ marginTop: "auto", paddingTop: 8, gap: 8 }}>
           <Badge variant="success" withDot>Conectado</Badge>
-          <div className="flex items-center" style={{ gap: 8 }}>
+          <div className="flex flex-wrap items-center" style={{ gap: 8 }}>
             {ch.onConfigure && (
               <button
                 type="button"
@@ -143,6 +144,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
                   fontSize: 12,
                   fontWeight: 500,
                   cursor: "pointer",
+                  whiteSpace: "nowrap",
                 }}
               >
                 {ch.configureLabel ?? "Configurar"}
@@ -161,6 +163,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
                 fontSize: 12,
                 fontWeight: 500,
                 cursor: "pointer",
+                whiteSpace: "nowrap",
               }}
             >
               Desconectar
@@ -207,7 +210,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
 
       {ch.badge === "qr" && isConnected && (
         <div
-          className="flex items-start"
+          className="flex items-start min-w-0"
           style={{
             gap: 8,
             marginTop: 12,
@@ -218,7 +221,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
           }}
         >
           <AlertTriangle size={13} style={{ color: "#B45309", flexShrink: 0, marginTop: 1 }} />
-          <div style={{ fontSize: 11, color: "#92400E", lineHeight: 1.4 }}>
+          <div className="min-w-0" style={{ fontSize: 11, color: "#92400E", lineHeight: 1.4, overflowWrap: "anywhere" }}>
             Conexão via QR Code (não-oficial). O chatzen <strong>não se responsabiliza</strong> por bloqueios
             ou banimentos. Para conexão estável, use a API Oficial.
           </div>
@@ -233,7 +236,7 @@ function ChannelGrid({ channels }: { channels: ChannelDef[] }) {
     <div
       className="grid"
       style={{
-        gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))",
+        gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))",
         gap: 12,
         alignItems: "stretch",
       }}

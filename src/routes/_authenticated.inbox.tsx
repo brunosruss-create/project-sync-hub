@@ -9,7 +9,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Search, Plus, MessageSquare, Columns3, Loader2, StickyNote } from "lucide-react";
+import { Search, Plus, MessageSquare, Loader2, StickyNote } from "lucide-react";
 import { notify } from "@/lib/notify";
 import {
   MIN_SEARCH_LEN,
@@ -19,12 +19,12 @@ import {
   type MessageHit,
 } from "@/lib/message-search";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
+  BOARD_COLUMNS,
   DEFAULT_COLUMNS,
+  isBoardColumn,
   MOCK_CONTACTS,
   type ContactCard as Contact,
-  type KanbanColumnDef,
   type KanbanColumnId,
 } from "@/features/inbox/data";
 import {
@@ -33,11 +33,9 @@ import {
   isMissingColumnError,
   mapContactRow,
 } from "@/features/inbox/contact-row";
-import { KanbanColumn, type ColumnMenuRequestDetail } from "@/features/inbox/kanban-column";
+import { KanbanColumn } from "@/features/inbox/kanban-column";
 import { ContactCard, type CardMenuRequestDetail } from "@/features/inbox/contact-card";
 import { CardMenu, type CardMenuAction } from "@/features/inbox/card-menu";
-import { ColumnMenu, type ColumnMenuAction } from "@/features/inbox/column-menu";
-import { ColumnEditModal } from "@/features/inbox/column-edit-modal";
 import { ConversationPanel } from "@/features/inbox/conversation-panel";
 import { NewContactModal } from "@/features/inbox/new-contact-modal";
 import { EditContactModal } from "@/features/inbox/edit-contact-modal";
@@ -47,6 +45,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { listProfessionals } from "@/lib/professionals.functions";
+import { assignContact } from "@/lib/assignment.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { useRole } from "@/hooks/use-role";
@@ -159,6 +158,7 @@ function InboxPage() {
   }, [proFilter]);
 
   const fetchProfessionals = useServerFn(listProfessionals);
+  const assignFn = useServerFn(assignContact);
   const profQ = useQuery({
     queryKey: ["professionals"],
     queryFn: () => fetchProfessionals(),
@@ -213,13 +213,6 @@ function InboxPage() {
   const [editTarget, setEditTarget] = React.useState<Contact | null>(null);
   const [scheduleTarget, setScheduleTarget] = React.useState<Contact | null>(null);
   const [transferTarget, setTransferTarget] = React.useState<Contact | null>(null);
-
-  // Colunas dinâmicas
-  const [columns, setColumns] = React.useState<KanbanColumnDef[]>(DEFAULT_COLUMNS);
-  const [columnMenuState, setColumnMenuState] = React.useState<ColumnMenuRequestDetail | null>(null);
-  const [columnEditTarget, setColumnEditTarget] = React.useState<KanbanColumnDef | null>(null);
-  const [columnEditMode, setColumnEditMode] = React.useState<"create" | "edit" | null>(null);
-  const [columnDeleteTarget, setColumnDeleteTarget] = React.useState<KanbanColumnDef | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -394,80 +387,48 @@ function InboxPage() {
       const detail = (e as CustomEvent<CardMenuRequestDetail>).detail;
       if (detail) setMenuState(detail);
     };
-    const onColMenu = (e: Event) => {
-      const detail = (e as CustomEvent<ColumnMenuRequestDetail>).detail;
-      if (detail) setColumnMenuState(detail);
-    };
     window.addEventListener("zf:card-menu", onMenu as EventListener);
-    window.addEventListener("zf:column-menu", onColMenu as EventListener);
     return () => {
       window.removeEventListener("zf:card-menu", onMenu as EventListener);
-      window.removeEventListener("zf:column-menu", onColMenu as EventListener);
     };
   }, []);
 
-  // Carrega colunas do Kanban + realtime + seed automático
+  // Garante as colunas de sistema no banco (CSAT usa `resolved`). O quadro
+  // em si é fixo: BOARD_COLUMNS, sem personalização.
   React.useEffect(() => {
     if (!workspaceOwnerId) return;
     let cancelled = false;
 
-    const mapCol = (r: any): KanbanColumnDef => ({
-      id: r.id,
-      slug: r.slug,
-      label: r.label,
-      emoji: r.emoji ?? "📌",
-      color: r.color ?? "#6B7280",
-      position: typeof r.position === "number" ? r.position : 0,
-      is_system: !!r.is_system,
-    });
-
-    const seedDefaults = async () => {
-      const rows = DEFAULT_COLUMNS.map((c) => ({
-        owner_user_id: workspaceOwnerId,
-        slug: c.slug,
-        label: c.label,
-        emoji: c.emoji,
-        color: c.color,
-        position: c.position,
-        is_system: true,
-      }));
+    const seedMissing = async () => {
       const { data, error } = await supabase
         .from("kanban_columns")
-        .insert(rows)
-        .select();
-      if (error) {
-        console.warn("[inbox] seed colunas falhou:", error.message);
-        return null;
-      }
-      return (data ?? []).map(mapCol);
-    };
-
-    const load = async () => {
-      const { data, error } = await supabase
-        .from("kanban_columns")
-        .select("id,slug,label,emoji,color,position,is_system")
-        .order("position", { ascending: true });
-      if (cancelled) return;
-      if (error) {
-        // Tabela inexistente → mantém defaults locais (read-only).
-        if (!/relation .* does not exist/i.test(error.message ?? "")) {
+        .select("slug");
+      if (cancelled || error) {
+        if (error && !/relation .* does not exist/i.test(error.message ?? "")) {
           console.warn("[inbox] erro ao carregar colunas:", error.message);
         }
-        setColumns(DEFAULT_COLUMNS);
         return;
       }
       if (!data || data.length === 0) {
-        const seeded = await seedDefaults();
-        if (cancelled) return;
-        setColumns(seeded ?? DEFAULT_COLUMNS);
+        const { error: seedError } = await supabase.from("kanban_columns").insert(
+          DEFAULT_COLUMNS.map((c) => ({
+            owner_user_id: workspaceOwnerId,
+            slug: c.slug,
+            label: c.label,
+            emoji: c.emoji,
+            color: c.color,
+            position: c.position,
+            is_system: true,
+          })),
+        );
+        if (seedError) console.warn("[inbox] seed colunas falhou:", seedError.message);
         return;
       }
-
-      // Sincroniza colunas padrão que faltam (e.g., "resolved" foi adicionada depois)
       const existing = new Set(data.map((d) => d.slug));
       const missing = DEFAULT_COLUMNS.filter((dc) => !existing.has(dc.slug));
-      if (missing.length > 0) {
-        const toInsert = missing.map((c) => ({
+      if (missing.length === 0) return;
+      const { error: insertError } = await supabase.from("kanban_columns").insert(
+        missing.map((c) => ({
           owner_user_id: workspaceOwnerId,
           slug: c.slug,
           label: c.label,
@@ -475,35 +436,14 @@ function InboxPage() {
           color: c.color,
           position: c.position,
           is_system: true,
-        }));
-        const { data: inserted, error: insertError } = await supabase
-          .from("kanban_columns")
-          .insert(toInsert)
-          .select();
-        if (insertError) {
-          console.warn("[inbox] sync colunas faltantes falhou:", insertError.message);
-        } else if (inserted) {
-          data.push(...inserted);
-        }
-      }
-
-      setColumns(data.map(mapCol));
+        })),
+      );
+      if (insertError) console.warn("[inbox] sync colunas faltantes falhou:", insertError.message);
     };
 
-    void load();
-
-    const channel = supabase
-      .channel(`inbox-columns-${workspaceOwnerId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "kanban_columns", filter: `owner_user_id=eq.${workspaceOwnerId}` },
-        () => void load(),
-      )
-      .subscribe();
-
+    void seedMissing();
     return () => {
       cancelled = true;
-      void supabase.removeChannel(channel);
     };
   }, [workspaceOwnerId]);
 
@@ -513,6 +453,20 @@ function InboxPage() {
     const c = a.contact;
     if (a.type === "assign") {
       setTransferTarget(c);
+      return;
+    }
+    if (a.type === "release-ai") {
+      try {
+        await assignFn({ data: { contactId: c.id, agentUserId: null } });
+        setContacts((prev) =>
+          prev.map((x) =>
+            x.id === c.id ? { ...x, assignedAgent: null, kanban_column: "waiting" } : x,
+          ),
+        );
+        notify.success("Conversa devolvida para a IA");
+      } catch (e) {
+        notify.error(e instanceof Error ? e.message : "Não foi possível devolver para a IA.");
+      }
       return;
     }
     if (a.type === "edit" || a.type === "add-tag") {
@@ -532,7 +486,7 @@ function InboxPage() {
       return;
     }
     if (a.type === "resolve") {
-      await actions.moveToColumn(c.id, "resolved");
+      await actions.resolveContact(c.id);
       return;
     }
     if (a.type === "move") {
@@ -543,7 +497,7 @@ function InboxPage() {
       await actions.archiveContact(c.id);
       return;
     }
-  }, [actions]);
+  }, [actions, assignFn]);
 
   // Título da aba com total de não lidas
   React.useEffect(() => {
@@ -566,6 +520,7 @@ function InboxPage() {
         const pro = proByContact.get(c.id);
         if (proFilter === "none" ? !!pro : pro !== proFilter) return false;
       }
+      if (c.kanban_column === "resolved") return false;
       if (query) {
         const q = query.toLowerCase();
         if (
@@ -581,19 +536,15 @@ function InboxPage() {
 
   const byColumn = React.useMemo(() => {
     const map: Record<string, Contact[]> = {};
-    for (const col of columns) map[col.slug] = [];
-    const fallbackSlug = columns[0]?.slug ?? "waiting";
+    for (const col of BOARD_COLUMNS) map[col.slug] = [];
     for (const c of filtered) {
-      const slug = map[c.kanban_column] ? c.kanban_column : fallbackSlug;
-      (map[slug] ||= []).push(c);
+      const slug = isBoardColumn(c.kanban_column) ? c.kanban_column : "waiting";
+      map[slug].push(c);
     }
     return map;
-  }, [filtered, columns]);
+  }, [filtered]);
 
-  const urgentSlug = React.useMemo(
-    () => columns.find((c) => c.slug === "urgent")?.slug ?? "urgent",
-    [columns],
-  );
+  const urgentSlug = "urgent";
   const urgentCount = byColumn[urgentSlug]?.length ?? 0;
 
   const onDragStart = (e: DragStartEvent) => setActiveId(String(e.active.id));
@@ -603,6 +554,7 @@ function InboxPage() {
     if (!e.over) return;
     const cardId = String(e.active.id);
     const col = e.over.id as KanbanColumnId;
+    if (!isBoardColumn(col)) return;
     const current = contacts.find((c) => c.id === cardId);
     if (!current || current.kanban_column === col) return;
 
@@ -618,60 +570,9 @@ function InboxPage() {
       // silent — likely table missing in dev. Don't spam.
       console.warn("[inbox] persistência ignorada:", error.message);
     } else {
-      notify.success(`Movido para ${columns.find((c) => c.slug === col)?.label ?? col}`);
+      notify.success(`Movido para ${BOARD_COLUMNS.find((c) => c.slug === col)?.label ?? col}`);
     }
   };
-
-  // Ações do menu da coluna
-  const handleColumnAction = React.useCallback(async (col: KanbanColumnDef, a: ColumnMenuAction) => {
-    if (a.type === "edit") {
-      setColumnEditTarget(col);
-      setColumnEditMode("edit");
-      return;
-    }
-    if (a.type === "delete") {
-      setColumnDeleteTarget(col);
-      return;
-    }
-    if (a.type === "move-left" || a.type === "move-right") {
-      const idx = columns.findIndex((c) => c.id === col.id);
-      const swap = a.type === "move-left" ? idx - 1 : idx + 1;
-      if (idx < 0 || swap < 0 || swap >= columns.length) return;
-      const next = [...columns];
-      [next[idx], next[swap]] = [next[swap], next[idx]];
-      const reIndexed = next.map((c, i) => ({ ...c, position: i }));
-      setColumns(reIndexed);
-      // Persiste posições (best-effort)
-      await Promise.all(
-        reIndexed.map((c) =>
-          supabase.from("kanban_columns").update({ position: c.position }).eq("id", c.id),
-        ),
-      );
-    }
-  }, [columns]);
-
-  const confirmDeleteColumn = React.useCallback(async () => {
-    const col = columnDeleteTarget;
-    if (!col || col.is_system) return;
-    const fallback = columns.find((c) => c.is_system && c.slug === "waiting") ?? columns.find((c) => c.id !== col.id);
-    const fallbackSlug = fallback?.slug ?? "waiting";
-    // 1. Move contatos da coluna pra fallback
-    await supabase
-      .from("contacts")
-      .update({ kanban_column: fallbackSlug })
-      .eq("kanban_column", col.slug);
-    setContacts((prev) =>
-      prev.map((c) => (c.kanban_column === col.slug ? { ...c, kanban_column: fallbackSlug } : c)),
-    );
-    // 2. Deleta a coluna
-    const { error } = await supabase.from("kanban_columns").delete().eq("id", col.id);
-    if (error) {
-      notify.error(error.message ?? "Falha ao excluir coluna.");
-      return;
-    }
-    setColumns((prev) => prev.filter((c) => c.id !== col.id));
-    notify.success(`Coluna "${col.label}" excluída`);
-  }, [columnDeleteTarget, columns]);
 
   const activeContact = activeId ? contacts.find((c) => c.id === activeId) : null;
 
@@ -962,36 +863,23 @@ function InboxPage() {
           )}
           <div
             className="flex-1 overflow-x-auto overflow-y-hidden"
-            style={{ display: "flex", gap: 12, paddingBottom: 8 }}
+            style={{ display: "flex", gap: 10, paddingBottom: 8, minWidth: 0 }}
           >
-            {columns.map((c) => (
+            {BOARD_COLUMNS.map((c) => (
               <KanbanColumn
-                key={c.id}
+                key={c.slug}
                 column={c}
                 contacts={byColumn[c.slug] ?? []}
                 onCardClick={setOpenContact}
               />
             ))}
-            <button
-              type="button"
-              onClick={() => { setColumnEditTarget(null); setColumnEditMode("create"); }}
-              className="shrink-0"
-              style={{
-                width: 200, alignSelf: "flex-start",
-                padding: 12, borderRadius: "var(--radius-modal)",
-                border: "1px dashed var(--border-strong)",
-                background: "transparent", color: "var(--text-muted)",
-                cursor: "pointer", fontSize: 12, fontWeight: 600,
-                display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
-              }}
-            >
-              <Plus size={14} /> Nova coluna
-            </button>
           </div>
 
           <DragOverlay dropAnimation={null}>
             {activeContact && (
-              <ContactCard contact={activeContact} onClick={() => {}} isOverlay />
+              <div style={{ width: 260 }}>
+                <ContactCard contact={activeContact} onClick={() => {}} isOverlay />
+              </div>
             )}
           </DragOverlay>
         </DndContext>
@@ -1027,48 +915,12 @@ function InboxPage() {
       {menuState && (
         <CardMenu
           contact={menuState.contact}
-          columns={columns}
+          columns={BOARD_COLUMNS}
           anchor={menuState.anchor}
           onClose={() => setMenuState(null)}
           onAction={handleMenuAction}
         />
       )}
-
-      {columnMenuState && (
-        <ColumnMenu
-          column={columnMenuState.column}
-          anchor={columnMenuState.anchor}
-          canMoveLeft={columns.findIndex((c) => c.id === columnMenuState.column.id) > 0}
-          canMoveRight={columns.findIndex((c) => c.id === columnMenuState.column.id) < columns.length - 1}
-          onClose={() => setColumnMenuState(null)}
-          onAction={(a) => handleColumnAction(columnMenuState.column, a)}
-        />
-      )}
-
-      <ColumnEditModal
-        open={columnEditMode !== null}
-        column={columnEditMode === "edit" ? columnEditTarget : null}
-        existingSlugs={columns.map((c) => c.slug)}
-        nextPosition={columns.length}
-        onClose={() => { setColumnEditMode(null); setColumnEditTarget(null); }}
-        onSaved={(saved) => {
-          setColumns((prev) => {
-            const exists = prev.some((c) => c.id === saved.id);
-            return exists
-              ? prev.map((c) => (c.id === saved.id ? saved : c))
-              : [...prev, saved].sort((a, b) => a.position - b.position);
-          });
-        }}
-      />
-
-      <ConfirmDialog
-        open={!!columnDeleteTarget}
-        onClose={() => setColumnDeleteTarget(null)}
-        onConfirm={confirmDeleteColumn}
-        title={`Excluir coluna "${columnDeleteTarget?.label ?? ""}"?`}
-        description={`Os cards desta coluna serão movidos para "Aguardando". Esta ação não pode ser desfeita.`}
-        confirmLabel="Excluir"
-      />
 
       <EditContactModal
         open={!!editTarget}
@@ -1106,7 +958,13 @@ function InboxPage() {
           if (!transferTarget) return;
           setContacts((prev) =>
             prev.map((c) =>
-              c.id === transferTarget.id ? { ...c, assignedAgent: agentUserId } : c,
+              c.id === transferTarget.id
+                ? {
+                    ...c,
+                    assignedAgent: agentUserId,
+                    ...(agentUserId ? {} : { kanban_column: "waiting" as const }),
+                  }
+                : c,
             ),
           );
         }}

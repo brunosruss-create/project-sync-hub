@@ -19,11 +19,8 @@ export function SettingsLayout({
 }) {
   return (
     <div className="flex gap-6" data-settings-layout>
-      <section
-        className="flex-1 min-w-0 flex flex-col"
-        style={footer ? { height: "calc(100vh - 48px - 48px)", overflow: "hidden" } : undefined}
-      >
-        <header style={{ marginBottom: 24, flexShrink: 0 }}>
+      <section className="flex-1 min-w-0 flex flex-col">
+        <header style={{ marginBottom: 24 }}>
           <h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.01em" }}>
             {title}
           </h1>
@@ -34,14 +31,15 @@ export function SettingsLayout({
           )}
         </header>
 
-        <div className="flex-1" style={footer ? { overflowY: "auto" } : undefined}>
-          {children}
-        </div>
+        <div className="flex-1">{children}</div>
 
         {footer && (
           <div
             style={{
-              flexShrink: 0,
+              position: "sticky",
+              bottom: 0,
+              zIndex: 5,
+              marginTop: 16,
               padding: "12px 0",
               borderTop: "1px solid var(--border)",
               background: "var(--bg-base)",

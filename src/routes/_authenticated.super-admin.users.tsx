@@ -12,6 +12,8 @@ import {
   resetUserPassword,
 } from "@/lib/super-admin-actions.functions";
 import { adminCard, adminInput, adminBtn, adminBtnGhost } from "./_authenticated.super-admin";
+import { ListPagination } from "@/components/list-pagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
 
@@ -70,6 +72,11 @@ function UsersAdmin() {
       return false;
     return true;
   });
+
+  const { page, totalPages, pageItems, setPage, total, showPager } = useListPagination(
+    filtered,
+    `${search}|${workspace}|${role}`,
+  );
 
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
@@ -153,10 +160,18 @@ function UsersAdmin() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((u) => <UserRow key={u.user_id} u={u} />)
+                pageItems.map((u) => <UserRow key={u.user_id} u={u} />)
               )}
             </tbody>
           </table>
+          {showPager && (
+            <ListPagination
+              page={page}
+              totalPages={totalPages}
+              total={total}
+              onPage={setPage}
+            />
+          )}
         </div>
       )}
     </div>

@@ -107,11 +107,26 @@ export function TransferConversationModal({
           ? `Atendimento transferido para ${escolhido?.full_name || escolhido?.email || "membro"}`
           : nomeDept
             ? `Conversa enviada para ${nomeDept} — ninguém no rodízio ainda`
-            : "Atribuição removida",
+            : "Conversa devolvida para a IA",
       );
       onClose();
     } catch (e: any) {
       toast.error("Falha ao transferir", { description: e?.message ?? String(e) });
+    } finally {
+      setSubmitting(null);
+    }
+  };
+
+  const handleReleaseToAi = async () => {
+    if (!contactId) return;
+    setSubmitting("unassign");
+    try {
+      const res = await assignFn({ data: { contactId, agentUserId: null } });
+      onAssigned(res.agentUserId, null);
+      toast.success("Conversa devolvida para a IA");
+      onClose();
+    } catch (e: any) {
+      toast.error("Falha ao devolver para a IA", { description: e?.message ?? String(e) });
     } finally {
       setSubmitting(null);
     }
@@ -432,7 +447,7 @@ export function TransferConversationModal({
         >
           {currentAssignedAgentId ? (
             <button
-              onClick={() => handleAssign(null)}
+              onClick={() => void handleReleaseToAi()}
               disabled={!!submitting}
               style={{
                 padding: "8px 12px",
@@ -452,7 +467,7 @@ export function TransferConversationModal({
               ) : (
                 <UserMinus size={14} />
               )}
-              Remover atribuição
+              Devolver para a IA
             </button>
           ) : (
             <span />

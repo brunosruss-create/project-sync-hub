@@ -4,6 +4,12 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { pickNextAgent } from "@/lib/rotation.server";
 import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
+import {
+  canAssignToPerson,
+  canReleaseToAi,
+  isReleaseToAi,
+  RELEASE_TO_AI_PATCH,
+} from "@/lib/assignment-policy";
 
 type AppRole = "manager" | "agent";
 
@@ -132,28 +138,43 @@ export const assignContact = createServerFn({ method: "POST" })
         await assertWorkspaceCapability(userId, "departments");
       }
 
-      // Only managers (donos de workspace) can transfer/assign conversations.
-      const { data: isManager } = await supabaseAdmin
+      const { data: isManagerRow } = await supabaseAdmin
         .from("workspace_members")
         .select("workspace_owner_id")
         .eq("workspace_owner_id", userId)
         .eq("member_user_id", userId)
         .eq("active", true)
         .maybeSingle();
-      if (!isManager) {
-        throw new Error("Apenas managers podem transferir conversas.");
-      }
+      const isManager = !!isManagerRow;
 
       // 1) Confirm the contact belongs to this workspace.
       const { data: contactRow, error: contactErr } = await supabaseAdmin
         .from("contacts")
-        .select("id, owner_user_id")
+        .select("id, owner_user_id, assigned_agent_id")
         .eq("id", data.contactId)
         .maybeSingle();
       if (contactErr) throw new Error(contactErr.message);
       if (!contactRow) throw new Error("Conversa não encontrada.");
       if (contactRow.owner_user_id !== ownerId) {
         throw new Error("Você não tem acesso a esta conversa.");
+      }
+
+      const releasing = isReleaseToAi({
+        agentUserId: data.agentUserId,
+        departmentId: data.departmentId,
+      });
+      if (releasing) {
+        if (
+          !canReleaseToAi({
+            isManager,
+            userId,
+            currentAssignedAgentId: (contactRow as { assigned_agent_id?: string | null }).assigned_agent_id,
+          })
+        ) {
+          throw new Error("Você não pode devolver esta conversa para a IA.");
+        }
+      } else if (!canAssignToPerson(isManager)) {
+        throw new Error("Apenas managers podem transferir conversas.");
       }
 
       // 2) Departamento sem pessoa: o rodízio daquele departamento escolhe.
@@ -198,8 +219,10 @@ export const assignContact = createServerFn({ method: "POST" })
         };
       }
 
-      // 4) Persist.
-      const patch: Record<string, unknown> = { assigned_agent_id: agentUserId };
+      // 4) Persist. Devolver à IA também tira o card da fila humana.
+      const patch: Record<string, unknown> = releasing
+        ? { ...RELEASE_TO_AI_PATCH }
+        : { assigned_agent_id: agentUserId };
       if (data.departmentId !== undefined) patch.department_id = data.departmentId;
 
       let { error: updErr } = await supabaseAdmin
@@ -209,9 +232,10 @@ export const assignContact = createServerFn({ method: "POST" })
       // Degradação aberta: sem a coluna no banco, transferir por pessoa
       // continua funcionando — só o departamento é ignorado.
       if (updErr && /department_id/i.test(updErr.message ?? "")) {
+        const { department_id: _drop, ...withoutDept } = patch;
         const retry = await supabaseAdmin
           .from("contacts")
-          .update({ assigned_agent_id: agentUserId })
+          .update(withoutDept)
           .eq("id", data.contactId);
         updErr = retry.error;
       }
@@ -228,7 +252,9 @@ export const assignContact = createServerFn({ method: "POST" })
           : null;
         const texto = nome
           ? `Conversa transferida para ${nome}`
-          : "Conversa devolvida para a fila";
+          : releasing
+            ? "Conversa devolvida para a IA"
+            : "Conversa devolvida para a fila";
         await supabaseAdmin.from("messages").insert({
           owner_user_id: ownerId,
           contact_id: data.contactId,

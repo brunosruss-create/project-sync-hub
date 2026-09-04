@@ -149,6 +149,30 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* Scroll fino no app inteiro. O textarea do composer esconde o próprio
+     (regra fora desta layer). Firefox: scrollbar-width; Chromium/Safari: webkit. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--text-muted) 45%, transparent) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--text-muted) 45%, transparent);
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--text-muted) 70%, transparent);
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
   h1,
   h2,
   h3,

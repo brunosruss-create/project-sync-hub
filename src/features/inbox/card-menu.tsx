@@ -1,9 +1,14 @@
 import * as React from "react";
 import {
   Edit3, Tag, UserPlus, AlertOctagon, Move, CalendarPlus,
-  MessageSquare, Archive, ShieldOff, ChevronRight, CheckCheck,
+  MessageSquare, Archive, ShieldOff, ChevronRight, CheckCheck, Bot,
 } from "lucide-react";
-import type { ContactCard as Contact, KanbanColumnDef, KanbanColumnId } from "./data";
+import {
+  isBoardColumn,
+  type ContactCard as Contact,
+  type KanbanColumnDef,
+  type KanbanColumnId,
+} from "./data";
 import { SYSTEM_COLUMN_ICON } from "./kanban-column";
 
 type ActionId =
@@ -14,7 +19,8 @@ type ActionId =
   | "open-chat"
   | "schedule"
   | "archive"
-  | "resolve";
+  | "resolve"
+  | "release-ai";
 
 export type CardMenuAction =
   | { type: ActionId; contact: Contact }
@@ -86,6 +92,11 @@ export function CardMenu({ contact, columns, anchor, onClose, onAction }: Props)
       <Item icon={<UserPlus size={14} />} onClick={() => { onAction({ type: "assign", contact }); onClose(); }}>
         Atribuir agente
       </Item>
+      {contact.assignedAgent && (
+        <Item icon={<Bot size={14} />} onClick={() => { onAction({ type: "release-ai", contact }); onClose(); }}>
+          Devolver para a IA
+        </Item>
+      )}
 
       <Sep />
       <SectionLabel>Kanban</SectionLabel>
@@ -131,7 +142,7 @@ export function CardMenu({ contact, columns, anchor, onClose, onAction }: Props)
               zIndex: 71,
             }}
           >
-            {columns.map((c) => {
+            {columns.filter((c) => isBoardColumn(c.slug)).map((c) => {
               const SystemIcon = c.is_system ? SYSTEM_COLUMN_ICON[c.slug] : undefined;
               return (
               <Item

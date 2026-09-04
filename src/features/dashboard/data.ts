@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { systemColumnDef } from "@/features/inbox/data";
 
 export type DashPeriod = "today" | "week" | "month" | "custom";
 
@@ -88,7 +89,7 @@ export async function getDashboardData(period: DashPeriod, currentUserId?: strin
   const nowIso = new Date().toISOString();
   const since24hIso = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
 
-  const [msgsRes, prevMsgsRes, apptsRes, prevApptsRes, upcomingRes, contactsRes, columnsRes, recentMsgsRes] = await Promise.all([
+  const [msgsRes, prevMsgsRes, apptsRes, prevApptsRes, upcomingRes, contactsRes, recentMsgsRes] = await Promise.all([
     // is_internal: nota interna não é volume de conversa. O gráfico "hourly"
     // conta estas linhas sem olhar direction, então sem o filtro a anotação
     // apareceria como movimento de atendimento.
@@ -108,7 +109,6 @@ export async function getDashboardData(period: DashPeriod, currentUserId?: strin
       .gte("starts_at", nowIso)
       .neq("status", "cancelled").order("starts_at", { ascending: true }).limit(6),
     supabase.from("contacts").select("id,name,kanban_column"),
-    supabase.from("kanban_columns").select("slug,label,color,position").order("position", { ascending: true }),
     // Mensagens das últimas 24h para detectar pendências por contato (independente de last_direction).
     // is_internal é obrigatório aqui e é o filtro mais sutil da feature: mais
     // abaixo a regra é `if (last.direction !== "inbound") continue`, ou seja
@@ -129,7 +129,6 @@ export async function getDashboardData(period: DashPeriod, currentUserId?: strin
   const upcomingRows = upcomingRes.data ?? [];
   const recentMsgs = recentMsgsRes.data ?? [];
   const contacts = contactsRes.data ?? [];
-  const columns = columnsRes.data ?? [];
 
   // KPIs
   const inbound = msgs.filter((m: any) => m.direction === "inbound");
@@ -155,23 +154,22 @@ export async function getDashboardData(period: DashPeriod, currentUserId?: strin
     hourly[h].msgs += 1;
   }
 
-  // Kanban distribution
-  const colMeta = new Map<string, { label: string; color: string; pos: number }>();
-  columns.forEach((c: any, i: number) => colMeta.set(c.slug, { label: c.label, color: c.color || "#6B7280", pos: c.position ?? i }));
+  // Kanban distribution — etapas do sistema só. Coluna antiga/custom cai em Aguardando.
   const counts = new Map<string, number>();
   for (const c of contacts as any[]) {
-    const slug = c.kanban_column || "waiting";
+    const raw = (c.kanban_column as string | null) || "waiting";
+    const slug = systemColumnDef(raw) || COLUMN_FALLBACK[raw] ? raw : "waiting";
     counts.set(slug, (counts.get(slug) ?? 0) + 1);
   }
   const kanban = Array.from(counts.entries())
     .map(([slug, value]) => {
-      const meta = colMeta.get(slug);
+      const sys = systemColumnDef(slug);
       const fb = COLUMN_FALLBACK[slug];
       return {
-        name: meta?.label || fb?.label || slug,
-        color: meta?.color || fb?.color || "#6B7280",
+        name: sys?.label || fb?.label || slug,
+        color: sys?.color || fb?.color || "#6B7280",
         value,
-        pos: meta?.pos ?? 99,
+        pos: sys?.position ?? 99,
       };
     })
     .sort((a, b) => a.pos - b.pos)

@@ -2,6 +2,7 @@ import { ContactAvatar } from "@/features/inbox/contact-avatar";
 import {
   formatRelative,
   formatMessagePreview,
+  systemColumnDef,
   type ContactCard as Contact,
   type KanbanColumnDef,
 } from "@/features/inbox/data";
@@ -17,7 +18,7 @@ export function ConversationListItem({
   columns: KanbanColumnDef[];
   onClick: () => void;
 }) {
-  const col = columns.find((c) => c.slug === contact.kanban_column);
+  const col = systemColumnDef(contact.kanban_column) ?? columns.find((c) => c.slug === contact.kanban_column);
   const statusColor = col?.color ?? "var(--text-muted)";
   const unread = contact.unreadCount ?? 0;
 

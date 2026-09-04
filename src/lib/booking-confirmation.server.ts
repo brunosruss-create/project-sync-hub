@@ -160,7 +160,7 @@ async function resolveActiveAppointment(
     .eq("owner_user_id", ownerUserId)
     .eq("contact_id", contactId)
     .gte("starts_at", nowMinus1h)
-    .not("status", "in", "(cancelled,completed)")
+    .not("status", "in", "(cancelled,completed,no_show)")
     .order("starts_at", { ascending: true })
     .limit(3);
   const rows = data ?? [];
@@ -903,7 +903,7 @@ export async function rescheduleAppointmentFromAI(
       .eq("owner_user_id", profile.id)
       .maybeSingle();
     if (!check) needsResolve = true;
-    else if (check.status === "cancelled" || check.status === "completed") needsResolve = true;
+    else if (check.status === "cancelled" || check.status === "completed" || check.status === "no_show") needsResolve = true;
     else if (data.contact_id && check.contact_id && check.contact_id !== data.contact_id)
       needsResolve = true;
   }
@@ -1056,7 +1056,7 @@ export async function cancelAppointmentFromAI(
       .eq("owner_user_id", profile.id)
       .maybeSingle();
     if (!check) needsResolve = true;
-    else if (check.status === "cancelled" || check.status === "completed") needsResolve = true;
+    else if (check.status === "cancelled" || check.status === "completed" || check.status === "no_show") needsResolve = true;
     else if (data.contact_id && check.contact_id && check.contact_id !== data.contact_id)
       needsResolve = true;
   }

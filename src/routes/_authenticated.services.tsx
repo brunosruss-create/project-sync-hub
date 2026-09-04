@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
+import { ListPagination } from "@/components/list-pagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
 import { notify } from "@/lib/notify";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -174,6 +176,11 @@ function ServicesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [services, query, hydrated]);
 
+  const { page, totalPages, pageItems, setPage, total, showPager } = useListPagination(
+    filtered,
+    query,
+  );
+
   const upsertService = async (draft: Service) => {
     if (!workspaceOwnerId) {
       notify.error("Carregando sua conta… tente novamente em instantes.");
@@ -317,23 +324,48 @@ function ServicesPage() {
           />
         )
       ) : (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))",
-            gap: 12,
-          }}
-        >
-          {filtered.map((s) => (
-            <ServiceCard
+        <Card style={{ padding: 0 }}>
+          <div
+            aria-hidden
+            style={{
+              display: "grid",
+              gridTemplateColumns: SERVICE_ROW_COLS,
+              alignItems: "center",
+              gap: 12,
+              padding: "10px 14px",
+              borderBottom: "1px solid var(--border)",
+              fontSize: 11,
+              fontWeight: 500,
+              color: "var(--text-muted)",
+              textTransform: "uppercase",
+              letterSpacing: "0.04em",
+            }}
+          >
+            <span>Serviço</span>
+            <span>Tempo</span>
+            <span>Valor</span>
+            <span>Status</span>
+            <span />
+          </div>
+          {pageItems.map((s, idx) => (
+            <ServiceRow
               key={s.id}
               service={s}
+              last={idx === pageItems.length - 1}
               onEdit={() => setEditing({ mode: "edit", service: s })}
               onArchive={() => archiveService(s.id)}
               onDelete={() => setConfirmDelete(s)}
             />
           ))}
-        </div>
+          {showPager && (
+            <ListPagination
+              page={page}
+              totalPages={totalPages}
+              total={total}
+              onPage={setPage}
+            />
+          )}
+        </Card>
       )}
 
       {editing && (
@@ -361,20 +393,23 @@ function ServicesPage() {
   );
 }
 
-/* -------------- Service Card -------------- */
+const SERVICE_ROW_COLS = "minmax(0, 1fr) 200px 120px 100px 36px";
 
-function ServiceCard({
+/* -------------- Service Row -------------- */
+
+function ServiceRow({
   service,
+  last,
   onEdit,
   onArchive,
   onDelete,
 }: {
   service: Service;
+  last: boolean;
   onEdit: () => void;
   onArchive: () => void;
   onDelete: () => void;
 }) {
-  const accent = service.color;
   const [menuOpen, setMenuOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement>(null);
 
@@ -394,186 +429,157 @@ function ServiceCard({
     };
   }, [menuOpen]);
 
+  const duration =
+    service.buffer_minutes > 0
+      ? `${formatDuration(service.duration_minutes)} + ${service.buffer_minutes}min intervalo`
+      : formatDuration(service.duration_minutes);
+
   return (
-    <Card
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onEdit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onEdit();
+        }
+      }}
       style={{
         position: "relative",
-        borderLeft: `3px solid ${accent}`,
-        padding: 14,
-        display: "flex",
-        flexDirection: "column",
-        gap: 10,
-        animation: "fadeSlideIn 200ms ease-out",
-        transition: "border-color 150ms ease, transform 150ms ease",
+        padding: "12px 14px",
+        display: "grid",
+        gridTemplateColumns: SERVICE_ROW_COLS,
+        alignItems: "center",
+        gap: 12,
+        minWidth: 0,
+        cursor: "pointer",
+        borderBottom: last ? "none" : "1px solid var(--border)",
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.background = "var(--bg-overlay)";
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.background = "transparent";
       }}
     >
-      {/* Top row: status badge + 3-dot menu */}
-      <div
-        className="flex items-center"
-        style={{ position: "absolute", top: 10, right: 10, gap: 6 }}
-      >
-        <Badge variant={SERVICE_STATUS_VARIANT[service.status]}>
-          {STATUS_LABEL[service.status]}
-        </Badge>
-        <div ref={menuRef} style={{ position: "relative" }}>
-          <button
-            type="button"
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-label="Ações"
-            className="inline-flex items-center justify-center"
-            style={{
-              width: 26,
-              height: 26,
-              borderRadius: "var(--radius-pill)",
-              border: "1px solid var(--border)",
-              background: "transparent",
-              color: "var(--text-muted)",
-              cursor: "pointer",
-            }}
-          >
-            <MoreVertical size={14} />
-          </button>
-          {menuOpen && (
-            <div
-              role="menu"
-              style={{
-                position: "absolute",
-                top: "calc(100% + 4px)",
-                right: 0,
-                minWidth: 160,
-                background: "var(--bg-surface)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-card)",
-                boxShadow: "0 12px 32px rgba(0,0,0,0.25)",
-                padding: 4,
-                zIndex: 20,
-              }}
-            >
-              <MenuItem
-                icon={<Pencil size={13} />}
-                label="Editar"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onEdit();
-                }}
-              />
-              <MenuItem
-                icon={<Archive size={13} />}
-                label="Arquivar"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onArchive();
-                }}
-              />
-              <MenuItem
-                icon={<Trash2 size={13} />}
-                label="Excluir"
-                destructive
-                onClick={() => {
-                  setMenuOpen(false);
-                  onDelete();
-                }}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Header */}
-      <div className="min-w-0" style={{ paddingRight: 96 }}>
-        <div
-          style={{
-            fontSize: 10,
-            fontWeight: 500,
-            color: "var(--text-muted)",
-            textTransform: "uppercase",
-            letterSpacing: "0.04em",
-            marginBottom: 2,
-          }}
-        >
-          Nome do serviço
-        </div>
-        <div
-          className="truncate"
-          style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}
-        >
+      <div className="min-w-0 flex items-center" style={{ gap: 8 }}>
+        <div className="truncate" style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
           {service.name}
         </div>
-      </div>
-
-      <div style={{ height: 1, background: "var(--border)" }} />
-
-      {/* Meta */}
-      <div className="flex flex-col" style={{ gap: 6, fontSize: 12 }}>
-        <MetaRow
-          label="Tempo"
-          value={
-            service.buffer_minutes > 0
-              ? `${formatDuration(service.duration_minutes)} + ${service.buffer_minutes}min intervalo`
-              : formatDuration(service.duration_minutes)
-          }
-        />
-        <MetaRow
-          label="Valor"
-          value={formatCurrencyBRL(service.price_cents)}
-          valueStyle={{ fontWeight: 600, fontFamily: "var(--font-mono, ui-monospace)" }}
-        />
-        {service.description ? (
-          <MetaRow label="Descrição" value={service.description} muted />
-        ) : (
-          <button
-            type="button"
-            onClick={onEdit}
-            title="Clique para adicionar uma descrição"
-            style={{
-              marginTop: 4,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              alignSelf: "flex-start",
-              padding: "4px 8px",
-              borderRadius: "var(--radius-control)",
-              border: "1px solid color-mix(in oklab, var(--warning, #d97706) 35%, transparent)",
-              background: "color-mix(in oklab, var(--warning, #d97706) 10%, transparent)",
-              color: "var(--warning, #b45309)",
-              fontSize: 11,
-              fontWeight: 500,
-              lineHeight: 1.3,
-              cursor: "pointer",
-              textAlign: "left",
-            }}
+        {!service.description && (
+          <span
+            title="Sem descrição — a IA não terá contexto para falar deste serviço"
+            className="inline-flex items-center"
+            style={{ color: "var(--warning, #b45309)", flexShrink: 0 }}
           >
-            <AlertTriangle size={12} aria-hidden />
-            Sem descrição — a IA não terá contexto para falar deste serviço
-          </button>
+            <AlertTriangle size={13} aria-hidden />
+          </span>
         )}
       </div>
-    </Card>
-  );
-}
 
-function MetaRow({
-  label,
-  value,
-  muted,
-  valueStyle,
-}: {
-  label: string;
-  value: string;
-  muted?: boolean;
-  valueStyle?: React.CSSProperties;
-}) {
-  return (
-    <div className="flex items-start" style={{ gap: 6, lineHeight: 1.4 }}>
-      <span style={{ color: "var(--text-muted)", flexShrink: 0 }}>{label}:</span>
+      <span className="truncate" style={{ fontSize: 12, color: "var(--text-muted)" }}>
+        {duration}
+      </span>
       <span
+        className="truncate"
         style={{
-          color: muted ? "var(--text-muted)" : "var(--text-primary)",
-          ...valueStyle,
+          fontSize: 13,
+          fontWeight: 600,
+          fontFamily: "var(--font-mono, ui-monospace)",
+          color: "var(--text-primary)",
         }}
       >
-        {value}
+        {formatCurrencyBRL(service.price_cents)}
       </span>
+      <div className="flex items-center" style={{ height: 22 }}>
+        <Badge
+          variant={SERVICE_STATUS_VARIANT[service.status]}
+          style={{ height: 22, padding: "0 8px", lineHeight: "22px" }}
+        >
+          {STATUS_LABEL[service.status]}
+        </Badge>
+      </div>
+
+      <div
+        ref={menuRef}
+        style={{ position: "relative", justifySelf: "end", flexShrink: 0 }}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={() => setMenuOpen((v) => !v)}
+          aria-label="Ações"
+          className="inline-flex items-center justify-center"
+          style={{
+            width: 26,
+            height: 26,
+            borderRadius: "var(--radius-pill)",
+            border: "1px solid var(--border)",
+            background: menuOpen ? "color-mix(in oklab, var(--brand-400) 12%, transparent)" : "transparent",
+            color: menuOpen ? "var(--brand-400)" : "var(--text-muted)",
+            cursor: "pointer",
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.color = "var(--brand-400)";
+            e.currentTarget.style.borderColor = "var(--brand-400)";
+            e.currentTarget.style.background = "color-mix(in oklab, var(--brand-400) 12%, transparent)";
+          }}
+          onMouseLeave={(e) => {
+            if (menuOpen) return;
+            e.currentTarget.style.color = "var(--text-muted)";
+            e.currentTarget.style.borderColor = "var(--border)";
+            e.currentTarget.style.background = "transparent";
+          }}
+        >
+          <MoreVertical size={14} />
+        </button>
+        {menuOpen && (
+          <div
+            role="menu"
+            style={{
+              position: "absolute",
+              top: last ? "auto" : "calc(100% + 4px)",
+              bottom: last ? "calc(100% + 4px)" : "auto",
+              right: 0,
+              minWidth: 160,
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-card)",
+              boxShadow: "0 12px 32px rgba(0,0,0,0.25)",
+              padding: 4,
+              zIndex: 20,
+            }}
+          >
+            <MenuItem
+              icon={<Pencil size={13} />}
+              label="Editar"
+              onClick={() => {
+                setMenuOpen(false);
+                onEdit();
+              }}
+            />
+            <MenuItem
+              icon={<Archive size={13} />}
+              label="Arquivar"
+              onClick={() => {
+                setMenuOpen(false);
+                onArchive();
+              }}
+            />
+            <MenuItem
+              icon={<Trash2 size={13} />}
+              label="Excluir"
+              destructive
+              onClick={() => {
+                setMenuOpen(false);
+                onDelete();
+              }}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

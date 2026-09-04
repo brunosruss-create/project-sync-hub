@@ -2,7 +2,7 @@ import { MOCK_CONTACTS, type ContactCard } from "@/features/inbox/data";
 import { SEED_SERVICES, type Service } from "@/features/services/data";
 
 export type AppointmentStatus =
-  "scheduled" | "confirmed" | "in_progress" | "completed" | "cancelled";
+  "scheduled" | "confirmed" | "in_progress" | "completed" | "cancelled" | "no_show";
 
 export interface Agent {
   id: string;
@@ -28,16 +28,18 @@ export const STATUS_LABEL: Record<AppointmentStatus, string> = {
   scheduled: "Agendado",
   confirmed: "Confirmado",
   in_progress: "Em andamento",
-  completed: "Concluído",
+  completed: "Compareceu",
   cancelled: "Cancelado",
+  no_show: "Faltou",
 };
 
 export const STATUS_COLOR: Record<AppointmentStatus, string> = {
   scheduled: "#3B82F6",
   confirmed: "#25C880",
   in_progress: "#F59E0B",
-  completed: "#64748B",
+  completed: "#25C880",
   cancelled: "#EF4444",
+  no_show: "#F59E0B",
 };
 
 export const MOCK_AGENTS: Agent[] = [

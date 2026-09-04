@@ -104,20 +104,27 @@ export async function pickNextAgent(
  * - não há ninguém no rodízio;
  * - qualquer falha — nunca propaga, para não derrubar a ingestão de mensagens.
  */
-export async function pickAgentForWaiting(
-  ownerId: string,
-  departmentId?: string | null,
-): Promise<string | null> {
+/** Na dúvida (erro na leitura), assume ligada — atribuir por engano cala o robô. */
+export async function isWorkspaceAiEnabled(ownerId: string): Promise<boolean> {
   try {
     const { data: profile, error } = await supabaseAdmin
       .from("profiles")
       .select("ai_enabled")
       .eq("id", ownerId)
       .maybeSingle();
-    // Na dúvida (erro na leitura), não atribui: assumir "IA desligada" por
-    // engano silenciaria o robô de quem depende dele.
-    if (error || !profile || (profile as any).ai_enabled !== false) return null;
+    if (error || !profile) return true;
+    return (profile as { ai_enabled?: boolean }).ai_enabled !== false;
+  } catch {
+    return true;
+  }
+}
 
+export async function pickAgentForWaiting(
+  ownerId: string,
+  departmentId?: string | null,
+): Promise<string | null> {
+  try {
+    if (await isWorkspaceAiEnabled(ownerId)) return null;
     return await pickNextAgent(ownerId, departmentId);
   } catch (e: any) {
     console.warn("[rodízio] falha ao atribuir na entrada em Aguardando:", e?.message ?? e);

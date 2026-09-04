@@ -74,7 +74,7 @@ export async function syncBookingReminderJobs(appointmentId: string): Promise<vo
       .eq("id", appointmentId)
       .maybeSingle();
     if (!appt) return;
-    if (appt.status === "cancelled" || appt.status === "completed") return;
+    if (appt.status === "cancelled" || appt.status === "completed" || appt.status === "no_show") return;
     if (appt.notify_whatsapp === false) return;
     if (!appt.contact_id || !appt.service_id) return;
 
@@ -173,7 +173,7 @@ export async function sendBookingReminder(args: {
     .maybeSingle();
   if (error) throw new Error(`booking-reminder: falha ao carregar — ${error.message}`);
   if (!appt) return;
-  if (appt.status === "cancelled" || appt.status === "completed") return;
+  if (appt.status === "cancelled" || appt.status === "completed" || appt.status === "no_show") return;
   if (appt.notify_whatsapp === false) return;
 
   const startsAt = new Date(appt.starts_at);

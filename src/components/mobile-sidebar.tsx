@@ -118,7 +118,7 @@ export function MobileSidebarTrigger() {
                 <X size={16} />
               </button>
             </div>
-            <nav style={{ flex: 1, padding: 8, overflowY: "auto" }}>
+            <nav style={{ flex: 1, padding: "8px 0", overflowY: "auto" }}>
               <ul style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 {items.map((item) => {
                   const active =
@@ -135,8 +135,8 @@ export function MobileSidebarTrigger() {
                         className="flex items-center gap-2"
                         style={{
                           height: 36,
-                          padding: "0 10px",
-                          borderRadius: "var(--radius-control)",
+                          padding: "0 16px",
+                          borderRadius: 0,
                           fontSize: 14,
                           color: active ? "var(--brand-400)" : "var(--text-primary)",
                           background: active

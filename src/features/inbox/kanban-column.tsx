@@ -1,14 +1,11 @@
 import * as React from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { MoreVertical, Clock, MessageCircle, CalendarCheck, AlertTriangle, CheckCircle2, Inbox, UserRound, type LucideIcon } from "lucide-react";
+import { Clock, MessageCircle, CalendarCheck, AlertTriangle, CheckCircle2, Inbox, UserRound, type LucideIcon } from "lucide-react";
 import { ContactCard } from "./contact-card";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
 import type { ContactCard as Contact, KanbanColumnDef } from "./data";
 
-// Ícone fixo só pras colunas de sistema — colunas customizadas pelo
-// usuário continuam usando o emoji livre que ele escolheu (EMPTY_STATES não
-// cobre slug custom mesmo, cai no fallback Inbox abaixo). Reusado também no
-// modal de novo contato e no menu "mover para coluna" do card.
+// Ícone fixo das colunas de sistema. O quadro do dia não é personalizável.
 export const SYSTEM_COLUMN_ICON: Record<string, LucideIcon> = {
   waiting: Clock,
   in_progress: MessageCircle,
@@ -58,11 +55,6 @@ function ColumnEmptyState({ slug }: { slug: string }) {
   );
 }
 
-export type ColumnMenuRequestDetail = {
-  column: KanbanColumnDef;
-  anchor: { top: number; left: number };
-};
-
 type Props = {
   column: KanbanColumnDef;
   contacts: Contact[];
@@ -97,12 +89,16 @@ export function KanbanColumn({ column, contacts, onCardClick }: Props) {
       ref={setNodeRef}
       data-column-slug={slug}
       data-column-id={id}
-      className="shrink-0 flex flex-col zf-kanban-column"
+      className="flex flex-col zf-kanban-column"
       style={{
-        width: 280,
+        // Ocupa o vão da direita sem virar faixa em tela larga:
+        // encolhe até ~192 (notebook) e para em 320 (ultrawide).
+        flex: "1 1 0",
+        minWidth: 192,
+        maxWidth: 320,
         background: "var(--bg-overlay)",
         borderRadius: "var(--radius-modal)",
-        padding: 12,
+        padding: 10,
         borderTop: `3px solid ${color}`,
         outline: isOver ? "2px dashed var(--brand-400)" : "none",
         outlineOffset: -2,
@@ -151,37 +147,6 @@ export function KanbanColumn({ column, contacts, onCardClick }: Props) {
           >
             {contacts.length}
           </span>
-          <button
-            type="button"
-            aria-label="Opções da coluna"
-            className="zf-column-more"
-            onPointerDown={(e) => e.stopPropagation()}
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-              const detail: ColumnMenuRequestDetail = {
-                column,
-                anchor: { top: r.bottom + 4, left: r.right - 200 },
-              };
-              window.dispatchEvent(new CustomEvent("zf:column-menu", { detail }));
-            }}
-            style={{
-              width: 22, height: 22,
-              display: "inline-flex", alignItems: "center", justifyContent: "center",
-              background: "transparent",
-              border: "1px solid transparent",
-              borderRadius: "var(--radius-control)",
-              color: "var(--text-muted)",
-              opacity: 0,
-              transition: "opacity 100ms, background 100ms",
-              cursor: "pointer",
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-surface)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-          >
-            <MoreVertical size={14} />
-          </button>
         </div>
       </div>
 

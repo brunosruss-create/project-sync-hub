@@ -11,9 +11,10 @@ import { useProfile } from "@/hooks/use-profile";
 import { notify } from "@/lib/notify";
 import { FieldHint } from "@/components/field-hint";
 import {
-  COLUMNS,
+  BOARD_COLUMNS,
   COLUMN_COLOR,
   initials,
+  systemColumnDef,
   type ContactCard as Contact,
   type KanbanColumnId,
 } from "./data";
@@ -581,8 +582,8 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                     <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>{duplicate.name}</div>
                     <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{duplicate.phone}</div>
                     <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
-                      <span style={{ color: COLUMN_COLOR[duplicate.kanban_column as KanbanColumnId] }}>●</span>{" "}
-                      {COLUMNS.find((c) => c.id === duplicate.kanban_column)?.label ?? "—"}
+                      <span style={{ color: systemColumnDef(duplicate.kanban_column)?.color ?? COLUMN_COLOR.waiting }}>●</span>{" "}
+                      {systemColumnDef(duplicate.kanban_column)?.label ?? "Aguardando"}
                     </div>
                   </div>
                   <button
@@ -622,11 +623,6 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
               <label style={fieldLabel}>Iniciar em</label>
               <div
                 style={{
-                  // auto-fit com piso de 120px: os rótulos vêm do banco e são
-                  // editáveis (o usuário pode criar coluna e nomear como quiser),
-                  // então forçar tudo numa linha só quebra na primeira label
-                  // longa. Aqui a barra reflui pra 2 linhas quando precisa, e
-                  // cada botão mantém largura legível.
                   display: "grid",
                   gridTemplateColumns: "repeat(auto-fit, minmax(min(120px, 100%), 1fr))",
                   gap: 4,
@@ -636,14 +632,14 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                   border: "1px solid var(--border)",
                 }}
               >
-                {COLUMNS.map((c) => {
-                  const active = column === c.id;
-                  const SystemIcon = c.is_system ? SYSTEM_COLUMN_ICON[c.slug] : undefined;
+                {BOARD_COLUMNS.map((c) => {
+                  const active = column === c.slug;
+                  const SystemIcon = SYSTEM_COLUMN_ICON[c.slug];
                   return (
                     <button
                       key={c.id}
                       type="button"
-                      onClick={() => setColumn(c.id)}
+                      onClick={() => setColumn(c.slug)}
                       className="zf-ncm-segbtn"
                       style={{
                         background: active ? c.color : "transparent",

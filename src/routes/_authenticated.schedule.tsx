@@ -12,14 +12,13 @@ import {
   MessageSquare,
   Trash2,
   AlertTriangle,
-  Filter,
 } from "lucide-react";
 import { notify as nfy } from "@/lib/notify";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { listProfessionals } from "@/lib/professionals.functions";
-import { notifyAppointmentChange } from "@/lib/appointments.functions";
+import { markAppointmentAttendance, notifyAppointmentChange } from "@/lib/appointments.functions";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
 import {
@@ -70,6 +69,22 @@ export const Route = createFileRoute("/_authenticated/schedule")({
 });
 
 type ViewMode = "day" | "week" | "month" | "list";
+
+function inVisibleRange(a: Appointment, view: ViewMode, cursor: Date, now = new Date()): boolean {
+  if (view === "day") return sameDay(a.starts_at, cursor);
+  if (view === "week") {
+    const start = startOfWeek(cursor);
+    const end = addDays(start, 7);
+    return a.starts_at >= start && a.starts_at < end;
+  }
+  if (view === "month") {
+    return (
+      a.starts_at.getFullYear() === cursor.getFullYear() &&
+      a.starts_at.getMonth() === cursor.getMonth()
+    );
+  }
+  return a.ends_at.getTime() >= now.getTime() - 86_400_000;
+}
 
 function SchedulePage() {
   const [view, setView] = React.useState<ViewMode>("week");
@@ -247,13 +262,29 @@ function SchedulePage() {
     });
   }, [items, agentFilter, agents]);
 
+  const visibleCount = React.useMemo(
+    () => filtered.filter((a) => inVisibleRange(a, view, cursor)).length,
+    [filtered, view, cursor],
+  );
+
   const open = openId ? (items.find((i) => i.id === openId) ?? null) : null;
 
   const notifyChangeFn = useServerFn(notifyAppointmentChange);
+  const markAttendanceFn = useServerFn(markAppointmentAttendance);
   const { workspaceOwnerId } = useWorkspaceOwnerId();
 
   const setStatus = async (id: string, status: AppointmentStatus) => {
     const before = items.find((a) => a.id === id) ?? null;
+    if (status === "completed" || status === "no_show") {
+      const res = await markAttendanceFn({ data: { appointmentId: id, outcome: status } });
+      if (!res?.ok) {
+        nfy.error("Não foi possível atualizar o desfecho.");
+        return;
+      }
+      setItems((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
+      nfy.success(`Status: ${STATUS_LABEL[status]}`);
+      return;
+    }
     setItems((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
     nfy.success(`Status: ${STATUS_LABEL[status]}`);
     await supabase.from("appointments").update({ status }).eq("id", id);
@@ -277,7 +308,6 @@ function SchedulePage() {
     else if (view === "week") setCursor((d) => addDays(d, 7 * dir));
     else if (view === "month") setCursor((d) => new Date(d.getFullYear(), d.getMonth() + dir, 1));
   };
-  const today = () => setCursor(new Date());
 
   const headerLabel = React.useMemo(() => {
     if (view === "day")
@@ -313,7 +343,7 @@ function SchedulePage() {
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>Agenda</h1>
           <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
-            {filtered.length} agendamento{filtered.length === 1 ? "" : "s"}
+            {visibleCount} agendamento{visibleCount === 1 ? "" : "s"}
             {agentFilter !== "all" && agents.length > 0
               ? ` · ${agents.find((a) => a.id === agentFilter)?.name ?? ""}`
               : ` · ${agents.length} ${agents.length === 1 ? "profissional" : "profissionais"}`}
@@ -331,8 +361,7 @@ function SchedulePage() {
 
       <div className="flex items-end justify-between" style={{ gap: 12, flexWrap: "wrap" }}>
         <ViewTabs view={view} onChange={setView} />
-        <div className="relative inline-flex items-center" style={{ gap: 6, paddingBottom: 6 }}>
-          <Filter size={14} style={{ color: "var(--text-muted)" }} />
+        <div className="relative inline-flex items-center" style={{ paddingBottom: 6 }}>
           <select
             value={agentFilter}
             onChange={(e) => setAgentFilter(e.target.value)}
@@ -363,49 +392,37 @@ function SchedulePage() {
 
       {/* Toolbar */}
       <div
-        className="flex items-center justify-between"
+        className="flex items-center justify-center"
         style={{
           padding: "8px 10px",
           borderRadius: "var(--radius-card)",
           background: "var(--bg-surface)",
           border: "1px solid var(--border)",
+          gap: 12,
         }}
       >
-        <div className="flex items-center" style={{ gap: 6 }}>
-          <IconBtn label="Anterior" onClick={() => shift(-1)} disabled={view === "list"}>
+        {view !== "list" && (
+          <IconBtn label="Anterior" onClick={() => shift(-1)}>
             <ChevronLeft size={15} />
           </IconBtn>
-          <button
-            type="button"
-            onClick={today}
-            style={{
-              height: 28,
-              padding: "0 10px",
-              borderRadius: "var(--radius-control)",
-              border: "1px solid var(--border-strong)",
-              background: "transparent",
-              fontSize: 12,
-              fontWeight: 500,
-              color: "var(--text-primary)",
-            }}
-          >
-            Hoje
-          </button>
-          <IconBtn label="Próximo" onClick={() => shift(1)} disabled={view === "list"}>
-            <ChevronRight size={15} />
-          </IconBtn>
-        </div>
+        )}
         <div
           style={{
             fontSize: 13,
             fontWeight: 600,
             color: "var(--text-primary)",
             textTransform: "capitalize",
+            minWidth: 160,
+            textAlign: "center",
           }}
         >
           {headerLabel}
         </div>
-        <div style={{ width: 80 }} />
+        {view !== "list" && (
+          <IconBtn label="Próximo" onClick={() => shift(1)}>
+            <ChevronRight size={15} />
+          </IconBtn>
+        )}
       </div>
 
       {/* Body */}
@@ -1528,12 +1545,20 @@ function DetailPanel({
               Iniciar
             </ActionBtn>
           )}
-          {appt.status !== "completed" && appt.status !== "cancelled" && (
+          {appt.status !== "completed" && appt.status !== "cancelled" && appt.status !== "no_show" && (
             <ActionBtn
               icon={<CheckCheck size={13} />}
               onClick={() => onStatus(appt.id, "completed")}
             >
-              Concluir
+              Compareceu
+            </ActionBtn>
+          )}
+          {appt.status !== "completed" && appt.status !== "cancelled" && appt.status !== "no_show" && (
+            <ActionBtn
+              icon={<AlertTriangle size={13} />}
+              onClick={() => onStatus(appt.id, "no_show")}
+            >
+              Faltou
             </ActionBtn>
           )}
           {!past && (
