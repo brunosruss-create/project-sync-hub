@@ -9,6 +9,7 @@
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { loadGeminiCredentials } from "@/lib/ai-credentials.server";
+import { withGeminiSlot } from "@/lib/gemini-slot";
 
 const BUCKET = "ai-content";
 
@@ -145,14 +146,16 @@ async function generateWithImagen(input: GenerateImageInput): Promise<GenerateIm
   const model = "imagen-3.0-generate-002";
   const finalPrompt = enrichPrompt(input);
 
-  const response = await client.models.generateImages({
-    model,
-    prompt: finalPrompt,
-    config: {
-      numberOfImages: 1,
-      aspectRatio: input.aspectRatio,
-    },
-  });
+  const response = await withGeminiSlot(() =>
+    client.models.generateImages({
+      model,
+      prompt: finalPrompt,
+      config: {
+        numberOfImages: 1,
+        aspectRatio: input.aspectRatio,
+      },
+    }),
+  );
 
   const first = response.generatedImages?.[0];
   const inlineData = first?.image?.imageBytes;
@@ -226,12 +229,14 @@ export async function generateFullCreative(
   const client = new GoogleGenAI({ apiKey: creds.apiKey });
   const prompt = buildPosterPrompt(input);
 
-  const response = await client.models.generateContent({
-    model: GEMINI_IMAGE_MODEL,
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    config: { responseModalities: ["IMAGE", "TEXT"] as any },
-  });
+  const response = await withGeminiSlot(() =>
+    client.models.generateContent({
+      model: GEMINI_IMAGE_MODEL,
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      config: { responseModalities: ["IMAGE", "TEXT"] as any },
+    }),
+  );
 
   // Extrai a primeira parte de imagem (inlineData base64).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

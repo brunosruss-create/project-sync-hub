@@ -20,15 +20,18 @@ import {
   processRenderCompositionJob,
   type RenderCompositionJobPayload,
 } from "@/lib/render-composition-worker.server";
+import { RetryableJobError } from "@/lib/job-retry";
+import { tryConsumeAiRate } from "@/lib/ai-rate.server";
 
 initSentry("worker");
 
 const POLL_INTERVAL_MS = 1500;
 const BATCH_SIZE = 5;
-const MAX_GLOBAL_CONCURRENCY = 18; // protege a chave única do Gemini de picos
+const MAX_IN_FLIGHT_JOBS = 40; // digitando/envio; Gemini tem semáforo próprio (18)
 const PER_WORKSPACE_LIMIT_PER_MINUTE = 25; // protege 1 cliente de estourar a cota de todos
 const MAX_ATTEMPTS = 5;
 const STALE_PROCESSING_MS = 5 * 60_000; // job travado em "processing" (worker caiu no meio) volta a pending
+const DRAIN_TIMEOUT_MS = 90_000;
 
 type JobType =
   | "ai_reply"
@@ -50,28 +53,10 @@ type JobRow = {
   scheduled_at: string;
 };
 
-// Janela deslizante em memória — 1 processo só no lançamento, suficiente
-// pro volume inicial. Se precisar de múltiplos workers depois, isso vira
-// uma checagem no banco (ver Fase 2 do plano de escala).
-const workspaceCallTimestamps = new Map<string, number[]>();
-
-function isRateLimited(workspaceOwnerId: string): boolean {
-  const now = Date.now();
-  const windowStart = now - 60_000;
-  const recent = (workspaceCallTimestamps.get(workspaceOwnerId) ?? []).filter(
-    (t) => t > windowStart,
-  );
-  workspaceCallTimestamps.set(workspaceOwnerId, recent);
-  return recent.length >= PER_WORKSPACE_LIMIT_PER_MINUTE;
-}
-
-function recordCall(workspaceOwnerId: string) {
-  const arr = workspaceCallTimestamps.get(workspaceOwnerId) ?? [];
-  arr.push(Date.now());
-  workspaceCallTimestamps.set(workspaceOwnerId, arr);
-}
-
+// Limite por workspace: RPC try_consume_ai_rate (janela 60s no banco).
+// Com N workers a cota não se multiplica. Throttle não é falha (devolve attempts).
 let activeCount = 0;
+let shuttingDown = false;
 
 /**
  * Devolve um job throttlado para a fila.
@@ -85,13 +70,19 @@ let activeCount = 0;
  *    só throttlado consumia tentativa sem nunca ter sido executado — bastavam
  *    5 voltas de throttle para virar dead-letter. Throttle não é falha.
  */
-async function releaseBackToPending(jobId: string, attempts: number) {
+async function releaseBackToPending(
+  jobId: string,
+  attempts: number,
+  delayMs = 5_000,
+  lastError?: string,
+) {
   const { error } = await supabaseAdmin
     .from("message_jobs")
     .update({
       status: "pending",
-      scheduled_at: new Date(Date.now() + 5_000).toISOString(),
+      scheduled_at: new Date(Date.now() + delayMs).toISOString(),
       attempts: Math.max(0, attempts - 1),
+      ...(lastError ? { last_error: lastError.slice(0, 500) } : {}),
     })
     .eq("id", jobId);
   if (error) console.error("[job-worker] release falhou:", jobId, error.message);
@@ -137,11 +128,14 @@ async function runJob(job: JobRow) {
     // A defesa contra rajada (resolver 200 conversas de uma vez) é o jitter no
     // `scheduled_at`, aplicado pelo trigger que enfileira — não aqui.
     if (job.job_type === "ai_reply") {
-      if (isRateLimited(job.workspace_owner_id)) {
+      const allowed = await tryConsumeAiRate(
+        job.workspace_owner_id,
+        PER_WORKSPACE_LIMIT_PER_MINUTE,
+      );
+      if (!allowed) {
         await releaseBackToPending(job.id, job.attempts);
         return;
       }
-      recordCall(job.workspace_owner_id);
       await processMessageJob({
         workspaceOwnerId: job.workspace_owner_id,
         contactId: job.contact_id,
@@ -172,11 +166,14 @@ async function runJob(job: JobRow) {
       // Geração de conteúdo por IA. Isolado do fluxo de mensageria: consome
       // Gemini pro texto mas em cota separada; conta contra o próprio rate
       // limit por workspace pra evitar rajadas.
-      if (isRateLimited(job.workspace_owner_id)) {
+      const allowed = await tryConsumeAiRate(
+        job.workspace_owner_id,
+        PER_WORKSPACE_LIMIT_PER_MINUTE,
+      );
+      if (!allowed) {
         await releaseBackToPending(job.id, job.attempts);
         return;
       }
-      recordCall(job.workspace_owner_id);
       await processContentGenerationJob(job.payload as unknown as ContentGenerationJobPayload);
     } else if (job.job_type === "render_composition") {
       // Renderização final do PNG (foto base + camadas do editor).
@@ -192,6 +189,10 @@ async function runJob(job: JobRow) {
     await markDone(job.id);
   } catch (e: any) {
     console.error("[job-worker] job falhou:", job.id, e?.message ?? e);
+    if (e instanceof RetryableJobError) {
+      await releaseBackToPending(job.id, job.attempts, e.retryAfterMs, e.message);
+      return;
+    }
     captureException(e);
     await markError(job.id, job.attempts, String(e?.message ?? e));
   } finally {
@@ -200,8 +201,9 @@ async function runJob(job: JobRow) {
 }
 
 async function pollOnce() {
-  if (activeCount >= MAX_GLOBAL_CONCURRENCY) return;
-  const claimSize = Math.min(BATCH_SIZE, MAX_GLOBAL_CONCURRENCY - activeCount);
+  if (shuttingDown) return;
+  if (activeCount >= MAX_IN_FLIGHT_JOBS) return;
+  const claimSize = Math.min(BATCH_SIZE, MAX_IN_FLIGHT_JOBS - activeCount);
   const { data: jobs, error } = await supabaseAdmin.rpc("claim_message_jobs", {
     p_batch_size: claimSize,
   });
@@ -241,7 +243,7 @@ async function pollLoop() {
 console.log("[job-worker] iniciado", {
   pollIntervalMs: POLL_INTERVAL_MS,
   batchSize: BATCH_SIZE,
-  maxGlobalConcurrency: MAX_GLOBAL_CONCURRENCY,
+  maxInFlightJobs: MAX_IN_FLIGHT_JOBS,
   perWorkspaceLimitPerMinute: PER_WORKSPACE_LIMIT_PER_MINUTE,
 });
 
@@ -249,9 +251,24 @@ setInterval(() => {
   reapStaleJobs().catch((e) => console.error("[job-worker] reap erro:", e?.message ?? e));
 }, 30_000);
 
-process.on("SIGTERM", () => {
-  console.log("[job-worker] SIGTERM recebido, encerrando após jobs em andamento");
-  process.exit(0);
-});
+function beginShutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(
+    `[job-worker] ${signal} recebido, parando claim; esperando ${activeCount} job(s) até ${DRAIN_TIMEOUT_MS}ms`,
+  );
+  const started = Date.now();
+  const timer = setInterval(() => {
+    const elapsed = Date.now() - started;
+    if (activeCount <= 0 || elapsed >= DRAIN_TIMEOUT_MS) {
+      clearInterval(timer);
+      console.log("[job-worker] encerrando", { activeCount, elapsedMs: elapsed });
+      process.exit(0);
+    }
+  }, 200);
+}
+
+process.on("SIGTERM", () => beginShutdown("SIGTERM"));
+process.on("SIGINT", () => beginShutdown("SIGINT"));
 
 pollLoop();

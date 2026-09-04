@@ -90,6 +90,17 @@ Não há IaC — recriação é manual:
 - **Faz:** puxa jobs de `message_jobs` (Supabase), chama `processMessageJob`
   (`src/lib/message-processing.server.ts`) → `runAiResponse`
   (`src/lib/ai-respond.server.ts`) → Gemini → envia a resposta via Evolution.
+  Chamadas Gemini no processo são limitadas a 18 ao mesmo tempo (semáforo);
+  digitação/envio não ocupam essa vaga. Até ~40 jobs podem estar em voo.
+  Cota por workspace: 25 chamadas de IA / minuto no banco (`try_consume_ai_rate`).
+
+- **Réplicas:** pode haver **2+ instâncias só deste serviço** (`npm run worker`),
+  **depois** da RPC de cota no banco. O claim usa `FOR UPDATE SKIP LOCKED`.
+  **Nunca** coloque `numReplicas` no `railway.json` deste repo (pode cair no
+  serviço errado). **Nunca** replica a Evolution (conexão WhatsApp parte ao meio).
+  No painel Railway: réplicas **apenas** no serviço cujo start command é
+  `npm run worker`. O serviço da Evolution API (`aware-love` / imagem Evolution)
+  permanece **1**. Conferir fila: `GET /api/internal/queue-health`.
 
 > 🔴 **ARMADILHA (custou horas de debug em 2026-07-26):** o worker builda a partir do
 > **GitHub**, não do seu disco. Se você commitar local e não der `git push`, o worker

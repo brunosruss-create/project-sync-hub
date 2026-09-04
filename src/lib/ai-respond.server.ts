@@ -17,6 +17,8 @@ import { normalizeHours, describeHours, type RawHours } from "@/lib/working-hour
 import { renderTemplate } from "@/lib/message-templates";
 import { FIELD_LABELS } from "@/lib/field-labels";
 import { GENERAL_INFO_LABELS } from "@/lib/general-info-labels";
+import { RetryableJobError, retryableErrorFromHttp } from "@/lib/job-retry";
+import { withGeminiSlot } from "@/lib/gemini-slot";
 
 type DayCfg = {
   enabled?: boolean;
@@ -1252,20 +1254,23 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     { role: "user", parts: lastUserParts },
   ];
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents,
-        systemInstruction: { parts: [{ text: finalPrompt }] },
-        generationConfig: {
-          temperature: parseFloat(g.gemini_temperature || "0.7"),
-          maxOutputTokens: parseInt(g.gemini_max_tokens || "1000", 10),
-          topP: 0.95,
-        },
-      }),
+    const { res, json } = await withGeminiSlot(async () => {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents,
+          systemInstruction: { parts: [{ text: finalPrompt }] },
+          generationConfig: {
+            temperature: parseFloat(g.gemini_temperature || "0.7"),
+            maxOutputTokens: parseInt(g.gemini_max_tokens || "1000", 10),
+            topP: 0.95,
+          },
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      return { res, json };
     });
-    const json = await res.json();
     if (!res.ok) {
       if (!data.preview) {
         await supabaseAdmin.from("ai_usage_logs").insert({
@@ -1277,6 +1282,8 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
           dedup_key: dedupKey,
         });
       }
+      const retryable = retryableErrorFromHttp(res.status, res.headers.get("retry-after"));
+      if (retryable && !data.preview) throw retryable;
       return { action: "error", error: `HTTP ${res.status}` };
     }
     let text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
@@ -1555,6 +1562,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     }
     return { action: "send_message", response: safeText, tokens_total: tokensTotal };
   } catch (e) {
+    if (e instanceof RetryableJobError) throw e;
     const msg = e instanceof Error ? e.message : String(e);
     if (!data.preview) {
       await supabaseAdmin.from("ai_usage_logs").insert({

@@ -8,6 +8,11 @@ import { renderTemplate } from "@/lib/message-templates";
 import { pickNextAgent } from "@/lib/rotation.server";
 import { sendZernioToContact } from "@/lib/zernio.server";
 import { patchContactKanban } from "@/lib/kanban-contact.server";
+import {
+  RetryableJobError,
+  httpStatusFromErrorMessage,
+  retryAfterMsFromHttp,
+} from "@/lib/job-retry";
 
 export type MessageJobPayload = {
   phone: string;
@@ -190,6 +195,14 @@ export async function sendAiReplyAndPersist(
   ai: AiRunResult,
   logPrefix: string,
 ) {
+  if (ai.action === "error") {
+    const status = httpStatusFromErrorMessage(ai.error ?? "");
+    const delay = status != null ? retryAfterMsFromHttp(status) : null;
+    if (delay != null) {
+      throw new RetryableJobError(ai.error ?? `HTTP ${status}`, delay);
+    }
+    throw new Error(ai.error?.trim() || "IA falhou sem resposta");
+  }
   if (
     ai.action === "send_message" ||
     ai.action === "send_out_of_hours" ||
@@ -294,6 +307,7 @@ async function processTextJob(job: MessageJobInput) {
     );
   } catch (e: any) {
     console.error("[evolution ai] erro:", e?.message ?? e);
+    throw e;
   }
 }
 
@@ -347,6 +361,7 @@ async function processAudioJob(job: MessageJobInput) {
     );
   } catch (e: any) {
     console.error("[evolution ai audio] erro:", e?.message ?? e);
+    throw e;
   }
 }
 
@@ -400,6 +415,7 @@ async function processImageJob(job: MessageJobInput) {
     );
   } catch (e: any) {
     console.error("[evolution ai image] erro:", e?.message ?? e);
+    throw e;
   }
 }
 

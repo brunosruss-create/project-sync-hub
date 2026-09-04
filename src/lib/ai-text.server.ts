@@ -16,6 +16,7 @@ import { CopyBundleSchema } from "@/features/content-generation/types";
 import { getDesignDNA } from "@/features/content-generation/design-dna";
 import { ICON_NAMES } from "@/features/content-generation/editor/icons";
 import { loadGeminiCredentials } from "@/lib/ai-credentials.server";
+import { withGeminiSlot } from "@/lib/gemini-slot";
 
 const AVAILABLE_ICONS = ICON_NAMES;
 
@@ -317,16 +318,18 @@ export async function generateCopyBundle(
   const { client, model } = await getClientAndModel();
   const prompt = buildViralPrompt(input);
 
-  const response = await client.models.generateContent({
-    model,
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    config: {
-      responseMimeType: "application/json",
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      responseSchema: GEMINI_RESPONSE_SCHEMA as any,
-      temperature: 0.9,
-    },
-  });
+  const response = await withGeminiSlot(() =>
+    client.models.generateContent({
+      model,
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        responseMimeType: "application/json",
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        responseSchema: GEMINI_RESPONSE_SCHEMA as any,
+        temperature: 0.9,
+      },
+    }),
+  );
 
   const text = response.text;
   if (!text) {
