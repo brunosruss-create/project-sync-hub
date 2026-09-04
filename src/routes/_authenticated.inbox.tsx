@@ -51,6 +51,7 @@ import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { useRole } from "@/hooks/use-role";
 import { useContactActions } from "@/hooks/use-contact-actions";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { isInboxChannelAllowed } from "@/lib/workspace-capabilities";
 
 export const Route = createFileRoute("/_authenticated/inbox")({
@@ -62,6 +63,7 @@ type Filter = "all" | "mine" | "unassigned";
 function InboxPage() {
   const { user } = useAuth();
   const { caps } = useWorkspacePlan();
+  const { isSuperAdmin } = useIsSuperAdmin();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const { isAgent, loading: roleLoading } = useRole();
   const [contacts, setContacts] = React.useState<Contact[]>([]);
@@ -512,7 +514,7 @@ function InboxPage() {
 
   const filtered = React.useMemo(() => {
     return contacts.filter((c) => {
-      if (!isInboxChannelAllowed(c.channel, caps)) return false;
+      if (!isInboxChannelAllowed(c.channel, caps, isSuperAdmin)) return false;
       if (filter === "mine" && c.assignedAgent !== (user?.id ?? ""))
         return false;
       if (filter === "unassigned" && c.assignedAgent) return false;
@@ -532,7 +534,7 @@ function InboxPage() {
       }
       return true;
     });
-  }, [contacts, filter, query, user, proFilter, proByContact, caps]);
+  }, [contacts, filter, query, user, proFilter, proByContact, caps, isSuperAdmin]);
 
   const byColumn = React.useMemo(() => {
     const map: Record<string, Contact[]> = {};

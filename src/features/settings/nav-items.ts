@@ -24,13 +24,13 @@ export const SETTINGS_ITEMS: SettingsEntry[] = [
   { kind: "item", label: "Perfil", to: "/settings/profile", icon: UserIcon },
   { kind: "item", label: "Negócio", to: "/settings/workspace", icon: Building2 },
   { kind: "item", label: "Agente IA", to: "/ai-agent", icon: Bot },
-  { kind: "item", label: "Plano", to: "/settings/plano", icon: CreditCard },
   { kind: "section", label: "Pessoas" },
   { kind: "item", label: "Atendentes", to: "/settings/team", icon: Users },
   { kind: "item", label: "Profissionais", to: "/settings/professionals", icon: Briefcase },
   { kind: "section", label: "Textos" },
   { kind: "item", label: "Mensagens", to: "/settings/messages", icon: MessageSquare },
   { kind: "item", label: "Respostas rápidas", to: "/settings/quick-replies", icon: Zap },
+  { kind: "item", label: "Planos", to: "/settings/plano", icon: CreditCard },
 ];
 
 /** A engrenagem do rail acende em qualquer uma destas rotas. */

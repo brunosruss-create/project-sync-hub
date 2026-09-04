@@ -651,21 +651,29 @@ export function ConversationPanel({
     };
   }, [contact?.id]);
 
-  // auto scroll to bottom on new message
+  // Auto-scroll só na abertura ou quando chega mensagem NOVA no fim.
+  // Prepend de histórico não muda lastMessageId — o efeito não roda, e o
+  // rAF de loadOlderMessages restaura a posição. loadingOlder fora das deps:
+  // quando a flag desliga, o efeito antigo fazia scrollTo no fim e desfazia
+  // o restore.
+  const lastMessageId = messages[messages.length - 1]?.id;
+  React.useEffect(() => {
+    // O body do chat desmonta ao sair da aba; sem isso, voltar cairia no topo.
+    if (tab !== "conversation") didInitialScroll.current = false;
+  }, [tab]);
   React.useEffect(() => {
     const el = scrollRef.current;
-    if (!el || messages.length === 0) return;
+    if (!el || !lastMessageId || tab !== "conversation") return;
     // Abertura: salto seco. Animar aqui faria a conversa inteira desfilar.
     if (!didInitialScroll.current) {
       el.scrollTop = el.scrollHeight;
       didInitialScroll.current = true;
       return;
     }
-    // Carregar mensagens antigas prepende no topo — rolar para baixo aqui
-    // jogaria o usuário de volta ao fim, desfazendo o que ele pediu.
-    if (loadingOlder) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (!nearBottom) return;
     el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages.length, tab, loadingOlder]);
+  }, [lastMessageId, tab]);
 
   /**
    * Página anterior ao chegar perto do topo. Preserva a posição de leitura:

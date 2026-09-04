@@ -42,7 +42,7 @@ function PlanoPage() {
 
   return (
     <SettingsLayout
-      title="Plano"
+      title="Planos"
       description={`Você está no ${planLabel}. Escolha um plano acima para liberar mais canais, pessoas ou redes.`}
     >
       {reason ? (

@@ -23,7 +23,7 @@ const TITLES: Record<string, string> = {
   departments: "Departamentos",
   whatsapp: "WhatsApp",
   billing: "Cobrança",
-  plano: "Plano",
+  plano: "Planos",
   checkout: "Checkout",
   health: "Saúde",
   users: "Usuários",

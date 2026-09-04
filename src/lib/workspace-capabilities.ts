@@ -73,11 +73,16 @@ export function chatCapabilityForZernioPlatform(
   return "chat_whatsapp_cloud";
 }
 
-/** Inbox/Kanban: IG e Messenger só se o plano tiver o canal. WhatsApp sempre. */
+/**
+ * Inbox/Kanban: IG e Messenger só se o plano tiver o canal. WhatsApp sempre.
+ * Super admin vê tudo — o plano do workspace não esconde conversa já existente.
+ */
 export function isInboxChannelAllowed(
   channel: string | null | undefined,
   caps: WorkspaceCapabilities,
+  bypass = false,
 ): boolean {
+  if (bypass) return true;
   if (channel === "instagram") return caps.chat_instagram;
   if (channel === "facebook") return caps.chat_messenger;
   return true;

@@ -21,6 +21,7 @@ import { EmptyState as SharedEmptyState } from "@/components/empty-state";
 import { ConversationList } from "./ConversationList";
 import { ConversationPanel } from "@/features/inbox/conversation-panel";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { isInboxChannelAllowed } from "@/lib/workspace-capabilities";
 
 const mapRow = mapContactRow;
@@ -30,6 +31,7 @@ export function ChatView() {
   const { theme, toggle } = useTheme();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const { caps } = useWorkspacePlan();
+  const { isSuperAdmin } = useIsSuperAdmin();
   const navigate = useNavigate({ from: "/conversations-chat" });
   const rootNavigate = useNavigate();
   const search = ChatRoute.useSearch();
@@ -164,8 +166,8 @@ export function ChatView() {
   }, [workspaceOwnerId]);
 
   const visibleContacts = React.useMemo(
-    () => contacts.filter((c) => isInboxChannelAllowed(c.channel, caps)),
-    [contacts, caps],
+    () => contacts.filter((c) => isInboxChannelAllowed(c.channel, caps, isSuperAdmin)),
+    [contacts, caps, isSuperAdmin],
   );
   const activeContact = React.useMemo(
     () => (activeId ? visibleContacts.find((c) => c.id === activeId) ?? null : null),
