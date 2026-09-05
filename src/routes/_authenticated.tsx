@@ -19,7 +19,11 @@ export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
+    if (!data.session) {
+      const next = `${window.location.pathname}${window.location.search}`;
+      const safe = next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+      throw redirect({ href: `/login?redirect=${encodeURIComponent(safe)}` });
+    }
   },
   component: AuthenticatedLayout,
 });

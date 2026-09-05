@@ -15,6 +15,7 @@ export const ONBOARDING_STEP_IDS = [
   "ai_transfer",
   "services",
   "scheduling",
+  "ai_followup",
   "team",
   "tour",
   "finish",
@@ -135,6 +136,14 @@ export const ONBOARDING_STEPS: OnboardingStepDef[] = [
     what: "Se a IA pode marcar, remarcar ou cancelar horários sozinha.",
     why: "Sem isso, a IA só conversa. Com isso, ela consulta a Agenda e confirma com o cliente.",
     how: "Ligue se quiser automação. Escolha quais serviços ela pode agendar e a antecedência mínima.",
+  },
+  {
+    id: "ai_followup",
+    label: "Resgate de leads",
+    optional: true,
+    what: "A IA volta a puxar quem tinha interesse real e sumiu, ou quem faltou ao horário.",
+    why: "Sem isso, lead frio some do Kanban e ninguém cobra. Só persegue quem demonstrou interesse.",
+    how: "Ligue se quiser; ajuste tentativas e horas. Depois: Agente IA.",
   },
   {
     id: "team",

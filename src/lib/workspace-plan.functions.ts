@@ -4,7 +4,7 @@ import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 import {
   countActiveSeats,
   loadWorkspaceCapabilities,
-  loadWorkspacePlan,
+  loadWorkspaceEntitlement,
   syncConversationQuota,
 } from "@/lib/workspace-capabilities.server";
 import {
@@ -23,19 +23,27 @@ export type WorkspacePlanState = {
   maxSeats: number;
   seatsUsed: number;
   conversations: ConversationQuotaState;
+  paid: boolean;
+  subscriptionStatus: string | null;
+  hasStripeCustomer: boolean;
+  catalogReady: boolean;
 };
 
 export const getWorkspacePlanState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<WorkspacePlanState> => {
     const ownerId = await resolveWorkspaceOwnerId(context.userId);
-    const plan = await loadWorkspacePlan(ownerId);
+    const entitlement = await loadWorkspaceEntitlement(ownerId);
+    const plan = entitlement.plan;
     const [capabilities, seatsUsed, conversations] = await Promise.all([
       loadWorkspaceCapabilities(ownerId),
       countActiveSeats(ownerId),
       syncConversationQuota(ownerId),
     ]);
     const limits = limitsForPlan(plan);
+    const { stripeCatalogReady } = await import("@/lib/stripe-plan");
+    const { loadStripeConfig } = await import("@/lib/stripe-settings.server");
+    const stripeCfg = await loadStripeConfig();
     return {
       ownerId,
       plan,
@@ -44,5 +52,9 @@ export const getWorkspacePlanState = createServerFn({ method: "GET" })
       maxSeats: limits.maxSeats,
       seatsUsed,
       conversations,
+      paid: entitlement.paid,
+      subscriptionStatus: entitlement.subscriptionStatus,
+      hasStripeCustomer: Boolean(entitlement.stripeCustomerId),
+      catalogReady: stripeCatalogReady(stripeCfg),
     };
   });

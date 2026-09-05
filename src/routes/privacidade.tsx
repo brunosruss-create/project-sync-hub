@@ -14,55 +14,121 @@ function Privacidade() {
   return (
     <LegalPage brand={brand} title="Política de privacidade">
       <LegalP>
-        Esta política descreve como {e.operator} ({e.company}, {e.taxId}) trata dados pessoais no{" "}
-        {e.product}, em conformidade com a Lei nº 13.709/2018 (LGPD).
+        Esta política descreve como {e.operator} (CNPJ {e.taxId}) trata dados pessoais no{" "}
+        {e.product}, em conformidade com a Lei nº 13.709/2018 (LGPD). Contato: {e.email}. Site:{" "}
+        {e.site}.
       </LegalP>
-      <LegalH>1. Controlador e contato</LegalH>
+
+      <LegalH>1. Dois papéis</LegalH>
       <LegalP>
-        O controlador é o operador da plataforma. Contato: {e.email}. O site institucional é {e.site}.
+        Dos dados da sua conta (login, equipe, cobrança, suporte), o chatzen é controlador. Dos
+        dados das pessoas que falam com a sua empresa no WhatsApp, Instagram ou Facebook — nome,
+        telefone, mensagens, horários — a sua empresa é controladora e o chatzen trata como
+        operadora, só para prestar o serviço.
       </LegalP>
+      <LegalP>
+        Quem conversou com a sua empresa pede acesso, correção ou exclusão a ela. Quem tem conta no
+        chatzen fala conosco pelo e-mail acima.
+      </LegalP>
+
       <LegalH>2. Dados que tratamos</LegalH>
       <LegalP>
-        Conta: nome, e-mail, senha (hash), eventualmente foto. Workspace: equipe, serviços, agenda,
-        departamentos. Atendimento: mensagens, mídias e metadados de conversas no WhatsApp e canais
-        oficiais ligados. Uso: logs técnicos para segurança e operação.
+        Conta: nome, e-mail, senha em hash, foto se houver, membros e papéis. Workspace: nome do
+        negócio, segmento, horários, serviços, profissionais, departamentos, textos da IA. Ficha de
+        contato da sua empresa: nome, telefone, e-mail, documento, data de nascimento, endereço e
+        notas, quando vocês preenchem. Atendimento: mensagens, mídias, canal, transferência,
+        follow-up e pesquisa de satisfação. Agenda: serviço, profissional, horário e comparecimento.
+        Redes, se o plano incluir: publicações, legendas e comentários. Técnico: IP e logs de
+        operação e segurança.
       </LegalP>
+      <LegalP>
+        A conversa pode trazer dado sensível (por exemplo, saúde). Isso entra só porque a sua
+        empresa está atendendo; a base legal é dela. O chatzen não usa essas conversas para
+        marketing próprio nem para treinar modelo nosso. A IA não dá conselho clínico nem parecer
+        jurídico.
+      </LegalP>
+
       <LegalH>3. Finalidades e bases</LegalH>
       <LegalP>
-        Execução do contrato (prestar o software de atendimento e agenda); legítimo interesse
-        (segurança, prevenção a abuso, melhoria do produto); obrigação legal quando couber. A IA
-        processa trechos da conversa e do catálogo para responder e agendar — isso é parte do
-        serviço, não um produto à parte.
+        Execução do contrato: atendimento, agenda, equipe e IA. Legítimo interesse: segurança,
+        prevenção a abuso e funcionamento do produto. Obrigação legal: fiscal e ordens válidas.
+        E-mail que mandamos é de conta, segurança e cobrança — não de promoção.
       </LegalP>
-      <LegalH>4. Compartilhamento (subprocessadores)</LegalH>
+
+      <LegalH>4. Pagamento</LegalH>
       <LegalP>
-        Hospedagem e entrega do app (Vercel); banco e autenticação (Supabase); fila/worker e, se
-        usado, conexão QR (Railway / Evolution); WhatsApp/Instagram/Facebook oficiais (Zernio e
-        Meta); modelos de linguagem (Google Gemini). Não vendemos lista de clientes.
+        A assinatura é cobrada pelo Stripe. Número de cartão e dados completos de pagamento ficam
+        no Stripe, não no chatzen. Podemos receber status da assinatura, identificador do cliente
+        e, se o Stripe enviar, os últimos quatro dígitos.
       </LegalP>
-      <LegalH>5. Isolamento</LegalH>
+
+      <LegalH>5. Inteligência artificial</LegalH>
+      <LegalP>
+        Para responder e agendar, enviamos ao Google Gemini trechos da conversa e do catálogo que
+        você cadastrou. Isso é parte do serviço, não um produto à parte. O uso desses trechos pelo
+        Google segue o contrato dele com a gente, não um tratamento nosso para outra finalidade.
+      </LegalP>
+
+      <LegalH>6. Compartilhamento</LegalH>
+      <LegalP>
+        Hospedagem e entrega do app (Vercel); banco e autenticação (Supabase); fila, worker e, se
+        usado, conexão QR (Railway / Evolution); WhatsApp, Instagram e Facebook oficiais (Zernio e
+        Meta); modelos de linguagem (Google Gemini); cobrança (Stripe). Não vendemos lista de
+        clientes. Podemos cumprir ordem legal válida ou transferir a operação se o negócio for
+        cedido — o tratamento continua sujeito a esta política.
+      </LegalP>
+
+      <LegalH>7. Isolamento</LegalH>
       <LegalP>
         Cada empresa vê só o próprio workspace. Políticas de acesso no banco (RLS) e filtros no
         servidor existem para esse isolamento.
       </LegalP>
-      <LegalH>6. Conservação e direitos</LegalH>
+
+      <LegalH>8. Direitos</LegalH>
       <LegalP>
-        Guardamos enquanto a conta existir e pelos prazos legais. Você pode pedir acesso, correção,
-        exclusão ou portabilidade pelo e-mail acima, respeitados limites legais e a necessidade de
-        manter o serviço.
+        Titular da conta pode pedir acesso, correção, exclusão, portabilidade ou oposição pelo
+        e-mail {e.email}. Respondemos em até 15 dias, salvo prazo legal diferente. Podemos recusar
+        o que a lei manda guardar (por exemplo, registro fiscal) ou o que impede investigar abuso.
+        Dados das pessoas atendidas pela sua empresa: o pedido vai para ela; nós apoiamos a
+        empresa, não substituímos o contato dela com o titular.
       </LegalP>
-      <LegalH>7. Cookies</LegalH>
+
+      <LegalH>9. Conservação</LegalH>
       <LegalP>
-        Usamos cookies e armazenamento local essenciais à sessão (login, tema). Não dependemos de
-        cookies de publicidade para o app funcionar. Ferramentas de anúncio, se ligadas depois,
-        serão descritas aqui.
+        Guardamos enquanto a conta existir e pelo prazo legal depois do encerramento, em especial
+        o fiscal da assinatura. Sem conta ativa, o restante deixa de ser necessário para o
+        serviço.
       </LegalP>
-      <LegalH>8. Internacionais</LegalH>
+
+      <LegalH>10. Segurança e incidente</LegalH>
       <LegalP>
-        Alguns subprocessadores podem tratar dados fora do Brasil. Adotamos salvaguardas contratuais
-        usuais desses provedores.
+        Acesso autenticado, isolamento entre empresas e medidas usuais de hospedagem. Nenhuma
+        transmissão é risco zero. Se um incidente afetar a sua empresa ou as pessoas que ela
+        atende, avisamos sem demora injustificada e o que estamos fazendo a respeito.
       </LegalP>
-      <LegalP>Atualizaremos esta página quando a operação mudar de forma relevante.</LegalP>
+
+      <LegalH>11. Cookies</LegalH>
+      <LegalP>
+        Cookies e armazenamento local essenciais à sessão (login, tema). O app não depende de
+        cookie de publicidade. Se ligarmos ferramenta de anúncio, esta página será atualizada.
+      </LegalP>
+
+      <LegalH>12. Fora do Brasil</LegalH>
+      <LegalP>
+        Gemini, Vercel, Supabase e Stripe podem tratar dado fora do Brasil. Usamos as salvaguardas
+        contratuais desses provedores.
+      </LegalP>
+
+      <LegalH>13. Conta de menor</LegalH>
+      <LegalP>
+        A conta do chatzen é para quem tem 18 anos ou mais. Pessoa atendida pela sua empresa (por
+        exemplo, um responsável marcando horário para um filho) é responsabilidade dela, como
+        controladora.
+      </LegalP>
+
+      <LegalP>
+        Mudança relevante nesta página será registrada aqui, com nova data. Dúvidas: {e.email}.
+      </LegalP>
     </LegalPage>
   );
 }

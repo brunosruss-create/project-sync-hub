@@ -12,6 +12,7 @@ import { initSentry, captureException } from "@/lib/sentry.server";
 import { sendCsatSurvey } from "@/lib/csat.server";
 import { sendBookingReminder } from "@/lib/booking-reminder.server";
 import { runScheduledSend, type ScheduledSendPayload } from "@/lib/scheduled-send.server";
+import { runLeadFollowupJob, type LeadFollowupJobPayload } from "@/lib/lead-followup.server";
 import {
   processContentGenerationJob,
   type ContentGenerationJobPayload,
@@ -39,7 +40,8 @@ type JobType =
   | "scheduled_send"
   | "content_generation"
   | "render_composition"
-  | "booking_reminder";
+  | "booking_reminder"
+  | "lead_followup";
 
 type JobRow = {
   id: string;
@@ -152,6 +154,22 @@ async function runJob(job: JobRow) {
       await sendBookingReminder({
         appointmentId: String((job.payload as any)?.appointment_id ?? ""),
         scheduledAt: job.scheduled_at,
+      });
+    } else if (job.job_type === "lead_followup") {
+      // Resgate de lead: usa Gemini (classificação + geração), então respeita o
+      // rate limit por workspace como o ai_reply.
+      const allowed = await tryConsumeAiRate(
+        job.workspace_owner_id,
+        PER_WORKSPACE_LIMIT_PER_MINUTE,
+      );
+      if (!allowed) {
+        await releaseBackToPending(job.id, job.attempts);
+        return;
+      }
+      await runLeadFollowupJob({
+        workspaceOwnerId: job.workspace_owner_id,
+        contactId: job.contact_id,
+        payload: job.payload as LeadFollowupJobPayload,
       });
     } else if (job.job_type === "scheduled_send") {
       // Mensagem agendada pelo atendente. Não passa pelo rate limit da IA:

@@ -74,7 +74,7 @@ export const scheduleMessage = createServerFn({ method: "POST" })
     // instance_name padrão do workspace (compat com o worker existente).
     const ch = (contact as any).channel as string | null;
     const instanceName =
-      ch === "whatsapp_cloud" || ch === "instagram"
+      ch === "whatsapp_cloud" || ch === "instagram" || ch === "facebook"
         ? `zernio:${ch}`
         : `whatsapp_${context.userId.replaceAll("-", "").slice(0, 12)}`;
 

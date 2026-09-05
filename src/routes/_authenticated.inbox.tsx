@@ -68,6 +68,9 @@ function InboxPage() {
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const { isAgent, loading: roleLoading } = useRole();
   const [contacts, setContacts] = React.useState<Contact[]>([]);
+  const [followupByContact, setFollowupByContact] = React.useState<
+    Record<string, { attempt: number; max: number }>
+  >({});
   const [isLoadingContacts, setIsLoadingContacts] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [activeId, setActiveId] = React.useState<string | null>(null);
@@ -283,6 +286,24 @@ function InboxPage() {
       setLoadError(null);
       setContacts((data ?? []).map(mapRow));
       setIsLoadingContacts(false);
+
+      // Sequências de resgate ativas → badge "Follow-up N/M". Tabela pode não
+      // existir em banco antigo (migration não aplicada): ignora em silêncio.
+      const { data: seqs, error: seqErr } = await supabase
+        .from("lead_followup_sequences")
+        .select("contact_id,attempts_made,max_attempts")
+        .eq("status", "active");
+      if (cancelled) return;
+      if (!seqErr && Array.isArray(seqs)) {
+        const map: Record<string, { attempt: number; max: number }> = {};
+        for (const s of seqs as any[]) {
+          map[s.contact_id] = {
+            attempt: Math.max(1, Number(s.attempts_made) || 0),
+            max: Number(s.max_attempts) || 3,
+          };
+        }
+        setFollowupByContact(map);
+      }
     };
 
     void load();
@@ -879,6 +900,7 @@ function InboxPage() {
                 column={c}
                 contacts={byColumn[c.slug] ?? []}
                 onCardClick={setOpenContact}
+                followupByContact={followupByContact}
               />
             ))}
           </div>

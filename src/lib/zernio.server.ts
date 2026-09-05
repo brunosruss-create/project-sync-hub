@@ -597,6 +597,9 @@ export async function sendZernioToContact(params: {
   replyToExternalId?: string;
   /** null quando quem envia é a IA; senão o id do atendente humano. */
   sentBy?: string | null;
+  /** Instagram/Facebook fora da janela de 24h: HUMAN_AGENT reabre até 7 dias. */
+  messageTag?: "HUMAN_AGENT";
+  messagingType?: "MESSAGE_TAG";
   /** preview p/ persistir na mensagem citada. */
   quoted?: {
     messageId: string;
@@ -640,6 +643,10 @@ export async function sendZernioToContact(params: {
     if (params.attachment.voiceNote && params.channel === "whatsapp_cloud") body.voiceNote = true;
   }
   if (params.replyToExternalId) body.replyTo = params.replyToExternalId;
+  if (params.messageTag) {
+    body.messageTag = params.messageTag;
+    body.messagingType = params.messagingType ?? "MESSAGE_TAG";
+  }
   if (params.interactive) body.interactive = params.interactive;
   if (params.location) body.location = params.location;
   if (params.contacts?.length) body.contacts = params.contacts;

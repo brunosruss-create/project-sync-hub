@@ -1,9 +1,15 @@
+import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, Minus } from "lucide-react";
+import { zodValidator } from "@tanstack/zod-adapter";
+import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { Check, Minus } from "lucide-react";
+import { toast } from "sonner";
 import { ConversationHint } from "@/features/marketing/conversation-hint";
-import { SettingsLayout, buttonPrimary, card } from "@/features/settings/settings-layout";
+import { ManagerOnly } from "@/components/manager-only";
+import { SettingsLayout, buttonPrimary, buttonSecondary, card } from "@/features/settings/settings-layout";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { createPortalSession } from "@/lib/stripe.functions";
 import {
   formatBrl,
   MARKETING_PLANS,
@@ -12,11 +18,11 @@ import {
   type MarketingPlanId,
 } from "@/features/marketing/plans";
 import {
-  isUpgradeNeed,
   isPlanAbove,
   nextPlan,
   suggestedPlanForNeed,
   upgradeNeedCopy,
+  UPGRADE_NEEDS,
 } from "@/lib/plan-upgrade";
 import type { ProductPlanId } from "@/lib/workspace-plan";
 import { PRODUCT_PLAN_LABELS } from "@/lib/workspace-plan";
@@ -26,16 +32,22 @@ import {
   conversationUsageRatio,
 } from "@/lib/conversation-quota-ui";
 
-const SearchSchema = z.object({
-  need: z
-    .string()
+const searchSchema = z.object({
+  need: z.enum(UPGRADE_NEEDS).optional().catch(undefined),
+  ok: z
+    .union([z.literal(true), z.literal("1"), z.literal("true")])
     .optional()
-    .transform((v) => (isUpgradeNeed(v) ? v : undefined)),
+    .transform((value) => (value ? (true as const) : undefined))
+    .catch(undefined),
 });
 
 export const Route = createFileRoute("/_authenticated/settings/plano/")({
-  validateSearch: (search) => SearchSchema.parse(search),
-  component: PlanoPage,
+  validateSearch: zodValidator(searchSchema),
+  component: () => (
+    <ManagerOnly>
+      <PlanoPage />
+    </ManagerOnly>
+  ),
 });
 
 function marketingToProduct(id: MarketingPlanId): ProductPlanId {
@@ -113,18 +125,51 @@ function ConversationUsageCard({
 }
 
 function PlanoPage() {
-  const { need } = Route.useSearch();
+  const { need, ok } = Route.useSearch();
   const { plan: current, planLabel, data } = useWorkspacePlan();
   const suggested = suggestedPlanForNeed(need, current);
   const reason = upgradeNeedCopy(need);
   const conv = data?.conversations;
   const canUpgrade = nextPlan(current) !== null;
+  const openPortal = useServerFn(createPortalSession);
+  const [portalBusy, setPortalBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    if (ok) toast.success("Assinatura atualizada.");
+  }, [ok]);
+
+  const manageSubscription = async () => {
+    setPortalBusy(true);
+    try {
+      const { url } = await openPortal();
+      window.location.href = url;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível abrir o portal.");
+      setPortalBusy(false);
+    }
+  };
 
   return (
     <SettingsLayout
       title="Planos"
-      description={`Você está no ${planLabel}. Escolha um plano acima para liberar mais canais, pessoas ou redes.`}
+      description={
+        data?.paid === false
+          ? "A assinatura não está ativa. Sem plano pago a IA e os canais oficiais ficam pausados."
+          : `Você está no ${planLabel}. Escolha um plano acima para liberar mais canais, pessoas ou redes.`
+      }
     >
+      {data?.hasStripeCustomer ? (
+        <div style={{ marginBottom: 20 }}>
+          <button
+            type="button"
+            style={buttonSecondary}
+            disabled={portalBusy}
+            onClick={() => void manageSubscription()}
+          >
+            {portalBusy ? "Abrindo…" : "Gerenciar assinatura"}
+          </button>
+        </div>
+      ) : null}
       {conv ? (
         <ConversationUsageCard
           used={conv.used}

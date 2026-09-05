@@ -1,0 +1,166 @@
+// Regras puras (sem I/O) do resgate de lead. Separado de lead-followup.server.ts
+// para ser testável sem puxar Supabase/Gemini — mesmo padrão de kanban-policy.ts
+// e booking-reminder-slots.ts.
+
+import { normalizeHours, parseHM, DAY_ORDER, type RawHours } from "@/lib/working-hours";
+
+// ── Defaults (espelham a migration 20260907190000_lead_followup.sql) ──
+export const DEFAULT_MAX_ATTEMPTS = 3;
+export const DEFAULT_GHOST_HOURS = 4;
+export const DEFAULT_NO_SHOW_HOURS = 4;
+export const DEFAULT_INTERVALS_HOURS = [24, 72, 168, 336];
+export const DEFAULT_OPTOUT = [
+  "pare",
+  "parar",
+  "nao quero",
+  "não quero",
+  "stop",
+  "descadastrar",
+  "sair",
+  "me deixe",
+  "não perturbe",
+  "nao perturbe",
+];
+
+export type FollowupTrigger = "ghosted" | "no_show" | "abandoned_booking";
+
+export type FollowupConfig = {
+  enabled: boolean;
+  maxAttempts: number;
+  ghostHours: number;
+  noShowHours: number;
+  onGhost: boolean;
+  onNoShow: boolean;
+  respectAiHours: boolean;
+  intervalsHours: number[];
+  optoutKeywords: string[];
+};
+
+export const DISABLED_CONFIG: FollowupConfig = {
+  enabled: false,
+  maxAttempts: DEFAULT_MAX_ATTEMPTS,
+  ghostHours: DEFAULT_GHOST_HOURS,
+  noShowHours: DEFAULT_NO_SHOW_HOURS,
+  onGhost: true,
+  onNoShow: true,
+  respectAiHours: true,
+  intervalsHours: DEFAULT_INTERVALS_HOURS,
+  optoutKeywords: DEFAULT_OPTOUT,
+};
+
+export function clampInt(n: unknown, min: number, max: number, fallback: number): number {
+  const v = typeof n === "number" ? n : Number(n);
+  if (!Number.isFinite(v)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(v)));
+}
+
+export function toHoursArray(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return DEFAULT_INTERVALS_HOURS;
+  const arr = raw
+    .map((x) => Number(x))
+    .filter((x) => Number.isFinite(x) && x > 0)
+    .map((x) => Math.min(336, Math.round(x)));
+  return arr.length > 0 ? arr : DEFAULT_INTERVALS_HOURS;
+}
+
+/** True quando o texto do cliente pede para não ser mais contatado. */
+export function isOptOut(text: string | null | undefined, keywords: string[]): boolean {
+  const t = (text ?? "").toLowerCase();
+  if (!t.trim()) return false;
+  return keywords.some((kw) => kw && t.includes(kw.toLowerCase()));
+}
+
+/**
+ * Horas de espera até a PRÓXIMA tentativa (número attemptsMade+1).
+ * A 1ª tentativa usa `firstDelayHours`; da 2ª em diante usa os intervalos
+ * configurados (tentativa 2 = intervals[0], tentativa 3 = intervals[1], ...).
+ */
+export function delayHoursForAttempt(
+  config: FollowupConfig,
+  attemptsMade: number,
+  firstDelayHours: number,
+): number {
+  if (attemptsMade <= 0) return Math.max(0, firstDelayHours);
+  const idx = attemptsMade - 1;
+  const arr = config.intervalsHours;
+  return arr[idx] ?? arr[arr.length - 1] ?? 24;
+}
+
+/** Instrução de tom que escala com a tentativa (leve → valor → última chamada). */
+export function toneLine(attemptNumber: number, maxAttempts: number): string {
+  if (attemptNumber >= maxAttempts && maxAttempts > 1) {
+    return "Esta é a última tentativa: seja gentil, sem pressão, deixando claro que você encerra o assunto por aqui mas fica à disposição quando ele quiser voltar.";
+  }
+  if (attemptNumber === 1) {
+    return "Tom leve e natural, só puxando o assunto de volta de onde parou.";
+  }
+  return "Reforce o valor do serviço ou traga um motivo concreto para retomar agora (sem inventar promoção que não existe).";
+}
+
+/** Minuto do dia + dia da semana no fuso do workspace. */
+function zonedDayMinutes(date: Date, tz: string): { day: string; minutes: number } {
+  try {
+    const dtf = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hour12: false,
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const parts = Object.fromEntries(
+      dtf
+        .formatToParts(date)
+        .filter((p) => p.type !== "literal")
+        .map((p) => [p.type, p.value]),
+    );
+    const wd: Record<string, string> = {
+      Sun: "sun",
+      Mon: "mon",
+      Tue: "tue",
+      Wed: "wed",
+      Thu: "thu",
+      Fri: "fri",
+      Sat: "sat",
+    };
+    const day = wd[parts.weekday as string] ?? "mon";
+    const hour = parts.hour === "24" ? 0 : Number(parts.hour);
+    return { day, minutes: hour * 60 + Number(parts.minute) };
+  } catch {
+    return {
+      day: DAY_ORDER[(date.getDay() + 6) % 7],
+      minutes: date.getHours() * 60 + date.getMinutes(),
+    };
+  }
+}
+
+/**
+ * Empurra `from` para o próximo instante dentro do horário de atendimento da IA.
+ * Sem horário configurado (ou respect desligado) devolve `from` inalterado.
+ * Passo de 30 min, teto de 8 dias — nunca dispara mensagem de madrugada.
+ */
+export function nextAllowedSendTime(
+  rawHours: RawHours,
+  tz: string,
+  from: Date,
+  respect: boolean,
+): Date {
+  if (!respect) return from;
+  const hours = normalizeHours(rawHours);
+  if (!hours) return from;
+  const STEP_MS = 30 * 60_000;
+  const MAX_STEPS = 8 * 24 * 2; // 8 dias
+  let candidate = from;
+  for (let i = 0; i < MAX_STEPS; i++) {
+    const { day, minutes } = zonedDayMinutes(candidate, tz);
+    const cfg = hours[day];
+    if (cfg?.active && cfg.ranges.length > 0) {
+      for (const r of cfg.ranges) {
+        const rs = parseHM(r.start);
+        const re = parseHM(r.end);
+        if (rs !== null && re !== null && minutes >= rs && minutes < re) return candidate;
+      }
+    }
+    candidate = new Date(candidate.getTime() + STEP_MS);
+  }
+  return from; // não achou janela em 8 dias: envia assim mesmo em vez de nunca
+}

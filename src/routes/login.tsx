@@ -11,6 +11,12 @@ import { GoogleButton } from "@/components/google-button";
 import { AuthLayout } from "@/components/auth-layout";
 import { isGoogleAuthEnabled } from "@/lib/google-auth-enabled";
 
+function safeRedirect(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  if (!raw.startsWith("/") || raw.startsWith("//")) return null;
+  return raw;
+}
+
 export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
@@ -18,6 +24,10 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
   const { signIn, user } = useAuth();
   const navigate = useNavigate();
+  const afterLogin =
+    typeof window === "undefined"
+      ? null
+      : safeRedirect(new URLSearchParams(window.location.search).get("redirect"));
   const emailRef = React.useRef<HTMLInputElement>(null);
 
   const [email, setEmail] = React.useState("");
@@ -30,8 +40,10 @@ function LoginPage() {
   }, []);
 
   React.useEffect(() => {
-    if (user) navigate({ to: "/dashboard" });
-  }, [user, navigate]);
+    if (!user) return;
+    if (afterLogin) window.location.assign(afterLogin);
+    else navigate({ to: "/dashboard" });
+  }, [user, navigate, afterLogin]);
 
   const validateEmail = () => {
     if (!email) return "Informe seu email.";
@@ -56,7 +68,8 @@ function LoginPage() {
     setLoading(false);
     if (error) return toast.error(error.message);
     toast.success("Bem-vindo de volta!");
-    navigate({ to: "/dashboard" });
+    if (afterLogin) window.location.assign(afterLogin);
+    else navigate({ to: "/dashboard" });
   };
 
   return (

@@ -394,6 +394,7 @@ export const setWorkspacePlan = createServerFn({ method: "POST" })
         plan: data.plan,
         capabilities: capabilitiesForPlan(data.plan),
         conversation_quota_exceeded_at: null,
+        subscription_status: "comped",
       })
       .eq("id", data.ownerId);
     if (error) throw new Error(error.message);

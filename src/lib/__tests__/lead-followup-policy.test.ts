@@ -1,0 +1,127 @@
+import { describe, it, expect } from "vitest";
+import {
+  isOptOut,
+  delayHoursForAttempt,
+  toneLine,
+  toHoursArray,
+  clampInt,
+  nextAllowedSendTime,
+  DISABLED_CONFIG,
+  DEFAULT_INTERVALS_HOURS,
+  type FollowupConfig,
+} from "@/lib/lead-followup-policy";
+
+const cfg = (over: Partial<FollowupConfig> = {}): FollowupConfig => ({
+  ...DISABLED_CONFIG,
+  enabled: true,
+  ...over,
+});
+
+describe("isOptOut", () => {
+  const kws = DISABLED_CONFIG.optoutKeywords;
+  it("detecta pedidos de parar", () => {
+    expect(isOptOut("por favor PARE de mandar", kws)).toBe(true);
+    expect(isOptOut("Não quero mais receber", kws)).toBe(true);
+    expect(isOptOut("stop", kws)).toBe(true);
+  });
+  it("ignora mensagem normal", () => {
+    expect(isOptOut("quero agendar amanhã", kws)).toBe(false);
+    expect(isOptOut("", kws)).toBe(false);
+    expect(isOptOut(null, kws)).toBe(false);
+  });
+});
+
+describe("delayHoursForAttempt", () => {
+  it("usa firstDelayHours na 1ª tentativa (attemptsMade=0)", () => {
+    expect(delayHoursForAttempt(cfg(), 0, 4)).toBe(4);
+    expect(delayHoursForAttempt(cfg(), 0, 0)).toBe(0);
+  });
+  it("usa os intervalos da 2ª tentativa em diante", () => {
+    const c = cfg({ intervalsHours: [24, 72, 168] });
+    expect(delayHoursForAttempt(c, 1, 4)).toBe(24); // tentativa 2
+    expect(delayHoursForAttempt(c, 2, 4)).toBe(72); // tentativa 3
+  });
+  it("repete o último intervalo quando acabam", () => {
+    const c = cfg({ intervalsHours: [24] });
+    expect(delayHoursForAttempt(c, 3, 4)).toBe(24);
+  });
+});
+
+describe("toneLine", () => {
+  it("escala o tom: leve → valor → última chamada", () => {
+    expect(toneLine(1, 3).toLowerCase()).toContain("leve");
+    expect(toneLine(2, 3).toLowerCase()).toContain("valor");
+    expect(toneLine(3, 3).toLowerCase()).toContain("última");
+  });
+  it("com 1 tentativa não vira breakup", () => {
+    expect(toneLine(1, 1).toLowerCase()).toContain("leve");
+  });
+});
+
+describe("toHoursArray / clampInt", () => {
+  it("cai no default quando não é array válido", () => {
+    expect(toHoursArray(null)).toEqual(DEFAULT_INTERVALS_HOURS);
+    expect(toHoursArray([])).toEqual(DEFAULT_INTERVALS_HOURS);
+    expect(toHoursArray(["x", -3, 0])).toEqual(DEFAULT_INTERVALS_HOURS);
+  });
+  it("filtra e limita valores", () => {
+    expect(toHoursArray([1, 2, 999])).toEqual([1, 2, 336]);
+  });
+  it("clampInt respeita limites", () => {
+    expect(clampInt(10, 1, 5, 3)).toBe(5);
+    expect(clampInt(0, 1, 5, 3)).toBe(1);
+    expect(clampInt("abc", 1, 5, 3)).toBe(3);
+  });
+});
+
+describe("nextAllowedSendTime", () => {
+  const tz = "America/Sao_Paulo";
+  // Seg-Sex 09:00-18:00
+  const hours = {
+    mon: { active: true, start: "09:00", end: "18:00" },
+    tue: { active: true, start: "09:00", end: "18:00" },
+    wed: { active: true, start: "09:00", end: "18:00" },
+    thu: { active: true, start: "09:00", end: "18:00" },
+    fri: { active: true, start: "09:00", end: "18:00" },
+    sat: { active: false, start: "09:00", end: "18:00" },
+    sun: { active: false, start: "09:00", end: "18:00" },
+  };
+
+  it("não mexe quando respect=false", () => {
+    const at = new Date("2026-09-08T03:00:00-03:00"); // 3h da manhã, terça
+    expect(nextAllowedSendTime(hours, tz, at, false)).toBe(at);
+  });
+
+  it("não mexe quando não há horário configurado", () => {
+    const at = new Date("2026-09-08T03:00:00-03:00");
+    expect(nextAllowedSendTime(null, tz, at, true)).toBe(at);
+  });
+
+  it("empurra madrugada para o horário de abertura do mesmo dia", () => {
+    const at = new Date("2026-09-08T03:00:00-03:00"); // terça 03:00 BRT
+    const out = nextAllowedSendTime(hours, tz, at, true);
+    // Deve cair dentro de 09:00-18:00 BRT da terça.
+    const hourBRT = Number(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: tz,
+        hour: "2-digit",
+        hour12: false,
+      }).format(out),
+    );
+    expect(hourBRT).toBeGreaterThanOrEqual(9);
+    expect(hourBRT).toBeLessThan(18);
+    expect(out.getTime()).toBeGreaterThanOrEqual(at.getTime());
+  });
+
+  it("mantém horário que já está dentro da janela", () => {
+    const at = new Date("2026-09-08T14:00:00-03:00"); // terça 14:00 BRT
+    expect(nextAllowedSendTime(hours, tz, at, true).getTime()).toBe(at.getTime());
+  });
+
+  it("pula fim de semana fechado para a próxima abertura", () => {
+    const at = new Date("2026-09-12T10:00:00-03:00"); // sábado (fechado)
+    const out = nextAllowedSendTime(hours, tz, at, true);
+    const wd = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(out);
+    expect(["Mon"]).toContain(wd); // segunda
+  });
+});

@@ -14,19 +14,59 @@ import {
   type ConversationQuotaState,
   type ProductPlanId,
 } from "@/lib/workspace-plan";
+import { hasPaidEntitlement, UNPAID_CAPABILITIES } from "@/lib/stripe-plan";
 
-export async function loadWorkspacePlan(ownerUserId: string): Promise<ProductPlanId> {
-  const { data } = await supabaseAdmin
+export type WorkspaceEntitlement = {
+  plan: ProductPlanId;
+  subscriptionStatus: string | null;
+  stripeCustomerId: string | null;
+  paid: boolean;
+};
+
+export async function loadWorkspaceEntitlement(
+  ownerUserId: string,
+): Promise<WorkspaceEntitlement> {
+  const full = await supabaseAdmin
     .from("profiles")
-    .select("plan")
+    .select("plan, subscription_status, stripe_customer_id")
     .eq("id", ownerUserId)
     .maybeSingle();
-  return normalizeProductPlan((data as { plan?: unknown } | null)?.plan);
+  if (full.error) {
+    const legacy = await supabaseAdmin
+      .from("profiles")
+      .select("plan")
+      .eq("id", ownerUserId)
+      .maybeSingle();
+    return {
+      plan: normalizeProductPlan((legacy.data as { plan?: unknown } | null)?.plan),
+      subscriptionStatus: null,
+      stripeCustomerId: null,
+      paid: true,
+    };
+  }
+  const row = full.data as {
+    plan?: unknown;
+    subscription_status?: string | null;
+    stripe_customer_id?: string | null;
+  } | null;
+  const subscriptionStatus = row?.subscription_status ?? null;
+  return {
+    plan: normalizeProductPlan(row?.plan),
+    subscriptionStatus,
+    stripeCustomerId: row?.stripe_customer_id ?? null,
+    paid: hasPaidEntitlement(subscriptionStatus),
+  };
 }
 
-export async function loadWorkspaceCapabilities(ownerUserId: string): Promise<WorkspaceCapabilities> {
-  const plan = await loadWorkspacePlan(ownerUserId);
-  return capabilitiesForPlan(plan);
+export async function loadWorkspacePlan(ownerUserId: string): Promise<ProductPlanId> {
+  return (await loadWorkspaceEntitlement(ownerUserId)).plan;
+}
+
+export async function loadWorkspaceCapabilities(
+  ownerUserId: string,
+): Promise<WorkspaceCapabilities> {
+  const e = await loadWorkspaceEntitlement(ownerUserId);
+  return e.paid ? capabilitiesForPlan(e.plan) : UNPAID_CAPABILITIES;
 }
 
 export async function assertWorkspaceCapability(
@@ -79,7 +119,11 @@ export async function countActiveSeats(ownerId: string): Promise<number> {
 }
 
 export async function assertSeatAvailable(ownerId: string): Promise<void> {
-  const plan = await loadWorkspacePlan(ownerId);
+  const e = await loadWorkspaceEntitlement(ownerId);
+  if (!e.paid) {
+    throw new Error("Assine um plano para convidar pessoas.");
+  }
+  const plan = e.plan;
   const { maxSeats } = limitsForPlan(plan);
   const used = await countActiveSeats(ownerId);
   if (used >= maxSeats) {
@@ -160,6 +204,8 @@ export async function syncConversationQuota(ownerId: string): Promise<Conversati
 }
 
 export async function shouldRunAi(ownerId: string): Promise<boolean> {
+  const e = await loadWorkspaceEntitlement(ownerId);
+  if (!e.paid) return false;
   const state = await syncConversationQuota(ownerId);
   return !state.aiBlocked;
 }

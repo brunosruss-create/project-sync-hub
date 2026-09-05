@@ -1513,7 +1513,7 @@
 .mkt-plan li.is-off svg {
   color: #5b6172;
 }
-.mkt-plan > button {
+.mkt-plan > .mkt-plan-cta {
   height: 43px;
   margin-top: 16px;
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -1522,9 +1522,13 @@
   color: white;
   font-size: 13px;
   font-weight: 600;
-  cursor: default;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
 }
-.mkt-plan.is-featured > button {
+.mkt-plan.is-featured > .mkt-plan-cta {
   border-color: transparent;
   background: #526ced;
   box-shadow: 0 10px 28px rgba(82, 108, 237, 0.25);

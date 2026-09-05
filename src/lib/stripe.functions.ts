@@ -1,0 +1,29 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { PRODUCT_PLAN_IDS } from "@/lib/workspace-plan";
+
+export const createCheckoutSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ plan: z.enum(PRODUCT_PLAN_IDS) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const stripe = await import("@/lib/stripe.server");
+    const { resolveWorkspaceOwnerId } = await import("@/lib/workspace.server");
+    const ownerId = await resolveWorkspaceOwnerId(context.userId);
+    await stripe.assertBillingManager(context.userId, ownerId);
+    return stripe.startCheckoutOrUpgrade({
+      ownerId,
+      email: context.user.email ?? null,
+      plan: data.plan,
+    });
+  });
+
+export const createPortalSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const stripe = await import("@/lib/stripe.server");
+    const { resolveWorkspaceOwnerId } = await import("@/lib/workspace.server");
+    const ownerId = await resolveWorkspaceOwnerId(context.userId);
+    await stripe.assertBillingManager(context.userId, ownerId);
+    return stripe.startPortalSession(ownerId);
+  });

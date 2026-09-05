@@ -172,9 +172,12 @@ export function LandingPage({ brand }: { brand?: PlatformBrand }) {
                       </div>
                     ))}
                   </div>
-                  <button type="button" aria-disabled="true" tabIndex={-1}>
+                  <a
+                    className="mkt-plan-cta"
+                    href={`/settings/plano/checkout?plan=${plan.id === "clinica" ? "operacao" : plan.id}`}
+                  >
                     {plan.cta}
-                  </button>
+                  </a>
                 </article>
               ))}
             </div>

@@ -62,6 +62,7 @@ import { Route as AuthenticatedSuperAdminUsersRouteImport } from './routes/_auth
 import { Route as AuthenticatedSuperAdminWorkspacesRouteImport } from './routes/_authenticated.super-admin.workspaces'
 import { Route as ApiInternalQueueHealthRouteImport } from './routes/api/internal/queue-health'
 import { Route as ApiPublicSocialReconcileRouteImport } from './routes/api/public/social-reconcile'
+import { Route as ApiPublicStripeRouteImport } from './routes/api/public/stripe'
 import { Route as ApiPublicZernioRouteImport } from './routes/api/public/zernio'
 import { Route as ApiPublicZernioSocialRouteImport } from './routes/api/public/zernio-social'
 import { Route as AuthenticatedContentReviewAssetIdRouteImport } from './routes/_authenticated.content.review.$assetId'
@@ -365,6 +366,11 @@ const ApiPublicSocialReconcileRoute =
     path: '/api/public/social-reconcile',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicStripeRoute = ApiPublicStripeRouteImport.update({
+  id: '/api/public/stripe',
+  path: '/api/public/stripe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicZernioRoute = ApiPublicZernioRouteImport.update({
   id: '/api/public/zernio',
   path: '/api/public/zernio',
@@ -464,6 +470,7 @@ export interface FileRoutesByFullPath {
   '/super-admin/workspaces': typeof AuthenticatedSuperAdminWorkspacesRoute
   '/api/internal/queue-health': typeof ApiInternalQueueHealthRoute
   '/api/public/social-reconcile': typeof ApiPublicSocialReconcileRoute
+  '/api/public/stripe': typeof ApiPublicStripeRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
   '/social/': typeof AuthenticatedSocialIndexRoute
@@ -523,6 +530,7 @@ export interface FileRoutesByTo {
   '/super-admin/workspaces': typeof AuthenticatedSuperAdminWorkspacesRoute
   '/api/internal/queue-health': typeof ApiInternalQueueHealthRoute
   '/api/public/social-reconcile': typeof ApiPublicSocialReconcileRoute
+  '/api/public/stripe': typeof ApiPublicStripeRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
   '/social': typeof AuthenticatedSocialIndexRoute
@@ -587,6 +595,7 @@ export interface FileRoutesById {
   '/_authenticated/super-admin/workspaces': typeof AuthenticatedSuperAdminWorkspacesRoute
   '/api/internal/queue-health': typeof ApiInternalQueueHealthRoute
   '/api/public/social-reconcile': typeof ApiPublicSocialReconcileRoute
+  '/api/public/stripe': typeof ApiPublicStripeRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
   '/_authenticated/social/': typeof AuthenticatedSocialIndexRoute
@@ -651,6 +660,7 @@ export interface FileRouteTypes {
     | '/super-admin/workspaces'
     | '/api/internal/queue-health'
     | '/api/public/social-reconcile'
+    | '/api/public/stripe'
     | '/api/public/zernio'
     | '/api/public/zernio-social'
     | '/social/'
@@ -710,6 +720,7 @@ export interface FileRouteTypes {
     | '/super-admin/workspaces'
     | '/api/internal/queue-health'
     | '/api/public/social-reconcile'
+    | '/api/public/stripe'
     | '/api/public/zernio'
     | '/api/public/zernio-social'
     | '/social'
@@ -773,6 +784,7 @@ export interface FileRouteTypes {
     | '/_authenticated/super-admin/workspaces'
     | '/api/internal/queue-health'
     | '/api/public/social-reconcile'
+    | '/api/public/stripe'
     | '/api/public/zernio'
     | '/api/public/zernio-social'
     | '/_authenticated/social/'
@@ -798,6 +810,7 @@ export interface RootRouteChildren {
   SocialCallbackRoute: typeof SocialCallbackRoute
   ApiInternalQueueHealthRoute: typeof ApiInternalQueueHealthRoute
   ApiPublicSocialReconcileRoute: typeof ApiPublicSocialReconcileRoute
+  ApiPublicStripeRoute: typeof ApiPublicStripeRoute
   ApiPublicZernioRoute: typeof ApiPublicZernioRoute
   ApiPublicZernioSocialRoute: typeof ApiPublicZernioSocialRoute
   ApiPublicEvolutionInstanceIdRoute: typeof ApiPublicEvolutionInstanceIdRoute
@@ -1176,6 +1189,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSocialReconcileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/stripe': {
+      id: '/api/public/stripe'
+      path: '/api/public/stripe'
+      fullPath: '/api/public/stripe'
+      preLoaderRoute: typeof ApiPublicStripeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/zernio': {
       id: '/api/public/zernio'
       path: '/api/public/zernio'
@@ -1409,6 +1429,7 @@ const rootRouteChildren: RootRouteChildren = {
   SocialCallbackRoute: SocialCallbackRoute,
   ApiInternalQueueHealthRoute: ApiInternalQueueHealthRoute,
   ApiPublicSocialReconcileRoute: ApiPublicSocialReconcileRoute,
+  ApiPublicStripeRoute: ApiPublicStripeRoute,
   ApiPublicZernioRoute: ApiPublicZernioRoute,
   ApiPublicZernioSocialRoute: ApiPublicZernioSocialRoute,
   ApiPublicEvolutionInstanceIdRoute: ApiPublicEvolutionInstanceIdRoute,

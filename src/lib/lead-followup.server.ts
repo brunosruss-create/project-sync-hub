@@ -1,0 +1,703 @@
+// Follow-up / resgate de leads com IA.
+//
+// A IA persegue de forma cirúrgica só leads com interesse real que sumiram
+// (ghosted) ou não compareceram (no_show), com número de tentativas e cadência
+// configuráveis por workspace. Reaproveita a fila message_jobs (job_type
+// 'lead_followup') e o envio por canal de deliverCustomerMessage (QR / WhatsApp
+// Oficial / Instagram / Facebook).
+//
+// Dois tipos de job:
+//   - mode:'probe'   → sonda de silêncio. Enfileirada quando a IA responde e
+//                      passa a esperar o cliente. Reprogramada a cada resposta
+//                      de saída. Quando dispara, se o lead continua frio e é
+//                      qualificado, cria a sequência e manda a 1ª tentativa.
+//   - mode:'attempt' → uma tentativa da sequência. Ao terminar, agenda a
+//                      próxima ou encerra (exhausted).
+//
+// Escrita 100% no servidor (worker/service role). Nunca importar no cliente.
+
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { runAiResponse } from "@/lib/ai-respond.server";
+import { buildConversationContext } from "@/lib/message-processing.server";
+import { deliverCustomerMessage } from "@/lib/booking-confirmation.server";
+import { sendZernioToContact } from "@/lib/zernio.server";
+import { loadGeminiCredentials } from "@/lib/ai-credentials.server";
+import { withGeminiSlot } from "@/lib/gemini-slot";
+import { shouldRunAi } from "@/lib/workspace-capabilities.server";
+import { isWithinCustomerCareWindow } from "@/lib/meta-automation-template";
+import { parseContactChannel } from "@/lib/contact-channel";
+import { type RawHours } from "@/lib/working-hours";
+import {
+  DEFAULT_MAX_ATTEMPTS,
+  DEFAULT_GHOST_HOURS,
+  DEFAULT_NO_SHOW_HOURS,
+  DISABLED_CONFIG,
+  clampInt,
+  toHoursArray,
+  isOptOut,
+  delayHoursForAttempt,
+  toneLine,
+  nextAllowedSendTime,
+  type FollowupConfig,
+  type FollowupTrigger,
+} from "@/lib/lead-followup-policy";
+
+export { isOptOut, nextAllowedSendTime } from "@/lib/lead-followup-policy";
+export type { FollowupConfig, FollowupTrigger } from "@/lib/lead-followup-policy";
+
+const DEFAULT_OPTOUT = DISABLED_CONFIG.optoutKeywords;
+
+type FollowupContext = {
+  config: FollowupConfig;
+  aiEnabled: boolean;
+  tz: string;
+  aiHours: RawHours;
+  businessName: string;
+};
+
+const DISABLED: FollowupConfig = DISABLED_CONFIG;
+
+/**
+ * Carrega config + contexto do workspace. Falha FECHADA: qualquer erro (ex.:
+ * migration ainda não aplicada, coluna ausente) devolve `enabled: false`, então
+ * o follow-up nunca dispara sem estar configurado de verdade.
+ */
+export async function loadFollowupContext(ownerId: string): Promise<FollowupContext> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("profiles")
+      .select(
+        "ai_enabled,ai_working_hours,business_hours,ai_timezone,business_timezone,business_name," +
+          "followup_enabled,followup_max_attempts,followup_ghost_hours,followup_no_show_hours," +
+          "followup_on_ghost,followup_on_no_show,followup_respect_ai_hours," +
+          "followup_intervals_hours,followup_optout_keywords",
+      )
+      .eq("id", ownerId)
+      .maybeSingle();
+    if (error || !data) return { ...emptyCtx() };
+    const row = data as unknown as Record<string, unknown>;
+    const config: FollowupConfig = {
+      enabled: row.followup_enabled === true,
+      maxAttempts: clampInt(row.followup_max_attempts, 1, 5, DEFAULT_MAX_ATTEMPTS),
+      ghostHours: clampInt(row.followup_ghost_hours, 1, 336, DEFAULT_GHOST_HOURS),
+      noShowHours: clampInt(row.followup_no_show_hours, 1, 336, DEFAULT_NO_SHOW_HOURS),
+      onGhost: row.followup_on_ghost !== false,
+      onNoShow: row.followup_on_no_show !== false,
+      respectAiHours: row.followup_respect_ai_hours !== false,
+      intervalsHours: toHoursArray(row.followup_intervals_hours),
+      optoutKeywords: Array.isArray(row.followup_optout_keywords)
+        ? (row.followup_optout_keywords as string[])
+        : DEFAULT_OPTOUT,
+    };
+    const rawTz =
+      (row.ai_timezone as string | null) ||
+      (row.business_timezone as string | null) ||
+      "America/Sao_Paulo";
+    let tz = "America/Sao_Paulo";
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: rawTz });
+      tz = rawTz;
+    } catch {
+      /* fuso inválido → Brasília */
+    }
+    const aiHoursRaw = (row.ai_working_hours as RawHours) ?? null;
+    const bizHoursRaw = (row.business_hours as RawHours) ?? null;
+    return {
+      config,
+      aiEnabled: row.ai_enabled === true,
+      tz,
+      aiHours: aiHoursRaw ?? bizHoursRaw,
+      businessName: (row.business_name as string | null) ?? "nosso estabelecimento",
+    };
+  } catch (e) {
+    console.warn("[lead-followup] loadFollowupContext falhou:", (e as Error)?.message ?? e);
+    return { ...emptyCtx() };
+  }
+}
+
+function emptyCtx(): FollowupContext {
+  return {
+    config: { ...DISABLED },
+    aiEnabled: false,
+    tz: "America/Sao_Paulo",
+    aiHours: null,
+    businessName: "nosso estabelecimento",
+  };
+}
+
+function instanceHint(ownerId: string, channel: string | null | undefined): string {
+  const ch = parseContactChannel(channel);
+  if (ch === "whatsapp_cloud" || ch === "instagram" || ch === "facebook") return `zernio:${ch}`;
+  return `zf_${ownerId.replace(/-/g, "").slice(0, 24)}`;
+}
+
+// ── Sequência: consultas de estado ──────────────────────────
+
+type ActiveSequence = {
+  id: string;
+  owner_user_id: string;
+  trigger: FollowupTrigger;
+  attempts_made: number;
+  max_attempts: number;
+  angle: string | null;
+};
+
+async function findActiveSequence(contactId: string): Promise<ActiveSequence | null> {
+  const { data } = await supabaseAdmin
+    .from("lead_followup_sequences")
+    .select("id,owner_user_id,trigger,attempts_made,max_attempts,angle")
+    .eq("contact_id", contactId)
+    .eq("status", "active")
+    .maybeSingle();
+  return (data as unknown as ActiveSequence | null) ?? null;
+}
+
+async function cancelPendingFollowupJobs(contactId: string): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from("message_jobs")
+    .update({ status: "done", last_error: "followup_cancelled" })
+    .eq("job_type", "lead_followup")
+    .eq("status", "pending")
+    .eq("contact_id", contactId);
+  if (error) console.warn("[lead-followup] cancel jobs falhou:", error.message);
+}
+
+/** Tira o contato da coluna Follow-up (urgent) de volta para Em Atendimento. */
+async function moveOutOfFollowupColumn(ownerId: string, contactId: string): Promise<void> {
+  await supabaseAdmin
+    .from("contacts")
+    .update({ kanban_column: "in_progress" })
+    .eq("id", contactId)
+    .eq("owner_user_id", ownerId)
+    .eq("kanban_column", "urgent");
+}
+
+async function setSequenceStatus(
+  sequenceId: string,
+  status: "won" | "stopped" | "exhausted",
+): Promise<void> {
+  await supabaseAdmin
+    .from("lead_followup_sequences")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", sequenceId);
+}
+
+// ── Agendamento de tentativas ───────────────────────────────
+
+async function scheduleAttempt(args: {
+  ctx: FollowupContext;
+  sequenceId: string;
+  ownerId: string;
+  contactId: string;
+  channel: string | null;
+  attemptsMade: number;
+  firstDelayHours: number;
+}): Promise<void> {
+  const { ctx, sequenceId, ownerId, contactId, channel, attemptsMade, firstDelayHours } = args;
+  const delayH = delayHoursForAttempt(ctx.config, attemptsMade, firstDelayHours);
+  let when = new Date(Date.now() + delayH * 3600_000);
+  when = nextAllowedSendTime(ctx.aiHours, ctx.tz, when, ctx.config.respectAiHours);
+  const { error } = await supabaseAdmin.from("message_jobs").insert({
+    workspace_owner_id: ownerId,
+    contact_id: contactId,
+    instance_name: instanceHint(ownerId, channel),
+    job_type: "lead_followup",
+    scheduled_at: when.toISOString(),
+    status: "pending",
+    payload: { mode: "attempt", sequence_id: sequenceId, attempt: attemptsMade + 1 },
+  });
+  if (error) console.warn("[lead-followup] agendar tentativa falhou:", error.message);
+}
+
+// ── Sonda de silêncio (ghosted) ─────────────────────────────
+
+/**
+ * (Re)programa a sonda de silêncio quando a IA/humano acabou de responder e
+ * agora espera o cliente. Reprograma a cada resposta (reinicia o relógio).
+ * Best-effort: nunca deve derrubar o envio da mensagem que a chamou.
+ */
+export async function scheduleGhostProbe(args: {
+  ownerId: string;
+  contactId: string;
+  channel?: string | null;
+}): Promise<void> {
+  try {
+    const ctx = await loadFollowupContext(args.ownerId);
+    if (!ctx.config.enabled || !ctx.config.onGhost) return;
+    // Já perseguindo este contato? Não sondar em paralelo.
+    if (await findActiveSequence(args.contactId)) return;
+
+    const when = nextAllowedSendTime(
+      ctx.aiHours,
+      ctx.tz,
+      new Date(Date.now() + ctx.config.ghostHours * 3600_000),
+      ctx.config.respectAiHours,
+    );
+
+    const { data: existing } = await supabaseAdmin
+      .from("message_jobs")
+      .select("id")
+      .eq("contact_id", args.contactId)
+      .eq("job_type", "lead_followup")
+      .eq("status", "pending")
+      .filter("payload->>mode", "eq", "probe")
+      .maybeSingle();
+
+    if (existing?.id) {
+      await supabaseAdmin
+        .from("message_jobs")
+        .update({ scheduled_at: when.toISOString() })
+        .eq("id", (existing as { id: string }).id);
+      return;
+    }
+    await supabaseAdmin.from("message_jobs").insert({
+      workspace_owner_id: args.ownerId,
+      contact_id: args.contactId,
+      instance_name: instanceHint(args.ownerId, args.channel ?? null),
+      job_type: "lead_followup",
+      scheduled_at: when.toISOString(),
+      status: "pending",
+      payload: { mode: "probe" },
+    });
+  } catch (e) {
+    console.warn("[lead-followup] scheduleGhostProbe falhou:", (e as Error)?.message ?? e);
+  }
+}
+
+async function runProbe(ownerId: string, contactId: string): Promise<void> {
+  const ctx = await loadFollowupContext(ownerId);
+  if (!ctx.config.enabled || !ctx.config.onGhost) return;
+  const { data: contact } = await supabaseAdmin
+    .from("contacts")
+    .select("id,last_direction,kanban_column,is_blocked,is_archived")
+    .eq("id", contactId)
+    .eq("owner_user_id", ownerId)
+    .maybeSingle();
+  if (!contact) return;
+  const c = contact as Record<string, unknown>;
+  if (c.is_blocked === true || c.is_archived === true) return;
+  const col = String(c.kanban_column ?? "");
+  if (col === "resolved" || col === "archived") return;
+  // Cliente respondeu → não está frio.
+  if (c.last_direction === "inbound") return;
+  if (await findActiveSequence(contactId)) return;
+  await startFollowupSequence({ ownerId, contactId, trigger: "ghosted", firstDelayHours: 0 });
+}
+
+// ── Classificador de intenção (cirúrgico) ───────────────────
+
+// Schema com valores string literais (equivalem ao enum Type do @google/genai)
+// para não precisar importar o pacote no topo — ele é carregado sob demanda em
+// classifyLeadIntent (evita quebrar a resolução ESM em ambiente de teste).
+const INTENT_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    qualified: { type: "BOOLEAN" },
+    intent: { type: "STRING", enum: ["high", "medium", "low", "none"] },
+    reason: { type: "STRING" },
+    angle: { type: "STRING" },
+  },
+  required: ["qualified", "intent", "reason", "angle"],
+};
+
+export type LeadIntent = {
+  qualified: boolean;
+  intent: "high" | "medium" | "low" | "none";
+  reason: string;
+  angle: string;
+};
+
+/**
+ * Decide se vale perseguir este lead. Fecha a favor de NÃO perseguir: qualquer
+ * erro ou dúvida devolve `qualified: false`. Só high/medium qualificam.
+ */
+export async function classifyLeadIntent(ownerId: string, contactId: string): Promise<LeadIntent> {
+  try {
+    const { conversation_history, aiSummary } = await buildConversationContext(ownerId, contactId);
+    if (!conversation_history || conversation_history.length === 0) {
+      return { qualified: false, intent: "none", reason: "sem histórico", angle: "" };
+    }
+    const transcript = conversation_history
+      .map((m) => `${m.role === "user" ? "Cliente" : "Atendente"}: ${m.content}`)
+      .join("\n");
+    const prompt = [
+      "Você é um analista de vendas. Abaixo está a conversa entre o atendente de um negócio e um possível cliente pelo WhatsApp/Instagram/Facebook.",
+      aiSummary ? `Resumo do histórico antigo: ${aiSummary}` : "",
+      "",
+      "Conversa:",
+      transcript,
+      "",
+      "Decida se este é um LEAD com interesse REAL de compra/agendamento que vale a pena reengajar (ele demonstrou intenção e sumiu), ou se NÃO vale perseguir.",
+      "NÃO qualifique (qualified=false) se for: alguém só tirando uma dúvida rápida sem intenção de fechar, cliente já atendido pedindo suporte, número errado, spam, curioso, ou quem pediu para não ser contatado.",
+      "Qualifique (qualified=true) apenas com interesse claro (intent high ou medium): pediu preço, perguntou horário, quis agendar, demonstrou desejo do serviço.",
+      "intent: high = quase fechando; medium = interesse claro mas indeciso; low = curiosidade; none = sem interesse.",
+      "angle: em uma frase curta, o gancho para retomar (ex.: 'interessada no clareamento, travou no preço'). Vazio se não qualificado.",
+      "Responda apenas o JSON.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const creds = await loadGeminiCredentials();
+    const { GoogleGenAI } = await import("@google/genai");
+    const client = new GoogleGenAI({ apiKey: creds.apiKey });
+    const response = await withGeminiSlot(() =>
+      client.models.generateContent({
+        model: creds.model,
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: "application/json",
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          responseSchema: INTENT_SCHEMA as any,
+          temperature: 0.2,
+        },
+      }),
+    );
+    const text = (response as { text?: string }).text;
+    if (!text) return { qualified: false, intent: "none", reason: "sem resposta", angle: "" };
+    const parsed = JSON.parse(text) as Partial<LeadIntent>;
+    const intent =
+      parsed.intent === "high" || parsed.intent === "medium" || parsed.intent === "low"
+        ? parsed.intent
+        : "none";
+    const qualified = parsed.qualified === true && (intent === "high" || intent === "medium");
+    return {
+      qualified,
+      intent,
+      reason: String(parsed.reason ?? ""),
+      angle: String(parsed.angle ?? ""),
+    };
+  } catch (e) {
+    console.warn("[lead-followup] classifyLeadIntent falhou:", (e as Error)?.message ?? e);
+    return { qualified: false, intent: "none", reason: "erro na classificação", angle: "" };
+  }
+}
+
+// ── Início da sequência ─────────────────────────────────────
+
+/**
+ * Cria uma sequência de follow-up se o lead qualificar. Retorna se começou.
+ * No-show pula a classificação (quem agenda já demonstrou interesse forte).
+ */
+export async function startFollowupSequence(args: {
+  ownerId: string;
+  contactId: string;
+  trigger: FollowupTrigger;
+  appointmentId?: string | null;
+  firstDelayHours?: number;
+}): Promise<{ started: boolean }> {
+  const { ownerId, contactId, trigger, appointmentId } = args;
+  const ctx = await loadFollowupContext(ownerId);
+  if (!ctx.config.enabled) return { started: false };
+  if (trigger === "ghosted" && !ctx.config.onGhost) return { started: false };
+  if (trigger === "no_show" && !ctx.config.onNoShow) return { started: false };
+  if (!ctx.aiEnabled) return { started: false };
+  if (await findActiveSequence(contactId)) return { started: false };
+
+  let intent: LeadIntent;
+  if (trigger === "no_show") {
+    intent = {
+      qualified: true,
+      intent: "high",
+      reason: "faltou ao horário agendado",
+      angle: "faltou ao horário agendado e pode querer remarcar",
+    };
+  } else {
+    intent = await classifyLeadIntent(ownerId, contactId);
+  }
+  if (!intent.qualified) return { started: false };
+
+  const { data: created, error } = await supabaseAdmin
+    .from("lead_followup_sequences")
+    .insert({
+      owner_user_id: ownerId,
+      contact_id: contactId,
+      trigger,
+      status: "active",
+      attempts_made: 0,
+      max_attempts: ctx.config.maxAttempts,
+      intent: intent.intent,
+      angle: intent.angle,
+      appointment_id: appointmentId ?? null,
+    })
+    .select("id")
+    .single();
+  if (error || !created) {
+    // Violação do índice único (corrida) ou coluna ausente → não começa.
+    if (error && !/duplicate|unique/i.test(error.message)) {
+      console.warn("[lead-followup] criar sequência falhou:", error.message);
+    }
+    return { started: false };
+  }
+
+  // Kanban vira Follow-up (urgent) — finalmente automático.
+  await supabaseAdmin
+    .from("contacts")
+    .update({ kanban_column: "urgent" })
+    .eq("id", contactId)
+    .eq("owner_user_id", ownerId)
+    .not("kanban_column", "in", "(resolved,archived)");
+
+  const { data: contactCh } = await supabaseAdmin
+    .from("contacts")
+    .select("channel")
+    .eq("id", contactId)
+    .maybeSingle();
+  const firstDelay =
+    args.firstDelayHours ??
+    (trigger === "no_show" ? ctx.config.noShowHours : ctx.config.ghostHours);
+  await scheduleAttempt({
+    ctx,
+    sequenceId: (created as { id: string }).id,
+    ownerId,
+    contactId,
+    channel: (contactCh as { channel?: string } | null)?.channel ?? null,
+    attemptsMade: 0,
+    firstDelayHours: firstDelay,
+  });
+  return { started: true };
+}
+
+// ── Geração da mensagem de reengajamento ────────────────────
+
+async function generateFollowupText(args: {
+  ownerId: string;
+  contactId: string;
+  trigger: FollowupTrigger;
+  angle: string | null;
+  attemptNumber: number;
+  maxAttempts: number;
+}): Promise<string | null> {
+  const { conversation_history, aiSummary } = await buildConversationContext(
+    args.ownerId,
+    args.contactId,
+  );
+  const context =
+    args.trigger === "no_show"
+      ? "Este lead agendou um horário mas NÃO compareceu."
+      : "Este lead demonstrou interesse e parou de responder.";
+  const angleLine = args.angle ? ` Contexto: ${args.angle}.` : "";
+  const message = [
+    "[INSTRUÇÃO DO SISTEMA — NÃO É MENSAGEM DO CLIENTE]",
+    `${context}${angleLine}`,
+    `Escreva UMA única mensagem curta e natural de reengajamento para reconquistar este lead, no seu tom de sempre. ${toneLine(args.attemptNumber, args.maxAttempts)}`,
+    args.trigger === "no_show"
+      ? "Reconheça de forma acolhedora que ele não conseguiu vir e ofereça remarcar."
+      : "Puxe o assunto de onde parou.",
+    "Não repita mensagens anteriores, não use blocos JSON, não agende nada automaticamente. Responda somente com a mensagem a enviar.",
+  ].join("\n");
+
+  const ai = await runAiResponse({
+    workspace_owner_id: args.ownerId,
+    contact_id: args.contactId,
+    message,
+    conversation_history,
+    ai_summary: aiSummary,
+    proactive: true,
+  });
+  if (ai.action === "send_message" || ai.action === "send_out_of_hours") {
+    const t = ai.response?.trim();
+    return t && t.length > 0 ? t : null;
+  }
+  return null;
+}
+
+// ── Execução de uma tentativa (worker) ──────────────────────
+
+async function runAttempt(ownerId: string, contactId: string, sequenceId: string): Promise<void> {
+  const seq = await findActiveSequence(contactId);
+  if (!seq || seq.id !== sequenceId) return; // já encerrada/venceu
+
+  const ctx = await loadFollowupContext(ownerId);
+  if (!ctx.config.enabled || !ctx.aiEnabled) {
+    await setSequenceStatus(sequenceId, "stopped");
+    return;
+  }
+
+  const { data: contact } = await supabaseAdmin
+    .from("contacts")
+    .select("id,name,phone,channel,last_direction,kanban_column,is_blocked,is_archived")
+    .eq("id", contactId)
+    .eq("owner_user_id", ownerId)
+    .maybeSingle();
+  if (!contact) {
+    await setSequenceStatus(sequenceId, "stopped");
+    return;
+  }
+  const c = contact as Record<string, unknown>;
+  const col = String(c.kanban_column ?? "");
+  if (c.is_blocked === true || c.is_archived === true || col === "resolved" || col === "archived") {
+    await setSequenceStatus(sequenceId, "stopped");
+    return;
+  }
+  // Cliente respondeu desde a última tentativa → venceu.
+  if (c.last_direction === "inbound") {
+    await setSequenceStatus(sequenceId, "won");
+    await moveOutOfFollowupColumn(ownerId, contactId);
+    return;
+  }
+  if (!(await shouldRunAi(ownerId))) {
+    // Cota estourada: não insiste (o bloqueio já avisa o cliente do plano).
+    await setSequenceStatus(sequenceId, "stopped");
+    return;
+  }
+
+  const channel = parseContactChannel(c.channel as string | null);
+  // Janela da Meta: QR (Evolution) não tem janela. Instagram/Facebook fora da
+  // janela usam a tag HUMAN_AGENT (reabre até 7 dias). WhatsApp Cloud fora da
+  // janela exige template UTILITY aprovado — ainda não há um para lead_followup,
+  // então essa tentativa é pulada (contabilizada, sem enviar).
+  let useHumanAgentTag = false;
+  if (channel !== "whatsapp_evolution") {
+    const inbound = await lastInboundAt(contactId);
+    if (!isWithinCustomerCareWindow(inbound)) {
+      if (channel === "instagram" || channel === "facebook") {
+        useHumanAgentTag = true;
+      } else {
+        await afterAttempt(ctx, seq, ownerId, contactId, channel, /*sent*/ false);
+        return;
+      }
+    }
+  }
+
+  const attemptNumber = seq.attempts_made + 1;
+  const text = await generateFollowupText({
+    ownerId,
+    contactId,
+    trigger: seq.trigger,
+    angle: seq.angle,
+    attemptNumber,
+    maxAttempts: seq.max_attempts,
+  });
+  if (!text) {
+    await afterAttempt(ctx, seq, ownerId, contactId, channel, false);
+    return;
+  }
+
+  let sent = false;
+  if (useHumanAgentTag) {
+    // Instagram/Facebook fora da janela: envia com a tag HUMAN_AGENT.
+    try {
+      await sendZernioToContact({
+        ownerUserId: ownerId,
+        contactId,
+        channel: channel as "instagram" | "facebook",
+        text,
+        sentBy: null,
+        messageTag: "HUMAN_AGENT",
+        messagingType: "MESSAGE_TAG",
+      });
+      sent = true;
+    } catch (e) {
+      console.warn("[lead-followup] envio HUMAN_AGENT falhou:", (e as Error)?.message ?? e);
+    }
+  } else {
+    // Dentro da janela (ou QR): deliverCustomerMessage manda texto livre — a
+    // própria mensagem gerada pela IA.
+    const outcome = await deliverCustomerMessage({
+      ownerUserId: ownerId,
+      contactId,
+      phone: (c.phone as string | null) ?? "",
+      text,
+    });
+    if (outcome === "unavailable") throw new Error("whatsapp_disconnected");
+    sent = outcome === "sent";
+  }
+
+  await afterAttempt(ctx, seq, ownerId, contactId, channel, sent);
+}
+
+/** Contabiliza a tentativa e agenda a próxima (ou encerra em exhausted). */
+async function afterAttempt(
+  ctx: FollowupContext,
+  seq: { id: string; attempts_made: number; max_attempts: number },
+  ownerId: string,
+  contactId: string,
+  channel: string,
+  sent: boolean,
+): Promise<void> {
+  const attemptsMade = seq.attempts_made + 1;
+  await supabaseAdmin
+    .from("lead_followup_sequences")
+    .update({
+      attempts_made: attemptsMade,
+      last_attempt_at: sent ? new Date().toISOString() : undefined,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", seq.id);
+
+  if (attemptsMade >= seq.max_attempts) {
+    await setSequenceStatus(seq.id, "exhausted");
+    return;
+  }
+  await scheduleAttempt({
+    ctx,
+    sequenceId: seq.id,
+    ownerId,
+    contactId,
+    channel,
+    attemptsMade,
+    firstDelayHours: 0,
+  });
+}
+
+async function lastInboundAt(contactId: string): Promise<string | null> {
+  const { data } = await supabaseAdmin
+    .from("messages")
+    .select("created_at")
+    .eq("contact_id", contactId)
+    .eq("direction", "inbound")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const at = (data as { created_at?: string } | null)?.created_at;
+  return typeof at === "string" ? at : null;
+}
+
+// ── Entradas públicas ───────────────────────────────────────
+
+export type LeadFollowupJobPayload = {
+  mode: "probe" | "attempt";
+  sequence_id?: string;
+  attempt?: number;
+};
+
+/** Worker: processa 1 job job_type='lead_followup'. */
+export async function runLeadFollowupJob(args: {
+  workspaceOwnerId: string;
+  contactId: string;
+  payload: LeadFollowupJobPayload;
+}): Promise<void> {
+  const { workspaceOwnerId, contactId, payload } = args;
+  if (!contactId) return;
+  if (payload?.mode === "probe") {
+    await runProbe(workspaceOwnerId, contactId);
+    return;
+  }
+  const sequenceId = payload?.sequence_id;
+  if (!sequenceId) return;
+  await runAttempt(workspaceOwnerId, contactId, sequenceId);
+}
+
+/**
+ * Chamado quando chega mensagem do cliente: encerra a perseguição na hora.
+ * Opt-out para de vez (stopped); resposta normal = venceu (won). Também cancela
+ * a sonda de silêncio pendente. Best-effort.
+ */
+export async function onInboundFollowup(args: {
+  ownerId: string;
+  contactId: string;
+  text: string | null;
+}): Promise<void> {
+  try {
+    const seq = await findActiveSequence(args.contactId);
+    // Cancela sonda/tentativas pendentes de qualquer jeito (o cliente falou).
+    await cancelPendingFollowupJobs(args.contactId);
+    if (!seq) return;
+    const ctx = await loadFollowupContext(args.ownerId);
+    const optedOut = isOptOut(args.text, ctx.config.optoutKeywords);
+    await setSequenceStatus(seq.id, optedOut ? "stopped" : "won");
+    await moveOutOfFollowupColumn(args.ownerId, args.contactId);
+  } catch (e) {
+    console.warn("[lead-followup] onInboundFollowup falhou:", (e as Error)?.message ?? e);
+  }
+}

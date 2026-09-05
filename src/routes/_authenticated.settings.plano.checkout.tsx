@@ -1,5 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import * as React from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { zodValidator } from "@tanstack/zod-adapter";
+import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { Loader2 } from "lucide-react";
+import { ManagerOnly } from "@/components/manager-only";
 import { SettingsLayout, buttonSecondary, card } from "@/features/settings/settings-layout";
 import {
   formatBrl,
@@ -8,29 +13,60 @@ import {
 } from "@/features/marketing/plans";
 import { PRODUCT_PLAN_IDS, PRODUCT_PLAN_LABELS, type ProductPlanId } from "@/lib/workspace-plan";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { createCheckoutSession } from "@/lib/stripe.functions";
 
 const SearchSchema = z.object({
-  plan: z.enum(PRODUCT_PLAN_IDS).default("recepcao"),
+  plan: z.enum(PRODUCT_PLAN_IDS).catch("recepcao"),
 });
 
 export const Route = createFileRoute("/_authenticated/settings/plano/checkout")({
-  validateSearch: (search) => SearchSchema.parse(search),
-  component: CheckoutStubPage,
+  validateSearch: zodValidator(SearchSchema),
+  component: () => (
+    <ManagerOnly>
+      <CheckoutPage />
+    </ManagerOnly>
+  ),
 });
 
 function marketingIdFor(plan: ProductPlanId): MarketingPlanId {
   return plan === "operacao" ? "clinica" : plan;
 }
 
-function CheckoutStubPage() {
+function CheckoutPage() {
   const { plan } = Route.useSearch();
-  const { planLabel } = useWorkspacePlan();
+  const navigate = useNavigate();
+  const { planLabel, data } = useWorkspacePlan();
+  const startCheckout = useServerFn(createCheckoutSession);
+  const [error, setError] = React.useState<string | null>(null);
   const marketing = MARKETING_PLANS.find((p) => p.id === marketingIdFor(plan));
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void startCheckout({ data: { plan } })
+      .then((result) => {
+        if (cancelled) return;
+        if ("url" in result && result.url) {
+          window.location.href = result.url;
+          return;
+        }
+        void navigate({ to: "/settings/plano", search: { ok: true } });
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Não foi possível abrir o pagamento.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [plan, startCheckout, navigate]);
 
   return (
     <SettingsLayout
       title="Checkout"
-      description="O pagamento ainda não está ligado. Quando estiver, você conclui a assinatura nesta tela."
+      description={
+        data?.catalogReady
+          ? "Vamos te levar ao Stripe para concluir a assinatura."
+          : "O pagamento ainda não está ligado neste ambiente."
+      }
     >
       <div style={{ ...card, maxWidth: 480 }}>
         <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Plano escolhido</div>
@@ -43,11 +79,20 @@ function CheckoutStubPage() {
             {marketing.period} · hoje você está no {planLabel}.
           </p>
         ) : null}
-        <p style={{ fontSize: 14, margin: "16px 0 0" }}>
-          Pagamento em breve. Nada foi cobrado.
-        </p>
+        {error ? (
+          <p style={{ fontSize: 14, margin: "16px 0 0", color: "#B91C1C" }}>{error}</p>
+        ) : (
+          <p
+            className="flex items-center"
+            style={{ fontSize: 14, margin: "16px 0 0", gap: 8 }}
+          >
+            <Loader2 size={14} className="animate-spin" />
+            Abrindo o pagamento…
+          </p>
+        )}
         <Link
           to="/settings/plano"
+          search={{}}
           style={{ ...buttonSecondary, textDecoration: "none", marginTop: 16, display: "inline-flex" }}
         >
           Voltar aos planos

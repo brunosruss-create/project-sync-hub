@@ -150,6 +150,14 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const [canCancel, setCanCancel] = React.useState(false);
   const [enabledServiceIds, setEnabledServiceIds] = React.useState<string[]>([]);
 
+  const [followupEnabled, setFollowupEnabled] = React.useState(false);
+  const [followupMaxAttempts, setFollowupMaxAttempts] = React.useState(3);
+  const [followupGhostHours, setFollowupGhostHours] = React.useState(4);
+  const [followupNoShowHours, setFollowupNoShowHours] = React.useState(4);
+  const [followupOnGhost, setFollowupOnGhost] = React.useState(true);
+  const [followupOnNoShow, setFollowupOnNoShow] = React.useState(true);
+  const [followupRespectAiHours, setFollowupRespectAiHours] = React.useState(true);
+
   const [newServiceName, setNewServiceName] = React.useState("");
   const [inviteName, setInviteName] = React.useState("");
   const [inviteEmail, setInviteEmail] = React.useState("");
@@ -247,6 +255,13 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       if (Array.isArray(anyAi.ai_enabled_service_ids)) {
         setEnabledServiceIds(anyAi.ai_enabled_service_ids as string[]);
       }
+      setFollowupEnabled((anyAi.followup_enabled as boolean | undefined) ?? false);
+      setFollowupMaxAttempts((anyAi.followup_max_attempts as number | undefined) ?? 3);
+      setFollowupGhostHours((anyAi.followup_ghost_hours as number | undefined) ?? 4);
+      setFollowupNoShowHours((anyAi.followup_no_show_hours as number | undefined) ?? 4);
+      setFollowupOnGhost((anyAi.followup_on_ghost as boolean | undefined) ?? true);
+      setFollowupOnNoShow((anyAi.followup_on_no_show as boolean | undefined) ?? true);
+      setFollowupRespectAiHours((anyAi.followup_respect_ai_hours as boolean | undefined) ?? true);
     }
     setHydrated(true);
   }, [profileQ.data, aiQ.data, profileQ.isLoading, aiQ.isLoading, hydrated]);
@@ -348,6 +363,13 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
         ai_can_reschedule: canReschedule,
         ai_can_cancel: canCancel,
         ai_enabled_service_ids: enabledServiceIds,
+        followup_enabled: followupEnabled,
+        followup_max_attempts: followupMaxAttempts,
+        followup_ghost_hours: followupGhostHours,
+        followup_no_show_hours: followupNoShowHours,
+        followup_on_ghost: followupOnGhost,
+        followup_on_no_show: followupOnNoShow,
+        followup_respect_ai_hours: followupRespectAiHours,
       },
     });
   };
@@ -363,7 +385,8 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       id === "ai_personality" ||
       id === "ai_hours" ||
       id === "ai_transfer" ||
-      id === "scheduling"
+      id === "scheduling" ||
+      id === "ai_followup"
     ) {
       await persistAi();
     }
@@ -996,6 +1019,90 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                   )}
                 </div>
               )}
+              {currentId === "ai_followup" && (
+                <div className="flex flex-col" style={{ gap: 12 }}>
+                  {!aiEnabled && (
+                    <HintCallout variant="warning">
+                      A IA está desligada. O resgate só dispara com o agente ligado — volte em
+                      Personalidade da IA se quiser usar este passo de verdade.
+                    </HintCallout>
+                  )}
+                  <ToggleRow
+                    label="Ativar resgate de leads com IA"
+                    hint="Quando um lead com interesse real some ou não comparece, a IA volta a puxar a conversa. Só persegue quem demonstrou interesse. Nasce desligado."
+                    value={followupEnabled}
+                    onChange={setFollowupEnabled}
+                  />
+                  {followupEnabled && (
+                    <>
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <Field label="Número de tentativas (1 a 5)">
+                          <input
+                            style={inputStyle}
+                            type="number"
+                            min={1}
+                            max={5}
+                            value={followupMaxAttempts}
+                            onChange={(e) =>
+                              setFollowupMaxAttempts(
+                                Math.min(5, Math.max(1, Number(e.target.value) || 1)),
+                              )
+                            }
+                          />
+                        </Field>
+                        <Field label="Horas de silêncio até considerar o lead frio">
+                          <input
+                            style={inputStyle}
+                            type="number"
+                            min={1}
+                            max={336}
+                            value={followupGhostHours}
+                            onChange={(e) =>
+                              setFollowupGhostHours(
+                                Math.min(336, Math.max(1, Number(e.target.value) || 1)),
+                              )
+                            }
+                          />
+                        </Field>
+                        <Field label="Horas após a falta para o primeiro contato">
+                          <input
+                            style={inputStyle}
+                            type="number"
+                            min={1}
+                            max={336}
+                            value={followupNoShowHours}
+                            onChange={(e) =>
+                              setFollowupNoShowHours(
+                                Math.min(336, Math.max(1, Number(e.target.value) || 1)),
+                              )
+                            }
+                          />
+                        </Field>
+                      </div>
+                      <ToggleRow
+                        label="Resgatar quem sumiu no meio da conversa"
+                        value={followupOnGhost}
+                        onChange={setFollowupOnGhost}
+                      />
+                      <ToggleRow
+                        label="Resgatar quem faltou ao horário agendado"
+                        value={followupOnNoShow}
+                        onChange={setFollowupOnNoShow}
+                      />
+                      <ToggleRow
+                        label="Só enviar dentro do horário de atendimento da IA"
+                        hint="Se a hora calculada cair fora do horário, o envio vai para o próximo horário aberto."
+                        value={followupRespectAiHours}
+                        onChange={setFollowupRespectAiHours}
+                      />
+                      <p style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.5, margin: 0 }}>
+                        O card vai para a coluna Follow-up no Kanban. A IA para na hora em que o
+                        lead responde.
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
               {currentId === "team" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
                   <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.55, margin: 0 }}>
@@ -1053,6 +1160,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                   segmentName={selectedSegment?.name}
                   aiName={aiName}
                   aiEnabled={aiEnabled}
+                  followupEnabled={followupEnabled}
                   serviceCount={services.length}
                   reviewMode={reviewMode}
                 />
@@ -1229,7 +1337,7 @@ function WelcomeBody({ reviewMode }: { reviewMode: boolean }) {
     { icon: MessageSquare, title: "Conversas", text: "O atendimento do dia. WhatsApp, Instagram e Messenger caem aqui." },
     { icon: Columns3, title: "Kanban", text: "As mesmas conversas em colunas (novo, em andamento, agendado…)." },
     { icon: Calendar, title: "Agenda e Serviços", text: "Horários e o que vocês vendem. A IA só agenda o que estiver cadastrado." },
-    { icon: Bot, title: "Agente IA", text: "Robô com regras: horário próprio, transferência e personalidade." },
+    { icon: Bot, title: "Agente IA", text: "Robô com regras: horário próprio, transferência, resgate de leads e personalidade." },
     { icon: Plug, title: "Integrações", text: "Liga e desliga canais (oficial, QR, redes). Não é a tela de atender." },
     { icon: Users, title: "Atendentes", text: "Managers configuram; agentes atendem. Departamentos e rodízio são extras." },
   ];
@@ -1263,7 +1371,7 @@ function TourBody() {
     { icon: Building2, title: "Departamentos", where: "Configurações → Atendentes", text: "Agrupa atendentes (vendas, suporte). Útil no rodízio e na transferência." },
     { icon: MessageSquare, title: "Mensagens prontas", where: "Configurações → Mensagens", text: "Confirmação de horário, lembrete, pesquisa de satisfação, ausência." },
     { icon: Share2, title: "Redes", where: "Redes no menu", text: "Publicar, comentários e automação comentário→DM. Integrações só liga a conta." },
-    { icon: Columns3, title: "Kanban", where: "Kanban no menu", text: "Mova o card conforme o atendimento anda. É a mesma conversa de Conversas." },
+    { icon: Columns3, title: "Kanban", where: "Kanban no menu", text: "Mova o card conforme o atendimento anda. Lead em resgate automático vai sozinho para a coluna Follow-up." },
     { icon: Bot, title: "Ajustes finos da IA", where: "Agente IA", text: "Perguntas antes de agendar, fotos/preço por serviço, testar o agente." },
   ];
   return (
@@ -1289,6 +1397,7 @@ function FinishBody({
   segmentName,
   aiName,
   aiEnabled,
+  followupEnabled,
   serviceCount,
   reviewMode,
 }: {
@@ -1296,6 +1405,7 @@ function FinishBody({
   segmentName?: string;
   aiName: string;
   aiEnabled: boolean;
+  followupEnabled: boolean;
   serviceCount: number;
   reviewMode: boolean;
 }) {
@@ -1303,6 +1413,7 @@ function FinishBody({
     { ok: !!businessName, label: `Negócio: ${businessName || "ainda sem nome"}` },
     { ok: !!segmentName, label: `Segmento: ${segmentName || "não escolhido"}` },
     { ok: true, label: `IA: ${aiEnabled ? `${aiName} ativa` : "pausada"}` },
+    { ok: true, label: `Resgate de leads: ${followupEnabled ? "ligado" : "desligado"}` },
     { ok: serviceCount > 0, label: `Serviços: ${serviceCount}` },
   ];
   return (

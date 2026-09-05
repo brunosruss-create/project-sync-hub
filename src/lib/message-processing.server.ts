@@ -14,6 +14,7 @@ import {
 } from "@/lib/ai-conversation-context";
 import { sendZernioToContact } from "@/lib/zernio.server";
 import { advanceKanbanOnOutbound, patchContactKanban } from "@/lib/kanban-contact.server";
+import { scheduleGhostProbe } from "@/lib/lead-followup.server";
 import {
   RetryableJobError,
   httpStatusFromErrorMessage,
@@ -125,7 +126,7 @@ async function maybeSendWelcomeMessage(
   }
 }
 
-async function buildConversationContext(ownerUserId: string, contactId: string) {
+export async function buildConversationContext(ownerUserId: string, contactId: string) {
   // `is_internal` NÃO pode faltar aqui: nota interna é anotação privada da
   // equipe e rowsToLiveHistory trata tudo que não é inbound como "assistant"
   // — sem este filtro a IA leria a nota como fala própria e poderia
@@ -259,6 +260,14 @@ export async function sendAiReplyAndPersist(
       await patchContactKanban(contactId, afterReply);
     } else {
       await advanceKanbanOnOutbound(contactId, "ai", afterReply);
+      // A IA respondeu e agora espera o cliente: (re)arma a sonda de silêncio
+      // do resgate de lead. Best-effort — nunca derruba o envio.
+      if (responseText) {
+        const channel = instanceName.startsWith("zernio:")
+          ? instanceName.slice("zernio:".length)
+          : null;
+        await scheduleGhostProbe({ ownerId: ownerUserId, contactId, channel });
+      }
     }
   } else {
     console.log(`[${logPrefix}] skipped`, ai);

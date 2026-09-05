@@ -59,9 +59,11 @@ type Props = {
   column: KanbanColumnDef;
   contacts: Contact[];
   onCardClick: (contact: Contact) => void;
+  /** contact_id → progresso do resgate de lead ("Follow-up N/M"). */
+  followupByContact?: Record<string, { attempt: number; max: number }>;
 };
 
-export function KanbanColumn({ column, contacts, onCardClick }: Props) {
+export function KanbanColumn({ column, contacts, onCardClick, followupByContact }: Props) {
   const { id, slug, label, emoji, color, is_system } = column;
   const SystemIcon = is_system ? SYSTEM_COLUMN_ICON[slug] : undefined;
   const { setNodeRef, isOver } = useDroppable({ id: slug });
@@ -155,7 +157,12 @@ export function KanbanColumn({ column, contacts, onCardClick }: Props) {
         style={{ gap: 12, padding: "6px 2px" }}
       >
         {contacts.map((c) => (
-          <ContactCard key={c.id} contact={c} onClick={() => onCardClick(c)} />
+          <ContactCard
+            key={c.id}
+            contact={c}
+            onClick={() => onCardClick(c)}
+            followup={followupByContact?.[c.id] ?? null}
+          />
         ))}
         {contacts.length === 0 && <ColumnEmptyState slug={slug} />}
       </div>

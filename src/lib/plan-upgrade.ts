@@ -17,7 +17,7 @@ export const UPGRADE_NEEDS = [
 
 export type UpgradeNeed = (typeof UPGRADE_NEEDS)[number];
 
-const RANK: Record<ProductPlanId, number> = {
+export const RANK: Record<ProductPlanId, number> = {
   comecar: 0,
   recepcao: 1,
   operacao: 2,

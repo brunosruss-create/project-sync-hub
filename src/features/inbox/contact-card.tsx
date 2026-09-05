@@ -21,6 +21,8 @@ type Props = {
   onClick: () => void;
   isOverlay?: boolean;
   isSelected?: boolean;
+  /** Sequência de resgate ativa: mostra "Follow-up N/M" no card. */
+  followup?: { attempt: number; max: number } | null;
 };
 
 // Hash determinístico → cor do avatar
@@ -39,7 +41,7 @@ function useTick(ms = 60_000) {
   }, [ms]);
 }
 
-export function ContactCard({ contact, onClick, isOverlay, isSelected }: Props) {
+export function ContactCard({ contact, onClick, isOverlay, isSelected, followup }: Props) {
   useTick(60_000); // recalcula tempo relativo a cada 60s sem refetch
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: contact.id,
@@ -261,6 +263,29 @@ export function ContactCard({ contact, onClick, isOverlay, isSelected }: Props) 
           {formatRelative(contact.lastMessageAt)}
         </div>
       </div>
+
+      {/* Badge de resgate de lead ativo */}
+      {followup && (
+        <div
+          aria-label={`Follow-up, tentativa ${followup.attempt} de ${followup.max}`}
+          style={{
+            marginTop: 8,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 4,
+            fontSize: 10,
+            fontWeight: 600,
+            padding: "2px 8px",
+            borderRadius: "var(--radius-pill)",
+            background: "color-mix(in oklab, var(--danger, #EF4444) 14%, transparent)",
+            color: "var(--danger, #EF4444)",
+            border: "1px solid color-mix(in oklab, var(--danger, #EF4444) 30%, transparent)",
+          }}
+        >
+          <AlertTriangle size={11} />
+          Follow-up {followup.attempt}/{followup.max}
+        </div>
+      )}
     </div>
   );
 }

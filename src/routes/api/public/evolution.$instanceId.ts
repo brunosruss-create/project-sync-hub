@@ -13,6 +13,7 @@ import { isWorkspaceAiEnabled, pickAgentForWaiting } from "@/lib/rotation.server
 import { patchOnReopenFromTerminal } from "@/lib/assignment-policy";
 import { parseCsatRating } from "@/lib/csat";
 import { checkAwayReply } from "@/lib/away-message.server";
+import { onInboundFollowup } from "@/lib/lead-followup.server";
 
 type MediaKind = "image" | "audio" | "video" | "document";
 
@@ -543,6 +544,13 @@ export const Route = createFileRoute("/api/public/evolution/$instanceId")({
                   assignedAgentId: assignedAgentId ?? null,
                   kanbanColumn: kanbanColumn ?? null,
                   humanInControl,
+                });
+
+                // ───── Resgate de lead: cliente respondeu → encerra a perseguição ─────
+                await onInboundFollowup({
+                  ownerId: row.owner_user_id as string,
+                  contactId,
+                  text: mediaType === "text" ? caption : null,
                 });
 
                 // ───── Auto-reply de ausência (IA desligada) ─────

@@ -145,6 +145,15 @@ export const getWorkspaceAiConfig = createServerFn({ method: "POST" })
       .select("ai_out_of_hours_enabled")
       .eq("id", context.userId)
       .maybeSingle();
+    // Query separada e tolerante: se a migration de follow-up ainda não rodou,
+    // a página de IA não pode quebrar por coluna inexistente.
+    const { data: followupRow } = await supabaseAdmin
+      .from("profiles")
+      .select(
+        "followup_enabled,followup_max_attempts,followup_ghost_hours,followup_no_show_hours,followup_on_ghost,followup_on_no_show,followup_respect_ai_hours,followup_intervals_hours,followup_optout_keywords",
+      )
+      .eq("id", context.userId)
+      .maybeSingle();
     let segment: {
       id: string;
       name: string;
@@ -164,6 +173,7 @@ export const getWorkspaceAiConfig = createServerFn({ method: "POST" })
       config: data
         ? {
             ...data,
+            ...(followupRow ?? {}),
             ai_out_of_hours_enabled:
               readOutOfHoursEnabled(data, outOfHoursToggle?.ai_out_of_hours_enabled),
           }
@@ -203,6 +213,16 @@ export const updateWorkspaceAiConfig = createServerFn({ method: "POST" })
         ai_custom_questions: z.array(z.string().max(200)).max(20).optional(),
         ai_max_questions_per_message: z.number().int().min(1).max(5).optional(),
         ai_can_share_contact_info: z.boolean().optional(),
+        // Resgate de lead (follow-up)
+        followup_enabled: z.boolean().optional(),
+        followup_max_attempts: z.number().int().min(1).max(5).optional(),
+        followup_ghost_hours: z.number().int().min(1).max(336).optional(),
+        followup_no_show_hours: z.number().int().min(1).max(336).optional(),
+        followup_on_ghost: z.boolean().optional(),
+        followup_on_no_show: z.boolean().optional(),
+        followup_respect_ai_hours: z.boolean().optional(),
+        followup_intervals_hours: z.array(z.number().int().min(1).max(336)).max(5).optional(),
+        followup_optout_keywords: z.array(z.string().max(40)).max(40).optional(),
       })
       .parse(input),
   )

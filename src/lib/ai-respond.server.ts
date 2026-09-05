@@ -94,6 +94,13 @@ export type AiRunInput = {
   /** Resumo automático do histórico antigo do contato (memória de longo prazo). */
   ai_summary?: string | null;
   /**
+   * Mensagem PROATIVA (resgate de lead / follow-up). Pula a trava de horário
+   * de atendimento (o agendador do follow-up já respeita a janela) e a
+   * detecção de palavra-chave de transferência (não há mensagem do cliente
+   * para casar — o texto é uma instrução do sistema).
+   */
+  proactive?: boolean;
+  /**
    * Só vale com `preview: true` (eval interno). Nunca passa pelo server fn do
    * browser — troca profile/catálogo/profissionais sem gravar no banco.
    */
@@ -1052,8 +1059,10 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       ? "business_hours"
       : "none";
   const gatingHours = aiHoursConfigured ? aiHours : bizHoursConfigured ? bizHours : null;
-  console.log("[ai hours] check", { tz, gatingSource });
-  const withinAny = isWithinHours(gatingHours, tz);
+  console.log("[ai hours] check", { tz, gatingSource, proactive: !!data.proactive });
+  // Follow-up proativo não passa pela trava de horário: o agendador já empurrou
+  // o envio para dentro da janela de atendimento.
+  const withinAny = data.proactive ? true : isWithinHours(gatingHours, tz);
   if (!withinAny) {
     // SEGURANCA: a mensagem fora do horario so e enviada quando o usuario
     // optou EXPLICITAMENTE por ativar. Se nao houver coluna nem marcador
@@ -1108,7 +1117,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     ...((profile.ai_transfer_keywords as string[] | null) ?? []),
   ].map((s) => s.toLowerCase());
   const lower = data.message.toLowerCase();
-  if (allKws.some((kw) => kw && lower.includes(kw))) {
+  if (!data.proactive && allKws.some((kw) => kw && lower.includes(kw))) {
     const transferEnabled =
       typeof (profile as any).msg_transfer_enabled === "boolean"
         ? (profile as any).msg_transfer_enabled

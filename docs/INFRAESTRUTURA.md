@@ -237,6 +237,33 @@ Não há IaC — recriação é manual:
 
 ---
 
+## 3.1 Stripe (assinatura)
+
+Checkout hospedado + Customer Portal. O app **não** guarda cartão. O webhook
+`POST /api/public/stripe` grava `profiles.plan` e `subscription_status`.
+
+| Variável (Vercel) | Papel |
+|---|---|
+| `STRIPE_SECRET_KEY` | API (sk_test / sk_live) |
+| `STRIPE_WEBHOOK_SECRET` | Assinatura do webhook (`whsec_…`) |
+| `STRIPE_PRICE_COMECAR` | Price mensal Começar (R$ 197) |
+| `STRIPE_PRICE_RECEPCAO` | Price mensal Recepção (R$ 297) |
+| `STRIPE_PRICE_OPERACAO` | Price mensal Operação (R$ 497) |
+| `STRIPE_PORTAL_CONFIGURATION_ID` | Opcional — config do Portal (cancelar no fim do ciclo) |
+
+Criar os 3 Products/Prices (metadata `plan=comecar|recepcao|operacao`):
+
+```bash
+npm run stripe:catalog
+```
+
+No Dashboard Stripe: webhook apontando para `https://<app>/api/public/stripe`
+(eventos `checkout.session.completed`, `customer.subscription.updated`,
+`customer.subscription.deleted`, `invoice.paid`). Sem essas vars o checkout
+mostra que o pagamento ainda não está ligado.
+
+---
+
 ## 4. Checklist de "está tudo no ar?"
 ```bash
 # 1. Evolution respondendo

@@ -11,6 +11,7 @@ import {
   cancelBookingReminderJobs,
   syncBookingReminderJobs,
 } from "@/lib/booking-reminder.server";
+import { startFollowupSequence } from "@/lib/lead-followup.server";
 
 const InputSchema = z.object({
   appointmentId: z.string().uuid(),
@@ -211,8 +212,25 @@ export const markAppointmentAttendance = createServerFn({ method: "POST" })
 
     await cancelBookingReminderJobs(appt.id);
 
+    // Faltou = lead que agendou e não veio: gatilho forte de resgate. Se o
+    // resgate começar, o contato vai para Follow-up (urgent) em vez de Resolvido.
+    let followupStarted = false;
+    if (outcome === "no_show" && appt.contact_id) {
+      try {
+        const r = await startFollowupSequence({
+          ownerId: ownerFilter,
+          contactId: appt.contact_id,
+          trigger: "no_show",
+          appointmentId: appt.id,
+        });
+        followupStarted = r.started;
+      } catch (e) {
+        console.warn("[attendance] followup no_show falhou:", (e as Error)?.message ?? e);
+      }
+    }
+
     let resolvedContact = false;
-    if (appt.contact_id) {
+    if (!followupStarted && appt.contact_id) {
       const { count } = await supabaseAdmin
         .from("appointments")
         .select("id", { count: "exact", head: true })

@@ -22,6 +22,7 @@ import {
   getWorkspaceAiStats,
 } from "@/lib/onboarding.functions";
 import { aiRespond } from "@/lib/ai-respond.functions";
+import { getFollowupStats } from "@/lib/lead-followup.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { FIELD_LABELS } from "@/lib/field-labels";
 import { ToggleRow, SmallToggle } from "@/components/toggle-row";
@@ -74,6 +75,7 @@ function AIAgentPage() {
   const getConfigFn = useServerFn(getWorkspaceAiConfig);
   const updateConfigFn = useServerFn(updateWorkspaceAiConfig);
   const getStatsFn = useServerFn(getWorkspaceAiStats);
+  const getFollowupStatsFn = useServerFn(getFollowupStats);
   const aiRespondFn = useServerFn(aiRespond);
 
   const configQ = useQuery({
@@ -83,6 +85,11 @@ function AIAgentPage() {
   const statsQ = useQuery({
     queryKey: ["workspace-ai-stats"],
     queryFn: () => getStatsFn(),
+    refetchInterval: 60_000,
+  });
+  const followupStatsQ = useQuery({
+    queryKey: ["followup-stats"],
+    queryFn: () => getFollowupStatsFn(),
     refetchInterval: 60_000,
   });
   const servicesQ = useQuery({
@@ -126,6 +133,14 @@ function AIAgentPage() {
   const [minAdvanceHours, setMinAdvanceHours] = React.useState(2);
   const [maxQuestions, setMaxQuestions] = React.useState(1);
   const [shareContactInfo, setShareContactInfo] = React.useState(true);
+  // Resgate de leads (follow-up)
+  const [followupEnabled, setFollowupEnabled] = React.useState(false);
+  const [followupMaxAttempts, setFollowupMaxAttempts] = React.useState(3);
+  const [followupGhostHours, setFollowupGhostHours] = React.useState(4);
+  const [followupNoShowHours, setFollowupNoShowHours] = React.useState(4);
+  const [followupOnGhost, setFollowupOnGhost] = React.useState(true);
+  const [followupOnNoShow, setFollowupOnNoShow] = React.useState(true);
+  const [followupRespectAiHours, setFollowupRespectAiHours] = React.useState(true);
 
   // === INFORMAÇÕES A COLETAR (campos do sistema + perguntas personalizadas) ===
   const [requiredFields, setRequiredFields] = React.useState<string[]>([]);
@@ -185,6 +200,13 @@ function AIAgentPage() {
     setCustomQuestions(
       Array.isArray(cAny.ai_custom_questions) ? (cAny.ai_custom_questions as string[]) : [],
     );
+    setFollowupEnabled((cAny.followup_enabled as boolean | undefined) ?? false);
+    setFollowupMaxAttempts((cAny.followup_max_attempts as number | undefined) ?? 3);
+    setFollowupGhostHours((cAny.followup_ghost_hours as number | undefined) ?? 4);
+    setFollowupNoShowHours((cAny.followup_no_show_hours as number | undefined) ?? 4);
+    setFollowupOnGhost((cAny.followup_on_ghost as boolean | undefined) ?? true);
+    setFollowupOnNoShow((cAny.followup_on_no_show as boolean | undefined) ?? true);
+    setFollowupRespectAiHours((cAny.followup_respect_ai_hours as boolean | undefined) ?? true);
     setHydrated(true);
   }, [configQ.data, hydrated]);
 
@@ -226,6 +248,13 @@ function AIAgentPage() {
           ai_can_share_contact_info: shareContactInfo,
           ai_required_fields: requiredFieldsTouched ? requiredFields : null,
           ai_custom_questions: customQuestions,
+          followup_enabled: followupEnabled,
+          followup_max_attempts: followupMaxAttempts,
+          followup_ghost_hours: followupGhostHours,
+          followup_no_show_hours: followupNoShowHours,
+          followup_on_ghost: followupOnGhost,
+          followup_on_no_show: followupOnNoShow,
+          followup_respect_ai_hours: followupRespectAiHours,
         },
       }),
     onSuccess: () => {
@@ -689,6 +718,121 @@ function AIAgentPage() {
               </div>
             </Field>
           </div>
+        </Card>
+      </Section>
+
+      {/* RESGATE DE LEADS */}
+      <Section title="Resgate de leads (follow-up)">
+        <Card style={{ padding: 20 }}>
+          <ToggleRow
+            label="Ativar resgate de leads com IA"
+            value={followupEnabled}
+            onChange={setFollowupEnabled}
+            hint="Quando um lead com interesse real some ou não comparece, a IA volta a puxar a conversa de forma automática. Só persegue quem demonstrou interesse — quem só tirou dúvida, cliente antigo ou quem pediu para não ser contatado fica de fora. Mensagem proativa: nasce desligado."
+          />
+          {followupEnabled && (
+            <>
+              <div className="grid gap-3 md:grid-cols-2" style={{ marginTop: 12 }}>
+                <Field label="Número de tentativas (1 a 5)">
+                  <input
+                    style={input}
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={followupMaxAttempts}
+                    onChange={(e) =>
+                      setFollowupMaxAttempts(Math.min(5, Math.max(1, Number(e.target.value) || 1)))
+                    }
+                  />
+                </Field>
+                <Field label="Horas de silêncio até considerar o lead frio">
+                  <input
+                    style={input}
+                    type="number"
+                    min={1}
+                    max={336}
+                    value={followupGhostHours}
+                    onChange={(e) =>
+                      setFollowupGhostHours(Math.min(336, Math.max(1, Number(e.target.value) || 1)))
+                    }
+                  />
+                </Field>
+                <Field label="Horas após a falta para o primeiro contato">
+                  <input
+                    style={input}
+                    type="number"
+                    min={1}
+                    max={336}
+                    value={followupNoShowHours}
+                    onChange={(e) =>
+                      setFollowupNoShowHours(Math.min(336, Math.max(1, Number(e.target.value) || 1)))
+                    }
+                  />
+                </Field>
+              </div>
+              <div style={{ marginTop: 8 }}>
+                <ToggleRow
+                  label="Resgatar quem sumiu no meio da conversa"
+                  value={followupOnGhost}
+                  onChange={setFollowupOnGhost}
+                />
+                <ToggleRow
+                  label="Resgatar quem faltou ao horário agendado"
+                  value={followupOnNoShow}
+                  onChange={setFollowupOnNoShow}
+                />
+                <ToggleRow
+                  label="Só enviar dentro do horário de atendimento da IA"
+                  value={followupRespectAiHours}
+                  onChange={setFollowupRespectAiHours}
+                  hint="Evita mensagem de madrugada: se a hora calculada cair fora do horário, o envio é empurrado para o próximo horário aberto."
+                />
+              </div>
+              <div
+                style={{
+                  marginTop: 12,
+                  fontSize: 12,
+                  color: "var(--text-muted)",
+                  lineHeight: 1.5,
+                }}
+              >
+                A IA aumenta o tom a cada tentativa (lembrete leve → reforço de valor → última
+                chamada) e para na hora em que o lead responde. No WhatsApp Oficial, Instagram e
+                Facebook o resgate respeita a janela de 24h da Meta.
+              </div>
+              {followupStatsQ.data?.stats && (
+                <div
+                  className="flex flex-wrap"
+                  style={{ marginTop: 16, gap: 8 }}
+                >
+                  {(
+                    [
+                      { label: "Recuperados", value: followupStatsQ.data.stats.won },
+                      { label: "Em andamento", value: followupStatsQ.data.stats.active },
+                      { label: "Esgotados", value: followupStatsQ.data.stats.exhausted },
+                      { label: "Encerrados", value: followupStatsQ.data.stats.stopped },
+                    ] as const
+                  ).map((s) => (
+                    <div
+                      key={s.label}
+                      style={{
+                        flex: "1 1 120px",
+                        padding: "10px 12px",
+                        borderRadius: "var(--radius-control)",
+                        background: "var(--bg-surface)",
+                        border: "1px solid var(--border)",
+                      }}
+                    >
+                      <div style={{ fontSize: 20, fontWeight: 700, color: "var(--text-primary)" }}>
+                        {s.value}
+                      </div>
+                      <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{s.label}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
         </Card>
       </Section>
 

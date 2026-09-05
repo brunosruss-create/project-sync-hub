@@ -98,6 +98,16 @@ describe("retorno OAuth do guia", () => {
   });
 });
 
+describe("passo ai_followup", () => {
+  it("fica entre agendamento e atendentes", () => {
+    const c = ctx();
+    expect(adjacentStepIndex(stepIndex("scheduling"), 1, c)).toBe(stepIndex("ai_followup"));
+    expect(adjacentStepIndex(stepIndex("ai_followup"), 1, c)).toBe(stepIndex("team"));
+    expect(adjacentStepIndex(stepIndex("ai_followup"), -1, c)).toBe(stepIndex("scheduling"));
+    expect(stepVisible("ai_followup", c)).toBe(true);
+  });
+});
+
 describe("guia conforme o plano pago", () => {
   it("Começar não mostra Instagram nem Messenger", () => {
     const c = ctxFromPlan("comecar");
