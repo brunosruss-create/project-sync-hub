@@ -2,7 +2,12 @@ import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { saveZernioConnection } from "@/lib/zernio.functions";
-import { consumeOnboardingOAuthReturn } from "@/features/onboarding/onboarding-steps";
+import {
+  consumeOnboardingOAuthReturn,
+  onboardingStepAfterOAuth,
+  stepIndex,
+  writeStoredStepIndex,
+} from "@/features/onboarding/onboarding-steps";
 
 export const Route = createFileRoute("/zernio-callback")({
   component: ZernioCallback,
@@ -47,6 +52,10 @@ function ZernioCallback() {
               ? "Messenger (Página Facebook) conectado!"
               : "Instagram conectado!",
         );
+        if (backToOnboarding) {
+          const next = onboardingStepAfterOAuth(platform);
+          if (next) writeStoredStepIndex(stepIndex(next));
+        }
         setMsg("Conectado! Redirecionando…");
         done("/connections");
       })

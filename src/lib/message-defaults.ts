@@ -184,14 +184,24 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
   },
 };
 
-export const MESSAGE_ORDER: MessageKey[] = [
-  "welcome",
-  "out_of_hours",
-  "away",
-  "transfer",
+/** Avisos que o sistema dispara sozinho (os mesmos enviados à Meta no oficial). */
+export const NOTICE_MESSAGE_KEYS: MessageKey[] = [
   "booking_confirmed",
   "booking_rescheduled",
   "booking_cancelled",
   "booking_reminder",
   "csat_survey",
+];
+
+/** Respostas no meio da conversa — não precisam da Meta. */
+export const IN_CONVERSATION_MESSAGE_KEYS: MessageKey[] = [
+  "away",
+  "out_of_hours",
+  "transfer",
+];
+
+export const MESSAGE_ORDER: MessageKey[] = [
+  "welcome",
+  ...IN_CONVERSATION_MESSAGE_KEYS,
+  ...NOTICE_MESSAGE_KEYS,
 ];

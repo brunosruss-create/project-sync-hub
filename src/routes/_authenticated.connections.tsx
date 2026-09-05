@@ -32,6 +32,8 @@ import {
   EvolutionPendingQr,
   EvolutionQrConfigureBody,
 } from "@/features/whatsapp/evolution-qr-configure";
+import { getNativeMetaTemplateStatus } from "@/lib/meta-native-templates.functions";
+import { nativeMetaNeedsSubmit } from "@/lib/meta-automation-template";
 
 export const Route = createFileRoute("/_authenticated/connections")({
   component: () => (
@@ -301,6 +303,14 @@ function ConnectionsPage() {
   const zernioAccounts: any[] = zernioData?.accounts ?? [];
   const socialAccounts: any[] = socialData?.accounts ?? [];
   const waCloud = zernioAccounts.find((a) => a.platform === "whatsapp");
+  const metaStatusFn = useServerFn(getNativeMetaTemplateStatus);
+  const { data: nativeMeta } = useQuery({
+    queryKey: ["native-meta-templates"],
+    queryFn: () => metaStatusFn(),
+    enabled: waCloud?.status === "connected",
+    refetchOnWindowFocus: false,
+  });
+  const metaNeedsSubmit = (nativeMeta?.templates ?? []).some(nativeMetaNeedsSubmit);
   const igDm = zernioAccounts.find((a) => a.platform === "instagram");
   const fbMs = zernioAccounts.find((a) => a.platform === "facebook");
   const socialOf = (platform: SocialPlatform) =>
@@ -459,12 +469,14 @@ function ConnectionsPage() {
       id: "wa-cloud",
       icon: <WhatsAppIcon />,
       title: "WhatsApp Oficial",
-      subtitle: waCloud?.username ?? "Meta Cloud API, sem QR Code",
+      subtitle: waCloud?.username ?? "API da Meta, sem QR",
       badge: "official",
       status: waCloud?.status === "connected" ? "connected" : "disconnected",
       hint:
         waCloud?.status === "connected"
-          ? "A secretária atende neste WhatsApp."
+          ? metaNeedsSubmit
+            ? "Falta pedir análise da Meta para lembrete e pesquisa — abra Mensagens."
+            : "A secretária atende neste WhatsApp."
           : evoStatus === "connected"
             ? "Desconectado. A IA não usa este canal."
             : undefined,
@@ -484,12 +496,12 @@ function ConnectionsPage() {
         waCloud?.status === "connected"
           ? [
               { label: "Conversas", to: "/conversations-chat" },
-              { label: "Mensagens automáticas", to: "/settings/messages" },
+              { label: "Mensagens", to: "/settings/messages" },
             ]
           : undefined,
       onConfigure:
         waCloud?.status === "connected" ? () => setConfigureCloud(true) : undefined,
-      configureLabel: "Configurar",
+      configureLabel: "Perfil",
     },
     {
       id: "ig",
@@ -635,8 +647,8 @@ function ConnectionsPage() {
       <Modal
         open={configureCloud}
         onOpenChange={setConfigureCloud}
-        title="WhatsApp Oficial"
-        description="Templates da Meta, perfil e ferramentas da API oficial."
+        title="Perfil do WhatsApp"
+        description="Recado, site e qualidade da conta. Avisos automáticos ficam em Mensagens."
         size="xl"
       >
         <WhatsAppCloudPanel />

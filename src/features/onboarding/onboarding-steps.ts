@@ -7,6 +7,9 @@ export const ONBOARDING_STEP_IDS = [
   "business_hours",
   "contact",
   "whatsapp",
+  "whatsapp_avisos",
+  "instagram",
+  "messenger",
   "ai_personality",
   "ai_hours",
   "ai_transfer",
@@ -66,8 +69,32 @@ export const ONBOARDING_STEPS: OnboardingStepDef[] = [
     label: "WhatsApp",
     optional: true,
     what: "Ligar o número que vai receber e enviar mensagens no chatzen.",
-    why: "Sem um canal conectado, Conversas fica vazio. Há dois jeitos: API oficial (Cloud) e QR.",
-    how: "Prefira a API oficial da Meta. O QR é mais rápido para testar, mas não é a API oficial.",
+    why: "Sem um canal conectado, Conversas fica vazio. Um número por workspace.",
+    how: "Conecte o WhatsApp oficial da Meta. Se o QR aparecer neste passo, é só para teste no celular.",
+  },
+  {
+    id: "whatsapp_avisos",
+    label: "Avisos no WhatsApp",
+    optional: true,
+    what: "Pedir à Meta para analisar os textos de confirmação, lembrete e pesquisa.",
+    why: "Sem isso, esses avisos só saem se o cliente acabou de falar. A análise costuma levar algumas horas.",
+    how: "Revise os textos (já vêm prontos) e peça a análise. Pode pular e fazer depois em Mensagens.",
+  },
+  {
+    id: "instagram",
+    label: "Instagram Direct",
+    optional: true,
+    what: "Ligar o Direct no mesmo inbox das Conversas.",
+    why: "Quem manda mensagem no Instagram aparece junto com o WhatsApp, na mesma fila.",
+    how: "Conecte a conta. Pode pular e fazer depois em Integrações.",
+  },
+  {
+    id: "messenger",
+    label: "Messenger",
+    optional: true,
+    what: "Ligar a Página do Facebook no mesmo inbox das Conversas.",
+    why: "Mensagens da Página entram na mesma fila de atendimento.",
+    how: "Conecte a Página. Pode pular e fazer depois em Integrações.",
   },
   {
     id: "ai_personality",
@@ -149,6 +176,9 @@ export function readStoredStepIndex(): number {
   try {
     const raw = window.localStorage.getItem(ONBOARDING_STEP_STORAGE_KEY);
     if (raw == null) return 0;
+    if ((ONBOARDING_STEP_IDS as readonly string[]).includes(raw)) {
+      return stepIndex(raw as OnboardingStepId);
+    }
     return clampStepIndex(Number(raw));
   } catch {
     return 0;
@@ -158,10 +188,20 @@ export function readStoredStepIndex(): number {
 export function writeStoredStepIndex(index: number) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(ONBOARDING_STEP_STORAGE_KEY, String(clampStepIndex(index)));
+    const i = clampStepIndex(index);
+    window.localStorage.setItem(ONBOARDING_STEP_STORAGE_KEY, ONBOARDING_STEP_IDS[i]);
   } catch {
     /* ignore quota / private mode */
   }
+}
+
+export function onboardingStepAfterOAuth(
+  platform: string,
+): OnboardingStepId | null {
+  if (platform === "whatsapp") return "whatsapp_avisos";
+  if (platform === "instagram") return "instagram";
+  if (platform === "facebook") return "messenger";
+  return null;
 }
 
 export function markOnboardingOAuthReturn() {
@@ -182,4 +222,29 @@ export function consumeOnboardingOAuthReturn(): boolean {
   } catch {
     return false;
   }
+}
+
+export type OnboardingStepContext = {
+  officialWhatsAppConnected: boolean;
+  /** Recepção e Operação: Direct e Messenger no inbox. */
+  inboxSocial: boolean;
+};
+
+export function stepVisible(id: OnboardingStepId, ctx: OnboardingStepContext): boolean {
+  if (id === "whatsapp_avisos") return ctx.officialWhatsAppConnected;
+  if (id === "instagram" || id === "messenger") return ctx.inboxSocial;
+  return true;
+}
+
+export function adjacentStepIndex(
+  from: number,
+  dir: 1 | -1,
+  ctx: OnboardingStepContext,
+): number {
+  let i = from + dir;
+  while (i >= 0 && i < ONBOARDING_STEP_IDS.length) {
+    if (stepVisible(ONBOARDING_STEP_IDS[i], ctx)) return i;
+    i += dir;
+  }
+  return from;
 }

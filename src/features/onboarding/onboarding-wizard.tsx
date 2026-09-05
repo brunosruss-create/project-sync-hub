@@ -36,11 +36,15 @@ import {
   type BusinessHours,
 } from "@/lib/onboarding.functions";
 import { createTeamMember } from "@/lib/team.functions";
+import { listZernioAccounts } from "@/lib/zernio.functions";
 import { PRESET_COLORS, formatCurrencyBRL } from "@/features/services/data";
 import {
   ONBOARDING_STEPS,
   ONBOARDING_STEP_IDS,
+  adjacentStepIndex,
   readStoredStepIndex,
+  stepIndex,
+  stepVisible,
   writeStoredStepIndex,
   type OnboardingStepId,
 } from "@/features/onboarding/onboarding-steps";
@@ -58,6 +62,9 @@ import {
 } from "@/features/onboarding/onboarding-hours";
 import { StepFrame, Field } from "@/features/onboarding/step-frame";
 import { WhatsAppOnboardingPanel } from "@/features/onboarding/whatsapp-onboarding-panel";
+import { WhatsAppAvisosPanel } from "@/features/onboarding/whatsapp-avisos-panel";
+import { SocialChannelOnboardingPanel } from "@/features/onboarding/social-channel-onboarding-panel";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import {
   buttonGhost,
   buttonPrimary,
@@ -89,8 +96,10 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const updateAiFn = useServerFn(updateWorkspaceAiConfig);
   const completeFn = useServerFn(completeOnboarding);
   const inviteFn = useServerFn(createTeamMember);
+  const fetchZernio = useServerFn(listZernioAccounts);
 
   const [step, setStep] = React.useState(0);
+  const [stepReady, setStepReady] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [hydrated, setHydrated] = React.useState(false);
 
@@ -149,10 +158,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
 
   React.useEffect(() => {
     setStep(readStoredStepIndex());
+    setStepReady(true);
   }, []);
   React.useEffect(() => {
+    if (!stepReady) return;
     writeStoredStepIndex(step);
-  }, [step]);
+  }, [step, stepReady]);
 
   const segmentsQ = useQuery({
     queryKey: ["active-segments"],
@@ -177,6 +188,17 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       return (data ?? []) as ServiceRow[];
     },
   });
+  const zernioQ = useQuery({
+    queryKey: ["zernio-accounts"],
+    queryFn: () => fetchZernio({ data: undefined as never }),
+  });
+  const { caps, isLoading: planLoading } = useWorkspacePlan();
+  const officialWhatsAppConnected = (zernioQ.data?.accounts ?? []).some(
+    (a: { platform?: string; status?: string }) =>
+      a.platform === "whatsapp" && a.status === "connected",
+  );
+  const inboxSocial = Boolean(caps.chat_instagram);
+  const stepCtx = { officialWhatsAppConnected, inboxSocial };
 
   React.useEffect(() => {
     if (hydrated) return;
@@ -234,6 +256,21 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const services = servicesQ.data ?? [];
   const currentId = ONBOARDING_STEP_IDS[step];
   const current = ONBOARDING_STEPS[step];
+  const visibleSteps = ONBOARDING_STEPS.filter((s) => stepVisible(s.id, stepCtx));
+  const visibleIndex = Math.max(0, visibleSteps.findIndex((s) => s.id === currentId));
+
+  React.useEffect(() => {
+    if (zernioQ.isLoading || planLoading) return;
+    const ctx = { officialWhatsAppConnected, inboxSocial };
+    if (stepVisible(currentId, ctx)) return;
+    const next = adjacentStepIndex(step, 1, ctx);
+    if (next !== step) {
+      setStep(next);
+      return;
+    }
+    const prev = adjacentStepIndex(step, -1, ctx);
+    if (prev !== step) setStep(prev);
+  }, [zernioQ.isLoading, planLoading, currentId, officialWhatsAppConnected, inboxSocial, step]);
 
   const go = (next: number) => {
     setStep(Math.min(Math.max(next, 0), ONBOARDING_STEP_IDS.length - 1));
@@ -340,7 +377,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
         qc.invalidateQueries({ queryKey: ["workspace-profile"] }),
         qc.invalidateQueries({ queryKey: ["workspace-ai-config"] }),
       ]);
-      go(step + 1);
+      go(adjacentStepIndex(step, 1, stepCtx));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível salvar este passo");
     } finally {
@@ -353,7 +390,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
     setBusy(true);
     try {
       await saveCurrent(currentId);
-      go(step + 1);
+      go(adjacentStepIndex(step, 1, stepCtx));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível avançar");
     } finally {
@@ -436,7 +473,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
     setKwInput("");
   };
 
-  const progress = ((step + 1) / ONBOARDING_STEPS.length) * 100;
+  const progress = ((visibleIndex + 1) / Math.max(visibleSteps.length, 1)) * 100;
 
   return (
     <div
@@ -453,8 +490,8 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       >
         <BrandLockup markSize={22} wordHeight={14} />
         <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-          {reviewMode ? "Revisão do guia" : "Configuração inicial"} · {step + 1} de{" "}
-          {ONBOARDING_STEPS.length}
+          {reviewMode ? "Revisão do guia" : "Configuração inicial"} · {visibleIndex + 1} de{" "}
+          {visibleSteps.length}
         </div>
         {reviewMode && (
           <button type="button" style={buttonGhost} onClick={() => navigate({ to: "/dashboard" })}>
@@ -485,15 +522,17 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
             background: "var(--bg-surface)",
           }}
         >
-          {ONBOARDING_STEPS.map((s, i) => {
-            const done = i < step;
-            const active = i === step;
+          {visibleSteps.map((s, i) => {
+            const realIndex = stepIndex(s.id);
+            const done = realIndex < step;
+            const active = s.id === currentId;
+            const clickable = realIndex <= step || reviewMode;
             return (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => {
-                  if (i <= step || reviewMode) go(i);
+                  if (clickable) go(realIndex);
                 }}
                 className="flex items-center text-left"
                 style={{
@@ -503,7 +542,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                   border: 0,
                   background: active ? "color-mix(in oklab, var(--brand-400) 12%, transparent)" : "transparent",
                   color: active ? "var(--text-primary)" : "var(--text-muted)",
-                  cursor: i <= step || reviewMode ? "pointer" : "default",
+                  cursor: clickable ? "pointer" : "default",
                   fontSize: 12,
                   fontWeight: active ? 600 : 500,
                 }}
@@ -672,6 +711,9 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                 </div>
               )}
               {currentId === "whatsapp" && <WhatsAppOnboardingPanel />}
+              {currentId === "whatsapp_avisos" && <WhatsAppAvisosPanel />}
+              {currentId === "instagram" && <SocialChannelOnboardingPanel platform="instagram" />}
+              {currentId === "messenger" && <SocialChannelOnboardingPanel platform="facebook" />}
               {currentId === "ai_personality" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
                   <ToggleRow
@@ -1032,7 +1074,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
           type="button"
           style={buttonGhost}
           disabled={step === 0 || busy}
-          onClick={() => go(step - 1)}
+          onClick={() => go(adjacentStepIndex(step, -1, stepCtx))}
         >
           <ArrowLeft size={14} /> Voltar
         </button>
@@ -1188,7 +1230,7 @@ function WelcomeBody({ reviewMode }: { reviewMode: boolean }) {
     { icon: Columns3, title: "Kanban", text: "As mesmas conversas em colunas (novo, em andamento, agendado…)." },
     { icon: Calendar, title: "Agenda e Serviços", text: "Horários e o que vocês vendem. A IA só agenda o que estiver cadastrado." },
     { icon: Bot, title: "Agente IA", text: "Robô com regras: horário próprio, transferência e personalidade." },
-    { icon: Plug, title: "Integrações", text: "Liga e desliga canais (QR, Cloud, redes). Não é a tela de atender." },
+    { icon: Plug, title: "Integrações", text: "Liga e desliga canais (oficial, QR, redes). Não é a tela de atender." },
     { icon: Users, title: "Atendentes", text: "Managers configuram; agentes atendem. Departamentos e rodízio são extras." },
   ];
   return (

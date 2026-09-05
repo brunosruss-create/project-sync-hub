@@ -195,7 +195,8 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
               </div>
             ) : templates.length === 0 ? (
               <div style={{ padding: 24, textAlign: "center", color: "var(--text-secondary)", fontSize: 13 }}>
-            Nenhum template aprovado. Crie em Integrações → WhatsApp Oficial → Configurar (a Meta precisa aprovar).
+            Nenhum modelo aprovado. Os avisos automáticos (lembrete, confirmação) ficam em
+            Configurações → Mensagens. A Meta precisa analisar o texto.
               </div>
             ) : (
               templates.map((t) => (

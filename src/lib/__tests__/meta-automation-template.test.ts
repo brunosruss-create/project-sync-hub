@@ -8,6 +8,7 @@ import {
   isWithinCustomerCareWindow,
   mapMetaApiStatus,
   MetaTemplateCopyError,
+  nativeMetaNeedsSubmit,
   nextNativeTemplateName,
 } from "@/lib/meta-automation-template";
 
@@ -26,10 +27,10 @@ describe("convertCopyToMetaBody", () => {
 
   it("reusa o mesmo índice quando a variável se repete", () => {
     const r = convertCopyToMetaBody(
-      "Oi {{cliente}}, {{cliente}} confirmou {{servico}}",
+      "Oi {{cliente}}, {{cliente}} confirmou {{servico}} agora.",
       "booking_reminder",
     );
-    expect(r.body).toBe("Oi {{1}}, {{1}} confirmou {{2}}");
+    expect(r.body).toBe("Oi {{1}}, {{1}} confirmou {{2}} agora.");
     expect(r.paramKeys).toEqual(["cliente", "servico"]);
   });
 
@@ -43,6 +44,12 @@ describe("convertCopyToMetaBody", () => {
     expect(() => convertCopyToMetaBody("{{cliente}}{{negocio}}", "csat_survey")).toThrow(
       /coladas/,
     );
+  });
+
+  it("recusa texto que termina na variável", () => {
+    expect(() =>
+      convertCopyToMetaBody("Oi {{cliente}}, horário {{hora}}.", "booking_reminder"),
+    ).toThrow(/fim do texto/);
   });
 
   it("aceita texto sem variáveis", () => {
@@ -121,5 +128,13 @@ describe("mapMetaApiStatus / janela / params", () => {
     expect(isNativeMetaMessageKey("booking_reminder")).toBe(true);
     expect(isNativeMetaMessageKey("welcome")).toBe(false);
     expect(baseNativeTemplateName("csat_survey")).toBe("cz_csat_survey");
+  });
+
+  it("nativeMetaNeedsSubmit cobre não enviado, recusado e texto novo", () => {
+    expect(nativeMetaNeedsSubmit({ status: "not_sent" })).toBe(true);
+    expect(nativeMetaNeedsSubmit({ status: "rejected" })).toBe(true);
+    expect(nativeMetaNeedsSubmit({ status: "approved" })).toBe(false);
+    expect(nativeMetaNeedsSubmit({ status: "approved", sourceChanged: true })).toBe(true);
+    expect(nativeMetaNeedsSubmit({ status: "pending" })).toBe(false);
   });
 });

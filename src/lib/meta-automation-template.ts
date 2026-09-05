@@ -1,4 +1,5 @@
 import { MESSAGE_DEFAULTS, type MessageKey } from "@/lib/message-defaults";
+import { metaBodyVariableIssue } from "@/lib/whatsapp-cloud-template";
 
 /** Mensagens que o sistema inicia e que podem sair fora da janela de 24h. */
 export const NATIVE_META_MESSAGE_KEYS = [
@@ -33,6 +34,14 @@ export class MetaTemplateCopyError extends Error {
     super(message);
     this.name = "MetaTemplateCopyError";
   }
+}
+
+export function nativeMetaNeedsSubmit(t: {
+  status: NativeTemplateStatus;
+  sourceChanged?: boolean;
+}): boolean {
+  if (t.sourceChanged) return true;
+  return t.status === "not_sent" || t.status === "rejected" || t.status === "paused";
 }
 
 export function isNativeMetaMessageKey(key: string): key is NativeMetaMessageKey {
@@ -78,6 +87,8 @@ export function convertCopyToMetaBody(
       "A Meta não aceita duas variáveis coladas. Coloque texto entre elas.",
     );
   }
+  const endIssue = metaBodyVariableIssue(body);
+  if (endIssue) throw new MetaTemplateCopyError(endIssue);
 
   const preview = MESSAGE_DEFAULTS[key].preview;
   const examples = paramKeys.map((k) => preview[k] || "exemplo");

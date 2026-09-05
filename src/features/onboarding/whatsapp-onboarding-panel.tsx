@@ -14,9 +14,12 @@ import {
 import { getZernioConnectUrl, listZernioAccounts } from "@/lib/zernio.functions";
 import { markOnboardingOAuthReturn } from "@/features/onboarding/onboarding-steps";
 import { buttonPrimary, buttonSecondary } from "@/features/onboarding/onboarding-styles";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 
 export function WhatsAppOnboardingPanel() {
   const qc = useQueryClient();
+  const { caps, isLoading: planLoading } = useWorkspacePlan();
+  const showQr = !planLoading && caps.chat_whatsapp_qr;
   const fetchInstance = useServerFn(getInstance);
   const doConnect = useServerFn(connectInstance);
   const doRefresh = useServerFn(refreshInstanceStatus);
@@ -105,19 +108,20 @@ export function WhatsAppOnboardingPanel() {
   return (
     <div className="flex flex-col" style={{ gap: 12 }}>
       <HintCallout variant="warning">
-        <strong>Dois jeitos, um número.</strong> A API oficial (Cloud) é a da Meta — estável, sem
-        banimento por “aparelho conectado”. O QR liga o WhatsApp do celular como o WhatsApp Web:
-        serve para testar, mas o chatzen não se responsabiliza por bloqueios. Escolha um.
-        Instagram e outras redes ficam em Integrações, depois do guia.
+        <strong>Um número.</strong> O WhatsApp oficial é o da Meta — estável, sem banimento por
+        “aparelho conectado”.
+        {showQr
+          ? " O QR liga o celular como o WhatsApp Web: serve para testar, mas o chatzen não se responsabiliza por bloqueios. Escolha um."
+          : null}
       </HintCallout>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className={`grid gap-3 ${showQr ? "md:grid-cols-2" : ""}`}>
       <Card style={{ padding: 16 }}>
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>API oficial (Cloud)</div>
+            <div style={{ fontSize: 14, fontWeight: 600 }}>WhatsApp oficial</div>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-              Recomendado para produção. Você autoriza o número na Meta e volta para cá.
+              Recomendado. Você autoriza o número na Meta e volta para cá.
             </div>
           </div>
           <Badge variant={cloudConnected ? "success" : "neutral"} withDot>
@@ -136,11 +140,12 @@ export function WhatsAppOnboardingPanel() {
             onClick={() => connectCloud.mutate()}
           >
             {connectCloud.isPending ? <Loader2 size={14} className="animate-spin" /> : null}
-            Conectar API oficial
+            Conectar WhatsApp oficial
           </button>
         )}
       </Card>
 
+      {showQr ? (
       <Card style={{ padding: 16 }}>
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
@@ -203,6 +208,7 @@ export function WhatsAppOnboardingPanel() {
           </button>
         )}
       </Card>
+      ) : null}
       </div>
     </div>
   );

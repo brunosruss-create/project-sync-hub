@@ -19,18 +19,20 @@ import {
   type MessageTemplate,
 } from "@/lib/messages.functions";
 import {
-  MESSAGE_DEFAULTS,
-  MESSAGE_ORDER,
-  type MessageKey,
-} from "@/lib/message-defaults";
-import { renderTemplate } from "@/lib/message-templates";
-import { useProfile } from "@/hooks/use-profile";
-import {
   getNativeMetaTemplateStatus,
   submitNativeMetaTemplates,
   type NativeMetaTemplateUi,
 } from "@/lib/meta-native-templates.functions";
-import { isNativeMetaMessageKey } from "@/lib/meta-automation-template";
+import { nativeMetaNeedsSubmit } from "@/lib/meta-automation-template";
+import {
+  MESSAGE_DEFAULTS,
+  MESSAGE_ORDER,
+  NOTICE_MESSAGE_KEYS,
+  IN_CONVERSATION_MESSAGE_KEYS,
+  type MessageKey,
+} from "@/lib/message-defaults";
+import { renderTemplate } from "@/lib/message-templates";
+import { useProfile } from "@/hooks/use-profile";
 
 export const Route = createFileRoute("/_authenticated/settings/messages")({
   component: () => (
@@ -137,6 +139,11 @@ function MessagesPage() {
     for (const t of metaQ.data?.templates ?? []) m.set(t.key, t);
     return m;
   }, [metaQ.data]);
+  const needsMetaSubmit = (metaQ.data?.templates ?? []).some(nativeMetaNeedsSubmit);
+  const metaAllApproved =
+    cloudConnected &&
+    (metaQ.data?.templates ?? []).length > 0 &&
+    (metaQ.data?.templates ?? []).every((t) => t.status === "approved" && !t.sourceChanged);
 
   const submitMeta = async (keys?: NativeMetaTemplateUi["key"][]) => {
     setSubmittingMeta(keys?.join(",") ?? "all");
@@ -147,7 +154,7 @@ function MessagesPage() {
       if (failed.length) {
         notify.error(failed[0]?.error ?? "A Meta recusou um dos textos.");
       } else {
-        notify.success("Enviado para a Meta. A análise costuma levar algumas horas.");
+        notify.success("Pedido enviado. A análise da Meta costuma levar algumas horas.");
       }
     } catch (e) {
       notify.error(e);
@@ -158,8 +165,8 @@ function MessagesPage() {
 
   return (
     <SettingsLayout
-      title="Mensagens automáticas"
-      description="Com o agente ligado, a saudação é da IA. Horário, lembrete e pesquisa usam os textos abaixo."
+      title="Mensagens"
+      description="Textos que o cliente recebe. A secretária cumprimenta quando está ligada; confirmação, lembrete e pesquisa usam os avisos abaixo."
       footer={
         <>
           <button
@@ -203,47 +210,102 @@ function MessagesPage() {
     >
       {!draft && <div style={{ color: "var(--text-muted)" }}>Carregando…</div>}
       {draft && (
-        <div className="flex flex-col" style={{ gap: 16 }}>
-          {cloudConnected && (
-            <HintCallout>
-              WhatsApp oficial conectado. Lembrete, pesquisa e confirmação fora das 24h precisam da
-              aprovação da Meta — o texto é o mesmo desta tela.{" "}
-              <button
-                type="button"
-                onClick={() => submitMeta()}
-                disabled={!!submittingMeta}
-                style={{
-                  fontWeight: 600,
-                  color: "var(--brand-400)",
-                  background: "none",
-                  border: 0,
-                  padding: 0,
-                  cursor: submittingMeta ? "not-allowed" : "pointer",
-                }}
-              >
-                {submittingMeta === "all" ? "Enviando…" : "Enviar os 5 para a Meta"}
-              </button>
-            </HintCallout>
-          )}
-          {MESSAGE_ORDER.map((k) => (
-            <MessageCard
-              key={k}
-              meta={MESSAGE_DEFAULTS[k]}
-              value={draft[k]}
-              businessName={businessName}
-              aiEnabled={aiEnabled}
-              cloud={isNativeMetaMessageKey(k) ? (metaByKey.get(k) ?? null) : null}
-              cloudConnected={cloudConnected}
-              submittingMeta={submittingMeta}
-              onSubmitMeta={
-                isNativeMetaMessageKey(k) ? () => submitMeta([k]) : undefined
-              }
-              onChange={(patch) => set(k, patch)}
-              onReset={() =>
-                set(k, { text: MESSAGE_DEFAULTS[k].default })
-              }
-            />
-          ))}
+        <div className="flex flex-col" style={{ gap: 28 }}>
+          <section className="flex flex-col" style={{ gap: 12 }}>
+            <div>
+              <h2 style={{ fontSize: 15, fontWeight: 600 }}>Avisos que o chatzen manda sozinho</h2>
+              <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
+                Confirmação, lembrete e pesquisa. A Meta lê o mesmo texto desta tela. Você não cria
+                modelo.
+              </p>
+            </div>
+            {cloudConnected && (
+              <HintCallout>
+                {metaAllApproved ? (
+                  "A Meta já aprovou estes avisos. Eles saem mesmo quando o cliente não falou recentemente."
+                ) : (
+                  <>
+                    Sem a análise da Meta, lembrete e pesquisa só saem se o cliente acabou de falar.
+                    {needsMetaSubmit ? (
+                      <>
+                        {" "}
+                        <button
+                          type="button"
+                          onClick={() => submitMeta()}
+                          disabled={!!submittingMeta}
+                          style={{
+                            fontWeight: 600,
+                            color: "var(--brand-400)",
+                            background: "none",
+                            border: 0,
+                            padding: 0,
+                            cursor: submittingMeta ? "not-allowed" : "pointer",
+                          }}
+                        >
+                          {submittingMeta === "all" ? "Enviando…" : "Pedir análise da Meta"}
+                        </button>
+                      </>
+                    ) : (
+                      " A análise já está em andamento."
+                    )}
+                  </>
+                )}
+              </HintCallout>
+            )}
+            {NOTICE_MESSAGE_KEYS.map((k) => (
+              <MessageCard
+                key={k}
+                meta={MESSAGE_DEFAULTS[k]}
+                value={draft[k]}
+                businessName={businessName}
+                cloud={metaByKey.get(k) ?? null}
+                cloudConnected={cloudConnected}
+                submittingMeta={submittingMeta}
+                onSubmitMeta={() => submitMeta([k])}
+                onChange={(patch) => set(k, patch)}
+                onReset={() => set(k, { text: MESSAGE_DEFAULTS[k].default })}
+              />
+            ))}
+          </section>
+
+          <section className="flex flex-col" style={{ gap: 12 }}>
+            <div>
+              <h2 style={{ fontSize: 15, fontWeight: 600 }}>Na conversa</h2>
+              <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
+                Ausência, fora do horário e transferência. Entram no meio de um papo já aberto.
+              </p>
+            </div>
+            {aiEnabled ? (
+              <HintCallout>
+                A secretária cumprimenta. O texto de boas-vindas só vale com a IA desligada — em
+                Agente IA.
+              </HintCallout>
+            ) : (
+              <MessageCard
+                meta={MESSAGE_DEFAULTS.welcome}
+                value={draft.welcome}
+                businessName={businessName}
+                cloud={null}
+                cloudConnected={false}
+                submittingMeta={null}
+                onChange={(patch) => set("welcome", patch)}
+                onReset={() => set("welcome", { text: MESSAGE_DEFAULTS.welcome.default })}
+              />
+            )}
+            {IN_CONVERSATION_MESSAGE_KEYS.map((k) => (
+              <MessageCard
+                key={k}
+                meta={MESSAGE_DEFAULTS[k]}
+                value={draft[k]}
+                businessName={businessName}
+                cloud={null}
+                cloudConnected={false}
+                submittingMeta={null}
+                onChange={(patch) => set(k, patch)}
+                onReset={() => set(k, { text: MESSAGE_DEFAULTS[k].default })}
+              />
+            ))}
+          </section>
         </div>
       )}
     </SettingsLayout>
@@ -254,7 +316,6 @@ function MessageCard({
   meta,
   value,
   businessName,
-  aiEnabled,
   cloud,
   cloudConnected,
   submittingMeta,
@@ -265,7 +326,6 @@ function MessageCard({
   meta: (typeof MESSAGE_DEFAULTS)[MessageKey];
   value: DraftItem;
   businessName: string | null;
-  aiEnabled: boolean;
   cloud: NativeMetaTemplateUi | null;
   cloudConnected: boolean;
   submittingMeta: string | null;
@@ -280,8 +340,6 @@ function MessageCard({
     negocio: businessName || meta.preview.negocio,
   };
   const preview = renderTemplate(effective, previewVars);
-
-  const welcomeByAi = meta.key === "welcome" && aiEnabled;
 
   const insertPlaceholder = (ph: string) => {
     const el = textareaRef.current;
@@ -327,23 +385,19 @@ function MessageCard({
             {meta.description}
           </div>
         </div>
-        {welcomeByAi ? (
-          <Badge variant="neutral">A IA cumprimenta</Badge>
-        ) : (
-          <label
-            className="flex items-center"
-            style={{ gap: 8, fontSize: 12, color: "var(--text-secondary)" }}
-          >
-            <input
-              type="checkbox"
-              checked={value.enabled}
-              onChange={(e) => onChange({ enabled: e.target.checked })}
-            />
-            <Badge variant={MESSAGE_ENABLED_VARIANT[value.enabled ? "enabled" : "disabled"]}>
-              {value.enabled ? "Ativa" : "Desativada"}
-            </Badge>
-          </label>
-        )}
+        <label
+          className="flex items-center"
+          style={{ gap: 8, fontSize: 12, color: "var(--text-secondary)" }}
+        >
+          <input
+            type="checkbox"
+            checked={value.enabled}
+            onChange={(e) => onChange({ enabled: e.target.checked })}
+          />
+          <Badge variant={MESSAGE_ENABLED_VARIANT[value.enabled ? "enabled" : "disabled"]}>
+            {value.enabled ? "Ativa" : "Desativada"}
+          </Badge>
+        </label>
       </div>
 
       {cloudConnected && cloud && onSubmitMeta && (
@@ -421,49 +475,15 @@ function MessageCard({
         </div>
       )}
 
-      {welcomeByAi && (
-        <div style={{ marginBottom: 12 }}>
-          <HintCallout variant="warning">
-            A IA está ativa — esta mensagem <strong>não será enviada</strong>. A própria IA faz a
-            saudação usando o nome do assistente e do negócio configurados em <em>Agente IA</em>.
-          </HintCallout>
-        </div>
-      )}
-
-      {welcomeByAi ? (
-        <details>
-          <summary
-            style={{
-              fontSize: 13,
-              color: "var(--text-secondary)",
-              cursor: "pointer",
-              marginBottom: 12,
-            }}
-          >
-            Texto de boas-vindas (só vale com a IA desligada)
-          </summary>
-          <WelcomeEditor
-            meta={meta}
-            value={value}
-            preview={preview}
-            textareaRef={textareaRef}
-            insertPlaceholder={insertPlaceholder}
-            onChange={onChange}
-            onReset={onReset}
-            forceEdit
-          />
-        </details>
-      ) : (
-        <WelcomeEditor
-          meta={meta}
-          value={value}
-          preview={preview}
-          textareaRef={textareaRef}
-          insertPlaceholder={insertPlaceholder}
-          onChange={onChange}
-          onReset={onReset}
-        />
-      )}
+      <WelcomeEditor
+        meta={meta}
+        value={value}
+        preview={preview}
+        textareaRef={textareaRef}
+        insertPlaceholder={insertPlaceholder}
+        onChange={onChange}
+        onReset={onReset}
+      />
     </Card>
   );
 }
@@ -609,10 +629,10 @@ function NativeMetaStatus({
       : cloud.status === "approved" && !needsResend
         ? null
         : needsResend
-          ? "Reenviar para a Meta"
+          ? "Pedir de novo"
           : cloud.status === "rejected" || cloud.status === "paused"
-            ? "Enviar de novo"
-            : "Enviar para a Meta";
+            ? "Pedir de novo"
+            : "Pedir análise";
   const badgeVariant =
     cloud.status === "approved" && !needsResend
       ? "success"

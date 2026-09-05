@@ -5,7 +5,12 @@ import { zernio, sendZernioToContact } from "@/lib/zernio.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
-import { slugTemplateName, toZernioTemplateComponents } from "@/lib/whatsapp-cloud-template";
+import {
+  bodyComponentForMeta,
+  slugTemplateName,
+  toZernioTemplateComponents,
+  translateMetaTemplateError,
+} from "@/lib/whatsapp-cloud-template";
 
 async function findCloudAccount(
   userId: string,
@@ -25,7 +30,7 @@ async function findCloudAccount(
 async function requireCloudAccount(userId: string): Promise<{ ownerId: string; accountId: string }> {
   const acc = await findCloudAccount(userId);
   if (!acc) {
-    throw new Error("Conecte o WhatsApp oficial (Cloud) em Integrações / WhatsApp.");
+    throw new Error("Conecte o WhatsApp oficial em Integrações.");
   }
   return acc;
 }
@@ -94,7 +99,11 @@ export const createWhatsAppCloudTemplate = createServerFn({ method: "POST" })
     if (data.header?.trim()) {
       components.push({ type: "HEADER", format: "TEXT", text: data.header.trim() });
     }
-    components.push({ type: "BODY", text: data.body.trim() });
+    try {
+      components.push(bodyComponentForMeta(data.body));
+    } catch (e) {
+      throw new Error(translateMetaTemplateError(String((e as Error)?.message ?? e)));
+    }
     if (data.footer?.trim()) {
       components.push({ type: "FOOTER", text: data.footer.trim() });
     }
@@ -106,14 +115,18 @@ export const createWhatsAppCloudTemplate = createServerFn({ method: "POST" })
       });
     }
 
-    const created = await zernio.createWhatsAppTemplate({
-      accountId,
-      name,
-      category: data.category,
-      language: data.language,
-      components: toZernioTemplateComponents(components),
-    });
-    return { ok: true, created };
+    try {
+      const created = await zernio.createWhatsAppTemplate({
+        accountId,
+        name,
+        category: data.category,
+        language: data.language,
+        components: toZernioTemplateComponents(components),
+      });
+      return { ok: true, created };
+    } catch (e) {
+      throw new Error(translateMetaTemplateError(String((e as Error)?.message ?? e)));
+    }
   });
 
 export const importWhatsAppLibraryTemplate = createServerFn({ method: "POST" })
@@ -530,12 +543,16 @@ export const patchWhatsAppCloudTemplate = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertWorkspaceCapability(context.userId, "meta_templates");
     const { accountId } = await requireCloudAccount(context.userId);
-    await zernio.patchWhatsAppTemplate(data.name, {
-      accountId,
-      language: data.language,
-      components: toZernioTemplateComponents([{ type: "BODY", text: data.body.trim() }]),
-    });
-    return { ok: true };
+    try {
+      await zernio.patchWhatsAppTemplate(data.name, {
+        accountId,
+        language: data.language,
+        components: toZernioTemplateComponents([bodyComponentForMeta(data.body)]),
+      });
+      return { ok: true };
+    } catch (e) {
+      throw new Error(translateMetaTemplateError(String((e as Error)?.message ?? e)));
+    }
   });
 
 export const uploadWhatsAppCloudProfilePhoto = createServerFn({ method: "POST" })

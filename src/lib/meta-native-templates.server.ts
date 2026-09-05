@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { zernio } from "@/lib/zernio.server";
-import { toZernioTemplateComponents } from "@/lib/whatsapp-cloud-template";
+import { toZernioTemplateComponents, translateMetaTemplateError } from "@/lib/whatsapp-cloud-template";
 import {
   convertCopyToMetaBody,
   effectiveMessageText,
@@ -236,7 +236,7 @@ export async function submitNativeMetaTemplatesForOwner(args: {
       });
       results.push({ key, ok: true, status: "pending" });
     } catch (e) {
-      const msg = String((e as Error)?.message ?? e);
+      const msg = translateMetaTemplateError(String((e as Error)?.message ?? e));
       results.push({
         key,
         ok: false,
