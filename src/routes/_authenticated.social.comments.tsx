@@ -217,8 +217,8 @@ function SocialCommentsPage() {
           {inboxQ.isLoading && !inboxQ.data ? (
             <p style={{ fontSize: 13, color: "var(--text-muted)", padding: 14 }}>Carregando comentários…</p>
           ) : inboxQ.error ? (
-            <p style={{ fontSize: 13, color: "var(--danger, #c44)", padding: 14 }}>
-              {(inboxQ.error as any).message ?? "Não deu para listar."}
+            <p style={{ fontSize: 13, color: "var(--text-muted)", padding: 14 }}>
+              Comentários indisponíveis no momento.
             </p>
           ) : comments.length === 0 ? (
             <p style={{ fontSize: 13, color: "var(--text-muted)", padding: 14 }}>

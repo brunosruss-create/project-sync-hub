@@ -579,7 +579,7 @@ export const editPublishedSocialCaption = createServerFn({ method: "POST" })
       .eq("owner_user_id", context.userId)
       .eq("platform", data.platform)
       .maybeSingle();
-    if (!target?.zernio_post_id) throw new Error("Destino não encontrado na Zernio.");
+    if (!target?.zernio_post_id) throw new Error("Não encontramos esse post publicado.");
     if ((target as any).status !== "published") {
       throw new Error("Este destino ainda não está publicado.");
     }
@@ -632,7 +632,7 @@ export const unpublishSocialPost = createServerFn({ method: "POST" })
       .eq("owner_user_id", context.userId)
       .eq("platform", data.platform)
       .maybeSingle();
-    if (!target?.zernio_post_id) throw new Error("Destino não encontrado na Zernio.");
+    if (!target?.zernio_post_id) throw new Error("Não encontramos esse post publicado.");
     if ((target as any).status !== "published") throw new Error("Só despublica o que já saiu.");
     await zernioPublishing.unpublishPost((target as any).zernio_post_id, data.platform);
     await supabaseAdmin
@@ -787,7 +787,7 @@ export const submitSocialPost = createServerFn({ method: "POST" })
       try {
         const resp = await zernioPublishing.createPost(body);
         const zernioPost = unwrapZernioPost(resp);
-        if (!zernioPost?._id && !zernioPost?.id) throw new Error("Zernio não devolveu o post.");
+        if (!zernioPost?._id && !zernioPost?.id) throw new Error("Não deu para publicar agora. Tente de novo em instantes.");
         const zernioPostId = zernioPost._id ?? zernioPost.id;
         const { applyZernioPostResult } = await import("@/lib/social-post-result.server");
 
@@ -938,7 +938,7 @@ export const retrySocialPostTarget = createServerFn({ method: "POST" })
     try {
       const resp = await zernioPublishing.createPost(body);
       const zernioPost = unwrapZernioPost(resp);
-      if (!zernioPost?._id && !zernioPost?.id) throw new Error("Zernio não devolveu o post.");
+      if (!zernioPost?._id && !zernioPost?.id) throw new Error("Não deu para publicar agora. Tente de novo em instantes.");
       const zernioPostId = zernioPost._id ?? zernioPost.id;
       const zernioTarget = matchZernioPlatform(zernioPost.platforms, {
         accountId: (conn as any).account_id,

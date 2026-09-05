@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
@@ -13,8 +13,10 @@ import {
   SocialPostMedia,
   firstMediaFromTargets,
 } from "@/features/social-compose/social-post-media";
-import { parseSocialChannel } from "@/features/social-compose/social-session";
-import { channelCapabilities } from "@/features/social-compose/social-channel-capabilities";
+import {
+  PostCommentsDrawer,
+  commentableNetworks,
+} from "@/features/social-compose/post-comments-drawer";
 
 export const Route = createFileRoute("/_authenticated/social/posts/$postId")({
   component: SocialPostEditPage,
@@ -40,9 +42,6 @@ const STATUS_LABEL: Record<string, string> = {
 
 function SocialPostEditPage() {
   const { postId } = Route.useParams();
-  const search = useRouterState({ select: (s) => s.location.search }) as { channel?: string };
-  const channel = parseSocialChannel(search.channel);
-  const cap = channelCapabilities(channel);
   const { data: profile } = useProfile();
   const qc = useQueryClient();
   const getFn = useServerFn(getSocialPost);
@@ -51,6 +50,7 @@ function SocialPostEditPage() {
     queryFn: () => getFn({ data: { postId } }),
   });
   const post = q.data?.post;
+  const [commentsOpen, setCommentsOpen] = React.useState(false);
 
   if (q.isLoading) {
     return <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando…</p>;
@@ -59,7 +59,7 @@ function SocialPostEditPage() {
     return (
       <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
         Post não encontrado.{" "}
-        <Link to="/social/posts" search={{ channel } as any} style={{ color: "var(--brand-400)" }}>
+        <Link to="/social/posts" style={{ color: "var(--brand-400)" }}>
           Voltar aos posts
         </Link>
       </p>
@@ -67,13 +67,11 @@ function SocialPostEditPage() {
   }
 
   const media = firstMediaFromTargets(post.targets);
-  const publishedHere = (post.targets ?? []).some(
-    (t: any) => t.platform === channel && t.status === "published",
-  );
+  const netsWithComments = commentableNetworks(post.targets);
 
   return (
     <div className="flex flex-col" style={{ gap: 12, maxWidth: 560 }}>
-      <Link to="/social/posts" search={{ channel } as any} style={{ fontSize: 13, color: "var(--brand-400)" }}>
+      <Link to="/social/posts" style={{ fontSize: 13, color: "var(--brand-400)" }}>
         ← Posts
       </Link>
       <Card style={{ padding: 16 }}>
@@ -113,16 +111,33 @@ function SocialPostEditPage() {
             qc.invalidateQueries({ queryKey: ["social-posts"] });
           }}
         />
-        {publishedHere && cap.comments && (
-          <Link
-            to="/social/comments"
-            search={{ channel, postId: post.id } as any}
-            style={{ display: "inline-block", marginTop: 12, fontSize: 13, color: "var(--brand-400)" }}
+        {netsWithComments.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setCommentsOpen(true)}
+            style={{
+              display: "inline-block",
+              marginTop: 12,
+              fontSize: 13,
+              color: "var(--brand-400)",
+              background: "transparent",
+              border: "none",
+              cursor: "pointer",
+              padding: 0,
+            }}
           >
             Ver comentários deste post →
-          </Link>
+          </button>
         )}
       </Card>
+      {commentsOpen && (
+        <PostCommentsDrawer
+          postId={post.id}
+          postText={String(post.base_text ?? "")}
+          networks={netsWithComments}
+          onClose={() => setCommentsOpen(false)}
+        />
+      )}
     </div>
   );
 }

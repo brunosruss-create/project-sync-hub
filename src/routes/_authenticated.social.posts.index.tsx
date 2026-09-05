@@ -1,14 +1,13 @@
 import * as React from "react";
-import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { toast } from "sonner";
-import { RefreshCw, Share2 } from "lucide-react";
+import { Share2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { EmptyState } from "@/components/empty-state";
 import { SkeletonCard } from "@/components/skeleton";
-import { listSocialAccounts, listSocialPosts, refreshSocialPublishingStatus } from "@/lib/social-publishing.functions";
+import { listSocialPosts } from "@/lib/social-publishing.functions";
 import {
   describePostType,
   PLATFORM_LABELS,
@@ -21,8 +20,10 @@ import {
   SocialPostMedia,
   firstMediaFromTargets,
 } from "@/features/social-compose/social-post-media";
-import { parseSocialChannel } from "@/features/social-compose/social-session";
-import { channelCapabilities } from "@/features/social-compose/social-channel-capabilities";
+import {
+  PostCommentsDrawer,
+  commentableNetworks,
+} from "@/features/social-compose/post-comments-drawer";
 
 export const Route = createFileRoute("/_authenticated/social/posts/")({
   component: SocialPostsPage,
@@ -47,70 +48,20 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function SocialPostsPage() {
-  const search = useRouterState({ select: (s) => s.location.search }) as { channel?: string };
-  const channel = parseSocialChannel(search.channel);
-  const cap = channelCapabilities(channel);
   const { caps } = useWorkspacePlan();
   const listFn = useServerFn(listSocialPosts);
-  const accountsFn = useServerFn(listSocialAccounts);
-  const refreshFn = useServerFn(refreshSocialPublishingStatus);
-  const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["social-posts"],
     queryFn: () => listFn(),
     staleTime: 30_000,
   });
-  const accountsQ = useQuery({
-    queryKey: ["social-accounts"],
-    queryFn: () => accountsFn(),
-    staleTime: 30_000,
-  });
-  const connectedPlatforms = new Set(
-    ((accountsQ.data?.accounts ?? []) as Array<{ platform?: string; status?: string }>)
-      .filter((a) => a.status === "connected")
-      .map((a) => a.platform),
-  );
-  const refresh = useMutation({
-    mutationFn: () => refreshFn(),
-    onSuccess: (r) => {
-      qc.invalidateQueries({ queryKey: ["social-posts"] });
-      qc.invalidateQueries({ queryKey: ["comment-automation-picker"] });
-      if (r.updated > 0) toast.success("Status atualizado com a Zernio.");
-      else toast.message("Nada novo na Zernio.");
-    },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao atualizar."),
-  });
 
-  const posts = (q.data?.posts ?? []).filter((p: any) =>
-    (p.targets ?? []).some((t: any) => t.platform === channel),
-  );
+  const [commentsPostId, setCommentsPostId] = React.useState<string | null>(null);
+  const posts = q.data?.posts ?? [];
+  const commentsPost = posts.find((p: any) => p.id === commentsPostId) ?? null;
 
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => refresh.mutate()}
-          disabled={refresh.isPending}
-          className="inline-flex items-center"
-          style={{
-            gap: 6,
-            height: 32,
-            padding: "0 14px",
-            borderRadius: "var(--radius-pill)",
-            border: "1px solid var(--border-strong)",
-            background: "transparent",
-            color: "var(--text-primary)",
-            fontSize: 13,
-            fontWeight: 500,
-            cursor: "pointer",
-          }}
-        >
-          <RefreshCw size={14} className={refresh.isPending ? "animate-spin" : undefined} />
-          {refresh.isPending ? "Consultando…" : "Atualizar"}
-        </button>
-      </div>
-
       {q.isLoading ? (
         <div className="flex flex-col" style={{ gap: 12 }}>
           {Array.from({ length: 4 }).map((_, i) => (
@@ -120,21 +71,28 @@ function SocialPostsPage() {
       ) : posts.length === 0 ? (
         <EmptyState
           icon={<Share2 size={40} style={{ color: "var(--brand-400)" }} aria-hidden />}
-          title="Nenhuma publicação neste canal"
-          description="Crie um post e marque esta rede, ou troque o canal acima."
+          title="Nenhuma publicação ainda"
+          description="Crie um post e escolha as redes onde ele deve sair."
           action={{
             label: "Novo post",
-            onClick: () => (window.location.href = `/social/compose?channel=${channel}`),
+            onClick: () => (window.location.href = "/social/compose"),
           }}
         />
       ) : (
         <div className="flex flex-col" style={{ gap: 10 }}>
           {posts.map((post: any) => {
             const media = firstMediaFromTargets(post.targets);
-            const targetHere = (post.targets ?? []).find((t: any) => t.platform === channel);
-            const publishedHere = targetHere?.status === "published";
-            const usedPlatforms = new Set((post.targets ?? []).map((t: any) => t.platform));
-            const canAddNetwork = [...connectedPlatforms].some((p) => p && !usedPlatforms.has(p));
+            const netsWithComments = commentableNetworks(post.targets);
+            const hasCommentDmNetwork = (post.targets ?? []).some(
+              (t: any) =>
+                t.status === "published" &&
+                (t.platform === "instagram" || t.platform === "facebook"),
+            );
+            const dmChannel = (post.targets ?? []).find(
+              (t: any) =>
+                t.status === "published" &&
+                (t.platform === "instagram" || t.platform === "facebook"),
+            )?.platform;
             return (
               <Card key={post.id} style={{ padding: 16, maxWidth: 560 }}>
                 {media && (
@@ -193,7 +151,6 @@ function SocialPostsPage() {
                   <Link
                     to="/social/posts/$postId"
                     params={{ postId: post.id }}
-                    search={{ channel } as any}
                     style={{
                       fontSize: 13,
                       padding: "6px 10px",
@@ -205,56 +162,51 @@ function SocialPostsPage() {
                   >
                     Editar
                   </Link>
-                  <Link
-                    to="/social/posts/$postId"
-                    params={{ postId: post.id }}
-                    search={{ channel } as any}
-                    style={{
-                      fontSize: 13,
-                      padding: "6px 10px",
-                      borderRadius: 8,
-                      border: "1px solid var(--border)",
-                      textDecoration: "none",
-                      color: canAddNetwork ? "var(--brand-400)" : "var(--text-muted)",
-                    }}
-                  >
-                    {canAddNetwork ? "Publicar em outra rede" : "Ver formatos"}
-                  </Link>
-                  {publishedHere && cap.comments && (
-                    <Link
-                      to="/social/comments"
-                      search={{ channel, postId: post.id } as any}
+                  {netsWithComments.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setCommentsPostId(post.id)}
                       style={{
                         fontSize: 13,
                         padding: "6px 10px",
                         borderRadius: 8,
                         border: "1px solid var(--border)",
-                        textDecoration: "none",
+                        background: "transparent",
+                        cursor: "pointer",
                         color: "var(--text-primary)",
                       }}
                     >
                       Comentários
+                    </button>
+                  )}
+                  {caps.comment_to_dm && hasCommentDmNetwork && (
+                    <Link
+                      to="/social/automations"
+                      search={{ channel: dmChannel, postId: post.id } as any}
+                      style={{
+                        fontSize: 13,
+                        color: "var(--brand-400)",
+                        textDecoration: "none",
+                        padding: "6px 0",
+                      }}
+                    >
+                      Criar regra neste post
                     </Link>
                   )}
-                  {caps.comment_to_dm && publishedHere && cap.commentToDmAutomation && (
-                      <Link
-                        to="/social/automations"
-                        search={{ channel, postId: post.id } as any}
-                        style={{
-                          fontSize: 13,
-                          color: "var(--brand-400)",
-                          textDecoration: "none",
-                          padding: "6px 0",
-                        }}
-                      >
-                        Criar regra neste post
-                      </Link>
-                    )}
                 </div>
               </Card>
             );
           })}
         </div>
+      )}
+
+      {commentsPost && (
+        <PostCommentsDrawer
+          postId={commentsPost.id}
+          postText={String(commentsPost.base_text ?? "")}
+          networks={commentableNetworks(commentsPost.targets)}
+          onClose={() => setCommentsPostId(null)}
+        />
       )}
     </div>
   );

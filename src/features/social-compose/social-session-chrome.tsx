@@ -66,9 +66,14 @@ export function SocialSessionChrome() {
       ? "Menus"
       : path.startsWith("/social/permissions")
         ? "Permissões"
-        : jobTitle(job);
+        : job === "posts"
+          ? "Publicações"
+          : jobTitle(job);
   const accountName = connectedAccountName(accounts, channel);
   const hint = socialJobHint(job, channel);
+  // Canal só faz sentido onde o conteúdo é por-rede (Comentários, Automações,
+  // Novo post). Em Posts a lista é única e cada card mostra suas redes.
+  const showChannels = job !== "posts";
 
   const go = (to: string, nextChannel: SocialChannel) => {
     const nextJob = jobFromPath(to);
@@ -199,6 +204,7 @@ export function SocialSessionChrome() {
           Novo post
         </Link>
         </div>
+        {showChannels && (
         <div className="flex flex-wrap" style={{ gap: 10, alignItems: "center" }}>
           <span style={{ fontSize: 12, color: "var(--text-muted)", marginRight: 4 }}>Canal</span>
           {SOCIAL_CHANNELS.map((ch) => {
@@ -244,10 +250,12 @@ export function SocialSessionChrome() {
             </Link>
           )}
         </div>
+        )}
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
-            {heading} · {CHANNEL_LABELS[channel]}
-            {accountName ? ` · ${accountName}` : ""}
+            {heading}
+            {showChannels ? ` · ${CHANNEL_LABELS[channel]}` : ""}
+            {showChannels && accountName ? ` · ${accountName}` : ""}
           </h1>
           {hint && path.startsWith("/social/accounts") === false && path.startsWith("/social/permissions") === false && (
             <p style={{ marginTop: 4, fontSize: 13, color: "var(--text-muted)", maxWidth: 640 }}>

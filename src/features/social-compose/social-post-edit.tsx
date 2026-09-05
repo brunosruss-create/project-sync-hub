@@ -41,7 +41,7 @@ export function SocialPostEdit({
         },
       }),
     onSuccess: () => {
-      toast.success("Rascunho/agendado atualizado na Zernio.");
+      toast.success("Alterações salvas.");
       qc.invalidateQueries({ queryKey: ["social-posts"] });
       qc.invalidateQueries({ queryKey: ["social-post", post.id] });
       if (!alwaysOpen) setOpen(false);
@@ -60,7 +60,7 @@ export function SocialPostEdit({
         },
       }),
     onSuccess: () => {
-      toast.success("Legenda atualizada na rede.");
+      toast.success("Texto atualizado na rede.");
       qc.invalidateQueries({ queryKey: ["social-posts"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Falha ao editar publicado"),
@@ -69,7 +69,7 @@ export function SocialPostEdit({
     mutationFn: (platform: "facebook" | "youtube") =>
       unpubFn({ data: { postId: post.id, platform } }),
     onSuccess: () => {
-      toast.success("Despublicado na rede.");
+      toast.success("Tirado do ar.");
       qc.invalidateQueries({ queryKey: ["social-posts"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Falha ao despublicar"),
@@ -96,6 +96,13 @@ export function SocialPostEdit({
     background: "var(--bg-base)",
     color: "var(--text-primary)",
     fontSize: 13,
+  };
+  const sectionTitle: React.CSSProperties = {
+    fontSize: 12,
+    fontWeight: 600,
+    color: "var(--text-muted)",
+    textTransform: "uppercase",
+    letterSpacing: "0.04em",
   };
 
   return (
@@ -137,71 +144,77 @@ export function SocialPostEdit({
           ) : (
             <>
               <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                Depois de publicado, cada rede segue a própria API: nenhuma troca foto ou vídeo.
-                Facebook ainda aceita nova legenda; YouTube aceita descrição e título. Instagram e
-                TikTok não editam o que já saiu — para outra rede, use Publicar em outra rede abaixo.
+                Depois de publicado não dá para trocar a foto ou o vídeo. Dependendo da rede, ainda
+                dá para ajustar o texto. Para sair em outra rede, use Publicar em outra rede abaixo.
               </p>
+
               {(policy.canEditFacebookCaption || policy.canEditYoutubeCaption) && (
-                <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} style={field} />
+                <div style={{ display: "grid", gap: 8 }}>
+                  <div style={sectionTitle}>Ajustar texto</div>
+                  <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} style={field} />
+                  {policy.canEditYoutubeCaption && (
+                    <input
+                      value={ytTitle}
+                      onChange={(e) => setYtTitle(e.target.value)}
+                      placeholder="Título do YouTube (opcional)"
+                      style={field}
+                    />
+                  )}
+                  <div className="flex" style={{ gap: 8, flexWrap: "wrap" }}>
+                    {policy.canEditFacebookCaption && (
+                      <button
+                        type="button"
+                        disabled={captionM.isPending}
+                        onClick={() => captionM.mutate("facebook")}
+                      >
+                        Salvar texto no Facebook
+                      </button>
+                    )}
+                    {policy.canEditYoutubeCaption && (
+                      <button
+                        type="button"
+                        disabled={captionM.isPending}
+                        onClick={() => captionM.mutate("youtube")}
+                      >
+                        Salvar texto no YouTube
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
-              {policy.canEditYoutubeCaption && (
-                <input
-                  value={ytTitle}
-                  onChange={(e) => setYtTitle(e.target.value)}
-                  placeholder="Título do YouTube (opcional)"
-                  style={field}
-                />
-              )}
-              <div className="flex" style={{ gap: 8, flexWrap: "wrap" }}>
-                {policy.canEditFacebookCaption && (
-                  <button
-                    type="button"
-                    disabled={captionM.isPending}
-                    onClick={() => captionM.mutate("facebook")}
-                  >
-                    Salvar legenda no Facebook
-                  </button>
-                )}
-                {policy.canEditYoutubeCaption && (
-                  <button
-                    type="button"
-                    disabled={captionM.isPending}
-                    onClick={() => captionM.mutate("youtube")}
-                  >
-                    Salvar no YouTube
-                  </button>
-                )}
-              </div>
+
               {policy.instagramPublishedLocked && (
                 <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  Este destino no Instagram não edita depois de publicado. Facebook ou YouTube no
-                  mesmo post continuam editáveis acima. Para sair em outra rede, use Publicar em
-                  outra rede abaixo.
+                  No Instagram não dá para editar depois de publicado — edite pelo app do Instagram.
+                  Facebook ou YouTube no mesmo post continuam ajustáveis.
                 </p>
               )}
               {policy.tiktokPublishedLocked && (
                 <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  Este destino no TikTok não edita depois de publicado. Para outra rede, use
-                  Publicar em outra rede abaixo.
+                  No TikTok não dá para editar depois de publicado — use o app do TikTok.
                 </p>
               )}
+
               {(policy.canUnpublishFacebook || policy.canUnpublishYoutube) && (
-                <div className="flex" style={{ gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                  {policy.canUnpublishFacebook && (
-                    <button type="button" disabled={unpubM.isPending} onClick={() => unpubM.mutate("facebook")}>
-                      Despublicar no Facebook
-                    </button>
-                  )}
-                  {policy.canUnpublishYoutube && (
-                    <button type="button" disabled={unpubM.isPending} onClick={() => unpubM.mutate("youtube")}>
-                      Apagar no YouTube (permanente)
-                    </button>
-                  )}
+                <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+                  <div style={sectionTitle}>Tirar do ar</div>
+                  <div className="flex" style={{ gap: 8, flexWrap: "wrap" }}>
+                    {policy.canUnpublishFacebook && (
+                      <button type="button" disabled={unpubM.isPending} onClick={() => unpubM.mutate("facebook")}>
+                        Tirar do ar no Facebook
+                      </button>
+                    )}
+                    {policy.canUnpublishYoutube && (
+                      <button type="button" disabled={unpubM.isPending} onClick={() => unpubM.mutate("youtube")}>
+                        Excluir do YouTube (não dá para desfazer)
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
               {policy.instagramPublishedLocked && (
                 <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  Este destino no Instagram não despublica pela API.
+                  O Instagram não deixa tirar do ar por aqui — use o app do Instagram.
                 </p>
               )}
             </>

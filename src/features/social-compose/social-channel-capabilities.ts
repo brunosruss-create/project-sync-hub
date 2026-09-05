@@ -64,7 +64,7 @@ export function socialJobDisabledTitle(
   opts: { commentToDmPlan: boolean },
 ): string {
   if (job === "comments" && !channelCapabilities(channel).comments) {
-    return "O TikTok não tem API de comentários. Use o app do TikTok.";
+    return "O TikTok não abre os comentários por aqui. Responda pelo app do TikTok.";
   }
   if (job === "automations") {
     if (!opts.commentToDmPlan) return "Automações de comentário no seu plano.";
@@ -78,7 +78,7 @@ export function socialJobDisabledTitle(
 export function socialJobHint(job: SocialJobId, channel: SocialChannel): string | null {
   const cap = channelCapabilities(channel);
   if (job === "posts") {
-    return "Publicações deste canal. Editar e comentários abrem em telas próprias.";
+    return "Suas publicações. Abra um post para editar ou ver comentários.";
   }
   if (job === "compose") {
     if (channel === "youtube") return "Título, descrição e playlist são deste canal. Dá para marcar outras redes no mesmo post.";

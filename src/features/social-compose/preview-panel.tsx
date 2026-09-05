@@ -162,7 +162,7 @@ function PreviewFrame({
         <div>
           {shown ? <MediaFill item={shown} aspect="9 / 16" /> : <EmptySlot aspect="9 / 16" />}
           <div style={{ padding: 10, fontSize: 11, color: "var(--text-muted)", lineHeight: 1.4 }}>
-            No Story a legenda da API não aparece sobre a foto. Se precisar de frase na arte, coloque na
+            No Story a legenda não aparece sobre a foto. Se precisar de frase na arte, coloque na
             imagem.
           </div>
         </div>
