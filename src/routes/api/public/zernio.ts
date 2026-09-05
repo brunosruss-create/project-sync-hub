@@ -208,11 +208,13 @@ async function persistZernioAvatar(
   ownerUserId: string,
   conversationId: string,
   rawUrl: string | null,
+  phone?: string | null,
 ): Promise<string | null> {
   return persistZernioContactAvatar({
     ownerUserId,
     conversationId,
     webhookPicture: rawUrl,
+    phone,
   });
 }
 
@@ -241,6 +243,7 @@ async function upsertContact(params: {
         params.ownerUserId,
         params.conversationId,
         params.picture,
+        params.phone,
       );
       if (rehosted) avatarPatch = { avatar_url: rehosted };
     }
@@ -277,6 +280,7 @@ async function upsertContact(params: {
     params.ownerUserId,
     params.conversationId,
     params.picture,
+    params.phone,
   );
 
   const { data: created, error } = await supabaseAdmin
@@ -407,7 +411,13 @@ export const Route = createFileRoute("/api/public/zernio")({
               msg?.sender?.name,
               msg?.sender?.username,
             );
-            const participantPicture = firstString(conv?.participantPicture, msg?.sender?.picture);
+            const participantPicture = firstString(
+              conv?.participantPicture,
+              conv?.picture,
+              msg?.sender?.picture,
+              msg?.sender?.profile_pic,
+              msg?.sender?.profilePicture,
+            );
             // WhatsApp: participantId costuma ser o telefone. Instagram: não tem telefone.
             const phone =
               channel === "whatsapp_cloud"

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MARKETING_PLANS, type MarketingPlanId } from "@/features/marketing/plans";
+import { CONVERSATION_EXPLAIN, CONVERSATION_QUOTA_NOTE, MARKETING_PLANS, type MarketingPlanId } from "@/features/marketing/plans";
+import { MARKETING_FAQ } from "@/features/marketing/faq";
 import {
   capabilitiesForPlan,
   limitsForPlan,
@@ -52,6 +53,23 @@ describe("catálogo da LP = planos do produto", () => {
     expect(included("recepcao", "5 pessoas")).toBe(true);
     expect(included("clinica", "10 pessoas")).toBe(true);
     expect(included("clinica", "1.500 conversas")).toBe(true);
+    expect(
+      MARKETING_PLANS.flatMap((plan) => plan.groups.flatMap((group) => group.items)).some((item) =>
+        item.text.includes("uma pessoa que falou"),
+      ),
+    ).toBe(false);
+    expect(CONVERSATION_QUOTA_NOTE).toMatch(/pessoa que te escreveu/);
+    expect(CONVERSATION_QUOTA_NOTE).toMatch(/zera no dia 1/);
+
+    const faq = MARKETING_FAQ.find((item) => item.id === "o-que-e-conversa");
+    expect(faq?.q).toMatch(/conversa/);
+    expect(faq?.a).toMatch(/não cada mensagem/i);
+    expect(faq?.a).toMatch(/Instagram, são 2/);
+    const conversationItem = MARKETING_PLANS[0].groups
+      .flatMap((group) => group.items)
+      .find((item) => item.text.includes("500 conversas"));
+    expect(conversationItem?.hint).toBe(CONVERSATION_EXPLAIN);
+    expect(faq?.a).toBe(CONVERSATION_EXPLAIN);
   });
 
   it("canais da LP batem com as capabilities", () => {

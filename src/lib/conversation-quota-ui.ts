@@ -35,6 +35,3 @@ export function conversationInviteCopy(used: number, limit: number): string {
   const remainWord = remain === 1 ? "falta 1" : `faltam ${remainLabel}`;
   return `Você já usou ${usage} conversas deste mês. Ainda ${remainWord}. Suba de plano para não parar a secretária.`;
 }
-
-export const CONVERSATION_USAGE_HINT =
-  "Uma conversa é uma pessoa que falou com você neste mês. O contador zera no dia 1º.";

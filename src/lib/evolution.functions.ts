@@ -541,6 +541,7 @@ export const refreshContactAvatar = createServerFn({ method: "POST" })
         ownerUserId: ownerId,
         conversationId: contact.external_conversation_id as string,
         webhookPicture: null,
+        phone: contact.phone as string | null,
       });
       if (hosted && hosted !== contact.avatar_url) {
         await supabaseAdmin

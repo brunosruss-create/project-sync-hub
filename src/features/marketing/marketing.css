@@ -1383,6 +1383,13 @@
   justify-content: space-between;
   gap: 30px;
 }
+.mkt-plan-quota-lead {
+  margin: 12px 0 0;
+  max-width: 42rem;
+  color: var(--mkt-muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
 .mkt-guarantee {
   padding: 11px 15px;
   display: flex;
@@ -1506,7 +1513,7 @@
 .mkt-plan li.is-off svg {
   color: #5b6172;
 }
-.mkt-plan button {
+.mkt-plan > button {
   height: 43px;
   margin-top: 16px;
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -1517,17 +1524,47 @@
   font-weight: 600;
   cursor: default;
 }
-.mkt-plan.is-featured button {
+.mkt-plan.is-featured > button {
   border-color: transparent;
   background: #526ced;
   box-shadow: 0 10px 28px rgba(82, 108, 237, 0.25);
 }
-.mkt-meta-note {
+.mkt-conversation-hint > summary {
+  list-style: none;
+}
+.mkt-conversation-hint > summary::-webkit-details-marker {
+  display: none;
+}
+.mkt-conversation-hint > p {
+  display: none;
+  margin: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mkt-conversation-hint:hover > p {
+    display: block;
+  }
+}
+.mkt-conversation-hint[open] > p {
+  display: block;
+}
+.mkt-plan-notes {
   margin: 22px auto 0;
-  max-width: 650px;
-  color: #727b8b;
-  font-size: 11px;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mkt-conversation-note,
+.mkt-meta-note {
+  margin: 0;
+  color: #9ca5b5;
+  font-size: 13px;
+  line-height: 1.55;
   text-align: center;
+}
+.mkt-meta-note {
+  color: #727b8b;
+  font-size: 12px;
 }
 .mkt-faq-layout {
   display: grid;

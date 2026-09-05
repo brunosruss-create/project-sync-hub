@@ -1,3 +1,5 @@
+import { CONVERSATION_EXPLAIN } from "@/features/marketing/plans";
+
 export const MARKETING_FAQ: Array<{ id: string; q: string; a: string }> = [
   {
     id: "agenda-sozinha",
@@ -8,6 +10,11 @@ export const MARKETING_FAQ: Array<{ id: string; q: string; a: string }> = [
     id: "tempo",
     q: "Quanto tempo leva para colocar o atendimento em funcionamento?",
     a: "Depois de conectar o número e cadastrar os dados essenciais do negócio, você já pode testar o atendimento. O guia inicial conduz a configuração de serviços, profissionais, horários e comportamento da secretária.",
+  },
+  {
+    id: "o-que-e-conversa",
+    q: "O que conta como uma conversa no plano?",
+    a: CONVERSATION_EXPLAIN,
   },
   {
     id: "canais",
@@ -47,7 +54,7 @@ export const MARKETING_FAQ: Array<{ id: string; q: string; a: string }> = [
   {
     id: "meta",
     q: "Quem paga as conversas da Meta?",
-    a: "As tarifas de conversas do WhatsApp Oficial são cobradas pela Meta no número da empresa. A assinatura do chatzen cobre o uso da plataforma conforme o plano escolhido.",
+    a: "As tarifas de janela de 24 horas do WhatsApp Oficial são cobradas pela Meta no número da empresa. Isso é outra conta — no plano do chatzen, uma conversa é uma pessoa que te escreveu no mês, não cada mensagem e não a janela da Meta.",
   },
   {
     id: "garantia",

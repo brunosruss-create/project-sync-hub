@@ -1,0 +1,18 @@
+.mkt-conversation-hint > summary {
+  list-style: none;
+}
+.mkt-conversation-hint > summary::-webkit-details-marker {
+  display: none;
+}
+.mkt-conversation-hint > p {
+  display: none;
+  margin: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mkt-conversation-hint:hover > p {
+    display: block;
+  }
+}
+.mkt-conversation-hint[open] > p {
+  display: block;
+}

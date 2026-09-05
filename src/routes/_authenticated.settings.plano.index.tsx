@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, Minus } from "lucide-react";
 import { z } from "zod";
+import { ConversationHint } from "@/features/marketing/conversation-hint";
 import { SettingsLayout, buttonPrimary, card } from "@/features/settings/settings-layout";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import {
   formatBrl,
   MARKETING_PLANS,
+  CONVERSATION_QUOTA_NOTE,
   META_FEE_NOTE,
   type MarketingPlanId,
 } from "@/features/marketing/plans";
@@ -19,7 +21,6 @@ import {
 import type { ProductPlanId } from "@/lib/workspace-plan";
 import { PRODUCT_PLAN_LABELS } from "@/lib/workspace-plan";
 import {
-  CONVERSATION_USAGE_HINT,
   NEAR_CONVERSATION_LIMIT_RATIO,
   conversationUsageLabel,
   conversationUsageRatio,
@@ -97,7 +98,7 @@ function ConversationUsageCard({
           }}
         />
       </div>
-      <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>{CONVERSATION_USAGE_HINT}</p>
+      <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>{CONVERSATION_QUOTA_NOTE}</p>
       {canUpgrade ? (
         <Link
           to="/settings/plano"
@@ -248,6 +249,7 @@ function PlanoPage() {
                           )}
                           <span>
                             {item.text}
+                            {item.hint ? <ConversationHint text={item.hint} /> : null}
                             {item.included === false ? " — não incluído" : ""}
                           </span>
                         </li>

@@ -2,6 +2,7 @@ import * as React from "react";
 import { ArrowDown, Check, Minus, ShieldCheck } from "lucide-react";
 import type { PlatformBrand } from "@/lib/platform-brand.functions";
 import { MARKETING_BENEFITS, RESULT_STRIP } from "@/features/marketing/benefits";
+import { ConversationHint } from "@/features/marketing/conversation-hint";
 import { MARKETING_FAQ } from "@/features/marketing/faq";
 import { BenefitScene, LiveProductDemo } from "@/features/marketing/live-product-demo";
 import {
@@ -12,6 +13,7 @@ import {
 import {
   formatBrl,
   MARKETING_PLANS,
+  CONVERSATION_QUOTA_NOTE,
   META_FEE_NOTE,
   PLAN_ASSURANCES,
 } from "@/features/marketing/plans";
@@ -130,6 +132,9 @@ export function LandingPage({ brand }: { brand?: PlatformBrand }) {
                 <h2 className="mkt-section-title">
                   Só WhatsApp, os três canais, ou os três canais com as redes.
                 </h2>
+                <p className="mkt-plan-quota-lead">
+                  O plano limita pessoas que te escreveram no mês — não cada mensagem.
+                </p>
               </div>
             </div>
 
@@ -158,6 +163,7 @@ export function LandingPage({ brand }: { brand?: PlatformBrand }) {
                               {item.included === false ? <Minus size={14} /> : <Check size={14} />}
                               <span>
                                 {item.text}
+                                {item.hint ? <ConversationHint text={item.hint} /> : null}
                                 {item.included === false ? " — não incluído" : ""}
                               </span>
                             </li>
@@ -172,7 +178,10 @@ export function LandingPage({ brand }: { brand?: PlatformBrand }) {
                 </article>
               ))}
             </div>
-            <p className="mkt-meta-note">{META_FEE_NOTE}</p>
+            <div className="mkt-plan-notes">
+              <p className="mkt-conversation-note">{CONVERSATION_QUOTA_NOTE}</p>
+              <p className="mkt-meta-note">{META_FEE_NOTE}</p>
+            </div>
           </div>
         </section>
 

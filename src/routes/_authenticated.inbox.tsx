@@ -48,6 +48,7 @@ import { listProfessionals } from "@/lib/professionals.functions";
 import { assignContact } from "@/lib/assignment.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
+import { isMessagingInboxReady } from "@/lib/inbox-connection";
 import { useRole } from "@/hooks/use-role";
 import { useContactActions } from "@/hooks/use-contact-actions";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
@@ -220,24 +221,29 @@ function InboxPage() {
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
 
-  // Verifica status do WhatsApp
+  // QR (Evolution) ou Oficial/IG/Messenger (Zernio) — um canal no ar já abre o quadro.
   React.useEffect(() => {
     if (!workspaceOwnerId) return;
     let cancelled = false;
     (async () => {
-      const { data, error } = await supabase
-        .from("whatsapp_instances")
-        .select("status")
-        .eq("owner_user_id", workspaceOwnerId)
-        .order("updated_at", { ascending: false })
-        .limit(1);
+      const [evo, zernio] = await Promise.all([
+        supabase
+          .from("whatsapp_instances")
+          .select("status")
+          .eq("owner_user_id", workspaceOwnerId)
+          .order("updated_at", { ascending: false })
+          .limit(1),
+        supabase
+          .from("zernio_accounts")
+          .select("platform,status")
+          .eq("owner_user_id", workspaceOwnerId),
+      ]);
       if (cancelled) return;
-      const row = data?.[0];
-      if (error || !row) {
-        setWhatsappStatus("disconnected");
-        return;
-      }
-      setWhatsappStatus(row.status === "connected" ? "connected" : "disconnected");
+      const ready = isMessagingInboxReady({
+        evolutionStatus: evo.data?.[0]?.status as string | undefined,
+        zernioAccounts: (zernio.data ?? []) as { platform?: string; status?: string }[],
+      });
+      setWhatsappStatus(ready ? "connected" : "disconnected");
     })();
     return () => {
       cancelled = true;
@@ -838,12 +844,12 @@ function InboxPage() {
             description={`Supabase retornou: ${loadError}`}
           />
         </div>
-      ) : whatsappStatus === "disconnected" ? (
+      ) : whatsappStatus === "disconnected" && contacts.length === 0 ? (
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <SharedEmptyState
             icon={<MessageSquare size={48} style={{ color: "var(--brand-400)" }} aria-hidden="true" />}
-            title="WhatsApp não conectado"
-            description="Conecte seu WhatsApp para começar a receber conversas dos seus clientes."
+            title="Nenhum canal conectado"
+            description="Conecte o WhatsApp (QR ou Oficial) para começar a receber conversas."
             action={{ label: "Conectar WhatsApp", onClick: () => (window.location.href = "/connections") }}
           />
         </div>

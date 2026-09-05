@@ -459,10 +459,18 @@ function pictureFromConversationPayload(raw: unknown): string | null {
     (obj.conversation as Record<string, unknown> | undefined) ??
     (obj.data as Record<string, unknown> | undefined) ??
     obj;
+  const participant = nested.participant as Record<string, unknown> | undefined;
+  const sender = nested.sender as Record<string, unknown> | undefined;
   return firstString(
     nested.participantPicture,
-    (nested.participant as Record<string, unknown> | undefined)?.picture,
+    participant?.picture,
+    participant?.profilePicture,
+    participant?.profile_pic,
     nested.picture,
+    nested.profilePicture,
+    nested.profilePictureUrl,
+    sender?.picture,
+    sender?.profile_pic,
   );
 }
 
@@ -529,6 +537,7 @@ export async function persistZernioContactAvatar(args: {
   ownerUserId: string;
   conversationId: string;
   webhookPicture?: string | null;
+  phone?: string | null;
 }): Promise<string | null> {
   const tried = new Set<string>();
   const tryUrl = async (url: string | null | undefined) => {
@@ -542,7 +551,29 @@ export async function persistZernioContactAvatar(args: {
   if (fromWebhook) return fromWebhook;
 
   const fromApi = await pictureFromZernioConversation(args.conversationId);
-  return tryUrl(fromApi);
+  const fromConv = await tryUrl(fromApi);
+  if (fromConv) return fromConv;
+
+  return avatarFromSamePhoneContact(args.ownerUserId, args.phone);
+}
+
+/** Mesmo telefone em outro canal (ex. QR antigo) — a Meta Cloud quase nunca manda foto. */
+export async function avatarFromSamePhoneContact(
+  ownerUserId: string,
+  phone: string | null | undefined,
+): Promise<string | null> {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  const tail = digits.slice(-10);
+  const { data } = await supabaseAdmin
+    .from("contacts")
+    .select("avatar_url")
+    .eq("owner_user_id", ownerUserId)
+    .not("avatar_url", "is", null)
+    .like("phone", `%${tail}`)
+    .limit(1);
+  const url = (data?.[0] as { avatar_url?: string | null } | undefined)?.avatar_url;
+  return url && url.length > 8 ? url : null;
 }
 
 type ZernioChannel = "whatsapp_cloud" | "instagram" | "facebook";

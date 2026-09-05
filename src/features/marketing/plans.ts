@@ -1,7 +1,7 @@
 export type MarketingPlanId = "comecar" | "recepcao" | "clinica";
 
 /** `included: false` mostra o item apagado — é o que deixa claro o que o plano não cobre. */
-export type PlanFeature = { text: string; included?: false };
+export type PlanFeature = { text: string; included?: false; hint?: string };
 
 export type PlanFeatureGroup = { label: string; items: PlanFeature[] };
 
@@ -17,6 +17,10 @@ export type MarketingPlan = {
   groups: PlanFeatureGroup[];
   cta: string;
 };
+
+/** Texto do ? nos planos e da FAQ. */
+export const CONVERSATION_EXPLAIN =
+  "Uma conversa é uma pessoa que te escreveu naquele mês, em um canal — não cada mensagem. Se a mesma pessoa manda 20 recados no WhatsApp em setembro, isso é 1 conversa. Se ela também te chama no Instagram, são 2. Um lembrete que você envia e ela não responde não conta. O contador zera no dia 1º. Esse é o limite do plano. As tarifas de janela de 24 horas do WhatsApp Oficial a Meta cobra à parte, no número da empresa.";
 
 export const MARKETING_PLANS: MarketingPlan[] = [
   {
@@ -39,7 +43,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
         items: [
           { text: "Responde sozinha no horário que você definir" },
           { text: "Marca o horário na agenda durante a conversa" },
-          { text: "Até 500 conversas/mês" },
+          { text: "Até 500 conversas/mês", hint: CONVERSATION_EXPLAIN },
         ],
       },
       {
@@ -78,7 +82,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
         label: "Secretária de IA",
         items: [
           { text: "Tudo do Começar" },
-          { text: "Até 1.000 conversas/mês" },
+          { text: "Até 1.000 conversas/mês", hint: CONVERSATION_EXPLAIN },
           { text: "Templates aprovados da Meta" },
         ],
       },
@@ -134,7 +138,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
         items: [
           { text: "Tudo do Recepção" },
           { text: "Acesso para 10 pessoas" },
-          { text: "Até 1.500 conversas/mês" },
+          { text: "Até 1.500 conversas/mês", hint: CONVERSATION_EXPLAIN },
         ],
       },
     ],
@@ -143,8 +147,13 @@ export const MARKETING_PLANS: MarketingPlan[] = [
 ];
 
 export const PLAN_GUARANTEE = "7 dias de garantia na primeira mensalidade";
+
+/** Resumo curto no card de uso e na nota abaixo dos planos. */
+export const CONVERSATION_QUOTA_NOTE =
+  "Uma conversa é uma pessoa que te escreveu neste mês, no mesmo canal. A mesma pessoa o mês inteiro conta 1. Quem fala no WhatsApp e no Instagram conta 2. Lembrete que você envia e o cliente não responde não entra. O contador zera no dia 1º.";
+
 export const META_FEE_NOTE =
-  "As tarifas de conversas do WhatsApp Oficial são cobradas diretamente pela Meta.";
+  "As tarifas de conversas do WhatsApp Oficial são cobradas diretamente pela Meta — isso é outra conta, não o limite do plano."
 
 /** Reversão de risco ao lado dos planos. Cada item precisa se sustentar nos Termos de uso. */
 export const PLAN_ASSURANCES = [
