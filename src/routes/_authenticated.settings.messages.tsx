@@ -244,7 +244,6 @@ function MessagesPage() {
               }
             />
           ))}
-          ))}
         </div>
       )}
     </SettingsLayout>
