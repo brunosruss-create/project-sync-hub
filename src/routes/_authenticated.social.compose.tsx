@@ -16,19 +16,25 @@ import {
 import {
   validatePostTarget,
   PLATFORM_LABELS,
+  POST_TYPE_LABELS,
   getLimits,
-  describeComposeFit,
+  getSupportedPostTypes,
   suggestPostType,
   mediaSubsetForPlatform,
+  describePostType,
+  compatibleCrossPosts,
   type StoredMediaItem,
   type SocialPlatform,
+  type PostType,
 } from "@/lib/social-post-validation";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { UpgradePrompt } from "@/features/settings/upgrade-cta";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { MediaDropzone } from "@/features/social-compose/media-dropzone";
-import { NetworkPicker, type TargetDraft } from "@/features/social-compose/network-picker";
+import { AlsoPublishPicker, type TargetDraft } from "@/features/social-compose/network-picker";
+import { FormatPicker } from "@/features/social-compose/format-picker";
 import { PreviewPanel } from "@/features/social-compose/preview-panel";
+import { parseSocialChannel } from "@/features/social-compose/social-session";
 
 const ComposeSearchSchema = z.object({
   aiAssetId: z.string().optional(),
@@ -64,6 +70,9 @@ function SocialComposePage() {
     (a: any) => a.status === "connected",
   );
 
+  const channel = parseSocialChannel(search.network ?? search.channel);
+  const channelTypes = getSupportedPostTypes(channel);
+
   const initialText = React.useMemo(() => {
     if (!search.text) return "";
     const tags = search.hashtags
@@ -83,135 +92,109 @@ function SocialComposePage() {
       ? [{ url: search.mediaUrl, type: /\.(mp4|mov|webm)$/i.test(search.mediaUrl) ? "video" : "image" }]
       : [],
   );
-  const [targets, setTargets] = React.useState<TargetDraft[]>([]);
+  const [postType, setPostType] = React.useState<PostType | null>(channelTypes[0] ?? null);
+  const [alsoTargets, setAlsoTargets] = React.useState<TargetDraft[]>([]);
+  const [firstComment, setFirstComment] = React.useState("");
+  const [youtubePlaylistId, setYoutubePlaylistId] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [scheduledFor, setScheduledFor] = React.useState("");
   const [timezone] = React.useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const [showOverrides, setShowOverrides] = React.useState(false);
   const [aiHydrated, setAiHydrated] = React.useState(false);
 
-  const mediaSig = media.map((m) => `${m.url}:${m.type}:${m.durationSec ?? ""}`).join("|");
   const mediaItems = media.map((m) => ({ type: m.type, mime: m.mime, durationSec: m.durationSec }));
+  const mediaSig = media.map((m) => `${m.url}:${m.type}:${m.durationSec ?? ""}:${m.mime ?? ""}`).join("|");
 
   React.useEffect(() => {
-    setTargets((prev) =>
-      prev
-        .map((t) => {
-          if (media.length === 0) return { ...t, postType: t.postType };
-          const fit = describeComposeFit(t.platform, mediaItems);
-          if (!fit.compatible) return null;
-          if (t.postType && fit.postTypes.includes(t.postType)) return t;
-          return { ...t, postType: suggestPostType(t.platform, mediaItems) };
-        })
-        .filter((t): t is TargetDraft => t != null),
+    const types = getSupportedPostTypes(channel);
+    const next =
+      media.length > 0
+        ? (suggestPostType(channel, mediaItems) ?? types[0] ?? null)
+        : (types[0] ?? null);
+    setPostType(next);
+    setAlsoTargets([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao trocar o canal
+  }, [channel]);
+
+  React.useEffect(() => {
+    if (!postType) {
+      setAlsoTargets([]);
+      return;
+    }
+    const ok = compatibleCrossPosts(channel, postType, mediaItems);
+    setAlsoTargets((prev) =>
+      prev.filter((t) => ok.some((o) => o.platform === t.platform && o.postType === t.postType)),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mediaSig captures media
-  }, [mediaSig]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mediaSig, postType, channel]);
 
   React.useEffect(() => {
     if (aiHydrated) return;
     if (!search.aiAssetId || !search.network) return;
-    if (accounts.length === 0) return;
-    const conn = accounts.find((a: any) => a.platform === search.network);
-    if (!conn) {
-      toast.error(`Você não tem uma conta ${search.network} conectada. Conecte antes de continuar.`);
-      setAiHydrated(true);
-      return;
-    }
     const suggested = suggestPostType(search.network as SocialPlatform, mediaItems);
-    setTargets([
-      {
-        connectionId: conn.id,
-        platform: search.network as SocialPlatform,
-        accountName: conn.account_name ?? conn.platform,
-        postType: suggested,
-      },
-    ]);
+    if (suggested) setPostType(suggested);
     setAiHydrated(true);
-  }, [aiHydrated, search.aiAssetId, search.network, accounts, mediaSig]);
+  }, [aiHydrated, search.aiAssetId, search.network, mediaSig]);
 
-  React.useEffect(() => {
-    if (search.aiAssetId) return;
-    if (targets.length > 0) return;
-    if (accounts.length === 0) return;
-    const ch = search.channel;
-    if (!ch) return;
-    const conn = accounts.find((a: any) => a.platform === ch);
-    if (!conn) return;
-    const fit = describeComposeFit(ch as SocialPlatform, mediaItems);
-    const suggested =
-      media.length > 0
-        ? suggestPostType(ch as SocialPlatform, mediaItems)
-        : (fit.postTypes[0] ?? null);
-    setTargets([
-      {
-        connectionId: conn.id,
-        platform: ch as SocialPlatform,
-        accountName: conn.account_name ?? conn.platform,
-        postType: suggested,
-      },
-    ]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só pré-marca com destinos vazios
-  }, [accounts, search.channel, search.aiAssetId, targets.length]);
-
+  const primaryAccount = accounts.find((a: any) => a.platform === channel) ?? null;
   const cameFromAiFlow = Boolean(search.aiAssetId);
   const aiFlowStuck =
-    cameFromAiFlow && !accountsQ.isLoading && targets.length === 0 && aiHydrated;
+    cameFromAiFlow && !accountsQ.isLoading && !primaryAccount && aiHydrated;
 
-  const needsTitle = targets.some((t) => t.postType && getLimits(t.platform, t.postType)?.titleLimit);
-  const titleLimit = targets.reduce((min, t) => {
-    const lim = t.postType ? getLimits(t.platform, t.postType)?.titleLimit : null;
-    if (!lim) return min;
-    return Math.min(min, lim);
-  }, 999);
+  const activeType =
+    postType && channelTypes.includes(postType) ? postType : (channelTypes[0] ?? null);
+  const limits = activeType ? getLimits(channel, activeType) : null;
+  const titleLimit = limits?.titleLimit ?? null;
+  const needsTitle = Boolean(titleLimit);
+  const dropAccept = limits
+    ? [...limits.imageFormats, ...limits.videoFormats].join(",")
+    : undefined;
+  const dropHelper = activeType
+    ? `${POST_TYPE_LABELS[activeType]}: ${describePostType(channel, activeType)}. WebP vira JPEG no envio.`
+    : undefined;
 
-  const onlyYoutube = targets.length > 0 && targets.every((t) => t.platform === "youtube");
+  const primaryDraft: TargetDraft | null = primaryAccount && activeType
+    ? {
+        connectionId: primaryAccount.id,
+        platform: channel,
+        accountName: primaryAccount.account_name ?? channel,
+        postType: activeType,
+        title: sharedTitle || undefined,
+        firstComment: channel === "facebook" ? firstComment : undefined,
+        youtubePlaylistId: channel === "youtube" ? youtubePlaylistId : undefined,
+      }
+    : null;
+
+  const allTargets = primaryDraft ? [primaryDraft, ...alsoTargets] : alsoTargets;
+
+  const primaryValidation = activeType
+    ? validatePostTarget({
+        platform: channel,
+        postType: activeType,
+        text: baseText,
+        title: sharedTitle || undefined,
+        mediaItems,
+      })
+    : null;
+  const titleMissing = Boolean(titleLimit && !sharedTitle.trim());
+  const mediaWarning =
+    primaryValidation && !primaryValidation.valid
+      ? primaryValidation.violations[0]?.message
+      : null;
+
+  const isStory = activeType === "story" || activeType === "stories";
+  const onlyYoutube = channel === "youtube";
   const textPlaceholder = onlyYoutube
     ? "Descrição do YouTube…"
-    : targets.length === 1 && targets[0].platform === "instagram"
-      ? "Legenda do Instagram…"
-      : "Escreva a legenda do post…";
+    : activeType
+      ? `Legenda do ${POST_TYPE_LABELS[activeType]}…`
+      : "Escreva a legenda…";
 
-  const validationErrors = targets.flatMap((t) => {
-    if (!t.postType) {
-      return [`${PLATFORM_LABELS[t.platform]}: selecione o tipo de publicação.`];
-    }
-    const subset = mediaSubsetForPlatform(t.platform, media);
-    const result = validatePostTarget({
-      platform: t.platform,
-      postType: t.postType,
-      text: t.textOverride ?? baseText,
-      title: t.title ?? sharedTitle,
-      mediaItems: subset.map((m) => ({
-        type: m.type,
-        mime: m.mime,
-        durationSec: m.durationSec,
-      })),
-    });
-    const lim = getLimits(t.platform, t.postType);
-    const extra: string[] = [];
-    if (lim?.titleLimit && !(t.title ?? sharedTitle).trim()) {
-      extra.push(`${PLATFORM_LABELS[t.platform]}: preencha o título.`);
-    }
-    return [
-      ...result.violations.map((v) => `${PLATFORM_LABELS[t.platform]}: ${v.message}`),
-      ...extra,
-    ];
-  });
-
-  const canSubmit = targets.length > 0 && targets.every((t) => t.postType) && validationErrors.length === 0;
-
-  const charHints = targets
-    .filter((t) => t.postType)
-    .map((t) => {
-      const lim = getLimits(t.platform, t.postType!);
-      const len = (t.textOverride ?? baseText).length;
-      return `${PLATFORM_LABELS[t.platform]} ${len}/${lim?.charLimit ?? "—"}`;
-    });
+  const canSubmit =
+    Boolean(primaryDraft && activeType && primaryValidation?.valid && !titleMissing);
 
   const handleSubmit = async (mode: "now" | "scheduled") => {
-    if (!canSubmit) {
-      toast.error(validationErrors[0] ?? "Complete o post antes de publicar.");
+    if (!canSubmit || !primaryDraft) {
+      toast.error(mediaWarning ?? "Complete o post antes de publicar.");
       return;
     }
     if (mode === "scheduled" && !scheduledFor) {
@@ -227,7 +210,7 @@ function SocialComposePage() {
     try {
       const { id: postId } = await createDraftFn({ data: { baseText } });
       const targetIds: string[] = [];
-      for (const t of targets) {
+      for (const t of allTargets) {
         const subset = mediaSubsetForPlatform(t.platform, media);
         const { id: targetId } = await addTargetFn({
           data: {
@@ -243,35 +226,38 @@ function SocialComposePage() {
         });
         targetIds.push(targetId);
       }
+      const iso =
+        mode === "scheduled" && scheduledFor
+          ? new Date(scheduledFor).toISOString()
+          : undefined;
       await submitFn({
         data: {
           postId,
           targets: targetIds.map((id, i) => ({
             targetId: id,
             mode,
-            ...(mode === "scheduled" ? { scheduledFor, timezone } : {}),
-            firstComment: targets[i]?.firstComment,
-            youtubePlaylistId: targets[i]?.youtubePlaylistId,
+            ...(mode === "scheduled" ? { scheduledFor: iso, timezone } : {}),
+            firstComment: allTargets[i]?.firstComment,
+            youtubePlaylistId: allTargets[i]?.youtubePlaylistId,
           })),
         },
       });
-      const igOrFb = targets.find((t) => t.platform === "instagram" || t.platform === "facebook");
       toast.success(mode === "now" ? "Publicando..." : "Post agendado!");
-      if (caps.comment_to_dm && igOrFb) {
+      if (caps.comment_to_dm && (channel === "instagram" || channel === "facebook")) {
         toast.message("Quer uma DM automática quando comentarem uma palavra?", {
           action: {
             label: "Criar regra",
             onClick: () =>
               navigate({
                 to: "/social/automations" as any,
-                search: { channel: igOrFb.platform, postId } as any,
+                search: { channel, postId } as any,
               }),
           },
         });
       }
       navigate({
         to: "/social/posts" as any,
-        search: { channel: (targets[0]?.platform ?? "instagram") as any },
+        search: { channel } as any,
       });
     } catch (e: any) {
       toast.error(e?.message ?? "Falha ao publicar.");
@@ -306,22 +292,37 @@ function SocialComposePage() {
       `}</style>
       <div className="flex flex-col" style={{ gap: 16, minWidth: 0 }}>
 
-        {aiFlowStuck ? (
+        {aiFlowStuck || (!accountsQ.isLoading && !primaryAccount) ? (
           <Card style={{ padding: 14, background: "color-mix(in oklab, var(--danger, #EF4444) 8%, transparent)" }}>
             <div style={{ fontSize: 13 }}>
-              Não conseguimos selecionar a conta. Conecte em{" "}
-              <a href="/connections" style={{ color: "var(--brand-400)" }}>Integrações</a>.
+              Nenhuma conta de {PLATFORM_LABELS[channel]} conectada.{" "}
+              <a href="/connections" style={{ color: "var(--brand-400)" }}>
+                Conecte em Integrações
+              </a>
+              .
             </div>
           </Card>
         ) : null}
 
         <Card style={{ padding: 16 }}>
+          <FormatPicker platform={channel} value={activeType} onChange={setPostType} />
+        </Card>
+
+        <Card style={{ padding: 16 }}>
           <div style={labelStyle}>Mídia</div>
           <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
-            O mesmo arquivo vai para as redes que aceitam o formato. Foto não publica no YouTube nem no TikTok
-            em vídeo.
+            Arquivo deste formato. Para outro formato, troque a faixa acima e envie o arquivo certo.
           </p>
-          <MediaDropzone items={media} onChange={setMedia} ownerUserId={workspaceOwnerId} />
+          <MediaDropzone
+            items={media}
+            onChange={setMedia}
+            ownerUserId={workspaceOwnerId}
+            accept={dropAccept}
+            helper={dropHelper}
+          />
+          {mediaWarning ? (
+            <p style={{ fontSize: 12, color: "#B45309", marginTop: 10 }}>{mediaWarning}</p>
+          ) : null}
         </Card>
 
         <Card style={{ padding: 16 }}>
@@ -330,12 +331,12 @@ function SocialComposePage() {
             <div style={{ marginBottom: 10 }}>
               <input
                 value={sharedTitle}
-                onChange={(e) => setSharedTitle(e.target.value.slice(0, titleLimit === 999 ? 100 : titleLimit))}
+                onChange={(e) => setSharedTitle(e.target.value.slice(0, titleLimit === 999 ? 100 : titleLimit ?? 100))}
                 placeholder="Título (YouTube ou carrossel TikTok)"
                 style={inputStyle}
               />
               <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>
-                {sharedTitle.length}/{titleLimit === 999 ? 100 : titleLimit} caracteres
+                {sharedTitle.length}/{titleLimit ?? 100} caracteres
               </div>
             </div>
           )}
@@ -356,126 +357,60 @@ function SocialComposePage() {
               resize: "vertical",
             }}
           />
-          {charHints.length > 0 && (
+          {limits ? (
             <div style={{ marginTop: 8, fontSize: 11, color: "var(--text-muted)" }}>
-              {charHints.join(" · ")}
+              {baseText.length}/{limits.charLimit}
             </div>
-          )}
-          {targets.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowOverrides((v) => !v)}
-              style={{
-                marginTop: 10,
-                background: "transparent",
-                border: "none",
-                color: "var(--brand-400)",
-                fontSize: 12,
-                cursor: "pointer",
-                padding: 0,
-              }}
-            >
-              {showOverrides ? "Ocultar ajuste por rede" : "Ajustar por rede"}
-            </button>
-          )}
-          {showOverrides &&
-            targets.map((t) => (
-              <div key={t.connectionId} style={{ marginTop: 10 }}>
-                <div style={{ fontSize: 12, fontWeight: 500, marginBottom: 4 }}>
-                  {PLATFORM_LABELS[t.platform]}
-                </div>
-                <textarea
-                  value={t.textOverride ?? baseText}
-                  onChange={(e) =>
-                    setTargets((prev) =>
-                      prev.map((x) =>
-                        x.connectionId === t.connectionId ? { ...x, textOverride: e.target.value } : x,
-                      ),
-                    )
-                  }
-                  style={{
-                    width: "100%",
-                    minHeight: 72,
-                    padding: 8,
-                    fontSize: 13,
-                    border: "1px solid var(--border)",
-                    borderRadius: "var(--radius-control)",
-                    background: "var(--bg-base)",
-                    color: "var(--text-primary)",
-                    fontFamily: "inherit",
-                  }}
-                />
-              </div>
-            ))}
+          ) : null}
+          {isStory ? (
+            <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
+              No Stories a API não desenha a legenda em cima da arte. Se a frase precisa aparecer, coloque na
+              imagem.
+            </p>
+          ) : null}
         </Card>
 
-        <Card style={{ padding: 16 }}>
-          <div style={labelStyle}>Redes</div>
-          {accounts.length === 0 ? (
-            <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
-              Nenhuma conta conectada.{" "}
-              <a href="/connections" style={{ color: "var(--brand-400)" }}>
-                Conecte em Integrações →
-              </a>
-            </div>
-          ) : (
-            <NetworkPicker accounts={accounts} media={media} targets={targets} onChange={setTargets} />
-          )}
-        </Card>
-        {targets.some((t) => t.platform === "facebook" || t.platform === "youtube") && (
+        {activeType ? (
+          <AlsoPublishPicker
+            accounts={accounts}
+            media={media}
+            sourcePlatform={channel}
+            sourceType={activeType}
+            selected={alsoTargets}
+            onChange={setAlsoTargets}
+          />
+        ) : null}
+
+        {(channel === "facebook" || channel === "youtube") && primaryAccount && (
           <Card style={{ padding: 16 }}>
-            {targets
-              .filter((t) => t.platform === "facebook" || t.platform === "youtube")
-              .map((t) => (
-                <div key={t.connectionId} style={{ marginBottom: 14 }}>
-                  <div style={labelStyle}>
-                    {t.platform === "facebook" ? "Opções do Facebook" : "Opções do YouTube"}
-                  </div>
-                  {t.platform === "facebook" && (
-                    <label style={{ fontSize: 12 }}>
-                      Primeiro comentário na Página (opcional)
-                      <input
-                        value={t.firstComment ?? ""}
-                        onChange={(e) =>
-                          setTargets((prev) =>
-                            prev.map((x) =>
-                              x.connectionId === t.connectionId ? { ...x, firstComment: e.target.value } : x,
-                            ),
-                          )
-                        }
-                        style={inputStyle}
-                      />
-                    </label>
-                  )}
-                  {t.platform === "youtube" && (
-                    <YoutubePlaylistField
-                      accountId={
-                        (accounts.find((a: any) => a.id === t.connectionId) as any)?.account_id ?? ""
-                      }
-                      value={t.youtubePlaylistId ?? ""}
-                      onChange={(youtubePlaylistId) =>
-                        setTargets((prev) =>
-                          prev.map((x) =>
-                            x.connectionId === t.connectionId ? { ...x, youtubePlaylistId } : x,
-                          ),
-                        )
-                      }
-                    />
-                  )}
-                </div>
-              ))}
+            <div style={labelStyle}>
+              {channel === "facebook" ? "Opções do Facebook" : "Opções do YouTube"}
+            </div>
+            {channel === "facebook" && (
+              <label style={{ fontSize: 12 }}>
+                Primeiro comentário na Página (opcional)
+                <input
+                  value={firstComment}
+                  onChange={(e) => setFirstComment(e.target.value)}
+                  style={inputStyle}
+                />
+              </label>
+            )}
+            {channel === "youtube" && (
+              <YoutubePlaylistField
+                accountId={(primaryAccount as any).account_id ?? ""}
+                value={youtubePlaylistId}
+                onChange={setYoutubePlaylistId}
+              />
+            )}
           </Card>
         )}
 
-        {targets.length > 0 && (
+        {primaryDraft && (
           <Card style={{ padding: 16 }}>
-            {validationErrors.length > 0 && (
-              <ul style={{ marginBottom: 12, paddingLeft: 18, fontSize: 12, color: "#B45309" }}>
-                {validationErrors.map((err) => (
-                  <li key={err}>{err}</li>
-                ))}
-              </ul>
-            )}
+            {titleMissing ? (
+              <p style={{ marginBottom: 12, fontSize: 12, color: "#B45309" }}>Preencha o título.</p>
+            ) : null}
             <div className="flex flex-wrap items-center" style={{ gap: 10, marginBottom: 12 }}>
               <input
                 type="datetime-local"
@@ -531,12 +466,25 @@ function SocialComposePage() {
 
       <aside className="zf-compose-preview" style={{ position: "sticky", top: 16 }}>
         <div style={{ ...labelStyle, marginBottom: 10 }}>Preview</div>
-        <div
-          className="flex"
-          style={{ gap: 12, overflowX: "auto", paddingBottom: 8 }}
-        >
-          <PreviewPanel targets={targets} media={media} baseText={baseText} sharedTitle={sharedTitle} />
-        </div>
+        <PreviewPanel
+          targets={
+            allTargets.length > 0
+              ? allTargets
+              : activeType
+                ? [
+                    {
+                      connectionId: "preview",
+                      platform: channel,
+                      accountName: PLATFORM_LABELS[channel],
+                      postType: activeType,
+                    },
+                  ]
+                : []
+          }
+          media={media}
+          baseText={baseText}
+          sharedTitle={sharedTitle}
+        />
       </aside>
     </div>
   );

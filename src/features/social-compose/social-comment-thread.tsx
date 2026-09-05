@@ -1,105 +1,110 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import {
   hideSocialPostComment,
-  listSocialPostComments,
   moderateYoutubeComment,
   privateReplySocialPostComment,
   replySocialPostComment,
 } from "@/lib/social-comments.functions";
 import { channelCapabilities } from "@/features/social-compose/social-channel-capabilities";
+import { SocialPostThumb } from "@/features/social-compose/social-post-media";
+import { formatCommentAge, snippet } from "@/lib/social-comment-inbox";
+import type { SocialCommentPlatform } from "@/features/social-compose/social-comment-row";
 
-type CommentPlatform = "instagram" | "facebook" | "youtube";
+export type InboxComment = {
+  id: string;
+  postId: string | null;
+  platform: SocialCommentPlatform;
+  platformCommentId: string;
+  authorLabel: string;
+  message: string;
+  remoteCreatedAt: string | null;
+  createdAt: string;
+  isHidden: boolean;
+  isRead: boolean;
+  postText: string;
+  postMedia: { url: string; type?: string } | null;
+};
 
-function commentAuthor(c: any): string {
-  return String(c.from?.username ?? c.from?.name ?? "alguém");
-}
-
-function commentText(c: any): string {
-  return String(c.message ?? c.text ?? "");
-}
-
-export function SocialCommentThread({
-  postId,
-  platform,
-}: {
-  postId: string;
-  platform: CommentPlatform;
-}) {
-  const cap = channelCapabilities(platform);
+export function SocialCommentDetail({ comment }: { comment: InboxComment }) {
+  const cap = channelCapabilities(comment.platform);
   const qc = useQueryClient();
-  const listFn = useServerFn(listSocialPostComments);
   const replyFn = useServerFn(replySocialPostComment);
   const hideFn = useServerFn(hideSocialPostComment);
   const privFn = useServerFn(privateReplySocialPostComment);
   const modFn = useServerFn(moderateYoutubeComment);
   const [reply, setReply] = React.useState("");
-  const [replyTo, setReplyTo] = React.useState<string | null>(null);
-  const [dmById, setDmById] = React.useState<Record<string, string>>({});
+  const [dm, setDm] = React.useState("");
+  const [mode, setMode] = React.useState<"reply" | "post">("reply");
 
-  const q = useQuery({
-    queryKey: ["social-comments", postId, platform],
-    queryFn: () => listFn({ data: { postId, platform } }),
-  });
+  React.useEffect(() => {
+    setReply("");
+    setDm("");
+    setMode("reply");
+  }, [comment.id]);
 
-  const comments = q.data?.comments ?? [];
-  const selected = comments.find((c: any) => c.id === replyTo) ?? null;
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ["social-comments-inbox"] });
+    qc.invalidateQueries({ queryKey: ["social-comments-unread"] });
+  };
+
+  const postId = comment.postId;
+  const canAct = Boolean(postId);
 
   const replyM = useMutation({
-    mutationFn: (opts: { commentId?: string }) =>
+    mutationFn: (opts: { onPost?: boolean }) =>
       replyFn({
         data: {
-          postId,
-          platform,
+          postId: postId!,
+          platform: comment.platform,
           message: reply,
-          ...(opts.commentId ? { commentId: opts.commentId } : {}),
+          ...(opts.onPost ? {} : { commentId: comment.platformCommentId }),
         },
       }),
     onSuccess: (_d, opts) => {
-      toast.success(opts.commentId ? "Resposta publicada no fio." : "Comentário publicado no post.");
+      toast.success(opts.onPost ? "Comentário publicado no post." : "Resposta publicada.");
       setReply("");
-      setReplyTo(null);
-      qc.invalidateQueries({ queryKey: ["social-comments", postId] });
+      invalidate();
     },
     onError: (e: any) => toast.error(e?.message ?? "Falha ao responder"),
   });
   const hideM = useMutation({
-    mutationFn: (p: { commentId: string; hide: boolean }) =>
+    mutationFn: (hide: boolean) =>
       hideFn({
         data: {
-          postId,
-          platform: platform as "instagram" | "facebook",
-          commentId: p.commentId,
-          hide: p.hide,
+          postId: postId!,
+          platform: comment.platform as "instagram" | "facebook",
+          commentId: comment.platformCommentId,
+          hide,
         },
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["social-comments", postId] }),
+    onSuccess: () => invalidate(),
     onError: (e: any) => toast.error(e?.message ?? "Falha"),
   });
   const dmM = useMutation({
-    mutationFn: (p: { commentId: string; message: string }) =>
+    mutationFn: () =>
       privFn({
         data: {
-          postId,
-          platform: platform as "instagram" | "facebook",
-          commentId: p.commentId,
-          message: p.message,
+          postId: postId!,
+          platform: comment.platform as "instagram" | "facebook",
+          commentId: comment.platformCommentId,
+          message: dm.trim(),
         },
       }),
-    onSuccess: (_d, p) => {
-      toast.success("Inbox enviada (até 7 dias após o comentário).");
-      setDmById((prev) => ({ ...prev, [p.commentId]: "" }));
+    onSuccess: () => {
+      toast.success("Direct enviado.");
+      setDm("");
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha na DM"),
+    onError: (e: any) => toast.error(e?.message ?? "Falha no Direct"),
   });
   const modM = useMutation({
-    mutationFn: (p: { commentId: string; moderationStatus: "published" | "rejected" | "heldForReview" }) =>
-      modFn({ data: { postId, commentId: p.commentId, moderationStatus: p.moderationStatus } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["social-comments", postId] }),
+    mutationFn: (moderationStatus: "published" | "rejected") =>
+      modFn({ data: { postId: postId!, commentId: comment.platformCommentId, moderationStatus } }),
+    onSuccess: () => invalidate(),
     onError: (e: any) => toast.error(e?.message ?? "Falha na moderação"),
   });
 
@@ -113,7 +118,7 @@ export function SocialCommentThread({
     fontSize: 13,
   };
   const ghost: React.CSSProperties = {
-    fontSize: 12,
+    fontSize: 13,
     background: "transparent",
     border: "none",
     padding: 0,
@@ -122,144 +127,141 @@ export function SocialCommentThread({
   };
 
   return (
-    <Card style={{ padding: 16, display: "grid", gap: 10 }}>
-      {q.isLoading && <p style={{ fontSize: 12, color: "var(--text-muted)" }}>Carregando comentários…</p>}
-      {q.error && (
-        <p style={{ fontSize: 12, color: "var(--danger, #c44)" }}>
-          {(q.error as any).message ?? "Não deu para listar."}
+    <Card style={{ padding: 16, display: "grid", gap: 14, minHeight: 280 }}>
+      <div className="flex" style={{ gap: 10, alignItems: "center" }}>
+        <div style={{ width: 48, flexShrink: 0, borderRadius: 8, overflow: "hidden" }}>
+          <SocialPostThumb url={comment.postMedia?.url ?? null} type={comment.postMedia?.type} />
+        </div>
+        <div style={{ minWidth: 0, fontSize: 12, color: "var(--text-muted)" }}>
+          No post
+          <div style={{ color: "var(--text-primary)", fontSize: 13 }}>
+            {snippet(comment.postText || "Sem texto", 140)}
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div className="flex" style={{ justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
+          <div style={{ fontWeight: 600, fontSize: 14 }}>{comment.authorLabel}</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+            {formatCommentAge(comment.remoteCreatedAt ?? comment.createdAt)}
+          </div>
+        </div>
+        <div style={{ fontSize: 14, marginTop: 6, whiteSpace: "pre-wrap" }}>{comment.message || "—"}</div>
+        {comment.isHidden && (
+          <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>Oculto no Instagram/Facebook</div>
+        )}
+      </div>
+
+      {!canAct && (
+        <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
+          Este comentário chegou, mas ainda não achamos o post correspondente no chatzen. Dá para ler; responder
+          volta quando o post estiver ligado.
         </p>
       )}
-      {comments.map((c: any) => {
-        const on = c.id === replyTo;
-        const dm = dmById[c.id] ?? "";
-        return (
-          <div
-            key={c.id}
-            style={{
-              padding: 10,
-              borderRadius: 8,
-              background: on
-                ? "color-mix(in oklab, var(--brand-400) 10%, var(--bg-overlay))"
-                : "var(--bg-overlay)",
-              border: on ? "1px solid var(--brand-400)" : "1px solid transparent",
-              fontSize: 13,
-            }}
-          >
+
+      {canAct && (
+        <div className="flex" style={{ gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+          {cap.hideComment && (
             <button
               type="button"
-              onClick={() => setReplyTo(on ? null : c.id)}
-              style={{
-                display: "block",
-                width: "100%",
-                textAlign: "left",
-                background: "transparent",
-                border: "none",
-                padding: 0,
-                cursor: "pointer",
-                color: "inherit",
-              }}
+              style={ghost}
+              onClick={() => hideM.mutate(!comment.isHidden)}
+              disabled={hideM.isPending}
             >
-              <div style={{ fontWeight: 600 }}>{commentAuthor(c)}</div>
-              <div>{commentText(c)}</div>
+              {comment.isHidden ? "Mostrar" : "Ocultar"}
             </button>
-            <div className="flex" style={{ gap: 10, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <button type="button" style={ghost} onClick={() => setReplyTo(c.id)}>
-                {on ? "Respondendo neste fio" : "Responder neste fio"}
+          )}
+          {cap.youtubeModeration && (
+            <>
+              <button type="button" style={ghost} onClick={() => modM.mutate("published")}>
+                Aprovar
               </button>
-              {cap.hideComment && (
-                <button
-                  type="button"
-                  style={ghost}
-                  onClick={() => hideM.mutate({ commentId: c.id, hide: !c.isHidden })}
-                >
-                  {c.isHidden ? "Mostrar" : "Ocultar"}
-                </button>
-              )}
-              {cap.youtubeModeration && (
-                <>
-                  <button
-                    type="button"
-                    style={ghost}
-                    onClick={() => modM.mutate({ commentId: c.id, moderationStatus: "published" })}
-                  >
-                    Aprovar
-                  </button>
-                  <button
-                    type="button"
-                    style={ghost}
-                    onClick={() => modM.mutate({ commentId: c.id, moderationStatus: "rejected" })}
-                  >
-                    Rejeitar
-                  </button>
-                </>
-              )}
-            </div>
-            {cap.privateReply && (
-              <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
-                <input
-                  value={dm}
-                  onChange={(e) => setDmById((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                  placeholder="Texto da inbox (Direct)"
-                  style={field}
-                />
-                <div className="flex" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    style={ghost}
-                    disabled={!dm.trim() || dmM.isPending}
-                    onClick={() => dmM.mutate({ commentId: c.id, message: dm.trim() })}
-                  >
-                    Enviar inbox
-                  </button>
-                  <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                    Direct, até 7 dias após o comentário. Não é Conversas ao vivo nem a regra automática.
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-        );
-      })}
+              <button type="button" style={ghost} onClick={() => modM.mutate("rejected")}>
+                Rejeitar
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
-      <label style={{ fontSize: 12 }}>
-        {selected ? `Respondendo @${commentAuthor(selected)}` : "Comentário no post"}
-        <textarea
-          value={reply}
-          onChange={(e) => setReply(e.target.value)}
-          rows={3}
-          placeholder={
-            selected ? "Sua resposta pública neste fio" : "Selecione um comentário para responder no fio"
-          }
-          style={{ ...field, marginTop: 4 }}
-        />
-      </label>
-      <div className="flex" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <button
-          type="button"
-          className="btn-primary"
-          disabled={replyM.isPending || !reply.trim() || !replyTo}
-          onClick={() => replyM.mutate({ commentId: replyTo! })}
-        >
-          Publicar resposta
-        </button>
-        <button
-          type="button"
-          disabled={replyM.isPending || !reply.trim()}
-          onClick={() => replyM.mutate({})}
-          style={{
-            height: 32,
-            padding: "0 12px",
-            borderRadius: "var(--radius-pill)",
-            border: "1px solid var(--border)",
-            background: "transparent",
-            fontSize: 13,
-            cursor: "pointer",
-            color: "var(--text-primary)",
-          }}
-        >
-          Comentar no post
-        </button>
-      </div>
+      {canAct && (
+        <label style={{ fontSize: 12, color: "var(--text-muted)" }}>
+          {mode === "post" ? "Novo comentário no post" : `Responder ${comment.authorLabel}`}
+          <textarea
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            rows={3}
+            placeholder={mode === "post" ? "Escreva um comentário no post" : "Escreva a resposta"}
+            style={{ ...field, marginTop: 4 }}
+          />
+        </label>
+      )}
+      {canAct && (
+        <div className="flex" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={replyM.isPending || !reply.trim() || mode !== "reply"}
+            onClick={() => replyM.mutate({})}
+          >
+            Responder
+          </button>
+          <button
+            type="button"
+            disabled={replyM.isPending || !reply.trim()}
+            onClick={() => {
+              if (mode !== "post") {
+                setMode("post");
+                return;
+              }
+              replyM.mutate({ onPost: true });
+            }}
+            style={{
+              height: 32,
+              padding: "0 12px",
+              borderRadius: "var(--radius-pill)",
+              border: "1px solid var(--border)",
+              background: "transparent",
+              fontSize: 13,
+              cursor: "pointer",
+              color: "var(--text-primary)",
+            }}
+          >
+            {mode === "post" ? "Publicar no post" : "Comentar no post"}
+          </button>
+          {mode === "post" && (
+            <button type="button" style={ghost} onClick={() => setMode("reply")}>
+              Voltar para responder
+            </button>
+          )}
+        </div>
+      )}
+
+      {canAct && cap.privateReply && (
+        <div style={{ display: "grid", gap: 6 }}>
+          <input
+            value={dm}
+            onChange={(e) => setDm(e.target.value)}
+            placeholder="Mensagem no Direct"
+            style={field}
+          />
+          <div className="flex" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              style={ghost}
+              disabled={!dm.trim() || dmM.isPending}
+              onClick={() => dmM.mutate()}
+            >
+              Enviar Direct
+            </button>
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+              Até 7 dias após o comentário.
+            </span>
+          </div>
+        </div>
+      )}
+
       {cap.privateReply && (
         <Link
           to="/conversations-chat"

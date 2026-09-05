@@ -89,7 +89,7 @@ export function socialJobHint(job: SocialJobId, channel: SocialChannel): string 
   if (job === "comments") {
     if (!cap.comments) return null;
     if (cap.privateReply) {
-      return "Resposta pública no fio ou DM no Direct, até 7 dias após o comentário. Chat ao vivo continua em Conversas.";
+      return "Resposta pública no comentário, ou Direct (até 7 dias). Chat ao vivo continua em Conversas.";
     }
     return "Comentários deste vídeo. Aprovar ou rejeitar no YouTube. Sem Direct.";
   }

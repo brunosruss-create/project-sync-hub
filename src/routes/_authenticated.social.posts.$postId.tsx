@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import { getSocialPost } from "@/lib/social-publishing.functions";
 import { PLATFORM_LABELS, POST_TYPE_LABELS } from "@/lib/social-post-validation";
 import { useProfile } from "@/hooks/use-profile";
 import { SocialPostEdit } from "@/features/social-compose/social-post-edit";
+import { AddNetworkPanel } from "@/features/social-compose/add-network-panel";
 import {
   SocialPostMedia,
   firstMediaFromTargets,
@@ -43,6 +44,7 @@ function SocialPostEditPage() {
   const channel = parseSocialChannel(search.channel);
   const cap = channelCapabilities(channel);
   const { data: profile } = useProfile();
+  const qc = useQueryClient();
   const getFn = useServerFn(getSocialPost);
   const q = useQuery({
     queryKey: ["social-post", postId],
@@ -102,6 +104,15 @@ function SocialPostEditPage() {
           ))}
         </div>
         <SocialPostEdit post={post} ownerUserId={profile?.id ?? null} alwaysOpen />
+        <AddNetworkPanel
+          postId={post.id}
+          baseText={String(post.base_text ?? "")}
+          targets={post.targets ?? []}
+          onPublished={() => {
+            qc.invalidateQueries({ queryKey: ["social-post", post.id] });
+            qc.invalidateQueries({ queryKey: ["social-posts"] });
+          }}
+        />
         {publishedHere && cap.comments && (
           <Link
             to="/social/comments"

@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { SETTINGS_ITEMS, isSettingsPath } from "@/features/settings/nav-items";
+import { countSocialCommentsUnread } from "@/lib/social-comments.functions";
 
 /** Largura recolhida (só ícones) e expandida (ícones + rótulos). */
 const RAIL_WIDTH = 64;
@@ -75,10 +76,19 @@ export function AppSidebar() {
   const { isAgent } = useRole();
   const { isSuperAdmin } = useIsSuperAdmin();
   const getWorkspaceProfileFn = useServerFn(getWorkspaceProfile);
+  const unreadCommentsFn = useServerFn(countSocialCommentsUnread);
   const { data: workspaceProfile } = useQuery({
     queryKey: ["workspace-profile"],
     queryFn: () => getWorkspaceProfileFn(),
   });
+  const { data: commentsUnread } = useQuery({
+    queryKey: ["social-comments-unread"],
+    queryFn: () => unreadCommentsFn(),
+    enabled: caps.publish_social,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+  });
+  const commentsUnreadTotal = commentsUnread?.total ?? 0;
   const items = (isAgent ? ALL_ITEMS.filter((i) => i.agentVisible) : ALL_ITEMS).filter(
     (i) => i.label !== "Super Admin" || isSuperAdmin,
   );
@@ -569,6 +579,27 @@ export function AppSidebar() {
                   >
                     <ItemIcon size={14} />
                     <span>{it.label}</span>
+                    {it.to === "/social/comments" && commentsUnreadTotal > 0 && (
+                      <span
+                        aria-label={`${commentsUnreadTotal} comentários não lidos`}
+                        style={{
+                          marginLeft: "auto",
+                          minWidth: 18,
+                          height: 18,
+                          padding: commentsUnreadTotal > 9 ? "0 5px" : 0,
+                          borderRadius: 999,
+                          background: "var(--brand-400)",
+                          color: "#fff",
+                          fontSize: 10,
+                          fontWeight: 600,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        {commentsUnreadTotal > 99 ? "99+" : commentsUnreadTotal}
+                      </span>
+                    )}
                   </Link>
                 </li>
               );

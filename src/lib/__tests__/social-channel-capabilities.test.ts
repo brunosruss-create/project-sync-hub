@@ -44,6 +44,7 @@ describe("isSocialJobEnabled", () => {
 
 describe("socialJobHint", () => {
   it("explica DM no Instagram e ausência no YouTube", () => {
+    expect(socialJobHint("comments", "instagram")).not.toMatch(/fio/i);
     expect(socialJobHint("comments", "instagram")).toMatch(/Direct/);
     expect(socialJobHint("comments", "youtube")).toMatch(/YouTube/);
     expect(socialJobHint("comments", "tiktok")).toBeNull();

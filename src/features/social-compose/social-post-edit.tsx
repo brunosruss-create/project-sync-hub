@@ -137,8 +137,9 @@ export function SocialPostEdit({
           ) : (
             <>
               <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                Depois de publicado nenhuma rede troca foto ou vídeo pela API. Facebook aceita
-                legenda; YouTube aceita descrição (e título). Instagram e TikTok: só republicar.
+                Depois de publicado, cada rede segue a própria API: nenhuma troca foto ou vídeo.
+                Facebook ainda aceita nova legenda; YouTube aceita descrição e título. Instagram e
+                TikTok não editam o que já saiu — para outra rede, use Publicar em outra rede abaixo.
               </p>
               {(policy.canEditFacebookCaption || policy.canEditYoutubeCaption) && (
                 <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} style={field} />
@@ -173,12 +174,15 @@ export function SocialPostEdit({
               </div>
               {policy.instagramPublishedLocked && (
                 <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  Instagram publicado: a API não edita. Crie um post novo.
+                  Este destino no Instagram não edita depois de publicado. Facebook ou YouTube no
+                  mesmo post continuam editáveis acima. Para sair em outra rede, use Publicar em
+                  outra rede abaixo.
                 </p>
               )}
               {policy.tiktokPublishedLocked && (
                 <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  TikTok publicado: a API não edita. Crie um post novo.
+                  Este destino no TikTok não edita depois de publicado. Para outra rede, use
+                  Publicar em outra rede abaixo.
                 </p>
               )}
               {(policy.canUnpublishFacebook || policy.canUnpublishYoutube) && (
@@ -197,7 +201,7 @@ export function SocialPostEdit({
               )}
               {policy.instagramPublishedLocked && (
                 <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  Instagram publicado: a API não despublica.
+                  Este destino no Instagram não despublica pela API.
                 </p>
               )}
             </>

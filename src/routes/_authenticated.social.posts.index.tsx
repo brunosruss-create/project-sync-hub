@@ -8,8 +8,14 @@ import { Card } from "@/components/ui/card";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { EmptyState } from "@/components/empty-state";
 import { SkeletonCard } from "@/components/skeleton";
-import { listSocialPosts, refreshSocialPublishingStatus } from "@/lib/social-publishing.functions";
-import { PLATFORM_LABELS, POST_TYPE_LABELS } from "@/lib/social-post-validation";
+import { listSocialAccounts, listSocialPosts, refreshSocialPublishingStatus } from "@/lib/social-publishing.functions";
+import {
+  describePostType,
+  PLATFORM_LABELS,
+  POST_TYPE_LABELS,
+  type PostType,
+  type SocialPlatform,
+} from "@/lib/social-post-validation";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import {
   SocialPostMedia,
@@ -46,6 +52,7 @@ function SocialPostsPage() {
   const cap = channelCapabilities(channel);
   const { caps } = useWorkspacePlan();
   const listFn = useServerFn(listSocialPosts);
+  const accountsFn = useServerFn(listSocialAccounts);
   const refreshFn = useServerFn(refreshSocialPublishingStatus);
   const qc = useQueryClient();
   const q = useQuery({
@@ -53,6 +60,16 @@ function SocialPostsPage() {
     queryFn: () => listFn(),
     staleTime: 30_000,
   });
+  const accountsQ = useQuery({
+    queryKey: ["social-accounts"],
+    queryFn: () => accountsFn(),
+    staleTime: 30_000,
+  });
+  const connectedPlatforms = new Set(
+    ((accountsQ.data?.accounts ?? []) as Array<{ platform?: string; status?: string }>)
+      .filter((a) => a.status === "connected")
+      .map((a) => a.platform),
+  );
   const refresh = useMutation({
     mutationFn: () => refreshFn(),
     onSuccess: (r) => {
@@ -116,6 +133,8 @@ function SocialPostsPage() {
             const media = firstMediaFromTargets(post.targets);
             const targetHere = (post.targets ?? []).find((t: any) => t.platform === channel);
             const publishedHere = targetHere?.status === "published";
+            const usedPlatforms = new Set((post.targets ?? []).map((t: any) => t.platform));
+            const canAddNetwork = [...connectedPlatforms].some((p) => p && !usedPlatforms.has(p));
             return (
               <Card key={post.id} style={{ padding: 16, maxWidth: 560 }}>
                 {media && (
@@ -135,26 +154,35 @@ function SocialPostsPage() {
                     >
                       {post.base_text || "(sem texto)"}
                     </div>
-                    <div className="flex items-center" style={{ gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+                    <div style={{ marginTop: 8 }}>
                       <Badge variant={STATUS_VARIANT[post.status] ?? "neutral"}>
                         {STATUS_LABEL[post.status] ?? post.status}
                       </Badge>
-                      {(post.targets ?? []).map((t: any) => (
-                        <span
-                          key={t.id}
-                          style={{
-                            fontSize: 11,
-                            padding: "2px 6px",
-                            borderRadius: "var(--radius-pill)",
-                            background: "var(--bg-overlay)",
-                            color: "var(--text-muted)",
-                          }}
-                        >
-                          {(PLATFORM_LABELS as any)[t.platform] ?? t.platform} ·{" "}
-                          {(POST_TYPE_LABELS as any)[t.post_type] ?? t.post_type} ·{" "}
-                          {STATUS_LABEL[t.status] ?? t.status}
-                        </span>
-                      ))}
+                      <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
+                        {(post.targets ?? []).map((t: any) => {
+                          const platform = t.platform as SocialPlatform;
+                          const postType = t.post_type as PostType;
+                          const format = (POST_TYPE_LABELS as any)[postType] ?? postType;
+                          const hint =
+                            platform && postType ? describePostType(platform, postType) : "";
+                          return (
+                            <div key={t.id} style={{ fontSize: 12, color: "var(--text-primary)" }}>
+                              <span style={{ fontWeight: 600 }}>
+                                {(PLATFORM_LABELS as any)[platform] ?? platform}
+                              </span>
+                              {" · "}
+                              <span style={{ color: "var(--brand-400)", fontWeight: 600 }}>{format}</span>
+                              {hint ? (
+                                <span style={{ color: "var(--text-muted)" }}> — {hint}</span>
+                              ) : null}
+                              <span style={{ color: "var(--text-muted)" }}>
+                                {" · "}
+                                {STATUS_LABEL[t.status] ?? t.status}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                   <div style={{ fontSize: 11, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
@@ -176,6 +204,21 @@ function SocialPostsPage() {
                     }}
                   >
                     Editar
+                  </Link>
+                  <Link
+                    to="/social/posts/$postId"
+                    params={{ postId: post.id }}
+                    search={{ channel } as any}
+                    style={{
+                      fontSize: 13,
+                      padding: "6px 10px",
+                      borderRadius: 8,
+                      border: "1px solid var(--border)",
+                      textDecoration: "none",
+                      color: canAddNetwork ? "var(--brand-400)" : "var(--text-muted)",
+                    }}
+                  >
+                    {canAddNetwork ? "Publicar em outra rede" : "Ver formatos"}
                   </Link>
                   {publishedHere && cap.comments && (
                     <Link

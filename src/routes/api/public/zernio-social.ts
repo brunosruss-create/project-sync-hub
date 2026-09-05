@@ -1,12 +1,13 @@
 // Webhook dedicado do módulo de publicação em redes sociais.
 // 100% isolado do webhook de mensageria (api/public/zernio.ts).
-// Trata eventos: post.published, post.failed, post.platform.*, account.*.
+// Trata eventos: post.published, post.failed, post.platform.*, account.*,
+// comment.received (grava no inbox social_post_comments).
 //
 // Na Zernio: segundo webhook (não reutilizar o de inbox)
 //   URL: https://<PUBLIC_APP_URL>/api/public/zernio-social
 //   Secret: ZERNIO_SOCIAL_WEBHOOK_SECRET (Vercel)
 //   Eventos: post.published, post.failed, post.platform.published, post.platform.failed
-//            e opcionalmente post.external.created / updated
+//            comment.received, e opcionalmente post.external.created / updated
 
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -95,10 +96,13 @@ export const Route = createFileRoute("/api/public/zernio-social")({
               });
             }
           } else if (event === "comment.received") {
+            const { ingestCommentReceived } = await import("@/lib/social-comments.server");
+            const row = await ingestCommentReceived(payload);
             console.log("[zernio-social] comment.received", {
-              platform: payload?.comment?.platform ?? payload?.platform,
-              postId: payload?.post?.id ?? payload?.postId ?? payload?.comment?.postId,
-              commentId: payload?.comment?.id,
+              platform: row?.platform ?? payload?.comment?.platform ?? payload?.platform,
+              postId: row?.postId ?? payload?.post?.id ?? payload?.postId,
+              commentId: row?.platformCommentId ?? payload?.comment?.id,
+              stored: Boolean(row),
             });
           } else if (
             event === "account.connected" ||

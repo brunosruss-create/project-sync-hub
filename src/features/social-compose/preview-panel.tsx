@@ -263,7 +263,7 @@ export function PreviewPanel({ targets, media, baseText, sharedTitle }: Props) {
           color: "var(--text-muted)",
         }}
       >
-        Marque uma rede para ver o preview.
+        Escolha o formato para ver o preview.
       </div>
     );
   }

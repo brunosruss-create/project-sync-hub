@@ -10,6 +10,9 @@ import {
   intersectLimits,
   suggestPostType,
   describePlatformFit,
+  describePostType,
+  compatibleCrossPosts,
+  POST_TYPE_LABELS,
   isVideoMediaUrl,
   type SocialPlatform,
   type PostType,
@@ -231,6 +234,85 @@ describe("social-post-validation", () => {
           { type: "image", mime: "image/jpeg" },
         ]),
       ).toBe("feed");
+    });
+  });
+
+  describe("describePostType / labels", () => {
+    it("usa o nome que a rede mostra (Reels/Stories)", () => {
+      expect(POST_TYPE_LABELS.reel).toBe("Reels");
+      expect(POST_TYPE_LABELS.story).toBe("Stories");
+      expect(POST_TYPE_LABELS.reels).toBe("Reels");
+      expect(POST_TYPE_LABELS.stories).toBe("Stories");
+    });
+
+    it("explica Instagram Reels, Stories e Carrossel", () => {
+      expect(describePostType("instagram", "reel")).toBe("vídeo vertical até 90s");
+      expect(describePostType("instagram", "story")).toBe("1 foto ou vídeo, some em 24h");
+      expect(describePostType("instagram", "carousel")).toBe("2 a 10 mídias");
+    });
+
+    it("explica Facebook Feed e Reels", () => {
+      expect(describePostType("facebook", "feed")).toBe("texto, 1 foto ou 1 vídeo");
+      expect(describePostType("facebook", "reels")).toBe("vídeo vertical até 60s");
+      expect(describePostType("facebook", "stories")).toBe("1 foto ou vídeo, some em 24h");
+    });
+
+    it("explica TikTok e YouTube", () => {
+      expect(describePostType("tiktok", "video")).toBe("1 vídeo até 10 min");
+      expect(describePostType("tiktok", "photo_carousel")).toBe("2 a 35 fotos");
+      expect(describePostType("youtube", "short")).toBe("vídeo vertical até 3 min");
+      expect(describePostType("youtube", "video")).toBe("1 vídeo");
+    });
+  });
+
+  describe("compatibleCrossPosts", () => {
+    const jpeg = [{ type: "image" as const, mime: "image/jpeg" }];
+    const jpeg2 = [
+      { type: "image" as const, mime: "image/jpeg" },
+      { type: "image" as const, mime: "image/jpeg" },
+    ];
+    const video20 = [{ type: "video" as const, mime: "video/mp4", durationSec: 20 }];
+    const video80 = [{ type: "video" as const, mime: "video/mp4", durationSec: 80 }];
+
+    it("IG Feed foto também no Facebook Feed", () => {
+      expect(compatibleCrossPosts("instagram", "feed", jpeg)).toEqual([
+        { platform: "facebook", postType: "feed" },
+      ]);
+    });
+
+    it("IG Reels curto também no Facebook Reels; 80s não", () => {
+      expect(compatibleCrossPosts("instagram", "reel", video20)).toEqual([
+        { platform: "facebook", postType: "reels" },
+      ]);
+      expect(compatibleCrossPosts("instagram", "reel", video80)).toEqual([]);
+    });
+
+    it("IG Stories também no Facebook Stories", () => {
+      expect(compatibleCrossPosts("instagram", "story", jpeg)).toEqual([
+        { platform: "facebook", postType: "stories" },
+      ]);
+    });
+
+    it("IG Carrossel também no Facebook Feed só com a primeira mídia", () => {
+      expect(compatibleCrossPosts("instagram", "carousel", jpeg2)).toEqual([
+        { platform: "facebook", postType: "feed", usesFirstMediaOnly: true },
+      ]);
+    });
+
+    it("YouTube Short curto também no IG Reels e FB Reels", () => {
+      const opts = compatibleCrossPosts("youtube", "short", video20);
+      expect(opts).toEqual(
+        expect.arrayContaining([
+          { platform: "instagram", postType: "reel" },
+          { platform: "facebook", postType: "reels" },
+        ]),
+      );
+    });
+
+    it("TikTok vídeo 80s só no Instagram Reels", () => {
+      expect(compatibleCrossPosts("tiktok", "video", video80)).toEqual([
+        { platform: "instagram", postType: "reel" },
+      ]);
     });
   });
 

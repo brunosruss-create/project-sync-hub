@@ -14,9 +14,11 @@ type Props = {
   items: StoredMediaItem[];
   onChange: (items: StoredMediaItem[]) => void;
   ownerUserId: string | null;
+  accept?: string;
+  helper?: string;
 };
 
-export function MediaDropzone({ items, onChange, ownerUserId }: Props) {
+export function MediaDropzone({ items, onChange, ownerUserId, accept, helper }: Props) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
@@ -40,12 +42,12 @@ export function MediaDropzone({ items, onChange, ownerUserId }: Props) {
           toast.error(check.reason ?? "Arquivo inválido.");
           continue;
         }
-        const { url } = await uploadSocialMedia(file, ownerUserId);
+        const uploaded = await uploadSocialMedia(file, ownerUserId);
         const item: StoredMediaItem = {
-          url,
+          url: uploaded.url,
           type: check.type,
-          mime: file.type,
-          name: file.name,
+          mime: uploaded.mime,
+          name: uploaded.name,
         };
         try {
           if (check.type === "image") {
@@ -136,7 +138,10 @@ export function MediaDropzone({ items, onChange, ownerUserId }: Props) {
         <input
           ref={inputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm"
+          accept={
+            accept ||
+            "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm"
+          }
           multiple
           hidden
           onChange={(e) => {
@@ -150,9 +155,11 @@ export function MediaDropzone({ items, onChange, ownerUserId }: Props) {
           </div>
         ) : (
           <>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>Arraste foto ou vídeo</div>
+            <div style={{ fontSize: 14, fontWeight: 600 }}>
+              {helper ? `Arraste aqui` : "Arraste foto ou vídeo"}
+            </div>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-              ou clique para escolher. JPEG, PNG, WebP, GIF · MP4, MOV, WebM
+              {helper ?? "ou clique para escolher. JPEG, PNG, WebP, GIF · MP4, MOV, WebM"}
             </div>
             <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>
               Foto até 15 MB · vídeo até 500 MB

@@ -1,10 +1,9 @@
 import * as React from "react";
+import { Card } from "@/components/ui/card";
 import {
-  describeComposeFit,
-  getLimits,
+  compatibleCrossPosts,
   PLATFORM_LABELS,
   POST_TYPE_LABELS,
-  suggestPostType,
   type PostType,
   type SocialPlatform,
   type StoredMediaItem,
@@ -30,128 +29,102 @@ type Account = {
 type Props = {
   accounts: Account[];
   media: StoredMediaItem[];
-  targets: TargetDraft[];
+  sourcePlatform: SocialPlatform;
+  sourceType: PostType;
+  selected: TargetDraft[];
   onChange: (targets: TargetDraft[]) => void;
 };
 
-export function NetworkPicker({ accounts, media, targets, onChange }: Props) {
+export function AlsoPublishPicker({
+  accounts,
+  media,
+  sourcePlatform,
+  sourceType,
+  selected,
+  onChange,
+}: Props) {
   const mediaItems = media.map((m) => ({
     type: m.type,
     mime: m.mime,
     durationSec: m.durationSec,
   }));
+  if (media.length === 0) return null;
 
-  const toggle = (account: Account) => {
-    const selected = targets.some((t) => t.connectionId === account.id);
-    if (selected) {
-      onChange(targets.filter((t) => t.connectionId !== account.id));
+  const options = compatibleCrossPosts(sourcePlatform, sourceType, mediaItems);
+
+  const rows = accounts
+    .filter((a) => a.platform !== sourcePlatform)
+    .map((a) => {
+      const opt = options.find((o) => o.platform === a.platform);
+      return opt ? { account: a, opt } : null;
+    })
+    .filter((row): row is { account: Account; opt: (typeof options)[number] } => row != null);
+
+  const toggle = (account: Account, postType: PostType) => {
+    const on = selected.some((t) => t.connectionId === account.id);
+    if (on) {
+      onChange(selected.filter((t) => t.connectionId !== account.id));
       return;
     }
-    const fit = describeComposeFit(account.platform, mediaItems);
-    const suggested =
-      media.length > 0 ? suggestPostType(account.platform, mediaItems) : null;
     onChange([
-      ...targets,
+      ...selected,
       {
         connectionId: account.id,
         platform: account.platform,
         accountName: account.account_name ?? account.platform,
-        postType: suggested ?? fit.postTypes[0] ?? null,
+        postType,
       },
     ]);
   };
 
-  const setType = (connectionId: string, postType: PostType) => {
-    onChange(targets.map((t) => (t.connectionId === connectionId ? { ...t, postType } : t)));
-  };
+  if (rows.length === 0) return null;
 
   return (
-    <div className="flex flex-col" style={{ gap: 10 }}>
-      {accounts.map((a) => {
-        const selected = targets.find((t) => t.connectionId === a.id);
-        const fit = describeComposeFit(a.platform, mediaItems);
-        const blocked = media.length > 0 && !fit.compatible;
-        const needsMedia = media.length === 0;
+    <Card style={{ padding: 16 }}>
+      <div
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          color: "var(--text-muted)",
+          marginBottom: 8,
+          textTransform: "uppercase",
+          letterSpacing: "0.04em",
+        }}
+      >
+        Também em
+      </div>
+      <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
+        Só aparece a rede que aceita este mesmo arquivo.
+      </p>
+      <div className="flex flex-col" style={{ gap: 8 }}>
+      {rows.map(({ account, opt }) => {
+        const on = selected.some((t) => t.connectionId === account.id);
         return (
-          <div
-            key={a.id}
-            style={{
-              padding: 10,
-              borderRadius: "var(--radius-control)",
-              border: "1px solid var(--border)",
-              opacity: blocked ? 0.7 : 1,
-            }}
-          >
-            <label className="flex items-start" style={{ gap: 10, cursor: blocked ? "not-allowed" : "pointer" }}>
-              <input
-                type="checkbox"
-                checked={!!selected}
-                disabled={blocked}
-                onChange={() => toggle(a)}
-                style={{ marginTop: 3 }}
-              />
-              <span>
-                <span style={{ fontSize: 13, fontWeight: 500 }}>
-                  {PLATFORM_LABELS[a.platform]}
-                  {a.account_name ? ` (${a.account_name})` : ""}
-                </span>
-                {a.platform === "facebook" && media.length > 1 && (
-                  <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
-                    O Facebook publica só a primeira foto/vídeo.
-                  </div>
-                )}
-                {blocked && (
-                  <div style={{ fontSize: 12, color: "#B45309", marginTop: 2 }}>
-                    {fit.reason ?? "Formato incompatível com esta rede."}
-                  </div>
-                )}
+          <label key={account.id} className="flex items-start" style={{ gap: 10, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={on}
+              onChange={() => toggle(account, opt.postType)}
+              style={{ marginTop: 3 }}
+            />
+            <span style={{ fontSize: 13 }}>
+              <span style={{ fontWeight: 500 }}>
+                Também no {PLATFORM_LABELS[account.platform]}
+                {account.account_name ? ` (${account.account_name})` : ""}
               </span>
-            </label>
-            {selected && (
-              <div style={{ marginLeft: 24, marginTop: 8 }}>
-                {needsMedia ? (
-                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    Adicione uma foto ou vídeo para escolher o tipo.
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap" style={{ gap: 6 }}>
-                    {fit.postTypes.map((pt) => {
-                      const active = selected.postType === pt;
-                      return (
-                        <button
-                          key={pt}
-                          type="button"
-                          onClick={() => setType(a.id, pt)}
-                          style={{
-                            height: 28,
-                            padding: "0 10px",
-                            borderRadius: "var(--radius-pill)",
-                            border: `1px solid ${active ? "var(--brand-400)" : "var(--border-strong)"}`,
-                            background: active
-                              ? "color-mix(in oklab, var(--brand-400) 14%, transparent)"
-                              : "transparent",
-                            color: "var(--text-primary)",
-                            fontSize: 12,
-                            fontWeight: 500,
-                            cursor: "pointer",
-                          }}
-                        >
-                          {POST_TYPE_LABELS[pt]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-                {selected.postType && getLimits(a.platform, selected.postType)?.titleLimit ? (
-                  <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>
-                    Esta rede usa título separado (campo abaixo do texto).
-                  </div>
-                ) : null}
-              </div>
-            )}
-          </div>
+              <span style={{ color: "var(--text-muted)" }}>
+                {" · "}
+                {POST_TYPE_LABELS[opt.postType]}
+                {opt.usesFirstMediaOnly ? " (só a primeira mídia)" : ""}
+              </span>
+            </span>
+          </label>
         );
       })}
-    </div>
+      </div>
+    </Card>
   );
 }
+
+/** @deprecated use AlsoPublishPicker — mantido para imports antigos */
+export const NetworkPicker = AlsoPublishPicker;

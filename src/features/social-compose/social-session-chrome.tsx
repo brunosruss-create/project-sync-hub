@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Image, MessageSquare, Plus, Zap } from "lucide-react";
 import { listSocialAccounts } from "@/lib/social-publishing.functions";
+import { countSocialCommentsUnread } from "@/lib/social-comments.functions";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { UpgradePrompt } from "@/features/settings/upgrade-cta";
 import {
@@ -37,12 +38,21 @@ export function SocialSessionChrome() {
   const navigate = useNavigate();
   const { caps } = useWorkspacePlan();
   const listFn = useServerFn(listSocialAccounts);
+  const unreadFn = useServerFn(countSocialCommentsUnread);
   const accountsQ = useQuery({
     queryKey: ["social-accounts"],
     queryFn: () => listFn(),
     staleTime: 30_000,
     enabled: caps.publish_social,
   });
+  const unreadQ = useQuery({
+    queryKey: ["social-comments-unread"],
+    queryFn: () => unreadFn(),
+    staleTime: 30_000,
+    enabled: caps.publish_social,
+    refetchOnWindowFocus: true,
+  });
+  const unreadByChannel = unreadQ.data?.byPlatform;
   const accounts = accountsQ.data?.accounts ?? [];
   const searchChannel = parseSocialChannel((rawSearch as any)?.channel);
   const channel = isChannelConnected(accounts, searchChannel)
@@ -156,6 +166,11 @@ export function SocialSessionChrome() {
               >
                 {Icon ? <Icon size={14} /> : null}
                 {j.label}
+                {j.id === "comments" && (unreadQ.data?.total ?? 0) > 0 ? (
+                  <span style={{ fontSize: 11, fontWeight: 600 }}>
+                    {unreadQ.data!.total > 99 ? "99+" : unreadQ.data!.total}
+                  </span>
+                ) : null}
               </Link>
             );
           })}
@@ -189,6 +204,10 @@ export function SocialSessionChrome() {
           {SOCIAL_CHANNELS.map((ch) => {
             const connected = isChannelConnected(accounts, ch);
             const on = ch === channel;
+            const channelUnread =
+              ch === "instagram" || ch === "facebook" || ch === "youtube"
+                ? (unreadByChannel?.[ch] ?? 0)
+                : 0;
             return (
               <button
                 key={ch}
@@ -211,6 +230,11 @@ export function SocialSessionChrome() {
                 }}
               >
                 {CHANNEL_LABELS[ch]}
+                {job === "comments" && channelUnread > 0 ? (
+                  <span style={{ marginLeft: 4, fontSize: 11, fontWeight: 600 }}>
+                    {channelUnread}
+                  </span>
+                ) : null}
               </button>
             );
           })}

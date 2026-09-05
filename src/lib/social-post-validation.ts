@@ -548,12 +548,113 @@ export const POST_TYPE_LABELS: Record<PostType, string> = {
   reels: "Reels",
   stories: "Stories",
   carousel: "Carrossel",
-  story: "Story",
-  reel: "Reel",
+  story: "Stories",
+  reel: "Reels",
   video: "Vídeo",
-  short: "Short",
-  photo_carousel: "Carrossel de Fotos",
+  short: "Shorts",
+  photo_carousel: "Carrossel de fotos",
 };
+
+function formatDurationHint(sec: number): string {
+  if (sec >= 3600 && sec % 3600 === 0) return `${sec / 3600}h`;
+  if (sec >= 120 && sec % 60 === 0) return `${sec / 60} min`;
+  return `${sec}s`;
+}
+
+/** Frase curta do formato, a partir dos limites da rede (UI). */
+export function describePostType(platform: SocialPlatform, postType: PostType): string {
+  const lim = getLimits(platform, postType);
+  if (!lim) return "";
+
+  const story = postType === "story" || postType === "stories";
+  const reel = postType === "reel" || postType === "reels" || postType === "short";
+  const carousel = postType === "carousel" || postType === "photo_carousel";
+
+  if (story) return "1 foto ou vídeo, some em 24h";
+  if (carousel) {
+    const noun = lim.mediaTypes.length === 1 && lim.mediaTypes[0] === "image" ? "fotos" : "mídias";
+    return `${lim.minMedia} a ${lim.maxMedia} ${noun}`;
+  }
+  if (reel) {
+    const dur = lim.maxVideoDurationSec ? ` até ${formatDurationHint(lim.maxVideoDurationSec)}` : "";
+    return `vídeo vertical${dur}`;
+  }
+  if (postType === "video") {
+    return lim.maxVideoDurationSec
+      ? `1 vídeo até ${formatDurationHint(lim.maxVideoDurationSec)}`
+      : "1 vídeo";
+  }
+  if (lim.minMedia === 0) return "texto, 1 foto ou 1 vídeo";
+  if (lim.maxMedia === 1 && lim.mediaTypes.includes("image") && lim.mediaTypes.includes("video")) {
+    const dur = lim.maxVideoDurationSec
+      ? ` (vídeo até ${formatDurationHint(lim.maxVideoDurationSec)})`
+      : "";
+    return `1 foto ou vídeo${dur}`;
+  }
+  if (lim.maxMedia === 1 && lim.mediaTypes[0] === "video") {
+    return lim.maxVideoDurationSec
+      ? `1 vídeo até ${formatDurationHint(lim.maxVideoDurationSec)}`
+      : "1 vídeo";
+  }
+  return `${lim.minMedia} a ${lim.maxMedia} mídias`;
+}
+
+export type CrossPostOption = {
+  platform: SocialPlatform;
+  postType: PostType;
+  usesFirstMediaOnly?: boolean;
+};
+
+function mediaFits(
+  platform: SocialPlatform,
+  postType: PostType,
+  mediaItems: Array<{ type: MediaType; mime?: string; durationSec?: number }>,
+): boolean {
+  return validatePostTarget({ platform, postType, text: "", mediaItems }).valid;
+}
+
+/**
+ * Destinos irmãos do formato ativo. Só devolve o que a mídia atual passa na validação.
+ */
+export function compatibleCrossPosts(
+  sourcePlatform: SocialPlatform,
+  sourceType: PostType,
+  mediaItems: Array<{ type: MediaType; mime?: string; durationSec?: number }>,
+): CrossPostOption[] {
+  const out: CrossPostOption[] = [];
+  const add = (
+    platform: SocialPlatform,
+    postType: PostType,
+    set = mediaItems,
+    extra?: { usesFirstMediaOnly?: boolean },
+  ) => {
+    if (platform === sourcePlatform && postType === sourceType) return;
+    if (!mediaFits(platform, postType, set)) return;
+    out.push({ platform, postType, ...extra });
+  };
+  const first = mediaItems.slice(0, 1);
+
+  if (sourcePlatform === "instagram") {
+    if (sourceType === "feed") add("facebook", "feed");
+    if (sourceType === "reel") add("facebook", "reels");
+    if (sourceType === "story") add("facebook", "stories");
+    if (sourceType === "carousel") add("facebook", "feed", first, { usesFirstMediaOnly: true });
+  }
+  if (sourcePlatform === "facebook") {
+    if (sourceType === "feed") add("instagram", "feed");
+    if (sourceType === "reels") add("instagram", "reel");
+    if (sourceType === "stories") add("instagram", "story");
+  }
+  if (sourcePlatform === "youtube" && sourceType === "short") {
+    add("instagram", "reel");
+    add("facebook", "reels");
+  }
+  if (sourcePlatform === "tiktok" && sourceType === "video") {
+    add("instagram", "reel");
+    add("facebook", "reels");
+  }
+  return out;
+}
 
 /** Labels amigáveis das plataformas. */
 export const PLATFORM_LABELS: Record<SocialPlatform, string> = {
