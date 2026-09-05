@@ -1,7 +1,7 @@
 import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { consumeAuthRedirect, goAfterAuth, safeRedirect } from "@/lib/auth-redirect";
+import { consumeAuthRedirect, goAfterAuthCheckingAdmin, safeRedirect } from "@/lib/auth-redirect";
 
 export const Route = createFileRoute("/auth/callback")({
   component: AuthCallback,
@@ -29,7 +29,7 @@ function AuthCallback() {
         return;
       }
       if (session) {
-        goAfterAuth(dest);
+        void goAfterAuthCheckingAdmin(dest);
         return;
       }
     };

@@ -1,3 +1,4 @@
+import { isBillingPath } from "@/lib/app-access-gate";
 import { PRODUCT_PLAN_IDS, type ProductPlanId } from "@/lib/workspace-plan";
 
 export const AUTH_REDIRECT_STORAGE_KEY = "zf:auth-redirect";
@@ -56,7 +57,29 @@ export function resolveAuthContinuePath(search: URLSearchParams = new URLSearchP
   return peekAuthRedirect();
 }
 
-export function goAfterAuth(path: string | null | undefined): void {
+/** Super Admin não entra no funil de pagamento nem no guia de cliente. */
+export function destinationAfterAuth(
+  path: string | null | undefined,
+  isSuperAdmin = false,
+): string {
   const dest = safeRedirect(path) ?? "/dashboard";
+  if (isSuperAdmin && (isBillingPath(dest) || dest === "/onboarding" || dest.startsWith("/onboarding?"))) {
+    return "/dashboard";
+  }
+  return dest;
+}
+
+export function goAfterAuth(path: string | null | undefined, isSuperAdmin = false): void {
+  const dest = destinationAfterAuth(path, isSuperAdmin);
   if (typeof window !== "undefined") window.location.assign(dest);
+}
+
+export async function goAfterAuthCheckingAdmin(path: string | null | undefined): Promise<void> {
+  try {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data } = await supabase.rpc("is_super_admin");
+    goAfterAuth(path, data === true);
+  } catch {
+    goAfterAuth(path, false);
+  }
 }

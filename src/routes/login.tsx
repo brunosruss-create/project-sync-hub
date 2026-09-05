@@ -11,7 +11,7 @@ import { GoogleButton } from "@/components/google-button";
 import { AuthLayout } from "@/components/auth-layout";
 import { isGoogleAuthEnabled } from "@/lib/google-auth-enabled";
 import {
-  goAfterAuth,
+  goAfterAuthCheckingAdmin,
   rememberAuthRedirect,
   resolveAuthContinuePath,
 } from "@/lib/auth-redirect";
@@ -43,7 +43,7 @@ function LoginPage() {
 
   React.useEffect(() => {
     if (!user) return;
-    goAfterAuth(afterLogin);
+    void goAfterAuthCheckingAdmin(afterLogin);
   }, [user, afterLogin]);
 
   const validateEmail = () => {
@@ -69,7 +69,7 @@ function LoginPage() {
     setLoading(false);
     if (error) return toast.error(error.message);
     toast.success("Bem-vindo de volta!");
-    goAfterAuth(afterLogin);
+    void goAfterAuthCheckingAdmin(afterLogin);
   };
 
   const signupHref = afterLogin

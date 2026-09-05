@@ -11,7 +11,11 @@ import { CommandPalette } from "@/components/command-palette";
 import { useInboundNotifier } from "@/hooks/use-inbound-notifier";
 import { SupportAccessBanner } from "@/features/support/support-access-banner";
 import { ConversationQuotaBanner } from "@/components/conversation-quota-banner";
+import { BrandLockup } from "@/components/brand-mark";
 import { getOnboardingStatus } from "@/lib/onboarding.functions";
+import { resolveAppAccess } from "@/lib/app-access-gate";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 
 export const Route = createFileRoute("/_authenticated")({
   // Sessão vive no localStorage: no servidor não há cookie. beforeLoad só
@@ -33,7 +37,8 @@ function AuthenticatedLayout() {
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const isOnboarding = path === "/onboarding";
-  const isBilling = path === "/settings/plano" || path.startsWith("/settings/plano/");
+  const planQ = useWorkspacePlan();
+  const { isSuperAdmin, loading: superAdminLoading } = useIsSuperAdmin();
   const getOnboardingStatusFn = useServerFn(getOnboardingStatus);
   const onboardingQ = useQuery({
     queryKey: ["onboarding-status"],
@@ -41,6 +46,16 @@ function AuthenticatedLayout() {
     enabled: !!user,
     staleTime: 30_000,
   });
+  const access =
+    user && !onboardingQ.isLoading && !planQ.isLoading && !superAdminLoading
+      ? resolveAppAccess({
+          subscriptionStatus: planQ.data?.subscriptionStatus,
+          shouldOnboard: !!onboardingQ.data?.should_onboard,
+          isWorkspaceOwner: !!onboardingQ.data?.is_workspace_owner,
+          isSuperAdmin,
+          path,
+        })
+      : null;
 
   // Notificações globais (title, som, web push) — hook único no layout raiz.
   // Chama sempre; o hook decide internamente se dispara efeitos.
@@ -72,19 +87,18 @@ function AuthenticatedLayout() {
   }, [user, signOut, navigate]);
 
   React.useEffect(() => {
-    if (!user || onboardingQ.isLoading) return;
-    if (!onboardingQ.data?.should_onboard) return;
-    if (isOnboarding || isBilling) return;
-    navigate({ to: "/onboarding" });
-  }, [user, onboardingQ.isLoading, onboardingQ.data?.should_onboard, isOnboarding, isBilling, navigate]);
+    if (!access?.redirectTo) return;
+    void navigate({ to: access.redirectTo });
+  }, [access?.redirectTo, navigate]);
 
-  const waitingOnboarding =
+  const waitingAccess =
     !!user &&
-    !isOnboarding &&
-    !isBilling &&
-    (onboardingQ.isLoading || !!onboardingQ.data?.should_onboard);
+    (onboardingQ.isLoading ||
+      planQ.isLoading ||
+      superAdminLoading ||
+      (access?.redirectTo != null && path !== access.redirectTo));
 
-  if (loading || !user || waitingOnboarding) {
+  if (loading || !user || waitingAccess) {
     return (
       <div
         className="flex min-h-screen items-center justify-center"
@@ -95,8 +109,43 @@ function AuthenticatedLayout() {
     );
   }
 
-  if (isOnboarding) {
+  if (access?.shell === "onboarding" || isOnboarding) {
     return <Outlet />;
+  }
+
+  if (access?.shell === "billing") {
+    return (
+      <div className="flex min-h-screen flex-col" style={{ background: "var(--bg-base)" }}>
+        <header
+          className="flex items-center justify-between"
+          style={{
+            height: 48,
+            padding: "0 20px",
+            borderBottom: "1px solid var(--border)",
+          }}
+        >
+          <BrandLockup markSize={22} wordHeight={14} />
+          <button
+            type="button"
+            onClick={() => {
+              void signOut().then(() => navigate({ to: "/login" }));
+            }}
+            style={{
+              fontSize: 13,
+              color: "var(--text-muted)",
+              background: "none",
+              border: 0,
+              cursor: "pointer",
+            }}
+          >
+            Sair
+          </button>
+        </header>
+        <main className="flex-1" style={{ padding: 24 }}>
+          <Outlet />
+        </main>
+      </div>
+    );
   }
 
   return (

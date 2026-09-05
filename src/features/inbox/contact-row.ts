@@ -114,8 +114,8 @@ export function isMissingColumnError(
 export function mapContactRow(r: any): ContactCard {
   return {
     id: r.id,
-    name: r.name,
-    phone: r.phone,
+    name: typeof r.name === "string" ? r.name : "",
+    phone: typeof r.phone === "string" ? r.phone : "",
     avatar: r.avatar_url ?? null,
     lastMessage: r.last_message ?? "",
     lastMessageAt: r.last_message_at ? new Date(r.last_message_at) : new Date(),

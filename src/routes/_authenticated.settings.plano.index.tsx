@@ -127,10 +127,11 @@ function ConversationUsageCard({
 function PlanoPage() {
   const { need, ok } = Route.useSearch();
   const { plan: current, planLabel, data } = useWorkspacePlan();
+  const unpaid = data?.paid === false;
   const suggested = suggestedPlanForNeed(need, current);
   const reason = upgradeNeedCopy(need);
-  const conv = data?.conversations;
-  const canUpgrade = nextPlan(current) !== null;
+  const conv = unpaid ? null : data?.conversations;
+  const canUpgrade = !unpaid && nextPlan(current) !== null;
   const openPortal = useServerFn(createPortalSession);
   const [portalBusy, setPortalBusy] = React.useState(false);
 
@@ -153,12 +154,12 @@ function PlanoPage() {
     <SettingsLayout
       title="Planos"
       description={
-        data?.paid === false
-          ? "A assinatura não está ativa. Sem plano pago a IA e os canais oficiais ficam pausados."
+        unpaid
+          ? "Assine um plano para configurar o workspace. Sem pagamento você não entra no sistema."
           : `Você está no ${planLabel}. Escolha um plano acima para liberar mais canais, pessoas ou redes.`
       }
     >
-      {data?.hasStripeCustomer ? (
+      {data?.hasStripeCustomer && !unpaid ? (
         <div style={{ marginBottom: 20 }}>
           <button
             type="button"
@@ -190,8 +191,8 @@ function PlanoPage() {
       >
         {MARKETING_PLANS.map((plan) => {
           const productId = marketingToProduct(plan.id);
-          const isCurrent = productId === current;
-          const canBuy = isPlanAbove(productId, current);
+          const isCurrent = !unpaid && productId === current;
+          const canBuy = unpaid || isPlanAbove(productId, current);
           const isSuggested = suggested === productId;
           return (
             <article

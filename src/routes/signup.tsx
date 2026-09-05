@@ -12,7 +12,7 @@ import { GoogleButton } from "@/components/google-button";
 import { AuthLayout } from "@/components/auth-layout";
 import { isGoogleAuthEnabled } from "@/lib/google-auth-enabled";
 import {
-  goAfterAuth,
+  goAfterAuthCheckingAdmin,
   rememberAuthRedirect,
   resolveAuthContinuePath,
 } from "@/lib/auth-redirect";
@@ -49,7 +49,7 @@ function SignupPage() {
 
   React.useEffect(() => {
     if (!user) return;
-    goAfterAuth(continueTo);
+    void goAfterAuthCheckingAdmin(continueTo);
   }, [user, continueTo]);
 
   const validateName = () => {

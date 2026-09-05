@@ -5,6 +5,7 @@ import {
   type ContactCard as Contact,
   type KanbanColumnDef,
   formatRelative,
+  textIncludes,
 } from "@/features/inbox/data";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -150,11 +151,10 @@ export function ConversationList({
       }
       if (tagFilter && !(c.tags ?? []).includes(tagFilter)) return false;
       if (query) {
-        const q = query.toLowerCase();
         if (
-          !c.name.toLowerCase().includes(q) &&
-          !c.phone.toLowerCase().includes(q) &&
-          !c.lastMessage.toLowerCase().includes(q)
+          !textIncludes(c.name, query) &&
+          !textIncludes(c.phone, query) &&
+          !textIncludes(c.lastMessage, query)
         )
           return false;
       }

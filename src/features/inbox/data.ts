@@ -154,11 +154,21 @@ export function formatMessagePreview(
   return { icon: null, label: text };
 }
 
-export function initials(name: string) {
-  return name
-    .split(/\s+/)
+export function initials(name: string | null | undefined) {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  return parts
     .slice(0, 2)
     .map((p) => p.charAt(0).toUpperCase())
     .join("");
+}
+
+/** Busca em nome/telefone/texto sem estourar quando o campo vem null. */
+export function textIncludes(
+  haystack: string | null | undefined,
+  query: string,
+): boolean {
+  if (!query) return true;
+  return (haystack ?? "").toLowerCase().includes(query.toLowerCase());
 }
 

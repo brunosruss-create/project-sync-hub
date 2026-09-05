@@ -24,6 +24,7 @@ import {
   DEFAULT_COLUMNS,
   isBoardColumn,
   MOCK_CONTACTS,
+  textIncludes,
   type ContactCard as Contact,
   type KanbanColumnId,
 } from "@/features/inbox/data";
@@ -551,11 +552,10 @@ function InboxPage() {
       }
       if (c.kanban_column === "resolved") return false;
       if (query) {
-        const q = query.toLowerCase();
         if (
-          !c.name.toLowerCase().includes(q) &&
-          !c.phone.toLowerCase().includes(q) &&
-          !c.lastMessage.toLowerCase().includes(q)
+          !textIncludes(c.name, query) &&
+          !textIncludes(c.phone, query) &&
+          !textIncludes(c.lastMessage, query)
         )
           return false;
       }

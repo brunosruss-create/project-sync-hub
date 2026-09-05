@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkoutPathForPlan,
+  destinationAfterAuth,
   isProductPlanId,
   resolveAuthContinuePath,
   safeRedirect,
@@ -25,6 +26,13 @@ describe("auth-redirect", () => {
     const search = new URLSearchParams("plan=comecar&redirect=/settings/plano/checkout?plan=recepcao");
     expect(resolveAuthContinuePath(search)).toBe("/settings/plano/checkout?plan=recepcao");
     expect(resolveAuthContinuePath(new URLSearchParams("plan=comecar"))).toBe(
+      "/settings/plano/checkout?plan=comecar",
+    );
+  });
+
+  it("super admin não segue para o checkout depois do login", () => {
+    expect(destinationAfterAuth("/settings/plano/checkout?plan=comecar", true)).toBe("/dashboard");
+    expect(destinationAfterAuth("/settings/plano/checkout?plan=comecar", false)).toBe(
       "/settings/plano/checkout?plan=comecar",
     );
   });

@@ -29,6 +29,7 @@ describe("stripe-plan", () => {
     expect(hasPaidEntitlement("active")).toBe(true);
     expect(hasPaidEntitlement("canceled")).toBe(false);
     expect(hasPaidEntitlement("unpaid")).toBe(false);
+    expect(hasPaidEntitlement("incomplete")).toBe(false);
   });
 
   it("catálogo só fica pronto com chave e os 3 prices", () => {

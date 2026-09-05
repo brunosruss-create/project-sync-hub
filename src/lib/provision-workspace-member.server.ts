@@ -110,6 +110,7 @@ export async function provisionWorkspaceOwner(opts: {
       email,
       full_name: opts.fullName,
       plan: "comecar",
+      subscription_status: "comped",
       capabilities: {
         chat_whatsapp_qr: true,
         chat_whatsapp_cloud: true,

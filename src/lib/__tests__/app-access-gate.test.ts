@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import {
+  hasActiveSubscription,
+  mustSubscribeToUseApp,
+  resolveAppAccess,
+} from "@/lib/app-access-gate";
+
+describe("mustSubscribeToUseApp", () => {
+  it("agente nunca é travado no checkout", () => {
+    expect(
+      mustSubscribeToUseApp({
+        subscriptionStatus: "incomplete",
+        shouldOnboard: true,
+        isWorkspaceOwner: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("dono novo (incomplete) fica no checkout", () => {
+    expect(
+      mustSubscribeToUseApp({
+        subscriptionStatus: "incomplete",
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+      }),
+    ).toBe(true);
+  });
+
+  it("legado sem status, ainda no primeiro acesso, também paga antes do guia", () => {
+    expect(
+      mustSubscribeToUseApp({
+        subscriptionStatus: null,
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+      }),
+    ).toBe(true);
+  });
+
+  it("legado já estabelecido continua no app sem Stripe", () => {
+    expect(
+      mustSubscribeToUseApp({
+        subscriptionStatus: null,
+        shouldOnboard: false,
+        isWorkspaceOwner: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("cancelado não entra mesmo depois do guia", () => {
+    expect(
+      mustSubscribeToUseApp({
+        subscriptionStatus: "canceled",
+        shouldOnboard: false,
+        isWorkspaceOwner: true,
+      }),
+    ).toBe(true);
+  });
+
+  it("pago ou comped libera o guia", () => {
+    expect(
+      mustSubscribeToUseApp({
+        subscriptionStatus: "active",
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+      }),
+    ).toBe(false);
+    expect(hasActiveSubscription("comped")).toBe(true);
+  });
+
+  it("super admin nunca é mandado ao Stripe", () => {
+    expect(
+      mustSubscribeToUseApp({
+        subscriptionStatus: "incomplete",
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+        isSuperAdmin: true,
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("resolveAppAccess", () => {
+  it("voltar do checkout sem pagar volta para os planos, não para o onboarding", () => {
+    expect(
+      resolveAppAccess({
+        subscriptionStatus: "incomplete",
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+        path: "/onboarding",
+      }),
+    ).toEqual({ redirectTo: "/settings/plano", shell: "billing" });
+    expect(
+      resolveAppAccess({
+        subscriptionStatus: null,
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+        path: "/dashboard",
+      }),
+    ).toEqual({ redirectTo: "/settings/plano", shell: "billing" });
+  });
+
+  it("super admin entra no app, não no checkout nem no guia", () => {
+    expect(
+      resolveAppAccess({
+        subscriptionStatus: null,
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+        isSuperAdmin: true,
+        path: "/dashboard",
+      }),
+    ).toEqual({ redirectTo: null, shell: "app" });
+  });
+
+  it("depois de pagar, o guia abre mesmo se a pessoa estiver nos planos", () => {
+    expect(
+      resolveAppAccess({
+        subscriptionStatus: "active",
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+        path: "/settings/plano",
+      }),
+    ).toEqual({ redirectTo: "/onboarding", shell: "onboarding" });
+  });
+});

@@ -29,7 +29,7 @@ export const UNPAID_CAPABILITIES: WorkspaceCapabilities = {
   meta_templates: false,
 };
 
-/** Sem status (ainda não passou pelo Stripe) = legado: vale o plan da linha. */
+/** Sem status = legado (workspace antigo). incomplete/canceled/unpaid = sem entitlement. */
 export function hasPaidEntitlement(status: string | null | undefined): boolean {
   if (status == null || status === "") return true;
   return (PAID_SUBSCRIPTION_STATUSES as readonly string[]).includes(status);

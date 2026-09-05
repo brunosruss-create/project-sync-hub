@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
-import { type ContactCard } from "./data";
+import { textIncludes, type ContactCard } from "./data";
 import {
   formatCurrencyBRL,
   formatDuration,
@@ -148,7 +148,7 @@ export function ScheduleModal({
     if (!contactQuery) return contactList.slice(0, 6);
     const q = contactQuery.toLowerCase();
     return contactList
-      .filter((c) => c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q))
+      .filter((c) => textIncludes(c.name, q) || textIncludes(c.phone, q))
       .slice(0, 8);
   }, [contactQuery, contactList]);
 

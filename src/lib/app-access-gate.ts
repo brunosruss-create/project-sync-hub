@@ -1,0 +1,50 @@
+import { hasPaidEntitlement, PAID_SUBSCRIPTION_STATUSES } from "@/lib/stripe-plan";
+
+export function isBillingPath(path: string): boolean {
+  return path === "/settings/plano" || path.startsWith("/settings/plano/");
+}
+
+/** Status que o Stripe (ou o Super Admin) gravou — null legado não conta. */
+export function hasActiveSubscription(status: string | null | undefined): boolean {
+  return (PAID_SUBSCRIPTION_STATUSES as readonly string[]).includes(status ?? "");
+}
+
+/**
+ * Dono sem assinatura de verdade não entra no guia nem no app.
+ * Legado (status null) só passa se o workspace já não for o primeiro acesso.
+ */
+export function mustSubscribeToUseApp(input: {
+  subscriptionStatus: string | null | undefined;
+  shouldOnboard: boolean;
+  isWorkspaceOwner: boolean;
+  isSuperAdmin?: boolean;
+}): boolean {
+  if (input.isSuperAdmin) return false;
+  if (!input.isWorkspaceOwner) return false;
+  if (!hasPaidEntitlement(input.subscriptionStatus)) return true;
+  return input.shouldOnboard && !hasActiveSubscription(input.subscriptionStatus);
+}
+
+export function resolveAppAccess(input: {
+  subscriptionStatus: string | null | undefined;
+  shouldOnboard: boolean;
+  isWorkspaceOwner: boolean;
+  isSuperAdmin?: boolean;
+  path: string;
+}): { redirectTo: "/settings/plano" | "/onboarding" | null; shell: "billing" | "onboarding" | "app" } {
+  if (input.isSuperAdmin) {
+    return { redirectTo: null, shell: "app" };
+  }
+  const billing = isBillingPath(input.path);
+  const onboarding = input.path === "/onboarding";
+  if (mustSubscribeToUseApp(input)) {
+    return { redirectTo: billing ? null : "/settings/plano", shell: "billing" };
+  }
+  if (input.shouldOnboard) {
+    return {
+      redirectTo: onboarding ? null : "/onboarding",
+      shell: "onboarding",
+    };
+  }
+  return { redirectTo: null, shell: "app" };
+}

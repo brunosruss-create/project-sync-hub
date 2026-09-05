@@ -13,6 +13,7 @@ import {
 } from "@/features/marketing/plans";
 import { PRODUCT_PLAN_IDS, PRODUCT_PLAN_LABELS, type ProductPlanId } from "@/lib/workspace-plan";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { createCheckoutSession } from "@/lib/stripe.functions";
 
 const SearchSchema = z.object({
@@ -36,11 +37,17 @@ function CheckoutPage() {
   const { plan } = Route.useSearch();
   const navigate = useNavigate();
   const { planLabel, data } = useWorkspacePlan();
+  const { isSuperAdmin, loading: superAdminLoading } = useIsSuperAdmin();
   const startCheckout = useServerFn(createCheckoutSession);
   const [error, setError] = React.useState<string | null>(null);
   const marketing = MARKETING_PLANS.find((p) => p.id === marketingIdFor(plan));
 
   React.useEffect(() => {
+    if (superAdminLoading) return;
+    if (isSuperAdmin) {
+      void navigate({ to: "/dashboard" });
+      return;
+    }
     let cancelled = false;
     void startCheckout({ data: { plan } })
       .then((result) => {
@@ -57,7 +64,7 @@ function CheckoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [plan, startCheckout, navigate]);
+  }, [plan, startCheckout, navigate, isSuperAdmin, superAdminLoading]);
 
   return (
     <SettingsLayout
@@ -76,7 +83,8 @@ function CheckoutPage() {
         {marketing ? (
           <p style={{ fontSize: 14, color: "var(--text-muted)", margin: "8px 0 0" }}>
             {formatBrl(marketing.price)}
-            {marketing.period} · hoje você está no {planLabel}.
+            {marketing.period}
+            {data?.paid === false ? " · assine para entrar no sistema." : ` · hoje você está no ${planLabel}.`}
           </p>
         ) : null}
         {error ? (
@@ -95,7 +103,7 @@ function CheckoutPage() {
           search={{}}
           style={{ ...buttonSecondary, textDecoration: "none", marginTop: 16, display: "inline-flex" }}
         >
-          Voltar aos planos
+          Escolher outro plano
         </Link>
       </div>
     </SettingsLayout>
