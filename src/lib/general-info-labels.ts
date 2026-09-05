@@ -31,7 +31,7 @@ export const GENERAL_INFO_NOTE_PLACEHOLDERS: Record<string, string> = {
   aceita_cartao_credito: "Ex.: Visa, Master, Elo",
   aceita_cartao_debito: "Ex.: todas as bandeiras",
   oferece_parcelamento: "Ex.: até 3x sem juros",
-  aceita_convenio: "Ex.: Unimed, Bradesco Saúde",
+  aceita_convenio: "Liste os planos aceitos",
   acessibilidade_cadeirantes: "Ex.: rampa de acesso e banheiro adaptado",
   atende_criancas: "Ex.: a partir de 5 anos",
   atende_emergencias: "Ex.: apenas em horário comercial",

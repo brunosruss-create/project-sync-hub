@@ -590,7 +590,7 @@ function AIAgentPage() {
                       addCustomQuestion();
                     }
                   }}
-                  placeholder="ex.: qual convênio você usa?"
+                  placeholder="ex.: como prefere ser chamado?"
                   style={{
                     flex: 1,
                     minWidth: 120,

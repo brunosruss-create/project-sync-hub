@@ -410,7 +410,7 @@ function ProfessionalModal({
               style={inputStyle}
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              placeholder="Ex: Médico, Mecânico, Especialista..."
+              placeholder="Ex.: Especialista, Consultor"
             />
           </Field>
           <Field label="Telefone">

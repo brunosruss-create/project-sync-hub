@@ -19,6 +19,7 @@ import { FIELD_LABELS } from "@/lib/field-labels";
 import { GENERAL_INFO_LABELS } from "@/lib/general-info-labels";
 import { RetryableJobError, retryableErrorFromHttp } from "@/lib/job-retry";
 import { withGeminiSlot } from "@/lib/gemini-slot";
+import { buildServicesLayer, isCatalogPhotoEligible } from "@/lib/service-catalog";
 
 type DayCfg = {
   enabled?: boolean;
@@ -47,8 +48,6 @@ function parseHM(v: string | undefined, fallback: number): number {
   if (Number.isNaN(h)) return fallback;
   return h * 60 + (Number.isNaN(m) ? 0 : m);
 }
-
-type PriceDisclosurePolicy = "always" | "on_request" | "never";
 
 type PhotoSendPolicy = "never" | "on_request" | "proactive";
 
@@ -350,7 +349,7 @@ function buildWorkspaceLayer(
   // serviço na mesma conversa (ex.: consulta sempre informa valor, cirurgia
   // nunca).
   parts.push(
-    `Sobre preços: siga a regra indicada junto de cada serviço no CATÁLOGO OFICIAL DE SERVIÇOS abaixo — cada serviço pode ter uma política diferente.`,
+    `Sobre preços: siga a regra indicada junto de cada item nos blocos CONSULTAS e CATÁLOGO OFICIAL DE SERVIÇOS abaixo — cada um pode ter uma política diferente.`,
   );
 
   // === AGENDAMENTO (toggle principal) ===
@@ -451,99 +450,6 @@ REGRAS ABSOLUTAS — NUNCA VIOLE:
   );
 
   return parts.join("\n");
-}
-
-function formatPriceBRL(cents: number | null | undefined): string | null {
-  if (cents == null || Number.isNaN(cents)) return null;
-  const v = (cents / 100).toFixed(2).replace(".", ",");
-  return `R$ ${v}`;
-}
-
-function buildServicesLayer(
-  services: Array<{
-    name: string;
-    description: string | null;
-    duration_minutes: number | null;
-    price_cents: number | null;
-    price_disclosure_policy?: PriceDisclosurePolicy | null;
-  }>,
-): string {
-  if (!services || services.length === 0) {
-    return [
-      "=== CATÁLOGO OFICIAL DE SERVIÇOS ===",
-      "O negócio ainda NÃO tem nenhum serviço cadastrado no sistema.",
-      "",
-      "REGRAS INVIOLÁVEIS:",
-      "1. NÃO liste, descreva, sugira ou cite qualquer serviço — nem genérico, nem do ramo, nem do que 'normalmente' um negócio assim faz.",
-      "2. NÃO use a descrição do negócio, o segmento, o nome do estabelecimento ou conhecimento geral do ramo para inferir serviços.",
-      "3. Se — e SOMENTE se — o cliente perguntar QUAIS SERVIÇOS o negócio oferece, O QUE VOCÊS FAZEM, ou PREÇOS, responda no espírito de:",
-      '   "No momento ainda não temos o catálogo de serviços cadastrado por aqui. Vou encaminhar você para um atendente humano que pode te passar todos os detalhes."',
-      "4. ESTA regra NÃO se aplica a perguntas sobre profissionais, horários, endereço, telefone ou agendamento — para essas, use os blocos PROFISSIONAIS, AGENDA e DADOS DE CONTATO. A ausência de catálogo NÃO impede responder essas perguntas.",
-      "5. Para agendamento sem serviço específico citado: confirme dia/hora/profissional normalmente; só mencione 'não temos catálogo' se o cliente perguntar QUAL serviço escolher.",
-    ].join("\n");
-  }
-
-  const lines: string[] = [];
-  lines.push("=== CATÁLOGO OFICIAL DE SERVIÇOS (FONTE ÚNICA DE VERDADE) ===");
-  lines.push(
-    "Estes são os ÚNICOS serviços que o negócio oferece. Não mencione, sugira nem invente nenhum outro, mesmo que pareçam óbvios para o ramo.",
-  );
-  lines.push("");
-
-  for (const s of services) {
-    const dur = s.duration_minutes && s.duration_minutes > 0 ? `${s.duration_minutes} min` : null;
-    const header = dur ? `- ${s.name} (${dur})` : `- ${s.name}`;
-    lines.push(header);
-    const desc = (s.description ?? "").trim();
-    if (desc) {
-      lines.push(`  Descrição: ${desc}`);
-    } else {
-      lines.push(
-        `  Descrição: (não informada — não invente detalhes deste serviço; se perguntarem, diga que vai pedir mais informações a um atendente)`,
-      );
-    }
-    // Serviço sem política definida cai no padrão conservador: só informa
-    // preço se o cliente perguntar direto.
-    const effectivePolicy: PriceDisclosurePolicy = s.price_disclosure_policy ?? "on_request";
-    const price = formatPriceBRL(s.price_cents);
-    if (effectivePolicy === "always" && price) {
-      lines.push(`  Valor: ${price}`);
-    } else if (effectivePolicy === "on_request" && price) {
-      lines.push(
-        `  Valor: ${price} [só informe este valor se o cliente perguntar o preço de forma direta e literal — não cite espontaneamente]`,
-      );
-    } else if (effectivePolicy === "never") {
-      lines.push(
-        `  Valor: (não revelar — se perguntado, diga que os valores são passados por um atendente)`,
-      );
-    }
-    lines.push("");
-  }
-
-  lines.push("REGRAS DE USO DESTE CATÁLOGO:");
-  lines.push(
-    "1. Ao apresentar os serviços, NÃO recite a lista crua. Use a Descrição de cada serviço para responder de forma natural e contextualizada ao que o cliente perguntou.",
-  );
-  lines.push(
-    '2. Se a pergunta for genérica ("o que vocês fazem?"), faça um resumo curto cobrindo os serviços disponíveis com base nas descrições.',
-  );
-  lines.push(
-    '3. Se a pergunta for específica ("vocês fazem X?"), responda APENAS com base na descrição do serviço correspondente.',
-  );
-  lines.push(
-    "4. Se o cliente pedir um serviço que NÃO está nesta lista, diga que esse serviço não consta no catálogo e ofereça encaminhar para um atendente humano. Nunca prometa algo fora desta lista.",
-  );
-  lines.push(
-    "5. NUNCA invente indicações, contraindicações, etapas, materiais ou procedimentos que não estejam na Descrição.",
-  );
-  lines.push(
-    "6. NÃO use a descrição do negócio, o segmento ou o nome do estabelecimento para inferir serviços — eles servem apenas como contexto de tom de voz.",
-  );
-  lines.push(
-    '7. Cada serviço tem sua própria regra de preço na linha "Valor:" acima. Onde disser "(não revelar)", isso é OBRIGATÓRIO e INVIOLÁVEL — nunca informe esse valor sob nenhuma circunstância, mesmo que o cliente insista; responda exatamente que os valores são passados por um atendente.',
-  );
-
-  return lines.join("\n");
 }
 
 // Bloco condicional: só existe (e só a IA fica sabendo que a capacidade
@@ -925,15 +831,16 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
   const { data: activeServices } = await supabaseAdmin
     .from("services")
     .select(
-      "id,name,description,duration_minutes,price_cents,price_disclosure_policy,photos,photo_send_policy",
+      "id,name,description,duration_minutes,price_cents,price_disclosure_policy,photos,photo_send_policy,kind",
     )
     .eq("owner_user_id", data.workspace_owner_id)
     .eq("status", "active")
     .order("name", { ascending: true });
 
   const servicesLayer = buildServicesLayer(activeServices ?? []);
-  const servicePhotosLayer = buildServicePhotosLayer(activeServices ?? []);
-  const anyPhotoPolicyActive = (activeServices ?? []).some((s: any) => {
+  const photoEligible = (activeServices ?? []).filter((s: any) => isCatalogPhotoEligible(s.kind));
+  const servicePhotosLayer = buildServicePhotosLayer(photoEligible);
+  const anyPhotoPolicyActive = photoEligible.some((s: any) => {
     const effective = (s.photo_send_policy as PhotoSendPolicy | null) ?? "never";
     return effective !== "never" && Array.isArray(s.photos) && s.photos.length > 0;
   });
@@ -1170,7 +1077,8 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     '- Se o cliente já tem um agendamento ativo e está pedindo OUTRO em data diferente, pergunte: "Quer manter o de {data antiga} e marcar outro, ou trocar o horário?" — não assuma.',
     "",
     "═══ COMO CRIAR (APPOINTMENT_JSON) ═══",
-    "Pré-requisitos antes da ETAPA 1: SERVIÇO (da lista oficial), DATA+HORA livre na agenda do profissional, PROFISSIONAL (se houver mais de um), e o NOME REAL de cada pessoa que será atendida. NÃO peça telefone — use o do WhatsApp.",
+    "Pré-requisitos antes da ETAPA 1: ITEM DO CATÁLOGO (nome EXATO de CONSULTAS ou do CATÁLOGO DE SERVIÇOS), DATA+HORA livre na agenda do profissional, PROFISSIONAL (se houver mais de um), e o NOME REAL de cada pessoa que será atendida. NÃO peça telefone — use o do WhatsApp.",
+    "Consulta não é procedimento: se o cliente pediu avaliação/consulta/conhecer, use o nome da consulta no JSON. Se pediu um serviço, use o nome do serviço — não troque um pelo outro.",
     "REGRA CRÍTICA (o sistema REJEITA o agendamento se violada): client_name tem que ser o nome próprio da pessoa. Parentesco NÃO é nome — \"Mãe do Bruno\", \"minha esposa\", \"filha da Ana\", \"meu filho\" são todos REJEITADOS. Se o cliente só falou o parentesco, PERGUNTE (\"Qual o nome da sua mãe?\") ANTES de propor horário na ETAPA 1.",
     'Formato para 1 agendamento (linha única, sem markdown, no FINAL da ETAPA 2): APPOINTMENT_JSON:{"service_name":"...","starts_at":"YYYY-MM-DDTHH:mm:00-03:00","client_name":"...","client_phone":"...","professional_id":"..."}',
     "Formato para MÚLTIPLOS agendamentos no mesmo turno (ex.: cliente pede um pra ele e um pra um familiar): use o MESMO marcador uma única vez, seguido de um array — APPOINTMENT_JSON:[{...},{...}]. Cada item leva seu próprio client_name (nome de quem vai ser atendido nesse item, pode ser diferente do nome de quem está no WhatsApp).",

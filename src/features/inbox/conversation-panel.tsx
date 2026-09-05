@@ -52,9 +52,10 @@ import { uploadChatMedia } from "@/lib/chat-media";
 import { blobToWav } from "@/lib/audio-wav";
 import {
   formatCurrencyBRL,
+  formatServicePrice,
   formatDuration,
+  mapServiceRow,
   type Service,
-  type ServiceStatus,
 } from "@/features/services/data";
 import { toCsv, downloadCsv, csvTimestamp, type CsvColumn } from "@/lib/csv-export";
 import { useContactActions } from "@/hooks/use-contact-actions";
@@ -2149,7 +2150,7 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
       const { data, error } = await supabase
         .from("services")
         .select(
-          "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,created_at",
+          "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,kind,created_at",
         )
         .eq("owner_user_id", workspaceOwnerId)
         .eq("status", "active")
@@ -2160,23 +2161,7 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
         setLoaded(true);
         return;
       }
-      setCatalog(
-        (data ?? []).map((s: any) => ({
-          id: s.id,
-          name: s.name,
-          description: s.description ?? "",
-          price_cents: s.price_cents ?? 0,
-          duration_minutes: s.duration_minutes ?? 30,
-          buffer_minutes: s.buffer_minutes ?? 0,
-          color: s.color ?? "#25C880",
-          status: (s.status ?? "active") as ServiceStatus,
-          created_at: s.created_at ? new Date(s.created_at) : new Date(),
-          price_disclosure_policy: null,
-          photo_send_policy: null,
-          photos: [],
-          reminder_enabled: s.reminder_enabled !== false,
-        })),
-      );
+      setCatalog((data ?? []).map((s: any) => mapServiceRow(s)));
       setLoaded(true);
     })();
     return () => {
@@ -2242,15 +2227,22 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
               {on && <Check size={12} />}
             </span>
             <div className="flex-1 min-w-0">
-              <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}>
-                {s.name}
+              <div className="flex items-center" style={{ gap: 6 }}>
+                <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}>
+                  {s.name}
+                </div>
+                {s.kind === "consultation" && (
+                  <span style={{ fontSize: 10, fontWeight: 600, color: "var(--brand-400)" }}>
+                    Consulta
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                 {formatDuration(s.duration_minutes)}
               </div>
             </div>
             <div className="font-mono" style={{ fontSize: 13, color: "var(--text-primary)" }}>
-              {formatCurrencyBRL(s.price_cents)}
+              {formatServicePrice(s.price_cents, s.kind)}
             </div>
           </button>
         );

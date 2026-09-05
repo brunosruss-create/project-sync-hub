@@ -1,10 +1,16 @@
 export type ServiceStatus = "active" | "inactive" | "draft";
 
+export type ServiceKind = "consultation" | "service";
+
 export type PriceDisclosurePolicy = "always" | "on_request" | "never";
 
 export type PhotoSendPolicy = "never" | "on_request" | "proactive";
 
 export type ServicePhoto = { id: string; url: string; caption: string; mime: string };
+
+export function parseServiceKind(value: unknown): ServiceKind {
+  return value === "consultation" ? "consultation" : "service";
+}
 
 /**
  * Formatos que o WhatsApp renderiza como imagem. AVIF/HEIC ficam de fora —
@@ -24,6 +30,7 @@ export interface Service {
   buffer_minutes: number;
   color: string;
   status: ServiceStatus;
+  kind: ServiceKind;
   created_at: Date;
   // null = herda a política de preço do workspace (Agente IA).
   price_disclosure_policy: PriceDisclosurePolicy | null;
@@ -31,6 +38,26 @@ export interface Service {
   photo_send_policy: PhotoSendPolicy | null;
   photos: ServicePhoto[];
   reminder_enabled: boolean;
+}
+
+/** Mapeia uma linha de `services` — um único lugar para defaults de coluna. */
+export function mapServiceRow(s: Record<string, unknown>): Service {
+  return {
+    id: String(s.id ?? ""),
+    name: String(s.name ?? ""),
+    description: typeof s.description === "string" ? s.description : "",
+    price_cents: typeof s.price_cents === "number" ? s.price_cents : 0,
+    duration_minutes: typeof s.duration_minutes === "number" ? s.duration_minutes : 30,
+    buffer_minutes: typeof s.buffer_minutes === "number" ? s.buffer_minutes : 0,
+    color: typeof s.color === "string" ? s.color : "#25C880",
+    status: (s.status as ServiceStatus) ?? "active",
+    kind: parseServiceKind(s.kind),
+    created_at: s.created_at ? new Date(String(s.created_at)) : new Date(),
+    price_disclosure_policy: (s.price_disclosure_policy as PriceDisclosurePolicy | null) ?? null,
+    photo_send_policy: (s.photo_send_policy as PhotoSendPolicy | null) ?? null,
+    photos: Array.isArray(s.photos) ? (s.photos as ServicePhoto[]) : [],
+    reminder_enabled: s.reminder_enabled !== false,
+  };
 }
 
 export const PRESET_COLORS = [
@@ -47,13 +74,14 @@ export const PRESET_COLORS = [
 export const SEED_SERVICES: Service[] = [
   {
     id: "srv-1",
-    name: "Revisão de Óleo",
-    description: "Troca de óleo + filtro de óleo. Verificação de níveis.",
+    name: "Avaliação",
+    description: "Primeira conversa para entender a necessidade.",
     price_cents: 8990,
     duration_minutes: 30,
     buffer_minutes: 0,
     color: "#25C880",
     status: "active",
+    kind: "service",
     created_at: new Date(),
     price_disclosure_policy: null,
     photo_send_policy: null,
@@ -62,13 +90,14 @@ export const SEED_SERVICES: Service[] = [
   },
   {
     id: "srv-2",
-    name: "Diagnóstico Elétrico",
-    description: "Análise completa do sistema elétrico com scanner.",
+    name: "Serviço 1",
+    description: "Atendimento padrão de 1 hora.",
     price_cents: 15000,
     duration_minutes: 60,
     buffer_minutes: 0,
     color: "#F59E0B",
     status: "active",
+    kind: "service",
     created_at: new Date(),
     price_disclosure_policy: null,
     photo_send_policy: null,
@@ -77,13 +106,14 @@ export const SEED_SERVICES: Service[] = [
   },
   {
     id: "srv-3",
-    name: "Alinhamento e Balanceamento",
-    description: "Alinhamento computadorizado das 4 rodas + balanceamento.",
+    name: "Serviço 2",
+    description: "Atendimento intermediário.",
     price_cents: 12990,
     duration_minutes: 45,
     buffer_minutes: 0,
     color: "#3B82F6",
     status: "active",
+    kind: "service",
     created_at: new Date(),
     price_disclosure_policy: null,
     photo_send_policy: null,
@@ -92,13 +122,14 @@ export const SEED_SERVICES: Service[] = [
   },
   {
     id: "srv-4",
-    name: "Troca de Pastilhas",
-    description: "Substituição de pastilhas dianteiras com revisão dos discos.",
+    name: "Serviço 3",
+    description: "Atendimento mais longo.",
     price_cents: 24500,
     duration_minutes: 90,
     buffer_minutes: 0,
     color: "#EF4444",
     status: "active",
+    kind: "service",
     created_at: new Date(),
     price_disclosure_policy: null,
     photo_send_policy: null,
@@ -107,13 +138,14 @@ export const SEED_SERVICES: Service[] = [
   },
   {
     id: "srv-5",
-    name: "Polimento Completo",
-    description: "Polimento de pintura + cristalização. Cera de proteção.",
+    name: "Serviço 4",
+    description: "Atendimento estendido.",
     price_cents: 35000,
     duration_minutes: 240,
     buffer_minutes: 0,
     color: "#8B5CF6",
     status: "draft",
+    kind: "service",
     created_at: new Date(),
     price_disclosure_policy: null,
     photo_send_policy: null,
@@ -127,6 +159,21 @@ export function formatCurrencyBRL(cents: number) {
     style: "currency",
     currency: "BRL",
   });
+}
+
+export function formatServicePrice(cents: number, kind: ServiceKind = "service") {
+  if (kind === "consultation" && (!cents || cents <= 0)) return "Gratuita";
+  return formatCurrencyBRL(cents);
+}
+
+export const KIND_LABEL: Record<ServiceKind, string> = {
+  consultation: "Consulta",
+  service: "Serviço",
+};
+
+export function compareServicesForList(a: Service, b: Service) {
+  if (a.kind !== b.kind) return a.kind === "consultation" ? -1 : 1;
+  return a.name.localeCompare(b.name, "pt-BR");
 }
 
 export function parseCurrencyToCents(input: string): number {

@@ -7,7 +7,13 @@ import * as React from "react";
 import { X, Search, ImageIcon, Send, DollarSign, Clock, PackageSearch, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { formatCurrencyBRL, formatDuration, type Service } from "@/features/services/data";
+import {
+  formatCurrencyBRL,
+  formatDuration,
+  formatServicePrice,
+  parseServiceKind,
+  type Service,
+} from "@/features/services/data";
 
 type Props = {
   open: boolean;
@@ -20,7 +26,14 @@ type Props = {
 
 type CatalogService = Pick<
   Service,
-  "id" | "name" | "description" | "price_cents" | "duration_minutes" | "price_disclosure_policy" | "photos"
+  | "id"
+  | "name"
+  | "description"
+  | "price_cents"
+  | "duration_minutes"
+  | "price_disclosure_policy"
+  | "photos"
+  | "kind"
 >;
 
 /**
@@ -31,7 +44,9 @@ type CatalogService = Pick<
 function formatServiceText(s: CatalogService): string {
   const lines: string[] = [];
   lines.push(`*${s.name}*`);
-  if (s.price_disclosure_policy !== "never" && s.price_cents > 0) {
+  if (s.kind === "consultation" && s.price_cents <= 0) {
+    lines.push("Consulta gratuita");
+  } else if (s.price_disclosure_policy !== "never" && s.price_cents > 0) {
     lines.push(`💰 ${formatCurrencyBRL(s.price_cents / 100)}`);
   }
   if (s.duration_minutes > 0) {
@@ -61,7 +76,7 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
       const { data, error } = await supabase
         .from("services")
         .select(
-          "id,name,description,price_cents,duration_minutes,price_disclosure_policy,photos",
+          "id,name,description,price_cents,duration_minutes,price_disclosure_policy,photos,kind",
         )
         .eq("status", "active")
         .order("name", { ascending: true })
@@ -80,6 +95,7 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
             duration_minutes: r.duration_minutes ?? 0,
             price_disclosure_policy: r.price_disclosure_policy ?? null,
             photos: Array.isArray(r.photos) ? r.photos : [],
+            kind: parseServiceKind(r.kind),
           })),
         );
       }
@@ -251,7 +267,9 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
               {filtered.map((s) => {
                 const firstPhoto = s.photos[0];
                 const canShowPrice =
-                  s.price_disclosure_policy !== "never" && s.price_cents > 0;
+                  s.kind === "consultation"
+                    ? true
+                    : s.price_disclosure_policy !== "never" && s.price_cents > 0;
                 const sending = sendingId === s.id;
                 return (
                   <div
@@ -312,7 +330,7 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
                         {canShowPrice && (
                           <span className="inline-flex items-center" style={{ gap: 2 }}>
                             <DollarSign size={11} />
-                            {formatCurrencyBRL(s.price_cents / 100)}
+                            {formatServicePrice(s.price_cents, s.kind)}
                           </span>
                         )}
                         {s.duration_minutes > 0 && (
@@ -361,7 +379,7 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
                       >
                         T
                       </button>
-                      {firstPhoto && onSendPhoto && (
+                      {s.kind !== "consultation" && firstPhoto && onSendPhoto && (
                         <button
                           type="button"
                           onClick={() => void handleSendPhoto(s)}

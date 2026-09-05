@@ -5,7 +5,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { type ContactCard } from "./data";
-import { formatCurrencyBRL, formatDuration, type Service } from "@/features/services/data";
+import {
+  formatCurrencyBRL,
+  formatDuration,
+  formatServicePrice,
+  mapServiceRow,
+  type Service,
+} from "@/features/services/data";
 import {
   toDateInput,
   fromDateTimeInput,
@@ -92,7 +98,7 @@ export function ScheduleModal({
       const { data, error } = await supabase
         .from("services")
         .select(
-          "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,created_at",
+          "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,kind,created_at",
         )
         .eq("status", "active")
         .order("created_at", { ascending: true });
@@ -102,23 +108,7 @@ export function ScheduleModal({
         setServices([]);
         return;
       }
-      setServices(
-        (data ?? []).map((s: any) => ({
-          id: s.id,
-          name: s.name,
-          description: s.description ?? "",
-          price_cents: s.price_cents ?? 0,
-          duration_minutes: s.duration_minutes ?? 30,
-          buffer_minutes: s.buffer_minutes ?? 0,
-          color: s.color ?? "#25C880",
-          status: (s.status ?? "active") as Service["status"],
-          created_at: s.created_at ? new Date(s.created_at) : new Date(),
-          price_disclosure_policy: null,
-          photo_send_policy: null,
-          photos: [],
-          reminder_enabled: s.reminder_enabled !== false,
-        })),
-      );
+      setServices((data ?? []).map((s: any) => mapServiceRow(s)));
     })();
     return () => {
       cancelled = true;
@@ -880,10 +870,17 @@ export function ScheduleModal({
                         {on && <Check size={10} />}
                       </span>
                       <div className="flex-1 min-w-0">
-                        <div
-                          style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}
-                        >
-                          {s.name}
+                        <div className="flex items-center" style={{ gap: 6 }}>
+                          <div
+                            style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}
+                          >
+                            {s.name}
+                          </div>
+                          {s.kind === "consultation" && (
+                            <span style={{ fontSize: 10, fontWeight: 600, color: "var(--brand-400)" }}>
+                              Consulta
+                            </span>
+                          )}
                         </div>
                         <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                           {formatDuration(s.duration_minutes)}
@@ -893,7 +890,7 @@ export function ScheduleModal({
                         className="font-mono"
                         style={{ fontSize: 12, color: "var(--text-primary)" }}
                       >
-                        {formatCurrencyBRL(s.price_cents)}
+                        {formatServicePrice(s.price_cents, s.kind)}
                       </div>
                     </button>
                   );

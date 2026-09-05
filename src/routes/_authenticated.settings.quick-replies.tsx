@@ -44,7 +44,7 @@ const PLACEHOLDERS = [
   { key: "negocio", desc: "Nome do seu negócio" },
 ];
 
-const PREVIEW_VARS = { cliente: "Maria", negocio: "Studio Bella" };
+const PREVIEW_VARS = { cliente: "Maria", negocio: "Sua Empresa" };
 
 type Editing = { mode: "create" } | { mode: "edit"; reply: QuickReply } | null;
 

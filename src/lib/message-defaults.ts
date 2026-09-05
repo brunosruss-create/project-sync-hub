@@ -39,7 +39,7 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
     description:
       "Enviada na primeira mensagem de um novo contato. Quando a IA está ativa, esta mensagem NÃO é enviada — a própria IA faz a saudação usando o nome do assistente e do negócio.",
     placeholders: ["{{cliente}}", "{{negocio}}"],
-    preview: { cliente: "João", negocio: "Salão Bela Vista" },
+    preview: { cliente: "João", negocio: "Sua Empresa" },
     default: "Olá! Recebemos sua mensagem no {{negocio}} e já vamos te atender. 😊",
   },
   out_of_hours: {
@@ -48,7 +48,7 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
     description:
       "Resposta automática quando o cliente escreve fora do horário de atendimento da IA.",
     placeholders: ["{{negocio}}"],
-    preview: { negocio: "Salão Bela Vista" },
+    preview: { negocio: "Sua Empresa" },
     default:
       "No momento estamos fora do horário de atendimento do {{negocio}}. Retornaremos em breve.",
   },
@@ -58,7 +58,7 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
     description:
       "Enviada quando a IA está desligada e o cliente escreve (em qualquer canal conectado: WhatsApp QR, WhatsApp Cloud ou Instagram). Preenche o gap enquanto ninguém do time responde. Não reenvia se já houve outra mensagem sua para o mesmo contato nas últimas 6 horas.",
     placeholders: ["{{cliente}}", "{{negocio}}"],
-    preview: { cliente: "João", negocio: "Salão Bela Vista" },
+    preview: { cliente: "João", negocio: "Sua Empresa" },
     default:
       "Recebemos sua mensagem em *{{negocio}}*, {{cliente}}! No momento estamos ausentes — retornaremos assim que possível. 🙏",
   },
@@ -85,10 +85,10 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
     ],
     preview: {
       cliente: "João",
-      negocio: "Salão Bela Vista",
+      negocio: "Sua Empresa",
       data: "segunda-feira, 10 de junho de 2026",
       hora: "14:00",
-      servico: "Corte masculino",
+      servico: "Serviço agendado",
       profissional: "Carla",
     },
     default:
@@ -113,10 +113,10 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
     ],
     preview: {
       cliente: "João",
-      negocio: "Salão Bela Vista",
+      negocio: "Sua Empresa",
       data: "terça-feira, 11 de junho de 2026",
       hora: "15:30",
-      servico: "Corte masculino",
+      servico: "Serviço agendado",
       profissional: "Carla",
     },
     default:
@@ -134,10 +134,10 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
     placeholders: ["{{cliente}}", "{{negocio}}", "{{data}}", "{{hora}}", "{{servico}}"],
     preview: {
       cliente: "João",
-      negocio: "Salão Bela Vista",
+      negocio: "Sua Empresa",
       data: "segunda-feira, 10 de junho de 2026",
       hora: "14:00",
-      servico: "Corte masculino",
+      servico: "Serviço agendado",
     },
     default:
       "Seu agendamento em *{{negocio}}* foi *cancelado*:\n\n" +
@@ -151,7 +151,7 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
     description:
       "Enviada alguns minutos depois de a conversa ser marcada como resolvida. O cliente responde com um número de 1 a 5 e a nota entra no relatório de Atendimento. Se ele responder outra coisa, a pesquisa é descartada e a conversa reabre normalmente. Nasce desativada: é uma mensagem que parte de você, não uma resposta ao cliente.",
     placeholders: ["{{cliente}}", "{{negocio}}"],
-    preview: { cliente: "João", negocio: "Salão Bela Vista" },
+    preview: { cliente: "João", negocio: "Sua Empresa" },
     // A faixa precisa estar explícita no texto: sem isso o cliente responde
     // "10" achando que é escala de 0 a 10, e a nota é descartada.
     default:
@@ -173,10 +173,10 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
     ],
     preview: {
       cliente: "João",
-      negocio: "Salão Bela Vista",
+      negocio: "Sua Empresa",
       data: "segunda-feira, 10 de junho de 2026",
       hora: "14:00",
-      servico: "Corte masculino",
+      servico: "Serviço agendado",
       profissional: "Carla",
     },
     default:

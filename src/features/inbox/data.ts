@@ -97,7 +97,7 @@ const day = (n: number) => new Date(now - n * 86_400_000);
 // `hasRegistration` visível em DEV (a tela de Clientes mostra 2 dos 3).
 // Não remover nem reordenar entradas — features/schedule/data.ts indexa por posição.
 export const MOCK_CONTACTS: ContactCard[] = [
-  { id: "c1", name: "Marina Costa", phone: "+55 11 99876-1122", lastMessage: "Boa tarde! Tudo bem? Vi o anúncio e queria saber mais.", lastMessageAt: min(3), assignedAgent: null, tags: ["Site", "Estética"], isUnread: true, priority: "normal", kanban_column: "waiting", email: "marina.costa@exemplo.com", city: "São Paulo", state_uf: "SP" },
+  { id: "c1", name: "Marina Costa", phone: "+55 11 99876-1122", lastMessage: "Boa tarde! Tudo bem? Vi o anúncio e queria saber mais.", lastMessageAt: min(3), assignedAgent: null, tags: ["Site", "Novo"], isUnread: true, priority: "normal", kanban_column: "waiting", email: "marina.costa@exemplo.com", city: "São Paulo", state_uf: "SP" },
   { id: "c2", name: "Roberto Lima", phone: "+55 21 98432-7710", lastMessage: "Ainda dá pra agendar pra amanhã de manhã?", lastMessageAt: min(12), tags: ["Recorrente"], isUnread: true, priority: "normal", kanban_column: "waiting", document_type: "pessoa_fisica", document_number: "123.456.789-00", birth_date: "1988-04-17" },
   { id: "c10", name: "Thiago Nogueira", phone: "+55 11 98765-9988", lastMessage: "GENTE PRECISO MUITO DE AJUDA AGORA, sistema parou!!!", lastMessageAt: min(1), tags: ["VIP", "Suporte"], isUnread: true, priority: "urgent", kanban_column: "urgent" },
 ];

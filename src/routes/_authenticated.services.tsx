@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   type Service,
   type ServiceStatus,
+  type ServiceKind,
   type PriceDisclosurePolicy,
   type PhotoSendPolicy,
   type ServicePhoto,
@@ -21,9 +22,12 @@ import {
   WHATSAPP_IMAGE_MIMES,
   STATUS_COLOR,
   STATUS_LABEL,
-  formatCurrencyBRL,
+  KIND_LABEL,
+  compareServicesForList,
+  formatServicePrice,
   formatCurrencyInput,
   formatDuration,
+  mapServiceRow,
   parseCurrencyToCents,
 } from "@/features/services/data";
 
@@ -94,9 +98,6 @@ const FALLBACK_DESCRIPTION_EXAMPLE =
 function ServicesPage() {
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const [services, setServices] = React.useState<Service[]>([]);
-  const [descriptionExample, setDescriptionExample] = React.useState<string>(
-    FALLBACK_DESCRIPTION_EXAMPLE,
-  );
 
   const [query, setQuery] = React.useState("");
   const [editing, setEditing] = React.useState<Editing>(null);
@@ -115,48 +116,21 @@ function ServicesPage() {
     if (!workspaceOwnerId) return;
     let cancelled = false;
     (async () => {
-      const [{ data: svc, error: svcErr }, { data: profile }] = await Promise.all([
-        supabase
-          .from("services")
-          .select(
-            "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,created_at,price_disclosure_policy,photo_send_policy,photos,reminder_enabled",
-          )
-          .eq("owner_user_id", workspaceOwnerId)
-          .order("created_at", { ascending: true }),
-        supabase
-          .from("profiles")
-          .select("ai_segments:segment_id ( example_service_description )")
-          .eq("id", workspaceOwnerId)
-          .maybeSingle(),
-      ]);
+      const { data: svc, error: svcErr } = await supabase
+        .from("services")
+        .select(
+          "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,kind,created_at,price_disclosure_policy,photo_send_policy,photos,reminder_enabled",
+        )
+        .eq("owner_user_id", workspaceOwnerId)
+        .order("created_at", { ascending: true });
       if (cancelled) return;
       if (svcErr) {
         console.warn("[services] erro ao ler:", svcErr.message);
         notify.error(`Falha ao carregar serviços: ${svcErr.message}`);
       }
-      const segExample = (profile as any)?.ai_segments?.example_service_description;
-      if (typeof segExample === "string" && segExample.trim().length > 0) {
-        setDescriptionExample(segExample);
-      }
       // Substitui SEMPRE pelo que veio do banco (mesmo lista vazia) — assim
       // SEEDs locais não confundem o usuário fingindo que existem serviços.
-      setServices(
-        (svc ?? []).map((s: any) => ({
-          id: s.id,
-          name: s.name,
-          description: s.description ?? "",
-          price_cents: s.price_cents ?? 0,
-          duration_minutes: s.duration_minutes ?? 30,
-          buffer_minutes: s.buffer_minutes ?? 0,
-          color: s.color ?? "#25C880",
-          status: (s.status ?? "active") as ServiceStatus,
-          created_at: s.created_at ? new Date(s.created_at) : new Date(),
-          price_disclosure_policy: s.price_disclosure_policy ?? null,
-          photo_send_policy: s.photo_send_policy ?? null,
-          photos: Array.isArray(s.photos) ? s.photos : [],
-          reminder_enabled: s.reminder_enabled !== false,
-        })),
-      );
+      setServices((svc ?? []).map((s: any) => mapServiceRow(s)));
       setHydrated(true);
     })();
     return () => {
@@ -165,7 +139,7 @@ function ServicesPage() {
   }, [workspaceOwnerId]);
 
   const filtered = React.useMemo(() => {
-    return services.filter((s) => {
+    const list = services.filter((s) => {
       if (query) {
         const q = query.toLowerCase();
         if (!s.name.toLowerCase().includes(q) && !s.description.toLowerCase().includes(q))
@@ -173,8 +147,12 @@ function ServicesPage() {
       }
       return true;
     });
+    return [...list].sort(compareServicesForList);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [services, query, hydrated]);
+
+  const consultationCount = services.filter((s) => s.kind === "consultation").length;
+  const procedureCount = services.length - consultationCount;
 
   const { page, totalPages, pageItems, setPage, total, showPager } = useListPagination(
     filtered,
@@ -203,6 +181,7 @@ function ServicesPage() {
       photo_send_policy: draft.photo_send_policy,
       photos: draft.photos,
       reminder_enabled: draft.reminder_enabled !== false,
+      kind: draft.kind,
     };
     const query = exists
       ? supabase
@@ -261,7 +240,9 @@ function ServicesPage() {
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>Serviços</h1>
           <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
-            {services.length} serviço{services.length === 1 ? "" : "s"}
+            {consultationCount > 0
+              ? `${consultationCount} consulta${consultationCount === 1 ? "" : "s"} · ${procedureCount} serviço${procedureCount === 1 ? "" : "s"}`
+              : `${services.length} serviço${services.length === 1 ? "" : "s"}`}
           </p>
         </div>
 
@@ -347,16 +328,22 @@ function ServicesPage() {
             <span>Status</span>
             <span />
           </div>
-          {pageItems.map((s, idx) => (
-            <ServiceRow
-              key={s.id}
-              service={s}
-              last={idx === pageItems.length - 1}
-              onEdit={() => setEditing({ mode: "edit", service: s })}
-              onArchive={() => archiveService(s.id)}
-              onDelete={() => setConfirmDelete(s)}
-            />
-          ))}
+          {pageItems.map((s, idx) => {
+            const prev = pageItems[idx - 1];
+            const showGroup = idx === 0 || prev.kind !== s.kind;
+            return (
+              <React.Fragment key={s.id}>
+                {showGroup && <GroupHeader kind={s.kind} />}
+                <ServiceRow
+                  service={s}
+                  last={idx === pageItems.length - 1}
+                  onEdit={() => setEditing({ mode: "edit", service: s })}
+                  onArchive={() => archiveService(s.id)}
+                  onDelete={() => setConfirmDelete(s)}
+                />
+              </React.Fragment>
+            );
+          })}
           {showPager && (
             <ListPagination
               page={page}
@@ -371,7 +358,6 @@ function ServicesPage() {
       {editing && (
         <ServiceModal
           initial={editing.mode === "edit" ? editing.service : null}
-          descriptionExample={descriptionExample}
           workspaceOwnerId={workspaceOwnerId}
           onClose={() => setEditing(null)}
           onSubmit={upsertService}
@@ -394,6 +380,24 @@ function ServicesPage() {
 }
 
 const SERVICE_ROW_COLS = "minmax(0, 1fr) 200px 120px 100px 36px";
+
+function GroupHeader({ kind }: { kind: ServiceKind }) {
+  return (
+    <div
+      style={{
+        padding: "8px 14px 4px",
+        fontSize: 11,
+        fontWeight: 600,
+        color: "var(--text-muted)",
+        textTransform: "uppercase",
+        letterSpacing: "0.04em",
+        background: "var(--bg-overlay)",
+      }}
+    >
+      {kind === "consultation" ? "Consultas" : "Serviços"}
+    </div>
+  );
+}
 
 /* -------------- Service Row -------------- */
 
@@ -467,6 +471,23 @@ function ServiceRow({
         <div className="truncate" style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
           {service.name}
         </div>
+        {service.kind === "consultation" && (
+          <span
+            style={{
+              flexShrink: 0,
+              fontSize: 10,
+              fontWeight: 600,
+              letterSpacing: "0.03em",
+              textTransform: "uppercase",
+              color: "var(--brand-400)",
+              background: "color-mix(in oklab, var(--brand-400) 12%, transparent)",
+              padding: "2px 6px",
+              borderRadius: "var(--radius-pill)",
+            }}
+          >
+            {KIND_LABEL.consultation}
+          </span>
+        )}
         {!service.description && (
           <span
             title="Sem descrição — a IA não terá contexto para falar deste serviço"
@@ -490,7 +511,7 @@ function ServiceRow({
           color: "var(--text-primary)",
         }}
       >
-        {formatCurrencyBRL(service.price_cents)}
+        {formatServicePrice(service.price_cents, service.kind)}
       </span>
       <div className="flex items-center" style={{ height: 22 }}>
         <Badge
@@ -630,17 +651,19 @@ function MenuItem({
 
 function ServiceModal({
   initial,
-  descriptionExample,
   workspaceOwnerId,
   onClose,
   onSubmit,
 }: {
   initial: Service | null;
-  descriptionExample: string;
   workspaceOwnerId: string | null | undefined;
   onClose: () => void;
   onSubmit: (s: Service) => void;
 }) {
+  const [kind, setKind] = React.useState<ServiceKind>(initial?.kind ?? "service");
+  const [hasCost, setHasCost] = React.useState(
+    initial?.kind === "consultation" ? (initial.price_cents ?? 0) > 0 : true,
+  );
   const [name, setName] = React.useState(initial?.name ?? "");
   const [description, setDescription] = React.useState(initial?.description ?? "");
   const [priceText, setPriceText] = React.useState(
@@ -726,10 +749,11 @@ function ServiceModal({
       notify.error("Nome do serviço é obrigatório.");
       return;
     }
-    const cents = parseCurrencyToCents(priceText);
+    const cents = kind === "consultation" && !hasCost ? 0 : parseCurrencyToCents(priceText);
     const dur = Math.max(1, parseInt(durationValue, 10) || 0);
     const minutes = durationUnit === "h" ? dur * 60 : dur;
     const buffer = Math.max(0, parseInt(bufferMinutes, 10) || 0);
+    const isConsulta = kind === "consultation";
 
     const draft: Service = {
       id: initial?.id ?? `srv-${Date.now()}`,
@@ -740,9 +764,10 @@ function ServiceModal({
       buffer_minutes: buffer,
       color: initial?.color ?? "",
       status,
+      kind,
       created_at: initial?.created_at ?? new Date(),
-      price_disclosure_policy: priceDisclosurePolicy,
-      photo_send_policy: photoSendPolicy,
+      price_disclosure_policy: isConsulta && !hasCost ? "always" : priceDisclosurePolicy,
+      photo_send_policy: isConsulta ? "never" : photoSendPolicy,
       photos,
       reminder_enabled: reminderEnabled,
     };
@@ -755,8 +780,20 @@ function ServiceModal({
       onOpenChange={(o) => {
         if (!o) onClose();
       }}
-      title={initial ? "Editar serviço" : "Novo serviço"}
-      description="Configure os detalhes que aparecerão no catálogo."
+      title={
+        initial
+          ? kind === "consultation"
+            ? "Editar consulta"
+            : "Editar serviço"
+          : kind === "consultation"
+            ? "Nova consulta"
+            : "Novo serviço"
+      }
+      description={
+        kind === "consultation"
+          ? "Avaliação ou retorno — entra na agenda, mas a IA não trata como procedimento."
+          : "Configure os detalhes que aparecerão no catálogo."
+      }
       size="md"
       footer={
         <>
@@ -765,18 +802,69 @@ function ServiceModal({
           </Button>
           <Button type="submit" form="service-form">
             <Check size={14} />
-            {initial ? "Salvar alterações" : "Criar serviço"}
+            {initial ? "Salvar alterações" : kind === "consultation" ? "Criar consulta" : "Criar serviço"}
           </Button>
         </>
       }
     >
       <form id="service-form" onSubmit={submit}>
         <div className="flex flex-col" style={{ gap: 12 }}>
-          <ModalField label="Nome do serviço" required>
+          <ModalField label="O que você está cadastrando?">
+            <div
+              className="inline-flex items-center"
+              style={{
+                gap: 2,
+                padding: 2,
+                background: "var(--bg-overlay)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-pill)",
+                width: "fit-content",
+              }}
+            >
+              {([
+                { id: "consultation" as const, hint: "avaliação, retorno" },
+                { id: "service" as const, hint: "procedimento" },
+              ]).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setKind(opt.id);
+                    if (opt.id === "consultation") {
+                      setHasCost(parseCurrencyToCents(priceText) > 0);
+                    } else {
+                      setHasCost(true);
+                    }
+                  }}
+                  style={{
+                    height: 26,
+                    padding: "0 12px",
+                    borderRadius: "var(--radius-pill)",
+                    fontSize: 12,
+                    fontWeight: 500,
+                    background: kind === opt.id ? "var(--bg-surface)" : "transparent",
+                    color: kind === opt.id ? "var(--text-primary)" : "var(--text-muted)",
+                    border: kind === opt.id ? "1px solid var(--border)" : "1px solid transparent",
+                  }}
+                >
+                  {KIND_LABEL[opt.id]}
+                </button>
+              ))}
+            </div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
+              {kind === "consultation"
+                ? "Primeiro passo com o cliente. Sem fotos. Pode ser gratuita ou cobrada."
+                : "Procedimento ou tratamento que a IA apresenta como serviço."}
+            </div>
+          </ModalField>
+
+          <ModalField label={kind === "consultation" ? "Nome da consulta" : "Nome do serviço"} required>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value.slice(0, 100))}
-                placeholder="Ex: Revisão de óleo"
+                placeholder={
+                  kind === "consultation" ? "Digite o nome da consulta" : "Digite o nome do serviço"
+                }
                 style={inputStyle}
                 autoFocus
               />
@@ -786,7 +874,7 @@ function ServiceModal({
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value.slice(0, 500))}
-                placeholder={`Ex.: ${descriptionExample}`}
+                placeholder={FALLBACK_DESCRIPTION_EXAMPLE}
                 rows={3}
                 style={{
                   ...inputStyle,
@@ -816,13 +904,28 @@ function ServiceModal({
               </div>
             </ModalField>
 
+            {kind === "consultation" && (
+              <label
+                className="flex items-center"
+                style={{ gap: 8, fontSize: 13, color: "var(--text-secondary)" }}
+              >
+                <input
+                  type="checkbox"
+                  checked={hasCost}
+                  onChange={(e) => setHasCost(e.target.checked)}
+                />
+                Tem custo?
+              </label>
+            )}
+
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "1fr 1fr",
+                gridTemplateColumns: kind === "consultation" && !hasCost ? "1fr" : "1fr 1fr",
                 gap: 12,
               }}
             >
+              {(kind === "service" || hasCost) && (
               <ModalField label="Preço">
                 <div className="flex items-center" style={{ ...inputStyle, padding: 0, gap: 0 }}>
                   <span
@@ -853,6 +956,7 @@ function ServiceModal({
                   />
                 </div>
               </ModalField>
+              )}
 
               <ModalField label="Tempo estimado">
                 <div className="flex items-center" style={{ gap: 6 }}>
@@ -876,7 +980,8 @@ function ServiceModal({
               </ModalField>
             </div>
 
-            <ModalField label="Quando a IA pode informar o preço deste serviço?">
+            {(kind === "service" || hasCost) && (
+            <ModalField label={kind === "consultation" ? "Quando a IA pode informar o preço desta consulta?" : "Quando a IA pode informar o preço deste serviço?"}>
               <select
                 value={priceDisclosurePolicy}
                 onChange={(e) =>
@@ -889,6 +994,7 @@ function ServiceModal({
                 <option value="never">Nunca — direcionar para atendente</option>
               </select>
             </ModalField>
+            )}
 
             <ModalField label="Intervalo após o atendimento (min)">
               <input
@@ -904,6 +1010,7 @@ function ServiceModal({
               </div>
             </ModalField>
 
+            {kind === "service" && (
             <ModalField label="Fotos (opcional)">
               <div
                 style={{
@@ -1014,6 +1121,7 @@ function ServiceModal({
                 </select>
               </div>
             </ModalField>
+            )}
 
             <ModalField label="Lembrete de horário">
               <label

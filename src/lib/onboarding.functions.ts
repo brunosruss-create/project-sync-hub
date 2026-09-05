@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { PRESET_COLORS } from "@/features/services/data";
 import { isValidDocument } from "@/lib/cpf-cnpj";
 import { resolveOnboardingGate } from "@/lib/onboarding-gate";
 
@@ -99,7 +98,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
     const { data: segment } = await supabaseAdmin
       .from("ai_segments")
       .select(
-        "id,default_assistant_name,default_tone,default_transfer_keywords,default_transfer_after_messages,suggested_services",
+        "id,default_assistant_name,default_tone,default_transfer_keywords,default_transfer_after_messages",
       )
       .eq("id", data.segment_id)
       .maybeSingle();
@@ -127,39 +126,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
       .eq("id", userId);
     if (pErr) throw new Error(pErr.message);
 
-    // Cria serviços sugeridos (se não houver nenhum ainda)
-    const { count: existingCount } = await supabaseAdmin
-      .from("services")
-      .select("id", { count: "exact", head: true })
-      .eq("owner_user_id", userId);
-
-    const suggested = Array.isArray(segment.suggested_services)
-      ? (segment.suggested_services as Array<{
-          name: string;
-          duration_minutes: number;
-          price_cents: number;
-        }>)
-      : [];
-
-    let createdServices = 0;
-    if ((existingCount ?? 0) === 0 && suggested.length > 0) {
-      const rows = suggested.map((s, idx) => ({
-        owner_user_id: userId,
-        name: s.name,
-        description: "",
-        duration_minutes: s.duration_minutes,
-        price_cents: s.price_cents,
-        emoji: "🔧",
-        color: PRESET_COLORS[idx % PRESET_COLORS.length],
-        status: "active",
-      }));
-      const { error: sErr, count } = await supabaseAdmin
-        .from("services")
-        .insert(rows, { count: "exact" });
-      if (!sErr) createdServices = count ?? rows.length;
-    }
-
-    return { ok: true, services_created: createdServices };
+    return { ok: true, services_created: 0 };
   });
 
 // ============= GET WORKSPACE AI CONFIG (for /ai-agent page) =============

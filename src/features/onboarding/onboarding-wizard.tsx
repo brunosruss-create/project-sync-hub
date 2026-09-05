@@ -68,17 +68,10 @@ import {
 
 const TONES = ["Formal", "Amigável", "Casual"] as const;
 
-type SuggestedService = {
-  name: string;
-  duration_minutes: number;
-  price_cents: number;
-};
-
 type SegmentRow = {
   id: string;
   name: string;
   description?: string | null;
-  suggested_services?: SuggestedService[] | null;
 };
 
 type ServiceRow = { id: string; name: string; duration_minutes: number; price_cents: number };
@@ -238,9 +231,6 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
 
   const segments = (segmentsQ.data?.segments ?? []) as SegmentRow[];
   const selectedSegment = segments.find((s) => s.id === segmentId);
-  const suggested = Array.isArray(selectedSegment?.suggested_services)
-    ? selectedSegment!.suggested_services!
-    : [];
   const services = servicesQ.data ?? [];
   const currentId = ONBOARDING_STEP_IDS[step];
   const current = ONBOARDING_STEPS[step];
@@ -395,30 +385,6 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
     onError: (e: unknown) =>
       toast.error(e instanceof Error ? e.message : "Não foi possível concluir o guia"),
   });
-
-  const addSuggested = async () => {
-    if (!workspaceOwnerId) {
-      toast.error("Carregando sua conta… tente de novo em instantes.");
-      return;
-    }
-    if (suggested.length === 0) return;
-    const rows = suggested.map((s, idx) => ({
-      owner_user_id: workspaceOwnerId,
-      name: s.name,
-      description: "",
-      duration_minutes: s.duration_minutes,
-      price_cents: s.price_cents,
-      emoji: "🔧",
-      color: PRESET_COLORS[idx % PRESET_COLORS.length],
-      status: "active",
-    }));
-    const { error } = await supabase.from("services").insert(rows);
-    if (error) toast.error(error.message);
-    else {
-      toast.success("Serviços sugeridos cadastrados");
-      qc.invalidateQueries({ queryKey: ["onboarding-services"] });
-    }
-  };
 
   const addCustomService = async () => {
     const name = newServiceName.trim();
@@ -576,12 +542,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       style={inputStyle}
                       value={businessName}
                       onChange={(e) => setBusinessName(e.target.value)}
-                      placeholder="Ex.: Salão Bela Vista"
+                      placeholder="Nome da sua empresa"
                     />
                   </Field>
                   <Field
                     label="Segmento"
-                    hint="Escolha o mais próximo. Isso define o jeito padrão da IA e os serviços sugeridos."
+                    hint="Escolha o mais próximo. Isso define o jeito padrão da IA."
                   >
                     <select
                       style={inputStyle}
@@ -874,23 +840,6 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               )}
               {currentId === "services" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
-                  {services.length === 0 && suggested.length > 0 && (
-                    <Card style={{ padding: 14 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-                        Sugestões do segmento {selectedSegment?.name}
-                      </div>
-                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
-                        {suggested.map((s) => (
-                          <li key={s.name}>
-                            {s.name} · {s.duration_minutes} min · {formatCurrencyBRL(s.price_cents)}
-                          </li>
-                        ))}
-                      </ul>
-                      <button type="button" style={{ ...buttonPrimary, marginTop: 12 }} onClick={addSuggested}>
-                        Cadastrar essas sugestões
-                      </button>
-                    </Card>
-                  )}
                   {services.length > 0 ? (
                     <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
                       {services.map((s) => (
@@ -914,7 +863,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                   <div className="flex gap-2">
                     <input
                       style={{ ...inputStyle, flex: 1 }}
-                      placeholder="Novo serviço (ex.: Corte feminino)"
+                      placeholder="Digite o nome do serviço"
                       value={newServiceName}
                       onChange={(e) => setNewServiceName(e.target.value)}
                       onKeyDown={(e) => {
@@ -1268,7 +1217,7 @@ function WelcomeBody({ reviewMode }: { reviewMode: boolean }) {
 
 function TourBody() {
   const rest = [
-    { icon: Users, title: "Profissionais", where: "Configurações → Profissionais", text: "Quem aparece na Agenda (pode ser o mesmo dos Atendentes ou só o cabeleireiro, o médico…)." },
+    { icon: Users, title: "Profissionais", where: "Configurações → Profissionais", text: "Quem aparece na Agenda (pode ser o mesmo dos Atendentes ou só quem realiza o atendimento)." },
     { icon: Building2, title: "Departamentos", where: "Configurações → Atendentes", text: "Agrupa atendentes (vendas, suporte). Útil no rodízio e na transferência." },
     { icon: MessageSquare, title: "Mensagens prontas", where: "Configurações → Mensagens", text: "Confirmação de horário, lembrete, pesquisa de satisfação, ausência." },
     { icon: Share2, title: "Redes", where: "Redes no menu", text: "Publicar, comentários e automação comentário→DM. Integrações só liga a conta." },

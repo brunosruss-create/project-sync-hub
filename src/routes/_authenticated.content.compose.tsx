@@ -137,7 +137,7 @@ function ComposePage() {
         <textarea
           value={objective}
           onChange={(e) => setObjective(e.target.value)}
-          placeholder="Ex: promoção de corte + escova por R$ 89 nessa semana. Válido de segunda a sexta."
+          placeholder="ex.: promoção desta semana"
           rows={3}
           style={{ ...input, resize: "vertical", fontFamily: "inherit", minHeight: 90 }}
         />

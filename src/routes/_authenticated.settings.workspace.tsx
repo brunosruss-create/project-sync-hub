@@ -265,7 +265,9 @@ function WorkspacePage() {
   );
 
   const handleAddGeneralInfoKey = (key: string) => {
-    setGeneralInfoIncludedOverride([...generalInfoIncludedKeys, key]);
+    // A lista na tela junta o catálogo do segmento com chaves já salvas.
+    // Incluir no fim da lista visível — senão o campo novo entra no meio.
+    setGeneralInfoIncludedOverride([...visibleGeneralInfoKeys, key]);
   };
 
   const handleRemoveGeneralInfoKey = (key: string) => {

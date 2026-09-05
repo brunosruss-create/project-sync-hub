@@ -51,6 +51,7 @@ import {
   timeSlots,
   toDateInput,
 } from "@/features/schedule/data";
+import { mapServiceRow } from "@/features/services/data";
 import { utcToZonedLocal, zonedLocalToUtc } from "@/features/schedule/tz";
 import { effectiveHours, parseHM, DAY_ORDER, type NormalizedHours } from "@/lib/working-hours";
 import { useProfile } from "@/hooks/use-profile";
@@ -168,7 +169,7 @@ function SchedulePage() {
       supabase
         .from("services")
         .select(
-          "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,created_at",
+          "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,kind,created_at",
         )
         .order("created_at", { ascending: true }),
     ]);
@@ -179,23 +180,7 @@ function SchedulePage() {
     if (cts && cts.length > 0) {
       setContacts(cts.map(mapContactRow));
     }
-    setServices(
-      (svc ?? []).map((s: any) => ({
-        id: s.id,
-        name: s.name,
-        description: s.description ?? "",
-        price_cents: s.price_cents ?? 0,
-        duration_minutes: s.duration_minutes ?? 30,
-        buffer_minutes: s.buffer_minutes ?? 0,
-        color: s.color ?? "#25C880",
-        status: (s.status ?? "active") as Service["status"],
-        created_at: s.created_at ? new Date(s.created_at) : new Date(),
-        price_disclosure_policy: null,
-        photo_send_policy: null,
-        photos: [],
-        reminder_enabled: s.reminder_enabled !== false,
-      })),
-    );
+    setServices((svc ?? []).map((s: any) => mapServiceRow(s)));
   }, [mapAppt]);
 
   React.useEffect(() => {

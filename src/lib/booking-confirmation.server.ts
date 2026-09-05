@@ -17,6 +17,7 @@ import {
 import { looksLikeGenericName } from "@/lib/client-name";
 import { sendMediaToContact } from "@/lib/evolution.server";
 import { WHATSAPP_IMAGE_MIMES } from "@/features/services/data";
+import { isCatalogPhotoEligible } from "@/lib/service-catalog";
 import { sendZernioToContact } from "@/lib/zernio.server";
 import { isZernioMessagingChannel, parseContactChannel } from "@/lib/contact-channel";
 import { patchContactKanban, releaseKanbanIfNoActiveAppointment } from "@/lib/kanban-contact.server";
@@ -1155,7 +1156,7 @@ export async function sendServicePhotoFromAI(
   if (data.service_id) {
     const { data: exact } = await supabaseAdmin
       .from("services")
-      .select("id,photos,photo_send_policy")
+      .select("id,photos,photo_send_policy,kind")
       .eq("id", data.service_id)
       .eq("owner_user_id", ownerId)
       .maybeSingle();
@@ -1164,11 +1165,12 @@ export async function sendServicePhotoFromAI(
   if (!service) {
     const { data: all } = await supabaseAdmin
       .from("services")
-      .select("id,photos,photo_send_policy")
+      .select("id,photos,photo_send_policy,kind")
       .eq("owner_user_id", ownerId)
       .eq("status", "active");
     const withPhotos = (all ?? []).filter(
-      (s: any) => Array.isArray(s.photos) && s.photos.length > 0,
+      (s: any) =>
+        s.kind !== "consultation" && Array.isArray(s.photos) && s.photos.length > 0,
     );
     if (withPhotos.length === 1) {
       service = withPhotos[0];
@@ -1179,6 +1181,7 @@ export async function sendServicePhotoFromAI(
     }
   }
   if (!service) return { ok: false, reason: "service_not_found" };
+  if (!isCatalogPhotoEligible(service.kind)) return { ok: false, reason: "consultation" };
 
   // 2. Política do dono, por serviço. Sem valor definido, não envia — nunca
   //    confia que o prompt escondeu a capacidade (mesmo se a IA emitir o
