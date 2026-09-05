@@ -328,11 +328,14 @@ export const Route = createFileRoute("/api/public/zernio")({
 
         const event = String(payload?.event ?? "");
         if (event === "whatsapp.template.status_updated") {
-          console.log("[zernio] template status", {
-            name: payload?.template?.name ?? payload?.name,
-            status: payload?.status ?? payload?.template?.status,
-            reason: payload?.reason,
-          });
+          const { applyWhatsAppTemplateStatusUpdate } = await import(
+            "@/lib/meta-native-templates.server"
+          );
+          try {
+            await applyWhatsAppTemplateStatusUpdate(payload);
+          } catch (e) {
+            console.warn("[zernio] template status falhou:", (e as Error)?.message ?? e);
+          }
           return new Response("ok", { status: 200 });
         }
 

@@ -1,8 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const sendZernioToContact = vi.fn(async () => ({ ok: true, externalId: "z1" }));
+const sendZernioTemplateToContact = vi.fn(async () => ({ ok: true, externalId: "t1" }));
 vi.mock("@/lib/zernio.server", () => ({
   sendZernioToContact: (...a: any[]) => sendZernioToContact(...a),
+  sendZernioTemplateToContact: (...a: any[]) => sendZernioTemplateToContact(...a),
+}));
+
+const loadApprovedNativeTemplate = vi.fn(async () => null);
+vi.mock("@/lib/meta-native-templates.server", () => ({
+  loadApprovedNativeTemplate: (...a: any[]) => loadApprovedNativeTemplate(...a),
 }));
 
 const evoSend = vi.fn(async () => ({ key: { id: "w1" } }));
@@ -41,6 +48,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           return self;
         },
         eq: () => self,
+        order: () => self,
+        limit: () => self,
         maybeSingle: () => Promise.resolve(take(table, op)),
         then: (resolve: (v: Result) => unknown) => Promise.resolve(take(table, op)).then(resolve),
       };
@@ -55,6 +64,8 @@ describe("deliverCustomerText", () => {
   beforeEach(() => {
     queue.clear();
     sendZernioToContact.mockClear();
+    sendZernioTemplateToContact.mockClear();
+    loadApprovedNativeTemplate.mockReset().mockResolvedValue(null);
     evoSend.mockClear();
   });
 
@@ -101,5 +112,129 @@ describe("deliverCustomerText", () => {
     expect(ok).toBe(true);
     expect(sendZernioToContact).not.toHaveBeenCalled();
     expect(evoSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("no Oficial, inbound recente usa texto livre", async () => {
+    enqueue("contacts", "select", { data: { channel: "whatsapp_cloud" } });
+    enqueue("zernio_accounts", "select", { data: { account_id: "acc", status: "connected" } });
+    enqueue("messages", "select", {
+      data: { created_at: new Date().toISOString() },
+    });
+    enqueue("contacts", "update", { data: null });
+    const ok = await deliverCustomerText({
+      ownerUserId: "o1",
+      contactId: "c1",
+      phone: "",
+      text: "lembrete",
+      automationKey: "booking_reminder",
+      vars: { cliente: "João" },
+    });
+    expect(ok).toBe(true);
+    expect(sendZernioToContact).toHaveBeenCalledTimes(1);
+    expect(sendZernioTemplateToContact).not.toHaveBeenCalled();
+  });
+
+  it("no Oficial, janela fechada e modelo aprovado usa template", async () => {
+    enqueue("contacts", "select", { data: { channel: "whatsapp_cloud" } });
+    enqueue("zernio_accounts", "select", { data: { account_id: "acc", status: "connected" } });
+    enqueue("messages", "select", {
+      data: { created_at: "2020-01-01T00:00:00.000Z" },
+    });
+    loadApprovedNativeTemplate.mockResolvedValue({
+      template_name: "cz_booking_reminder",
+      language: "pt_BR",
+      param_keys: ["cliente", "hora"],
+    });
+    const ok = await deliverCustomerText({
+      ownerUserId: "o1",
+      contactId: "c1",
+      phone: "",
+      text: "Oi João às 14:00",
+      automationKey: "booking_reminder",
+      vars: { cliente: "João", hora: "14:00" },
+    });
+    expect(ok).toBe(true);
+    expect(sendZernioToContact).not.toHaveBeenCalled();
+    expect(sendZernioTemplateToContact).toHaveBeenCalledTimes(1);
+    expect(sendZernioTemplateToContact.mock.calls[0][0].name).toBe("cz_booking_reminder");
+    expect(sendZernioTemplateToContact.mock.calls[0][0].bodyParams).toEqual(["João", "14:00"]);
+  });
+
+  it("no Oficial, janela fechada sem aprovação não dispara", async () => {
+    enqueue("contacts", "select", { data: { channel: "whatsapp_cloud" } });
+    enqueue("zernio_accounts", "select", { data: { account_id: "acc", status: "connected" } });
+    enqueue("messages", "select", {
+      data: { created_at: "2020-01-01T00:00:00.000Z" },
+    });
+    const ok = await deliverCustomerText({
+      ownerUserId: "o1",
+      contactId: "c1",
+      phone: "",
+      text: "lembrete",
+      automationKey: "booking_reminder",
+      vars: { cliente: "João" },
+    });
+    expect(ok).toBe(false);
+    expect(sendZernioToContact).not.toHaveBeenCalled();
+    expect(sendZernioTemplateToContact).not.toHaveBeenCalled();
+    expect(evoSend).not.toHaveBeenCalled();
+  });
+
+  it("trocou para QR: contato ainda marcado como oficial sai no QR, sem template da Meta", async () => {
+    enqueue("contacts", "select", { data: { channel: "whatsapp_cloud" } });
+    enqueue("zernio_accounts", "select", { data: { account_id: "acc", status: "disconnected" } });
+    enqueue("whatsapp_instances", "select", { data: { status: "connected" } });
+    enqueue("messages", "insert", { data: null });
+    enqueue("contacts", "update", { data: null });
+    loadApprovedNativeTemplate.mockResolvedValue({
+      template_name: "cz_booking_reminder",
+      language: "pt_BR",
+      param_keys: ["cliente"],
+    });
+    const ok = await deliverCustomerText({
+      ownerUserId: "o1",
+      contactId: "c1",
+      phone: "11999999999",
+      text: "lembrete",
+      automationKey: "booking_reminder",
+      vars: { cliente: "João" },
+    });
+    expect(ok).toBe(true);
+    expect(evoSend).toHaveBeenCalledTimes(1);
+    expect(sendZernioToContact).not.toHaveBeenCalled();
+    expect(sendZernioTemplateToContact).not.toHaveBeenCalled();
+  });
+
+  it("trocou para Oficial: contato ainda marcado como QR sai no Oficial, não no QR", async () => {
+    enqueue("contacts", "select", { data: { channel: "whatsapp_evolution" } });
+    enqueue("zernio_accounts", "select", { data: { account_id: "acc", status: "connected" } });
+    enqueue("messages", "select", { data: { created_at: new Date().toISOString() } });
+    enqueue("contacts", "update", { data: null });
+    const ok = await deliverCustomerText({
+      ownerUserId: "o1",
+      contactId: "c1",
+      phone: "11999999999",
+      text: "lembrete",
+      automationKey: "booking_reminder",
+      vars: { cliente: "João" },
+    });
+    expect(ok).toBe(true);
+    expect(sendZernioToContact).toHaveBeenCalledTimes(1);
+    expect(evoSend).not.toHaveBeenCalled();
+    expect(sendZernioTemplateToContact).not.toHaveBeenCalled();
+  });
+
+  it("Instagram continua na Zernio mesmo com WhatsApp QR ligado", async () => {
+    enqueue("contacts", "select", { data: { channel: "instagram" } });
+    enqueue("contacts", "update", { data: null });
+    const ok = await deliverCustomerText({
+      ownerUserId: "o1",
+      contactId: "c1",
+      phone: "",
+      text: "ok",
+    });
+    expect(ok).toBe(true);
+    expect(sendZernioToContact.mock.calls[0][0].channel).toBe("instagram");
+    expect(evoSend).not.toHaveBeenCalled();
   });
 });

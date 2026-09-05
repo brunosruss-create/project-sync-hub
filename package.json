@@ -16,6 +16,7 @@
     "migrations:apply": "tsx scripts/apply-migrations.ts",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:ai-eval": "vitest run --config vitest.eval.config.ts",
     "deploy:prod": "npx vercel deploy --prod --yes --project hello-tenant-base",
     "lint": "eslint .",
     "format": "prettier --write ."

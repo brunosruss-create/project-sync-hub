@@ -34,12 +34,20 @@ export type SlotState = {
 };
 
 /**
- * Indisponível de verdade. `outside` fica de fora de propósito: encaixe fora da
- * jornada é decisão do humano, então a UI manual só sinaliza. Quem bloqueia por
- * jornada é o caminho da IA, onde não há ninguém para decidir.
+ * Indisponível de verdade na UI humana. `outside` fica de fora de propósito:
+ * encaixe fora da jornada é decisão do humano, então a grade só sinaliza.
  */
 export function isSlotBlocked(state: SlotState | undefined): boolean {
   return !!(state?.busy || state?.past);
+}
+
+/**
+ * Indisponível para a IA oferecer. Sem humano para decidir encaixe, fora da
+ * jornada (folga, almoço, depois do expediente) é recusa — a mesma regra que
+ * `createAppointmentFromAI` aplica no insert.
+ */
+export function isSlotBlockedForAi(state: SlotState | undefined): boolean {
+  return !!(state?.busy || state?.past || state?.outside);
 }
 
 function toMs(v: string | Date): number {
@@ -122,4 +130,113 @@ export function computeSlotStates(params: ComputeSlotStatesParams): Map<string, 
     });
   }
   return out;
+}
+
+/** Grade de 30 min cobrindo o dia inteiro — a jornada é que corta o que não vale. */
+function halfHourSlots(): string[] {
+  const out: string[] = [];
+  for (let h = 0; h < 24; h++) {
+    out.push(`${String(h).padStart(2, "0")}:00`);
+    out.push(`${String(h).padStart(2, "0")}:30`);
+  }
+  return out;
+}
+
+function dateIsoInTz(d: Date, tz: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
+function addCalendarDays(dateIso: string, n: number): string {
+  const [y, mo, da] = dateIso.split("-").map(Number);
+  const next = new Date(Date.UTC(y, (mo ?? 1) - 1, (da ?? 1) + n));
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(next.getUTCDate()).padStart(2, "0")}`;
+}
+
+const WEEKDAY_SHORT: Record<string, string> = {
+  Sun: "Dom",
+  Mon: "Seg",
+  Tue: "Ter",
+  Wed: "Qua",
+  Thu: "Qui",
+  Fri: "Sex",
+  Sat: "Sáb",
+};
+
+function weekdayShort(dateIso: string, tz: string): string {
+  const noon = slotToUtc(dateIso, "12:00", tz);
+  const wd = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(noon);
+  return WEEKDAY_SHORT[wd] ?? wd;
+}
+
+export type OpenSlot = { dateIso: string; time: string };
+
+export type NextOpenSlotsParams = {
+  professionalId: string;
+  busy: BusyAppointment[];
+  hours: NormalizedHours | null;
+  tz: string;
+  /** Quantos dias à frente olhar, incluindo hoje. */
+  days?: number;
+  blockMin?: number;
+  bufferMin?: number;
+  maxSlots?: number;
+  now?: Date;
+};
+
+/**
+ * Próximos horários que a IA pode oferecer: dentro da jornada, livres e
+ * ainda não passaram. Mesma grade/regra do insert — não é chute do modelo.
+ */
+export function nextOpenSlots(params: NextOpenSlotsParams): OpenSlot[] {
+  const now = params.now ?? new Date();
+  const days = params.days ?? 7;
+  const blockMin = params.blockMin ?? 30;
+  const bufferMin = params.bufferMin ?? 0;
+  const maxSlots = params.maxSlots ?? 4;
+  const slots = halfHourSlots();
+  const found: OpenSlot[] = [];
+  const todayIso = dateIsoInTz(now, params.tz);
+
+  for (let i = 0; i < days; i++) {
+    const dateIso = addCalendarDays(todayIso, i);
+    const states = computeSlotStates({
+      slots,
+      dateIso,
+      tz: params.tz,
+      professionalId: params.professionalId,
+      blockMin,
+      bufferMin,
+      busy: params.busy,
+      hours: params.hours,
+      now,
+    });
+    for (const time of slots) {
+      if (isSlotBlockedForAi(states.get(time))) continue;
+      found.push({ dateIso, time });
+      if (found.length >= maxSlots) return found;
+    }
+  }
+  return found;
+}
+
+/** "Ter 08/09 09:00, 09:30; Qua 09/09 14:00" — vazio vira texto explícito. */
+export function formatOpenSlotsForPrompt(slots: OpenSlot[], tz: string): string {
+  if (slots.length === 0) return "nenhum no período";
+  const groups: { dateIso: string; times: string[] }[] = [];
+  for (const s of slots) {
+    const last = groups[groups.length - 1];
+    if (last && last.dateIso === s.dateIso) last.times.push(s.time);
+    else groups.push({ dateIso: s.dateIso, times: [s.time] });
+  }
+  return groups
+    .map((g) => {
+      const [, mo, da] = g.dateIso.split("-");
+      return `${weekdayShort(g.dateIso, tz)} ${da}/${mo} ${g.times.join(", ")}`;
+    })
+    .join("; ");
 }

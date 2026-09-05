@@ -13,7 +13,17 @@ import {
 } from "@/lib/appointment-json";
 
 import { MESSAGE_DEFAULTS } from "@/lib/message-defaults";
-import { normalizeHours, describeHours, type RawHours } from "@/lib/working-hours";
+import {
+  describeHours,
+  effectiveHours,
+  formatGmtOffset,
+  type RawHours,
+} from "@/lib/working-hours";
+import {
+  nextOpenSlots,
+  formatOpenSlotsForPrompt,
+  type BusyAppointment,
+} from "@/lib/appointment-availability";
 import { renderTemplate } from "@/lib/message-templates";
 import { FIELD_LABELS } from "@/lib/field-labels";
 import { GENERAL_INFO_LABELS } from "@/lib/general-info-labels";
@@ -83,6 +93,25 @@ export type AiRunInput = {
   image?: { data: string; mimeType: string } | null;
   /** Resumo automático do histórico antigo do contato (memória de longo prazo). */
   ai_summary?: string | null;
+  /**
+   * Só vale com `preview: true` (eval interno). Nunca passa pelo server fn do
+   * browser — troca profile/catálogo/profissionais sem gravar no banco.
+   */
+  evalFixture?: AiEvalFixture | null;
+};
+
+export type AiEvalFixture = {
+  profile: Record<string, unknown>;
+  segment: {
+    id: string;
+    segment_prompt: string | null;
+    default_transfer_keywords: string[] | null;
+    default_required_fields: string[] | null;
+  };
+  services: unknown[];
+  professionals: ProRow[];
+  upcoming?: ApptRow[];
+  contactAppointments?: ContactApptRow[];
 };
 
 export type AiRunResult =
@@ -305,6 +334,10 @@ function buildWorkspaceLayer(
       "Sobre qualquer outro fato do negócio que não esteja listado acima, diga que vai verificar com a equipe — não invente.",
     );
     parts.push(lines.join("\n"));
+  } else {
+    parts.push(
+      "Nenhum fato extra do negócio está cadastrado (convênio, estacionamento, acessibilidade, forma de pagamento etc.). Se o cliente perguntar, diga que vai confirmar com a equipe. NÃO invente nem 'sim, aceitamos' nem 'não trabalhamos com isso'.",
+    );
   }
 
   if (p.ai_tone) {
@@ -366,9 +399,16 @@ function buildWorkspaceLayer(
     parts.push(
       `Antecedência mínima para agendamento: ${minHours} hora(s). Não aceite horários abaixo dessa antecedência.`,
     );
-    parts.push(
-      `NUNCA proponha nem confirme um dia/horário específico que o cliente não pediu. Se ele quer agendar mas ainda NÃO informou o dia E o horário, PERGUNTE qual dia e horário ele prefere — você pode oferecer 2–3 opções livres na agenda como sugestão, mas NÃO escolha um horário por ele. Só monte a confirmação (e o JSON de agendamento) depois que o cliente tiver escolhido explicitamente o horário. Faltando dia ou hora, a resposta certa é uma PERGUNTA, não uma confirmação.`,
-    );
+    const severalPros = ((p as any).__professionals_count ?? 0) > 1;
+    if (severalPros) {
+      parts.push(
+        `Há mais de um profissional. NUNCA proponha um dia ou horário concreto antes do cliente escolher QUEM vai atender. Primeiro pergunte o profissional; só então ofereça 2–3 opções da lista "Horários livres" DESSA pessoa. Não reaproveite um horário sugerido antes da escolha — a jornada de cada um é diferente.`,
+      );
+    } else {
+      parts.push(
+        `NUNCA proponha nem confirme um dia/horário específico que o cliente não pediu, a menos que venha da lista "Horários livres" do profissional. Se ele quer agendar mas ainda NÃO informou o dia E o horário, PERGUNTE ou ofereça 2–3 opções dessa lista. Só monte a confirmação (e o JSON) depois que o cliente tiver escolhido explicitamente o horário.`,
+      );
+    }
   } else {
     prohibitions.push(
       `OBRIGATÓRIO: VOCÊ NÃO PODE AGENDAR, MARCAR, RESERVAR, CONFIRMAR NEM PROPOR HORÁRIOS de atendimento. Se o cliente pedir agendamento, responda EXATAMENTE no espírito: "Vou encaminhar seu pedido para um atendente humano confirmar o horário com você." Não invente horários, não diga "reservei", "já marquei", "confirmado para amanhã", "agendamento confirmado" — nada disso. Mesmo que o cliente insista, NÃO confirme horário algum.`,
@@ -554,6 +594,7 @@ function buildNowLayer(tz: string): string {
   return [
     "=== DATA E HORA ATUAIS (FONTE ÚNICA DE VERDADE) ===",
     `Agora: ${fmtFull.format(now)} — ${fmtTime.format(now)} (fuso ${tz}).`,
+    `Offset deste negócio agora: ${formatGmtOffset(tz, now)}.`,
     `HOJE = ${todayIso} (${fmtWeekday.format(now)}).`,
     `AMANHÃ = ${fmtIso.format(tomorrow)} (${fmtWeekday.format(tomorrow)}).`,
     `DEPOIS DE AMANHÃ = ${fmtIso.format(afterTomorrow)} (${fmtWeekday.format(afterTomorrow)}).`,
@@ -579,6 +620,7 @@ function buildProfessionalsLayer(
   upcoming: ApptRow[],
   businessHours: WorkingHours | null,
   tz: string,
+  opts?: { blockMin?: number; bufferMin?: number; now?: Date },
 ): string | null {
   if (!pros || pros.length === 0) return null;
 
@@ -603,6 +645,13 @@ function buildProfessionalsLayer(
     byPro.set(a.professional_id, list);
   }
 
+  const busy: BusyAppointment[] = upcoming.map((a, i) => ({
+    id: `busy-${i}`,
+    starts_at: a.starts_at,
+    ends_at: a.ends_at,
+    professional_id: a.professional_id,
+  }));
+
   const lines: string[] = [];
   lines.push("=== PROFISSIONAIS ATIVOS (FONTE ÚNICA DE VERDADE) ===");
   lines.push(
@@ -610,47 +659,36 @@ function buildProfessionalsLayer(
   );
   lines.push("");
 
-  // Resumo do horário de funcionamento (todos os profissionais seguem o mesmo).
-  if (businessHours && typeof businessHours === "object") {
-    const dayLabels: Record<string, string> = {
-      monday: "Seg",
-      mon: "Seg",
-      tuesday: "Ter",
-      tue: "Ter",
-      wednesday: "Qua",
-      wed: "Qua",
-      thursday: "Qui",
-      thu: "Qui",
-      friday: "Sex",
-      fri: "Sex",
-      saturday: "Sáb",
-      sat: "Sáb",
-      sunday: "Dom",
-      sun: "Dom",
-    };
-    const openDays: string[] = [];
-    for (const [k, v] of Object.entries(businessHours as Record<string, DayCfg>)) {
-      const enabled = v?.enabled ?? v?.active ?? false;
-      if (enabled && v?.start && v?.end) {
-        const lbl = dayLabels[k.toLowerCase()] ?? k;
-        openDays.push(`${lbl} ${v.start}–${v.end}`);
-      }
-    }
-    if (openDays.length > 0) {
-      lines.push(`Horário de funcionamento do negócio: ${openDays.join(", ")} (fuso ${tz}).`);
-      lines.push("");
-    }
+  const several = pros.length > 1;
+  if (several) {
+    lines.push(
+      "Há mais de um profissional. NÃO sugira dia nem hora antes do cliente escolher quem vai atender.",
+    );
+    lines.push("");
   }
 
   for (const p of pros) {
     const roleStr = p.role && p.role.trim() ? ` (${p.role.trim()})` : "";
     lines.push(`- ${p.name}${roleStr} [id:${p.id}]`);
-    // Jornada própria só é citada quando existe — quem herda o horário do
-    // negócio já está coberto pela linha global acima (não incha o prompt).
-    const ownHours = describeHours(normalizeHours(p.working_hours));
-    if (ownHours) {
-      lines.push(`  Jornada própria (difere do negócio): ${ownHours}`);
-    }
+    const hours = effectiveHours(p.working_hours, businessHours as RawHours);
+    const jornada = describeHours(hours);
+    lines.push(
+      jornada
+        ? `  Jornada: ${jornada}`
+        : `  Jornada: sem restrição configurada (não invente folga).`,
+    );
+    const open = nextOpenSlots({
+      professionalId: p.id,
+      busy,
+      hours,
+      tz,
+      days: 7,
+      blockMin: opts?.blockMin ?? 30,
+      bufferMin: opts?.bufferMin ?? 0,
+      maxSlots: 4,
+      now: opts?.now,
+    });
+    lines.push(`  Horários livres (próx. 7 dias): ${formatOpenSlotsForPrompt(open, tz)}`);
     const appts = (byPro.get(p.id) ?? []).slice(0, 12);
     if (appts.length === 0) {
       lines.push(`  Próximos 7 dias: sem compromissos cadastrados.`);
@@ -670,13 +708,13 @@ function buildProfessionalsLayer(
     "1. Se o cliente perguntar 'qual médico/profissional vocês têm', responda com a lista acima.",
   );
   lines.push(
-    "2. Se o cliente citar um nome que ESTÁ na lista, responda direto sobre esse profissional. Use os compromissos acima para indicar janelas livres/ocupadas dentro do horário de funcionamento.",
+    "2. Se o cliente citar um nome que ESTÁ na lista, responda direto sobre esse profissional. Use os 'Horários livres' acima — NÃO o horário geral do negócio — para afirmar se um dia/hora cabe.",
   );
   lines.push(
     "3. Se o cliente citar um nome que NÃO está na lista, diga educadamente que esse profissional não atende aqui e cite os disponíveis.",
   );
   lines.push(
-    "4. Para confirmar horário definitivo, ofereça o link público de agendamento (se houver) — não invente disponibilidade exata, apenas oriente.",
+    "4. NUNCA afirme que um horário está disponível se ele NÃO estiver em 'Horários livres' daquela pessoa. Se o cliente pedir um horário fora da lista, recuse NA HORA e ofereça alternativas da lista — nunca diga que tem vaga e depois desminta.",
   );
   lines.push(
     "5. NUNCA responda 'não temos catálogo' para perguntas sobre profissionais ou horários — essa resposta é APENAS para perguntas de serviços/preços quando o catálogo está vazio.",
@@ -685,7 +723,7 @@ function buildProfessionalsLayer(
     "6. O `[id:...]` ao lado de cada nome é só para você usar no campo professional_id do JSON de agendamento — nunca mostre esse id para o cliente.",
   );
   lines.push(
-    "7. JORNADA: cada profissional só pode ser agendado DENTRO da jornada dele. Quem tem 'Jornada própria' listada acima segue APENAS aquela jornada (ignore o horário geral do negócio para essa pessoa); quem não tem, segue o horário do negócio. O atendimento inteiro precisa caber na jornada — não ofereça um horário cujo término ultrapasse o fim do expediente, nem horários que caiam em intervalo (ex.: almoço) ou em dia de folga. Se o cliente pedir um horário fora da jornada, diga que a pessoa não atende nesse horário e ofereça alternativas válidas.",
+    "7. JORNADA: cada profissional só pode ser agendado DENTRO da jornada DELE (linha 'Jornada' acima). Folga não é horário livre. O atendimento inteiro precisa caber na jornada. Se 'Horários livres' disser 'nenhum no período', não invente vaga.",
   );
 
   return lines.join("\n");
@@ -694,6 +732,108 @@ function buildProfessionalsLayer(
 function estimateCostCents(input: number, output: number) {
   const cents = (input / 1_000_000) * 25 + (output / 1_000_000) * 150;
   return Math.max(1, Math.round(cents));
+}
+
+function buildBookingLayer(opts: {
+  canCreate: boolean;
+  canReschedule: boolean;
+  canCancel: boolean;
+  tzOffset: string;
+}): string | null {
+  const { canCreate, canReschedule, canCancel, tzOffset } = opts;
+  if (!canCreate && !canReschedule && !canCancel) return null;
+
+  const actions: string[] = [];
+  if (canCreate) actions.push("criar");
+  if (canReschedule) actions.push("reagendar (substitui o horário antigo pelo novo)");
+  if (canCancel) actions.push("cancelar (libera o horário)");
+
+  const lines: string[] = [
+    "=== AGENDA — VOCÊ É A DONA DA AGENDA ===",
+    `Você executa DIRETAMENTE na agenda do negócio: ${actions.join(", ")}. Não existe link externo, não existe atendente humano que vai 'finalizar' por você. NÃO ofereça transferir para humano em assunto de agendamento — você resolve.`,
+    "",
+    "═══ PROTOCOLO DE 2 ETAPAS (INVIOLÁVEL) ═══",
+    "Toda ação na agenda é feita em DUAS mensagens separadas:",
+    "  ETAPA 1 (esta mensagem é APENAS texto, SEM nenhum bloco JSON):",
+    '    - ANTES de resumir: se a última mensagem do cliente foi uma PERGUNTA (ex.: "amanhã às 14 tem disponível?", "o Bruno atende sábado?"), RESPONDA a pergunta primeiro, em linguagem natural, COM BASE na lista Horários livres / Jornada do profissional — nunca chute. Só depois de responder é que você resume e pede a confirmação.',
+    '    - Resuma a ação proposta com estas informações: serviço, profissional, data, hora e nome de quem será atendido. Ex.: "Confirmo então: {serviço} com {profissional} em {data} às {hora}, no nome de {nome}. Posso confirmar?" — este é um MODELO do que precisa estar dito, não uma frase para copiar literalmente.',
+  ];
+  if (canReschedule) {
+    lines.push(
+      '    - Para reagendar: "Confirma que quer mudar sua consulta de {data antiga} {hora antiga} para {data nova} {hora nova}?"',
+    );
+  }
+  if (canCancel) {
+    lines.push(
+      '    - Para cancelar: "Confirma o cancelamento da sua consulta de {data} às {hora}?"',
+    );
+  }
+  lines.push(
+    "    - Termine SEMPRE com a pergunta de confirmação. NUNCA inclua APPOINTMENT_JSON / RESCHEDULE_JSON / CANCEL_JSON nesta mensagem.",
+    '  ETAPA 2 (só ocorre na PRÓXIMA mensagem, depois que o cliente responder confirmando — "sim", "pode", "isso", "confirmo", "ok", "pode confirmar", "pode marcar", "pode cancelar"):',
+    '    - Responda em UMA frase curta confirmando a execução ("Pronto, agendado!" / "Reagendado!" / "Cancelado!").',
+    "    - No FINAL da resposta, em UMA única linha sem markdown, emita o bloco JSON correspondente.",
+    "Violar esse protocolo (emitir JSON junto com a pergunta de confirmação) é falha grave. Se você não tem certeza de que a última mensagem do cliente foi uma confirmação explícita do que VOCÊ propôs, NÃO emita JSON — volte para a ETAPA 1 e pergunte de novo.",
+    "",
+    "═══ DESAMBIGUAÇÃO DE INTENÇÃO ═══",
+  );
+  if (canCancel) {
+    lines.push(
+      '- Se o cliente disser "desmarcar", "cancelar", "não posso mais", "não vou mais" → intenção é CANCELAR. NUNCA emita APPOINTMENT_JSON nesse contexto.',
+    );
+  }
+  if (canReschedule) {
+    lines.push(
+      '- Se o cliente disser "remarcar", "mudar", "trocar o horário", "adiantar", "adiar", "passar para outro dia" → intenção é REAGENDAR. NUNCA emita APPOINTMENT_JSON — use RESCHEDULE_JSON depois de confirmar a nova data.',
+    );
+  }
+  if (canCreate) {
+    lines.push(
+      "- Só use APPOINTMENT_JSON para AGENDAMENTOS NOVOS (cliente ainda não tem o horário desejado na lista AGENDAMENTOS DESTE CLIENTE).",
+      '- Se o cliente já tem um agendamento ativo e está pedindo OUTRO em data diferente, pergunte: "Quer manter o de {data antiga} e marcar outro, ou trocar o horário?" — não assuma.',
+      "",
+      "═══ COMO CRIAR (APPOINTMENT_JSON) ═══",
+      "Pré-requisitos antes da ETAPA 1: ITEM DO CATÁLOGO (nome EXATO de CONSULTAS ou do CATÁLOGO DE SERVIÇOS), DATA+HORA que esteja em Horários livres daquela pessoa (ou que caiba na Jornada impressa), PROFISSIONAL (se houver mais de um), e o NOME REAL de cada pessoa que será atendida. NÃO peça telefone — use o do WhatsApp.",
+      "Consulta não é procedimento: se o cliente pediu avaliação/consulta/conhecer, use o nome da consulta no JSON. Se pediu um serviço, use o nome do serviço — não troque um pelo outro.",
+      'REGRA CRÍTICA (o sistema REJEITA o agendamento se violada): client_name tem que ser o nome próprio da pessoa. Parentesco NÃO é nome — "Mãe do Bruno", "minha esposa", "filha da Ana", "meu filho" são todos REJEITADOS. Se o cliente só falou o parentesco, PERGUNTE ("Qual o nome da sua mãe?") ANTES de propor horário na ETAPA 1.',
+      `Formato para 1 agendamento (linha única, sem markdown, no FINAL da ETAPA 2): APPOINTMENT_JSON:{"service_name":"...","starts_at":"YYYY-MM-DDTHH:mm:00${tzOffset}","client_name":"...","client_phone":"...","professional_id":"..."}`,
+      `O campo starts_at usa o offset deste negócio (${tzOffset}) OU ISO sem offset (o sistema interpreta no fuso do negócio). Não use outro offset.`,
+      "Formato para MÚLTIPLOS agendamentos no mesmo turno (ex.: cliente pede um pra ele e um pra um familiar): use o MESMO marcador uma única vez, seguido de um array — APPOINTMENT_JSON:[{...},{...}]. Cada item leva seu próprio client_name.",
+      "- Se o cliente pedir agendamento para outra pessoa e ainda não disse o nome real dela, PERGUNTE o nome antes de avançar para a ETAPA 1. NÃO peça telefone da outra pessoa.",
+      '- Se o cliente pedir o MESMO horário nominal para 2+ serviços com o mesmo profissional (ex.: "os dois às 9h"), repita o mesmo starts_at em cada item do array — o sistema ajusta automaticamente o horário dos itens seguintes pra não sobrepor.',
+      "- professional_id: uuid EXATO copiado do `[id:...]` da lista PROFISSIONAIS ATIVOS. OBRIGATÓRIO sempre que houver 2+ profissionais ativos. Se não tiver certeza, NÃO emita o JSON — volte pra ETAPA 1 e pergunte antes.",
+    );
+  }
+  if (canReschedule) {
+    lines.push(
+      "",
+      "═══ COMO REAGENDAR (RESCHEDULE_JSON) — substitui o horário antigo pelo novo ═══",
+      "Use o [id:...] do agendamento na lista AGENDAMENTOS DESTE CLIENTE. O sistema MOVE o horário (o slot antigo é liberado automaticamente, o novo é ocupado).",
+      "REGRA CRÍTICA: use APENAS [id:...] de agendamento que NÃO esteja marcado como (CANCELADO) ou (CONCLUÍDO). Se houver mais de um ativo, PERGUNTE ao cliente qual antes de emitir o JSON.",
+      `O campo new_starts_at usa o offset deste negócio (${tzOffset}) OU ISO sem offset. Exemplo: 2026-05-23T14:00:00${tzOffset}`,
+      `Formato exato (ETAPA 2 apenas): RESCHEDULE_JSON:{"appointment_id":"<uuid-do-id-da-lista>","new_starts_at":"YYYY-MM-DDTHH:mm:00${tzOffset}"}`,
+      "Para remarcar VÁRIOS agendamentos no mesmo turno, use UM único marcador com um array: RESCHEDULE_JSON:[{...},{...}]",
+    );
+  }
+  if (canCancel) {
+    lines.push(
+      "",
+      "═══ COMO CANCELAR (CANCEL_JSON) — libera o horário na agenda ═══",
+      "Use o [id:...] do agendamento na lista AGENDAMENTOS DESTE CLIENTE. O sistema marca como cancelado e LIBERA o slot na agenda. Nunca use id de agendamento já (CANCELADO).",
+      'Formato exato (ETAPA 2 apenas): CANCEL_JSON:{"appointment_id":"<uuid-do-id-da-lista>","reason":"motivo curto do cliente"}',
+      "Para cancelar VÁRIOS de uma vez, use UM único marcador com um array: CANCEL_JSON:[{...},{...}]",
+    );
+  }
+  lines.push(
+    "",
+    "═══ REGRAS FINAIS ═══",
+    "1. NO MÁXIMO UM marcador APPOINTMENT_JSON: por resposta — se houver mais de um agendamento no mesmo turno, coloque todos dentro de UM único array nesse marcador (nunca repita o marcador).",
+    "2. NUNCA mostre o uuid [id:...] para o cliente — é só para você.",
+    '3. Depois que você emitir o JSON, na PRÓXIMA mensagem o bloco AGENDAMENTOS DESTE CLIENTE acima já estará atualizado — use-o como fonte da verdade. Nunca diga "não tenho acesso à agenda".',
+    '4. Se o cliente perguntar sobre uma consulta marcada ("quando é minha consulta?"), responda com a data/hora EXATA da lista AGENDAMENTOS DESTE CLIENTE — sem repetir confirmação, sem emitir JSON.',
+    "5. Só afirme que um horário está livre se ele estiver em Horários livres daquela pessoa ou couber na Jornada impressa. Nunca confirme disponibilidade e depois desminta.",
+  );
+  return lines.join("\n");
 }
 
 type ContactApptRow = {
@@ -806,36 +946,74 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     return { action: "skip", reason: "Gemini não configurado" };
   }
 
-  // Carrega profile + segmento (join) numa única query.
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select(
-      "*, ai_segments:segment_id ( id, segment_prompt, default_transfer_keywords, default_required_fields )",
-    )
-    .eq("id", data.workspace_owner_id)
-    .maybeSingle();
-  if (!profile) return { action: "skip", reason: "Workspace não encontrado" };
-  if (!profile.ai_enabled) return { action: "skip", reason: "IA desativada" };
+  const fixture = data.preview ? data.evalFixture : null;
 
-  const segment = (profile as any).ai_segments as {
+  let profile: Record<string, any>;
+  let segment: {
     id: string;
     segment_prompt: string | null;
     default_transfer_keywords: string[] | null;
     default_required_fields: string[] | null;
   } | null;
+  let activeServices: any[];
+  let pros: ProRow[];
+  let upcoming: ApptRow[];
 
-  // ===== CATÁLOGO DE SERVIÇOS (fonte única de verdade) =====
-  // Carrega os serviços ativos do workspace.
-  // A IA NUNCA deve inferir serviços a partir de business_description,
-  // segmento ou nome — só pode falar do que está aqui.
-  const { data: activeServices } = await supabaseAdmin
-    .from("services")
-    .select(
-      "id,name,description,duration_minutes,price_cents,price_disclosure_policy,photos,photo_send_policy,kind",
-    )
-    .eq("owner_user_id", data.workspace_owner_id)
-    .eq("status", "active")
-    .order("name", { ascending: true });
+  if (fixture) {
+    profile = fixture.profile;
+    segment = fixture.segment;
+    activeServices = (fixture.services ?? []) as any[];
+    pros = fixture.professionals ?? [];
+    upcoming = fixture.upcoming ?? [];
+  } else {
+    // Carrega profile + segmento (join) numa única query.
+    const { data: profileRow } = await supabaseAdmin
+      .from("profiles")
+      .select(
+        "*, ai_segments:segment_id ( id, segment_prompt, default_transfer_keywords, default_required_fields )",
+      )
+      .eq("id", data.workspace_owner_id)
+      .maybeSingle();
+    if (!profileRow) return { action: "skip", reason: "Workspace não encontrado" };
+    profile = profileRow as Record<string, any>;
+    segment = (profile as any).ai_segments as typeof segment;
+    const { data: serviceRows } = await supabaseAdmin
+      .from("services")
+      .select(
+        "id,name,description,duration_minutes,price_cents,price_disclosure_policy,photos,photo_send_policy,kind",
+      )
+      .eq("owner_user_id", data.workspace_owner_id)
+      .eq("status", "active")
+      .order("name", { ascending: true });
+    activeServices = serviceRows ?? [];
+    const { data: prosRows } = await supabaseAdmin
+      .from("professionals")
+      .select("id,name,role,working_hours")
+      .eq("owner_user_id", data.workspace_owner_id)
+      .eq("is_active", true)
+      .order("created_at", { ascending: true });
+    pros = (prosRows ?? []) as ProRow[];
+    upcoming = [];
+    if (pros.length > 0) {
+      const nowIso = new Date().toISOString();
+      const sevenDaysIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { data: apptsRows } = await supabaseAdmin
+        .from("appointments")
+        .select("professional_id,starts_at,ends_at,status")
+        .eq("owner_user_id", data.workspace_owner_id)
+        .gte("starts_at", nowIso)
+        .lte("starts_at", sevenDaysIso)
+        .neq("status", "cancelled")
+        .order("starts_at", { ascending: true });
+      upcoming = ((apptsRows ?? []) as any[]).map((r) => ({
+        professional_id: r.professional_id,
+        starts_at: r.starts_at,
+        ends_at: r.ends_at,
+      }));
+    }
+  }
+  if (!profile) return { action: "skip", reason: "Workspace não encontrado" };
+  if (!profile.ai_enabled) return { action: "skip", reason: "IA desativada" };
 
   const servicesLayer = buildServicesLayer(activeServices ?? []);
   const photoEligible = (activeServices ?? []).filter((s: any) => isCatalogPhotoEligible(s.kind));
@@ -844,34 +1022,6 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     const effective = (s.photo_send_policy as PhotoSendPolicy | null) ?? "never";
     return effective !== "never" && Array.isArray(s.photos) && s.photos.length > 0;
   });
-
-  // ===== PROFISSIONAIS + AGENDA (próximos 7 dias) =====
-  const { data: prosRows } = await supabaseAdmin
-    .from("professionals")
-    .select("id,name,role,working_hours")
-    .eq("owner_user_id", data.workspace_owner_id)
-    .eq("is_active", true)
-    .order("created_at", { ascending: true });
-  const pros: ProRow[] = (prosRows ?? []) as ProRow[];
-
-  const nowIso = new Date().toISOString();
-  const sevenDaysIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  let upcoming: ApptRow[] = [];
-  if (pros.length > 0) {
-    const { data: apptsRows } = await supabaseAdmin
-      .from("appointments")
-      .select("professional_id,starts_at,ends_at,status")
-      .eq("owner_user_id", data.workspace_owner_id)
-      .gte("starts_at", nowIso)
-      .lte("starts_at", sevenDaysIso)
-      .neq("status", "cancelled")
-      .order("starts_at", { ascending: true });
-    upcoming = ((apptsRows ?? []) as any[]).map((r) => ({
-      professional_id: r.professional_id,
-      starts_at: r.starts_at,
-      ends_at: r.ends_at,
-    }));
-  }
 
   // Sempre validar timezone — se inválido, força Brasília (nunca cai no fuso do servidor).
   const rawTz =
@@ -1003,7 +1153,9 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
 
   // ===== AGENDAMENTOS DO PRÓPRIO CONTATO (para reagendar/cancelar/consultar) =====
   let contactAppts: ContactApptRow[] = [];
-  if (data.contact_id) {
+  if (fixture) {
+    contactAppts = fixture.contactAppointments ?? [];
+  } else if (data.contact_id) {
     const lowerWindow = new Date(Date.now() - 24 * 3600_000).toISOString();
     const upperWindow = new Date(Date.now() + 60 * 24 * 3600_000).toISOString();
     const { data: rows } = await supabaseAdmin
@@ -1025,9 +1177,8 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       client_name: r.client_name ?? null,
     }));
   }
-  const contactApptsLayer = data.contact_id
-    ? buildContactAppointmentsLayer(contactAppts, tz)
-    : null;
+  const contactApptsLayer =
+    fixture || data.contact_id ? buildContactAppointmentsLayer(contactAppts, tz) : null;
 
   // Dados já conhecidos do cliente (vindos do WhatsApp). A IA NUNCA deve
   // pedir telefone — o número da conversa JÁ é o WhatsApp dele.
@@ -1049,64 +1200,28 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
           .join("\n")
       : null;
 
-  // Agendamento autônomo pela IA — SEMPRE habilitado (link público foi removido).
-  // A IA é dona da agenda: agendar, reagendar (substitui o horário) e cancelar.
-  const canReschedule = true;
-  const canCancel = true;
-  const bookingLayer = [
-    "=== AGENDA — VOCÊ É A DONA DA AGENDA ===",
-    "Você executa DIRETAMENTE na agenda do negócio: criar, reagendar (substitui o horário antigo pelo novo) e cancelar (libera o horário). Não existe link externo, não existe atendente humano que vai 'finalizar' por você. NÃO ofereça transferir para humano em assunto de agendamento — você resolve.",
-    "",
-    "═══ PROTOCOLO DE 2 ETAPAS (INVIOLÁVEL) ═══",
-    "Toda ação na agenda (criar / reagendar / cancelar) é feita em DUAS mensagens separadas:",
-    "  ETAPA 1 (esta mensagem é APENAS texto, SEM nenhum bloco JSON):",
-    '    - ANTES de resumir: se a última mensagem do cliente foi uma PERGUNTA (ex.: "amanhã às 14 tem disponível?", "o Bruno atende sábado?"), RESPONDA a pergunta primeiro, em linguagem natural ("Sim, amanhã às 14:00 está livre!" / "Nesse horário ele já está ocupado, mas às 15:00 tem vaga"). Só depois de responder é que você resume e pede a confirmação. Emendar direto no resumo sem responder soa robótico e ignora o que a pessoa perguntou.',
-    '    - Resuma a ação proposta com estas informações: serviço, profissional, data, hora e nome de quem será atendido. Ex.: "Confirmo então: {serviço} com {profissional} em {data} às {hora}, no nome de {nome}. Posso confirmar?" — este é um MODELO do que precisa estar dito, não uma frase para copiar literalmente. Varie a redação para soar natural e encaixar no que já foi conversado.',
-    '    - Para reagendar: "Confirma que quer mudar sua consulta de {data antiga} {hora antiga} para {data nova} {hora nova}?"',
-    '    - Para cancelar: "Confirma o cancelamento da sua consulta de {data} às {hora}?"',
-    "    - Termine SEMPRE com a pergunta de confirmação. NUNCA inclua APPOINTMENT_JSON / RESCHEDULE_JSON / CANCEL_JSON nesta mensagem.",
-    '  ETAPA 2 (só ocorre na PRÓXIMA mensagem, depois que o cliente responder confirmando — "sim", "pode", "isso", "confirmo", "ok", "pode confirmar", "pode marcar", "pode cancelar"):',
-    '    - Responda em UMA frase curta confirmando a execução ("Pronto, agendado!" / "Reagendado!" / "Cancelado!").',
-    "    - No FINAL da resposta, em UMA única linha sem markdown, emita o bloco JSON correspondente.",
-    "Violar esse protocolo (emitir JSON junto com a pergunta de confirmação) é falha grave. Se você não tem certeza de que a última mensagem do cliente foi uma confirmação explícita do que VOCÊ propôs, NÃO emita JSON — volte para a ETAPA 1 e pergunte de novo.",
-    "",
-    "═══ DESAMBIGUAÇÃO DE INTENÇÃO ═══",
-    '- Se o cliente disser "desmarcar", "cancelar", "não posso mais", "não vou mais" → intenção é CANCELAR. NUNCA emita APPOINTMENT_JSON nesse contexto.',
-    '- Se o cliente disser "remarcar", "mudar", "trocar o horário", "adiantar", "adiar", "passar para outro dia" → intenção é REAGENDAR. NUNCA emita APPOINTMENT_JSON — use RESCHEDULE_JSON depois de confirmar a nova data.',
-    "- Só use APPOINTMENT_JSON para AGENDAMENTOS NOVOS (cliente ainda não tem o horário desejado na lista AGENDAMENTOS DESTE CLIENTE).",
-    '- Se o cliente já tem um agendamento ativo e está pedindo OUTRO em data diferente, pergunte: "Quer manter o de {data antiga} e marcar outro, ou trocar o horário?" — não assuma.',
-    "",
-    "═══ COMO CRIAR (APPOINTMENT_JSON) ═══",
-    "Pré-requisitos antes da ETAPA 1: ITEM DO CATÁLOGO (nome EXATO de CONSULTAS ou do CATÁLOGO DE SERVIÇOS), DATA+HORA livre na agenda do profissional, PROFISSIONAL (se houver mais de um), e o NOME REAL de cada pessoa que será atendida. NÃO peça telefone — use o do WhatsApp.",
-    "Consulta não é procedimento: se o cliente pediu avaliação/consulta/conhecer, use o nome da consulta no JSON. Se pediu um serviço, use o nome do serviço — não troque um pelo outro.",
-    "REGRA CRÍTICA (o sistema REJEITA o agendamento se violada): client_name tem que ser o nome próprio da pessoa. Parentesco NÃO é nome — \"Mãe do Bruno\", \"minha esposa\", \"filha da Ana\", \"meu filho\" são todos REJEITADOS. Se o cliente só falou o parentesco, PERGUNTE (\"Qual o nome da sua mãe?\") ANTES de propor horário na ETAPA 1.",
-    'Formato para 1 agendamento (linha única, sem markdown, no FINAL da ETAPA 2): APPOINTMENT_JSON:{"service_name":"...","starts_at":"YYYY-MM-DDTHH:mm:00-03:00","client_name":"...","client_phone":"...","professional_id":"..."}',
-    "Formato para MÚLTIPLOS agendamentos no mesmo turno (ex.: cliente pede um pra ele e um pra um familiar): use o MESMO marcador uma única vez, seguido de um array — APPOINTMENT_JSON:[{...},{...}]. Cada item leva seu próprio client_name (nome de quem vai ser atendido nesse item, pode ser diferente do nome de quem está no WhatsApp).",
-    "- Se o cliente pedir agendamento para outra pessoa (familiar, amigo etc.) e ainda não disse o nome real dela, PERGUNTE o nome antes de avançar para a ETAPA 1 — client_name nunca pode ser um apelido genérico como 'mãe dele', 'esposa', 'minha filha'. NÃO peça telefone da outra pessoa — o telefone do agendamento continua sendo sempre o do WhatsApp da conversa atual, independente de para quem é o atendimento.",
-    '- Se o cliente pedir o MESMO horário nominal para 2+ serviços com o mesmo profissional (ex.: "os dois às 9h"), repita o mesmo starts_at em cada item do array — o sistema ajusta automaticamente o horário dos itens seguintes pra não sobrepor (soma a duração do serviço anterior). Não calcule você mesma o horário ajustado, não invente "9h e 9h30" no seu texto — só repita o horário pedido em cada item e deixe o sistema encadear.',
-    "- Se o cliente já der horários distintos para cada agendamento, use cada starts_at exatamente como pedido, sem ajuste.",
-    "- professional_id: uuid EXATO copiado do `[id:...]` da lista PROFISSIONAIS ATIVOS. OBRIGATÓRIO sempre que houver 2+ profissionais ativos, em TODOS os itens (inclusive em lote). Se não tiver certeza de qual profissional o cliente quer para qualquer um dos agendamentos, NÃO emita o JSON — volte pra ETAPA 1 e pergunte antes.",
-    "",
-    "═══ COMO REAGENDAR (RESCHEDULE_JSON) — substitui o horário antigo pelo novo ═══",
-    "Use o [id:...] do agendamento na lista AGENDAMENTOS DESTE CLIENTE. O sistema MOVE o horário (o slot antigo é liberado automaticamente, o novo é ocupado).",
-    "REGRA CRÍTICA: use APENAS [id:...] de agendamento que NÃO esteja marcado como (CANCELADO) ou (CONCLUÍDO). Se houver mais de um ativo, PERGUNTE ao cliente qual antes de emitir o JSON.",
-    "REGRA CRÍTICA: `new_starts_at` DEVE terminar com o offset `-03:00`. Exemplo válido: `2026-05-23T14:00:00-03:00`. Sem isso o sistema rejeita.",
-    'Formato exato (ETAPA 2 apenas): RESCHEDULE_JSON:{"appointment_id":"<uuid-do-id-da-lista>","new_starts_at":"YYYY-MM-DDTHH:mm:00-03:00"}',
-    'Para remarcar VÁRIOS agendamentos no mesmo turno (ex.: o do cliente e o de um familiar), use UM único marcador com um array: RESCHEDULE_JSON:[{...},{...}]',
-    "",
-    "═══ COMO CANCELAR (CANCEL_JSON) — libera o horário na agenda ═══",
-    "Use o [id:...] do agendamento na lista AGENDAMENTOS DESTE CLIENTE. O sistema marca como cancelado e LIBERA o slot na agenda. Nunca use id de agendamento já (CANCELADO).",
-    'Formato exato (ETAPA 2 apenas): CANCEL_JSON:{"appointment_id":"<uuid-do-id-da-lista>","reason":"motivo curto do cliente"}',
-    "Para cancelar VÁRIOS de uma vez, use UM único marcador com um array: CANCEL_JSON:[{...},{...}]",
-    "",
-    "═══ REGRAS FINAIS ═══",
-    "1. NO MÁXIMO UM marcador APPOINTMENT_JSON: por resposta — se houver mais de um agendamento no mesmo turno, coloque todos dentro de UM único array nesse marcador (nunca repita o marcador).",
-    "2. NUNCA mostre o uuid [id:...] para o cliente — é só para você.",
-    '3. Depois que você emitir o JSON, na PRÓXIMA mensagem o bloco AGENDAMENTOS DESTE CLIENTE acima já estará atualizado — use-o como fonte da verdade. Nunca diga "não tenho acesso à agenda".',
-    '4. Se o cliente perguntar sobre uma consulta marcada ("quando é minha consulta?"), responda com a data/hora EXATA da lista AGENDAMENTOS DESTE CLIENTE — sem repetir confirmação, sem emitir JSON.',
-  ].join("\n");
+  // Agendamento: o protocolo JSON só entra no prompt (e só é executado)
+  // quando o tenant ligou o toggle correspondente na tela IA.
+  const scheduleEnabled = Boolean(profile.ai_schedule_enabled);
+  const canReschedule = Boolean(profile.ai_can_reschedule);
+  const canCancel = Boolean(profile.ai_can_cancel);
+  const tzOffset = formatGmtOffset(tz);
+  const bookingLayer = buildBookingLayer({
+    canCreate: scheduleEnabled,
+    canReschedule: scheduleEnabled && canReschedule,
+    canCancel: scheduleEnabled && canCancel,
+    tzOffset,
+  });
 
-  const professionalsLayer = buildProfessionalsLayer(pros, upcoming, bizHours, tz);
+  const durations = (activeServices ?? [])
+    .map((s: { duration_minutes?: number }) => s.duration_minutes)
+    .filter((n: unknown): n is number => typeof n === "number" && n > 0);
+  const suggestionBlockMin = durations.length > 0 ? Math.min(...durations) : 30;
+
+  const professionalsLayer = buildProfessionalsLayer(pros, upcoming, bizHours, tz, {
+    blockMin: suggestionBlockMin,
+    bufferMin: 0,
+  });
 
   const summarySection =
     data.ai_summary && data.ai_summary.trim()
@@ -1272,10 +1387,12 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     {
       const extraction = extractAppointmentPayloads(text);
       if (extraction) {
-        const skip = asksForConfirmation || userWantsCancel || userWantsReschedule;
+        const skip =
+          !scheduleEnabled || asksForConfirmation || userWantsCancel || userWantsReschedule;
         text = extraction.cleanedText;
         if (skip) {
-          console.warn("[ai booking] APPOINTMENT_JSON ignorado (protocolo/intenção)", {
+          console.warn("[ai booking] APPOINTMENT_JSON ignorado (protocolo/intenção/toggle)", {
+            scheduleEnabled,
             asksForConfirmation,
             userWantsCancel,
             userWantsReschedule,
@@ -1329,11 +1446,13 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     // Detecta bloco RESCHEDULE_JSON. Aceita objeto único OU array — o cliente
     // pode remarcar mais de um agendamento no mesmo turno (ex.: o dele e o de
     // um familiar). O texto é limpo SEMPRE, mesmo com JSON quebrado.
-    if (canReschedule) {
+    {
       const extraction = extractJsonBlocks(text, "RESCHEDULE_JSON:");
       if (extraction) {
         text = extraction.cleanedText;
-        if (asksForConfirmation) {
+        if (!scheduleEnabled || !canReschedule) {
+          console.warn("[ai reschedule] ignorado: toggle desligado");
+        } else if (asksForConfirmation) {
           console.warn("[ai reschedule] ignorado: ainda pedindo confirmação");
         } else if (extraction.payloads.length === 0) {
           console.warn("[ai reschedule] nenhum payload parseável");
@@ -1373,11 +1492,13 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     }
 
     // Detecta bloco CANCEL_JSON
-    if (canCancel) {
+    {
       const extraction = extractJsonBlocks(text, "CANCEL_JSON:");
       if (extraction) {
         text = extraction.cleanedText;
-        if (asksForConfirmation) {
+        if (!scheduleEnabled || !canCancel) {
+          console.warn("[ai cancel] ignorado: toggle desligado");
+        } else if (asksForConfirmation) {
           console.warn("[ai cancel] ignorado: ainda pedindo confirmação");
         } else if (extraction.payloads.length === 0) {
           console.warn("[ai cancel] nenhum payload parseável");

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { loadTemplate, deliverCustomerText } from "@/lib/booking-confirmation.server";
+import { loadTemplate, deliverCustomerMessage } from "@/lib/booking-confirmation.server";
 import { renderTemplate } from "@/lib/message-templates";
 import { computeReminderSlots } from "@/lib/booking-reminder-slots";
 
@@ -213,19 +213,22 @@ export async function sendBookingReminder(args: {
   if (!profile || !contact) return;
 
   const tz = profile.business_timezone || "America/Sao_Paulo";
-  const msg = renderTemplate(tpl.text, {
+  const vars = {
     cliente: appt.client_name || contact.name || "cliente",
     negocio: profile.business_name ?? "nosso estabelecimento",
     data: formatDateBR(appt.starts_at, tz),
     hora: formatTimeBR(appt.starts_at, tz),
     servico: service.name,
     profissional: professional?.name ?? "nosso profissional",
-  });
-  const ok = await deliverCustomerText({
+  };
+  const msg = renderTemplate(tpl.text, vars);
+  const outcome = await deliverCustomerMessage({
     ownerUserId: appt.owner_user_id,
     contactId: appt.contact_id,
     phone: (contact as { phone?: string }).phone ?? "",
     text: msg,
+    automationKey: "booking_reminder",
+    vars,
   });
-  if (!ok) throw new Error("whatsapp_disconnected");
+  if (outcome === "unavailable") throw new Error("whatsapp_disconnected");
 }

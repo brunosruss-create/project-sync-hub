@@ -51,12 +51,17 @@ vi.mock("@/lib/evolution.server", () => ({
 }));
 
 const loadTemplate = vi.fn<(...a: any[]) => any>();
-const getConnectedInstance = vi.fn<(...a: any[]) => any>();
 const persistOutboundMessage = vi.fn<(...a: any[]) => any>(async () => undefined);
+const deliverCustomerMessage = vi.fn<(...a: any[]) => any>(async () => "sent");
+const resolveConnectedWhatsAppPipe = vi.fn<(...a: any[]) => any>(async () => ({
+  kind: "qr",
+  instanceName: "zf_owner-1",
+}));
 vi.mock("@/lib/booking-confirmation.server", () => ({
   loadTemplate: (...a: any[]) => loadTemplate(...a),
-  getConnectedInstance: (...a: any[]) => getConnectedInstance(...a),
   persistOutboundMessage: (...a: any[]) => persistOutboundMessage(...a),
+  deliverCustomerMessage: (...a: any[]) => deliverCustomerMessage(...a),
+  resolveConnectedWhatsAppPipe: (...a: any[]) => resolveConnectedWhatsAppPipe(...a),
   normalizePhone: (s: string) => String(s).replace(/\D/g, ""),
 }));
 
@@ -85,21 +90,24 @@ beforeEach(() => {
   calls.length = 0;
   (evo.sendText as any).mockClear();
   loadTemplate.mockReset().mockResolvedValue({ enabled: true, text: "Nota de 1 a 5?" });
-  getConnectedInstance.mockReset().mockResolvedValue("zf_owner-1");
   persistOutboundMessage.mockClear();
+  deliverCustomerMessage.mockReset().mockResolvedValue("sent");
+  resolveConnectedWhatsAppPipe.mockReset().mockResolvedValue({
+    kind: "qr",
+    instanceName: "zf_owner-1",
+  });
 });
 
 describe("sendCsatSurvey", () => {
   it("envia, grava no inbox e marca como sent", async () => {
     cenarioFeliz();
     enqueue("profiles", "select", { data: { business_name: "Salão X" }, error: null });
-    enqueue("contacts", "select", { data: { name: "Maria Silva" }, error: null });
 
     await sendCsatSurvey({ surveyId: SURVEY, scheduledAt: AGORA(), attempts: 1 });
 
-    expect(evo.sendText).toHaveBeenCalledTimes(1);
-    // Sem persistOutboundMessage a mensagem sai no WhatsApp mas some do inbox.
-    expect(persistOutboundMessage).toHaveBeenCalledTimes(1);
+    expect(deliverCustomerMessage).toHaveBeenCalledTimes(1);
+    expect(deliverCustomerMessage.mock.calls[0][0].automationKey).toBe("csat_survey");
+    expect(evo.sendText).not.toHaveBeenCalled();
     const upd = calls.filter((c) => c.table === "csat_surveys" && c.op === "update");
     expect((upd.at(-1)!.payload as any).status).toBe("sent");
   });
@@ -143,7 +151,7 @@ describe("sendCsatSurvey", () => {
 
   it("WhatsApp desconectado reagenda em vez de falhar", async () => {
     cenarioFeliz();
-    getConnectedInstance.mockResolvedValue(null);
+    resolveConnectedWhatsAppPipe.mockResolvedValue(null);
 
     await sendCsatSurvey({ surveyId: SURVEY, scheduledAt: AGORA(), attempts: 1 });
 
@@ -155,7 +163,7 @@ describe("sendCsatSurvey", () => {
 
   it("desiste após as tentativas de reconexão", async () => {
     cenarioFeliz();
-    getConnectedInstance.mockResolvedValue(null);
+    resolveConnectedWhatsAppPipe.mockResolvedValue(null);
 
     await sendCsatSurvey({ surveyId: SURVEY, scheduledAt: AGORA(), attempts: 3 });
 
@@ -175,5 +183,64 @@ describe("sendCsatSurvey", () => {
     expect(evo.sendText).not.toHaveBeenCalled();
     const upd = calls.filter((c) => c.table === "csat_surveys" && c.op === "update");
     expect((upd.at(-1)!.payload as any).status).toBe("cancelled");
+  });
+
+  it("no Oficial não usa Evolution", async () => {
+    enqueue("csat_surveys", "select", {
+      data: { id: SURVEY, owner_user_id: OWNER, contact_id: CONTACT, status: "pending" },
+      error: null,
+    });
+    enqueue("contacts", "select", {
+      data: {
+        id: CONTACT,
+        phone: "+5511999999999",
+        kanban_column: "resolved",
+        channel: "whatsapp_cloud",
+        name: "Maria",
+      },
+      error: null,
+    });
+    resolveConnectedWhatsAppPipe.mockResolvedValue({ kind: "cloud" });
+    enqueue("profiles", "select", { data: { business_name: "Salão X" }, error: null });
+
+    await sendCsatSurvey({ surveyId: SURVEY, scheduledAt: AGORA(), attempts: 1 });
+
+    expect(evo.sendText).not.toHaveBeenCalled();
+    expect(deliverCustomerMessage).toHaveBeenCalledTimes(1);
+    expect(deliverCustomerMessage.mock.calls[0][0].automationKey).toBe("csat_survey");
+  });
+
+  it("cancela quando o envio é pulado (modelo da Meta ausente)", async () => {
+    cenarioFeliz();
+    enqueue("profiles", "select", { data: { business_name: "Salão X" }, error: null });
+    deliverCustomerMessage.mockResolvedValue("skipped");
+
+    await sendCsatSurvey({ surveyId: SURVEY, scheduledAt: AGORA(), attempts: 1 });
+
+    const upd = calls.filter((c) => c.table === "csat_surveys" && c.op === "update");
+    expect((upd.at(-1)!.payload as any).status).toBe("cancelled");
+  });
+
+  it("trocou para QR: contato ainda oficial não trava a pesquisa", async () => {
+    enqueue("csat_surveys", "select", {
+      data: { id: SURVEY, owner_user_id: OWNER, contact_id: CONTACT, status: "pending" },
+      error: null,
+    });
+    enqueue("contacts", "select", {
+      data: {
+        id: CONTACT,
+        phone: "+5511999999999",
+        kanban_column: "resolved",
+        channel: "whatsapp_cloud",
+        name: "Maria",
+      },
+      error: null,
+    });
+    enqueue("profiles", "select", { data: { business_name: "Salão X" }, error: null });
+
+    await sendCsatSurvey({ surveyId: SURVEY, scheduledAt: AGORA(), attempts: 1 });
+
+    expect(deliverCustomerMessage).toHaveBeenCalledTimes(1);
+    expect(evo.sendText).not.toHaveBeenCalled();
   });
 });

@@ -87,12 +87,13 @@ vi.mock("@/lib/evolution.server", () => ({
 }));
 
 const loadTemplate = vi.fn<(...a: any[]) => any>();
-const deliverCustomerText = vi.fn<(...a: any[]) => any>(async () => true);
+const deliverCustomerMessage = vi.fn<(...a: any[]) => any>(async () => "sent");
 vi.mock("@/lib/booking-confirmation.server", () => ({
   loadTemplate: (...a: any[]) => loadTemplate(...a),
   getConnectedInstance: vi.fn(),
   persistOutboundMessage: vi.fn(),
-  deliverCustomerText: (...a: any[]) => deliverCustomerText(...a),
+  deliverCustomerMessage: (...a: any[]) => deliverCustomerMessage(...a),
+  deliverCustomerText: (...a: any[]) => deliverCustomerMessage(...a),
   normalizePhone: (s: string) => String(s).replace(/\D/g, ""),
 }));
 
@@ -109,8 +110,8 @@ describe("sendBookingReminder", () => {
     queue.clear();
     calls.length = 0;
     loadTemplate.mockReset();
-    deliverCustomerText.mockReset();
-    deliverCustomerText.mockResolvedValue(true);
+    deliverCustomerMessage.mockReset();
+    deliverCustomerMessage.mockResolvedValue("sent");
     (evo.sendText as any).mockClear();
     loadTemplate.mockResolvedValue({
       enabled: true,
@@ -197,6 +198,6 @@ describe("sendBookingReminder", () => {
       data: { name: "João", phone: "11999999999" },
     });
     await sendBookingReminder({ appointmentId: APPT, scheduledAt: new Date().toISOString() });
-    expect(deliverCustomerText).toHaveBeenCalledTimes(1);
+    expect(deliverCustomerMessage).toHaveBeenCalledTimes(1);
   });
 });

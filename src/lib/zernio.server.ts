@@ -657,6 +657,78 @@ export async function sendZernioToContact(params: {
   return { ok: true, externalId };
 }
 
+/**
+ * Envia um modelo aprovado da Meta para um contato WhatsApp oficial e grava no inbox.
+ * Usado pelas automações nativas fora da janela de 24h.
+ */
+export async function sendZernioTemplateToContact(params: {
+  ownerUserId: string;
+  contactId: string;
+  name: string;
+  language: string;
+  bodyParams: string[];
+  previewText: string;
+}): Promise<{ ok: true; externalId: string | null }> {
+  const { data: contact, error: ce } = await supabaseAdmin
+    .from("contacts")
+    .select("id,channel,external_conversation_id")
+    .eq("id", params.contactId)
+    .eq("owner_user_id", params.ownerUserId)
+    .maybeSingle();
+  if (ce || !contact?.external_conversation_id) {
+    throw new Error("Contato sem conversa Zernio associada.");
+  }
+  if ((contact as { channel?: string }).channel !== "whatsapp_cloud") {
+    throw new Error("Modelos da Meta só valem no WhatsApp oficial.");
+  }
+
+  const components =
+    params.bodyParams.length > 0
+      ? [
+          {
+            type: "body",
+            parameters: params.bodyParams.map((text) => ({ type: "text", text })),
+          },
+        ]
+      : [];
+
+  let externalId: string | null = null;
+  try {
+    const r: any = await zernio.sendTemplateToConversation(
+      contact.external_conversation_id as string,
+      [{ name: params.name, language: params.language, components }],
+    );
+    externalId = firstSendId(r);
+  } catch (e: any) {
+    throw new Error(`Falha ao enviar modelo: ${e?.message ?? e}`);
+  }
+
+  await supabaseAdmin.from("messages").insert({
+    owner_user_id: params.ownerUserId,
+    contact_id: params.contactId,
+    direction: "outbound",
+    content: params.previewText,
+    message_type: "text",
+    status: "sent",
+    sent_by: null,
+    channel: "whatsapp_cloud",
+    external_conversation_id: contact.external_conversation_id,
+    whatsapp_message_id: externalId,
+    is_ai: true,
+  });
+
+  await supabaseAdmin
+    .from("contacts")
+    .update({
+      last_message: params.previewText,
+      last_message_at: new Date().toISOString(),
+      last_direction: "outbound",
+    })
+    .eq("id", params.contactId);
+
+  return { ok: true, externalId };
+}
+
 function firstSendId(r: any): string | null {
   return (
     firstString(

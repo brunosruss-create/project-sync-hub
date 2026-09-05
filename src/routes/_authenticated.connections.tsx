@@ -57,6 +57,7 @@ type ChannelDef = {
   shortcuts?: Array<{ label: string; to: string; search?: Record<string, string> }>;
   onConfigure?: () => void;
   configureLabel?: string;
+  hint?: string;
 };
 
 function ChannelCard({ ch }: { ch: ChannelDef }) {
@@ -95,6 +96,11 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
           </div>
         </div>
       </div>
+      {ch.hint && (
+        <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 10, lineHeight: 1.4 }}>
+          {ch.hint}
+        </div>
+      )}
 
       {isConnected && ch.meta && (
         <div className="flex flex-wrap" style={{ gap: 12, marginBottom: 12 }}>
@@ -426,6 +432,12 @@ function ConnectionsPage() {
       subtitle: "Conexão via leitura de QR Code",
       badge: "qr",
       status: evoStatus,
+      hint:
+        evoStatus === "connected"
+          ? "A secretária atende neste WhatsApp."
+          : waCloud?.status === "connected"
+            ? "Desconectado. A IA não usa este canal."
+            : undefined,
       meta: evoStatus === "connected" ? [
         { label: "Número", value: instance?.phone_number ?? "—" },
         { label: "Perfil", value: instance?.profile_name ?? "—" },
@@ -450,6 +462,12 @@ function ConnectionsPage() {
       subtitle: waCloud?.username ?? "Meta Cloud API, sem QR Code",
       badge: "official",
       status: waCloud?.status === "connected" ? "connected" : "disconnected",
+      hint:
+        waCloud?.status === "connected"
+          ? "A secretária atende neste WhatsApp."
+          : evoStatus === "connected"
+            ? "Desconectado. A IA não usa este canal."
+            : undefined,
       meta: waCloud?.status === "connected" ? [
         { label: "Número", value: waCloud?.username ?? "—" },
         { label: "Conectado em", value: waCloud?.connected_at ? new Date(waCloud.connected_at).toLocaleString("pt-BR") : "—" },
@@ -464,7 +482,10 @@ function ConnectionsPage() {
           : upsellCopy("chat_whatsapp_cloud"),
       shortcuts:
         waCloud?.status === "connected"
-          ? [{ label: "Conversas", to: "/conversations-chat" }]
+          ? [
+              { label: "Conversas", to: "/conversations-chat" },
+              { label: "Mensagens automáticas", to: "/settings/messages" },
+            ]
           : undefined,
       onConfigure:
         waCloud?.status === "connected" ? () => setConfigureCloud(true) : undefined,

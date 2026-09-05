@@ -6,7 +6,10 @@ import { describe, it, expect } from "vitest";
 import {
   computeSlotStates,
   dayWindowUtc,
+  formatOpenSlotsForPrompt,
   isSlotBlocked,
+  isSlotBlockedForAi,
+  nextOpenSlots,
   slotToUtc,
   type BusyAppointment,
 } from "@/lib/appointment-availability";
@@ -172,5 +175,57 @@ describe("isSlotBlocked", () => {
     expect(isSlotBlocked({ busy: false, past: true, outside: false })).toBe(true);
     expect(isSlotBlocked({ busy: false, past: false, outside: true })).toBe(false);
     expect(isSlotBlocked(undefined)).toBe(false);
+  });
+});
+
+describe("isSlotBlockedForAi", () => {
+  it("bloqueia também o que está fora da jornada — a IA não encaixa", () => {
+    expect(isSlotBlockedForAi({ busy: false, past: false, outside: true })).toBe(true);
+    expect(isSlotBlockedForAi({ busy: false, past: false, outside: false })).toBe(false);
+    expect(isSlotBlockedForAi({ busy: true, past: false, outside: false })).toBe(true);
+  });
+});
+
+describe("nextOpenSlots — jornada da profissional", () => {
+  // Captura: Dra. Jaqueline atende Seg/Qua/Qui/Sex 09–18. A IA ofereceu
+  // terça 08/09/2026 às 14:00 e só recusou no "sim".
+  const jaquelineHours = normalizeHours({
+    monday: { active: true, start: "09:00", end: "18:00" },
+    wednesday: { active: true, start: "09:00", end: "18:00" },
+    thursday: { active: true, start: "09:00", end: "18:00" },
+    friday: { active: true, start: "09:00", end: "18:00" },
+  });
+  const now = new Date("2026-09-07T10:47:00-03:00"); // segunda
+  const params = {
+    professionalId: PRO_A,
+    busy: [] as BusyAppointment[],
+    hours: jaquelineHours,
+    tz: TZ,
+    days: 7,
+    blockMin: 30,
+    maxSlots: 20,
+    now,
+  };
+
+  it("não inclui nenhum horário na terça (folga)", () => {
+    const open = nextOpenSlots(params);
+    expect(open.some((s) => s.dateIso === "2026-09-08")).toBe(false);
+    expect(open.some((s) => s.dateIso === "2026-09-08" && s.time === "14:00")).toBe(false);
+  });
+
+  it("só oferece dias da jornada (seg/qua/qui/sex)", () => {
+    const open = nextOpenSlots(params);
+    const dates = [...new Set(open.map((s) => s.dateIso))];
+    expect(dates).toContain("2026-09-07"); // segunda (hoje, a partir das 11:00)
+    expect(dates).toContain("2026-09-09"); // quarta
+    expect(dates).not.toContain("2026-09-08");
+    expect(dates).not.toContain("2026-09-12"); // sábado
+    expect(dates).not.toContain("2026-09-13"); // domingo
+  });
+
+  it("formata a lista sem a terça", () => {
+    const text = formatOpenSlotsForPrompt(nextOpenSlots({ ...params, maxSlots: 4 }), TZ);
+    expect(text).not.toMatch(/Ter 08\/09/);
+    expect(text).not.toBe("nenhum no período");
   });
 });

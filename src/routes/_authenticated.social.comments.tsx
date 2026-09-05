@@ -139,19 +139,36 @@ function SocialCommentsPage() {
       </div>
 
       {posts.length > 0 && (
-        <div className="flex" style={{ gap: 8, overflowX: "auto", paddingBottom: 4 }}>
-          <button
-            type="button"
-            onClick={() => setFilterPostId(null)}
-            style={{
-              ...chip(filterPostId == null),
-              height: 56,
-              padding: "0 12px",
-              flexShrink: 0,
-            }}
-          >
-            Todos os posts
-          </button>
+        <div className="flex" style={{ gap: 8, overflowX: "auto", paddingBottom: 4, alignItems: "center" }}>
+          {filterPostId ? (
+            <button
+              type="button"
+              onClick={() => setFilterPostId(null)}
+              style={{
+                flexShrink: 0,
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                fontSize: 12,
+                color: "var(--brand-400)",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Ver todos
+            </button>
+          ) : (
+            <span
+              style={{
+                flexShrink: 0,
+                fontSize: 12,
+                color: "var(--text-muted)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Filtrar por post
+            </span>
+          )}
           {posts.map((p) => {
             const on = p.id === filterPostId;
             return (

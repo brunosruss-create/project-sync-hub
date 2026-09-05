@@ -28,6 +28,7 @@ function takeResult(table: string, op: Op): Result {
     if (table === "contacts" && op === "select") return { data: { kanban_column: "waiting", channel: null } };
     if (table === "contacts" && op === "update") return { data: null, error: null };
     if (table === "messages" && op === "insert") return { data: null, error: null };
+    if (table === "zernio_accounts" && op === "select") return { data: null, error: null };
     throw new Error(`No fixture queued for ${k}`);
   }
   return arr.shift()!;

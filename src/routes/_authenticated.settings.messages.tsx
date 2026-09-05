@@ -25,6 +25,12 @@ import {
 } from "@/lib/message-defaults";
 import { renderTemplate } from "@/lib/message-templates";
 import { useProfile } from "@/hooks/use-profile";
+import {
+  getNativeMetaTemplateStatus,
+  submitNativeMetaTemplates,
+  type NativeMetaTemplateUi,
+} from "@/lib/meta-native-templates.functions";
+import { isNativeMetaMessageKey } from "@/lib/meta-automation-template";
 
 export const Route = createFileRoute("/_authenticated/settings/messages")({
   component: () => (
@@ -52,6 +58,8 @@ function MessagesPage() {
   const qc = useQueryClient();
   const getFn = useServerFn(getMessageTemplates);
   const updateFn = useServerFn(updateMessageTemplates);
+  const metaStatusFn = useServerFn(getNativeMetaTemplateStatus);
+  const submitMetaFn = useServerFn(submitNativeMetaTemplates);
   const { data: profile } = useProfile();
   const businessName = (profile as { business_name?: string | null } | null | undefined)
     ?.business_name?.trim() || null;
@@ -62,9 +70,13 @@ function MessagesPage() {
     queryKey: ["message-templates"],
     queryFn: () => getFn(),
   });
-
+  const metaQ = useQuery({
+    queryKey: ["native-meta-templates"],
+    queryFn: () => metaStatusFn(),
+  });
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [saving, setSaving] = React.useState(false);
+  const [submittingMeta, setSubmittingMeta] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!q.data) return;
@@ -110,11 +122,37 @@ function MessagesPage() {
     try {
       await updateFn({ data: draft });
       await qc.invalidateQueries({ queryKey: ["message-templates"] });
+      await qc.invalidateQueries({ queryKey: ["native-meta-templates"] });
       notify.success("Mensagens atualizadas");
     } catch (e) {
       notify.error(e);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const cloudConnected = metaQ.data?.connected === true;
+  const metaByKey = React.useMemo(() => {
+    const m = new Map<string, NativeMetaTemplateUi>();
+    for (const t of metaQ.data?.templates ?? []) m.set(t.key, t);
+    return m;
+  }, [metaQ.data]);
+
+  const submitMeta = async (keys?: NativeMetaTemplateUi["key"][]) => {
+    setSubmittingMeta(keys?.join(",") ?? "all");
+    try {
+      const r = await submitMetaFn({ data: keys ? { keys } : {} });
+      const failed = (r.results ?? []).filter((x) => !x.ok);
+      await qc.invalidateQueries({ queryKey: ["native-meta-templates"] });
+      if (failed.length) {
+        notify.error(failed[0]?.error ?? "A Meta recusou um dos textos.");
+      } else {
+        notify.success("Enviado para a Meta. A análise costuma levar algumas horas.");
+      }
+    } catch (e) {
+      notify.error(e);
+    } finally {
+      setSubmittingMeta(null);
     }
   };
 
@@ -166,6 +204,27 @@ function MessagesPage() {
       {!draft && <div style={{ color: "var(--text-muted)" }}>Carregando…</div>}
       {draft && (
         <div className="flex flex-col" style={{ gap: 16 }}>
+          {cloudConnected && (
+            <HintCallout>
+              WhatsApp oficial conectado. Lembrete, pesquisa e confirmação fora das 24h precisam da
+              aprovação da Meta — o texto é o mesmo desta tela.{" "}
+              <button
+                type="button"
+                onClick={() => submitMeta()}
+                disabled={!!submittingMeta}
+                style={{
+                  fontWeight: 600,
+                  color: "var(--brand-400)",
+                  background: "none",
+                  border: 0,
+                  padding: 0,
+                  cursor: submittingMeta ? "not-allowed" : "pointer",
+                }}
+              >
+                {submittingMeta === "all" ? "Enviando…" : "Enviar os 5 para a Meta"}
+              </button>
+            </HintCallout>
+          )}
           {MESSAGE_ORDER.map((k) => (
             <MessageCard
               key={k}
@@ -173,11 +232,18 @@ function MessagesPage() {
               value={draft[k]}
               businessName={businessName}
               aiEnabled={aiEnabled}
+              cloud={isNativeMetaMessageKey(k) ? (metaByKey.get(k) ?? null) : null}
+              cloudConnected={cloudConnected}
+              submittingMeta={submittingMeta}
+              onSubmitMeta={
+                isNativeMetaMessageKey(k) ? () => submitMeta([k]) : undefined
+              }
               onChange={(patch) => set(k, patch)}
               onReset={() =>
                 set(k, { text: MESSAGE_DEFAULTS[k].default })
               }
             />
+          ))}
           ))}
         </div>
       )}
@@ -190,6 +256,10 @@ function MessageCard({
   value,
   businessName,
   aiEnabled,
+  cloud,
+  cloudConnected,
+  submittingMeta,
+  onSubmitMeta,
   onChange,
   onReset,
 }: {
@@ -197,6 +267,10 @@ function MessageCard({
   value: DraftItem;
   businessName: string | null;
   aiEnabled: boolean;
+  cloud: NativeMetaTemplateUi | null;
+  cloudConnected: boolean;
+  submittingMeta: string | null;
+  onSubmitMeta?: () => void;
   onChange: (patch: Partial<DraftItem>) => void;
   onReset: () => void;
 }) {
@@ -272,6 +346,14 @@ function MessageCard({
           </label>
         )}
       </div>
+
+      {cloudConnected && cloud && onSubmitMeta && (
+        <NativeMetaStatus
+          cloud={cloud}
+          busy={!!submittingMeta}
+          onSubmit={onSubmitMeta}
+        />
+      )}
 
       {meta.key === "booking_reminder" && value.enabled && (
         <div
@@ -497,5 +579,81 @@ function WelcomeEditor({
           </div>
         </div>
       </div>
+  );
+}
+
+function NativeMetaStatus({
+  cloud,
+  busy,
+  onSubmit,
+}: {
+  cloud: NativeMetaTemplateUi;
+  busy: boolean;
+  onSubmit: () => void;
+}) {
+  const needsResend = cloud.sourceChanged && cloud.status !== "not_sent";
+  const label =
+    cloud.status === "pending" && !needsResend
+      ? "Em análise"
+      : cloud.status === "approved" && !needsResend
+        ? "Aprovado — já envia"
+        : cloud.status === "rejected"
+          ? "Recusado"
+          : cloud.status === "paused"
+            ? "Pausado"
+            : cloud.status === "not_sent"
+              ? null
+              : "Texto novo";
+  const action =
+    cloud.status === "pending" && !needsResend
+      ? null
+      : cloud.status === "approved" && !needsResend
+        ? null
+        : needsResend
+          ? "Reenviar para a Meta"
+          : cloud.status === "rejected" || cloud.status === "paused"
+            ? "Enviar de novo"
+            : "Enviar para a Meta";
+  const badgeVariant =
+    cloud.status === "approved" && !needsResend
+      ? "success"
+      : cloud.status === "pending" && !needsResend
+        ? "warning"
+        : cloud.status === "rejected"
+          ? "danger"
+          : "neutral";
+
+  return (
+    <div
+      className="flex flex-col"
+      style={{ gap: 6, marginBottom: 12 }}
+    >
+      <div className="flex flex-wrap items-center" style={{ gap: 8 }}>
+        {label && <Badge variant={badgeVariant as "success" | "warning" | "danger" | "neutral"}>{label}</Badge>}
+        {action && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onSubmit}
+            style={{
+              height: 28,
+              padding: "0 10px",
+              borderRadius: "var(--radius-pill)",
+              border: "1px solid var(--border-strong)",
+              background: "var(--bg-surface)",
+              color: "var(--text-primary)",
+              fontSize: 12,
+              fontWeight: 500,
+              cursor: busy ? "not-allowed" : "pointer",
+            }}
+          >
+            {busy ? "Enviando…" : action}
+          </button>
+        )}
+      </div>
+      {cloud.status === "rejected" && cloud.rejectionReason && (
+        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{cloud.rejectionReason}</div>
+      )}
+    </div>
   );
 }

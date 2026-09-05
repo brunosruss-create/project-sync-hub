@@ -7,6 +7,7 @@ import {
   effectiveHours,
   isWithinWorkingHours,
   describeHours,
+  formatGmtOffset,
   parseHM,
 } from "@/lib/working-hours";
 
@@ -194,5 +195,35 @@ describe("describeHours", () => {
 
   it("string vazia quando não há jornada", () => {
     expect(describeHours(null)).toBe("");
+  });
+
+  it("jornada efetiva da profissional não lista o dia de folga", () => {
+    const own = {
+      monday: { active: true, start: "09:00", end: "18:00" },
+      wednesday: { active: true, start: "09:00", end: "18:00" },
+      thursday: { active: true, start: "09:00", end: "18:00" },
+      friday: { active: true, start: "09:00", end: "18:00" },
+    };
+    const business = {
+      monday: { active: true, start: "08:00", end: "18:00" },
+      tuesday: { active: true, start: "08:00", end: "18:00" },
+      wednesday: { active: true, start: "08:00", end: "18:00" },
+      thursday: { active: true, start: "08:00", end: "18:00" },
+      friday: { active: true, start: "08:00", end: "18:00" },
+    };
+    const caption = describeHours(effectiveHours(own, business));
+    expect(caption).toContain("Seg");
+    expect(caption).toContain("Qua");
+    expect(caption).not.toMatch(/Ter/);
+  });
+});
+
+describe("formatGmtOffset", () => {
+  it("Brasília em setembro é -03:00", () => {
+    expect(formatGmtOffset("America/Sao_Paulo", new Date("2026-09-07T12:00:00Z"))).toBe("-03:00");
+  });
+
+  it("Manaus é -04:00 — não usa o literal de Brasília", () => {
+    expect(formatGmtOffset("America/Manaus", new Date("2026-09-07T12:00:00Z"))).toBe("-04:00");
   });
 });

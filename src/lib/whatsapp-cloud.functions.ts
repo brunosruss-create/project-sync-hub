@@ -5,7 +5,7 @@ import { zernio, sendZernioToContact } from "@/lib/zernio.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
-import { slugTemplateName } from "@/lib/whatsapp-cloud-template";
+import { slugTemplateName, toZernioTemplateComponents } from "@/lib/whatsapp-cloud-template";
 
 async function findCloudAccount(
   userId: string,
@@ -111,7 +111,7 @@ export const createWhatsAppCloudTemplate = createServerFn({ method: "POST" })
       name,
       category: data.category,
       language: data.language,
-      components,
+      components: toZernioTemplateComponents(components),
     });
     return { ok: true, created };
   });
@@ -533,7 +533,7 @@ export const patchWhatsAppCloudTemplate = createServerFn({ method: "POST" })
     await zernio.patchWhatsAppTemplate(data.name, {
       accountId,
       language: data.language,
-      components: [{ type: "BODY", text: data.body.trim() }],
+      components: toZernioTemplateComponents([{ type: "BODY", text: data.body.trim() }]),
     });
     return { ok: true };
   });

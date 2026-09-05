@@ -207,3 +207,45 @@ export function describeHours(hours: NormalizedHours | null): string {
     .map(([sig, days]) => `${days.map((d) => DAY_LABEL[d]).join(", ")} ${sig}`)
     .join("; ");
 }
+
+/**
+ * Offset GMT do fuso num instante (ex.: "-03:00"). Usado no JSON da IA no
+ * lugar do literal -03:00, que quebra workspaces fora de Brasília.
+ */
+export function formatGmtOffset(tz: string, at = new Date()): string {
+  let parts: Record<string, string>;
+  try {
+    const dtf = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hour12: false,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    parts = Object.fromEntries(
+      dtf
+        .formatToParts(at)
+        .filter((p) => p.type !== "literal")
+        .map((p) => [p.type, p.value]),
+    );
+  } catch {
+    return "-03:00";
+  }
+  const asUtc = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(parts.hour === "24" ? "0" : parts.hour),
+    Number(parts.minute),
+    Number(parts.second),
+  );
+  const offsetMin = Math.round((asUtc - at.getTime()) / 60000);
+  const sign = offsetMin >= 0 ? "+" : "-";
+  const abs = Math.abs(offsetMin);
+  const h = String(Math.floor(abs / 60)).padStart(2, "0");
+  const m = String(abs % 60).padStart(2, "0");
+  return `${sign}${h}:${m}`;
+}
