@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
@@ -10,12 +10,11 @@ import { PasswordInput } from "@/components/password-input";
 import { GoogleButton } from "@/components/google-button";
 import { AuthLayout } from "@/components/auth-layout";
 import { isGoogleAuthEnabled } from "@/lib/google-auth-enabled";
-
-function safeRedirect(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  if (!raw.startsWith("/") || raw.startsWith("//")) return null;
-  return raw;
-}
+import {
+  goAfterAuth,
+  rememberAuthRedirect,
+  resolveAuthContinuePath,
+} from "@/lib/auth-redirect";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -23,11 +22,10 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const { signIn, user } = useAuth();
-  const navigate = useNavigate();
   const afterLogin =
     typeof window === "undefined"
       ? null
-      : safeRedirect(new URLSearchParams(window.location.search).get("redirect"));
+      : resolveAuthContinuePath(new URLSearchParams(window.location.search));
   const emailRef = React.useRef<HTMLInputElement>(null);
 
   const [email, setEmail] = React.useState("");
@@ -40,10 +38,13 @@ function LoginPage() {
   }, []);
 
   React.useEffect(() => {
+    rememberAuthRedirect(afterLogin);
+  }, [afterLogin]);
+
+  React.useEffect(() => {
     if (!user) return;
-    if (afterLogin) window.location.assign(afterLogin);
-    else navigate({ to: "/dashboard" });
-  }, [user, navigate, afterLogin]);
+    goAfterAuth(afterLogin);
+  }, [user, afterLogin]);
 
   const validateEmail = () => {
     if (!email) return "Informe seu email.";
@@ -68,14 +69,25 @@ function LoginPage() {
     setLoading(false);
     if (error) return toast.error(error.message);
     toast.success("Bem-vindo de volta!");
-    if (afterLogin) window.location.assign(afterLogin);
-    else navigate({ to: "/dashboard" });
+    goAfterAuth(afterLogin);
   };
+
+  const signupHref = afterLogin
+    ? `/signup?redirect=${encodeURIComponent(afterLogin)}`
+    : "/signup";
 
   return (
     <AuthLayout
       title="Entre na sua conta"
       subtitle="Acesse seu workspace chatzen."
+      footer={
+        <>
+          Novo por aqui?{" "}
+          <a href={signupHref} style={{ color: "var(--brand-400)", fontWeight: 500 }}>
+            Criar conta
+          </a>
+        </>
+      }
     >
       <form onSubmit={onSubmit} className="space-y-3" noValidate>
         <div className="space-y-1.5">

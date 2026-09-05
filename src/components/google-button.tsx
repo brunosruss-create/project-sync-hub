@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
+import { rememberAuthRedirect, resolveAuthContinuePath } from "@/lib/auth-redirect";
 
 export function GoogleButton({ label }: { label: string }) {
   const { signInWithGoogle } = useAuth();
@@ -10,6 +11,9 @@ export function GoogleButton({ label }: { label: string }) {
 
   const handleClick = async () => {
     setLoading(true);
+    if (typeof window !== "undefined") {
+      rememberAuthRedirect(resolveAuthContinuePath(new URLSearchParams(window.location.search)));
+    }
     const { error } = await signInWithGoogle();
     if (error) {
       setLoading(false);

@@ -235,6 +235,25 @@ Não há IaC — recriação é manual:
   agente só contatos atribuídos). O frontend lê/escreve direto pelo browser confiando
   na RLS — então **RLS quebrada = vazamento entre empresas**. Ver `SEGURANCA.md`.
 
+### Auth (Google + recuperar senha)
+
+O app já tem as telas. Sem isto no Dashboard o botão Google some e o e-mail
+de reset não chega.
+
+1. **Redirect URLs** (Authentication → URL Configuration → Redirect URLs):
+   - `https://www.chatzen.online/auth/callback`
+   - `https://chatzen.online/auth/callback`
+   - `https://www.chatzen.online/auth/callback?type=recovery`
+   - `http://localhost:3000/auth/callback`
+   - Site URL: `https://www.chatzen.online`
+2. **Google:** Authentication → Providers → Google (Client ID/Secret do
+   Google Cloud). Authorized redirect do Google Cloud =
+   `https://xrezmnaspkctuidehqqi.supabase.co/auth/v1/callback`.
+3. **Vercel** (`hello-tenant-base`): `VITE_GOOGLE_AUTH=true` e **redeploy**.
+   Sem o flag o botão não renderiza.
+4. **E-mail de senha:** Authentication → SMTP (ou o e-mail padrão do Supabase
+   ligado). Sem SMTP o “Esqueci minha senha” parece morto.
+
 ---
 
 ## 3.1 Stripe (assinatura)

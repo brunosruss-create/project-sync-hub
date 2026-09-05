@@ -1,44 +1,54 @@
 import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { consumeAuthRedirect, goAfterAuth, safeRedirect } from "@/lib/auth-redirect";
 
 export const Route = createFileRoute("/auth/callback")({
   component: AuthCallback,
 });
 
+function isRecoveryCallback(): boolean {
+  if (typeof window === "undefined") return false;
+  if (new URLSearchParams(window.location.search).get("type") === "recovery") return true;
+  const hash = window.location.hash.startsWith("#")
+    ? window.location.hash.slice(1)
+    : window.location.hash;
+  return new URLSearchParams(hash).get("type") === "recovery";
+}
+
 function AuthCallback() {
   const navigate = useNavigate();
 
   React.useEffect(() => {
-    // Detect recovery flow either from query (?type=recovery) or hash (#type=recovery)
-    const isRecovery = (() => {
-      if (typeof window === "undefined") return false;
-      if (new URLSearchParams(window.location.search).get("type") === "recovery") return true;
-      const hash = window.location.hash.startsWith("#")
-        ? window.location.hash.slice(1)
-        : window.location.hash;
-      return new URLSearchParams(hash).get("type") === "recovery";
-    })();
+    const recovery = isRecoveryCallback();
+    const dest = consumeAuthRedirect();
+
+    const finish = (session: boolean, event?: string) => {
+      if (event === "PASSWORD_RECOVERY" || recovery) {
+        navigate({ to: "/reset-password" });
+        return;
+      }
+      if (session) {
+        goAfterAuth(dest);
+        return;
+      }
+    };
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY" || isRecovery) {
-        navigate({ to: "/reset-password" });
-        return;
-      }
-      if (session) navigate({ to: "/dashboard" });
+      finish(!!session, event);
     });
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (isRecovery) {
-        navigate({ to: "/reset-password" });
-        return;
-      }
-      if (session) navigate({ to: "/dashboard" });
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      finish(!!session);
     });
 
-    const timeout = setTimeout(() => navigate({ to: "/login" }), 6000);
+    const timeout = setTimeout(() => {
+      const fallback = safeRedirect(dest);
+      if (fallback) window.location.assign(fallback);
+      else navigate({ to: "/login" });
+    }, 8000);
 
     return () => {
       subscription.unsubscribe();

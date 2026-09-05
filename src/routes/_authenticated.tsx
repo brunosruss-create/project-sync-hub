@@ -33,6 +33,7 @@ function AuthenticatedLayout() {
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const isOnboarding = path === "/onboarding";
+  const isBilling = path === "/settings/plano" || path.startsWith("/settings/plano/");
   const getOnboardingStatusFn = useServerFn(getOnboardingStatus);
   const onboardingQ = useQuery({
     queryKey: ["onboarding-status"],
@@ -73,13 +74,14 @@ function AuthenticatedLayout() {
   React.useEffect(() => {
     if (!user || onboardingQ.isLoading) return;
     if (!onboardingQ.data?.should_onboard) return;
-    if (isOnboarding) return;
+    if (isOnboarding || isBilling) return;
     navigate({ to: "/onboarding" });
-  }, [user, onboardingQ.isLoading, onboardingQ.data?.should_onboard, isOnboarding, navigate]);
+  }, [user, onboardingQ.isLoading, onboardingQ.data?.should_onboard, isOnboarding, isBilling, navigate]);
 
   const waitingOnboarding =
     !!user &&
     !isOnboarding &&
+    !isBilling &&
     (onboardingQ.isLoading || !!onboardingQ.data?.should_onboard);
 
   if (loading || !user || waitingOnboarding) {

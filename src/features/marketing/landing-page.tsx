@@ -174,7 +174,7 @@ export function LandingPage({ brand }: { brand?: PlatformBrand }) {
                   </div>
                   <a
                     className="mkt-plan-cta"
-                    href={`/settings/plano/checkout?plan=${plan.id === "clinica" ? "operacao" : plan.id}`}
+                    href={`/signup?plan=${plan.id === "clinica" ? "operacao" : plan.id}`}
                   >
                     {plan.cta}
                   </a>
