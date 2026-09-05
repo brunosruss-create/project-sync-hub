@@ -33,7 +33,7 @@ import {
   EvolutionQrConfigureBody,
 } from "@/features/whatsapp/evolution-qr-configure";
 import { getNativeMetaTemplateStatus } from "@/lib/meta-native-templates.functions";
-import { nativeMetaNeedsSubmit } from "@/lib/meta-automation-template";
+import { nativeMetaRequiredNeedsSubmit } from "@/lib/meta-automation-template";
 
 export const Route = createFileRoute("/_authenticated/connections")({
   component: () => (
@@ -310,7 +310,7 @@ function ConnectionsPage() {
     enabled: waCloud?.status === "connected",
     refetchOnWindowFocus: false,
   });
-  const metaNeedsSubmit = (nativeMeta?.templates ?? []).some(nativeMetaNeedsSubmit);
+  const metaNeedsSubmit = nativeMetaRequiredNeedsSubmit(nativeMeta?.templates ?? []);
   const igDm = zernioAccounts.find((a) => a.platform === "instagram");
   const fbMs = zernioAccounts.find((a) => a.platform === "facebook");
   const socialOf = (platform: SocialPlatform) =>
@@ -475,7 +475,7 @@ function ConnectionsPage() {
       hint:
         waCloud?.status === "connected"
           ? metaNeedsSubmit
-            ? "Falta pedir análise da Meta para lembrete e pesquisa — abra Mensagens."
+            ? "Falta pedir análise da Meta para o lembrete — abra Gerenciar → Modelos."
             : "A secretária atende neste WhatsApp."
           : evoStatus === "connected"
             ? "Desconectado. A IA não usa este canal."
@@ -501,7 +501,7 @@ function ConnectionsPage() {
           : undefined,
       onConfigure:
         waCloud?.status === "connected" ? () => setConfigureCloud(true) : undefined,
-      configureLabel: "Perfil",
+      configureLabel: "Gerenciar",
     },
     {
       id: "ig",
@@ -647,8 +647,8 @@ function ConnectionsPage() {
       <Modal
         open={configureCloud}
         onOpenChange={setConfigureCloud}
-        title="Perfil do WhatsApp"
-        description="Recado, site e qualidade da conta. Avisos automáticos ficam em Mensagens."
+        title="WhatsApp Oficial"
+        description="Perfil, modelos e recursos deste número."
         size="xl"
       >
         <WhatsAppCloudPanel />

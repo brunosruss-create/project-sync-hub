@@ -5,10 +5,13 @@ import {
   bodyParamsFromVars,
   convertCopyToMetaBody,
   isNativeMetaMessageKey,
+  isNativeTemplateName,
   isWithinCustomerCareWindow,
   mapMetaApiStatus,
   MetaTemplateCopyError,
   nativeMetaNeedsSubmit,
+  nativeMetaRequiredApproved,
+  nativeMetaRequiredNeedsSubmit,
   nextNativeTemplateName,
 } from "@/lib/meta-automation-template";
 
@@ -136,5 +139,57 @@ describe("mapMetaApiStatus / janela / params", () => {
     expect(nativeMetaNeedsSubmit({ status: "approved" })).toBe(false);
     expect(nativeMetaNeedsSubmit({ status: "approved", sourceChanged: true })).toBe(true);
     expect(nativeMetaNeedsSubmit({ status: "pending" })).toBe(false);
+  });
+
+  it("checklist só olha o lembrete, não a confirmação ao vivo", () => {
+    const rows = [
+      { key: "booking_reminder", status: "not_sent" as const },
+      { key: "booking_confirmed", status: "not_sent" as const },
+    ];
+    expect(nativeMetaRequiredNeedsSubmit(rows)).toBe(true);
+    expect(
+      nativeMetaRequiredNeedsSubmit([
+        { key: "booking_reminder", status: "pending" },
+        { key: "booking_confirmed", status: "not_sent" },
+      ]),
+    ).toBe(false);
+    expect(
+      nativeMetaRequiredApproved([
+        { key: "booking_reminder", status: "approved" },
+        { key: "booking_confirmed", status: "not_sent" },
+      ]),
+    ).toBe(true);
+    expect(nativeMetaRequiredApproved([{ key: "booking_reminder", status: "pending" }])).toBe(
+      false,
+    );
+  });
+});
+
+describe("isNativeTemplateName (automático vs avulso)", () => {
+  it("reconhece os cz_<key> e suas versões", () => {
+    expect(isNativeTemplateName("cz_booking_confirmed")).toBe(true);
+    expect(isNativeTemplateName("cz_booking_reminder")).toBe(true);
+    expect(isNativeTemplateName("cz_csat_survey_v2")).toBe(true);
+    expect(isNativeTemplateName("cz_booking_cancelled_v10")).toBe(true);
+  });
+
+  it("trata avulsos e nomes parecidos como não-nativos", () => {
+    expect(isNativeTemplateName("confirmacao_horario")).toBe(false);
+    expect(isNativeTemplateName("cz_promo")).toBe(false);
+    expect(isNativeTemplateName("cz_booking_confirmed_extra")).toBe(false);
+    expect(isNativeTemplateName("")).toBe(false);
+    expect(isNativeTemplateName(null)).toBe(false);
+    expect(isNativeTemplateName(undefined)).toBe(false);
+  });
+
+  it("particiona uma lista de modelos da conta", () => {
+    const rows = [
+      { name: "cz_booking_confirmed" },
+      { name: "cz_csat_survey_v3" },
+      { name: "confirmacao_horario" },
+      { name: "promo_junho" },
+    ];
+    const avulsos = rows.filter((r) => !isNativeTemplateName(r.name));
+    expect(avulsos.map((r) => r.name)).toEqual(["confirmacao_horario", "promo_junho"]);
   });
 });

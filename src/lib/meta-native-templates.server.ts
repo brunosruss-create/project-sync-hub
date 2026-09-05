@@ -8,7 +8,7 @@ import {
   mapMetaApiStatus,
   META_TEMPLATE_LANGUAGE,
   MetaTemplateCopyError,
-  NATIVE_META_MESSAGE_KEYS,
+  NATIVE_META_REQUIRED_KEYS,
   nextNativeTemplateName,
   type NativeMetaMessageKey,
   type NativeTemplateStatus,
@@ -166,7 +166,7 @@ export async function submitNativeMetaTemplatesForOwner(args: {
 
   const keys = args.keys?.length
     ? args.keys.filter(isNativeMetaMessageKey)
-    : [...NATIVE_META_MESSAGE_KEYS];
+    : [...NATIVE_META_REQUIRED_KEYS];
   const existing = await listNativeTemplateRows(args.ownerUserId);
   const byKey = new Map(existing.map((r) => [r.message_key, r]));
   const results: SubmitNativeResult[] = [];

@@ -1,16 +1,24 @@
 import { MESSAGE_DEFAULTS, type MessageKey } from "@/lib/message-defaults";
 import { metaBodyVariableIssue } from "@/lib/whatsapp-cloud-template";
 
-/** Mensagens que o sistema inicia e que podem sair fora da janela de 24h. */
+/**
+ * Avisos que o sistema pode mandar no Oficial.
+ * Só o lembrete é obrigatório na Meta: sai horas antes, com a conversa fria.
+ * Confirmação/reagendar/cancelar na IA usam texto livre (janela de 24h).
+ * Os outros ficam como reserva se a recepção mudar a agenda com o chat fechado.
+ */
+export const NATIVE_META_REQUIRED_KEYS = ["booking_reminder"] as const;
+
 export const NATIVE_META_MESSAGE_KEYS = [
+  "booking_reminder",
   "booking_confirmed",
   "booking_rescheduled",
   "booking_cancelled",
-  "booking_reminder",
   "csat_survey",
 ] as const;
 
 export type NativeMetaMessageKey = (typeof NATIVE_META_MESSAGE_KEYS)[number];
+export type NativeMetaRequiredKey = (typeof NATIVE_META_REQUIRED_KEYS)[number];
 
 export const META_TEMPLATE_LANGUAGE = "pt_BR";
 export const META_BODY_MAX = 1024;
@@ -46,6 +54,35 @@ export function nativeMetaNeedsSubmit(t: {
 
 export function isNativeMetaMessageKey(key: string): key is NativeMetaMessageKey {
   return (NATIVE_META_MESSAGE_KEYS as readonly string[]).includes(key);
+}
+
+export function isRequiredNativeMetaKey(key: string): key is NativeMetaRequiredKey {
+  return (NATIVE_META_REQUIRED_KEYS as readonly string[]).includes(key);
+}
+
+/** Checklist / botão geral: só o que precisa da Meta para o produto funcionar. */
+export function nativeMetaRequiredNeedsSubmit(
+  templates: ReadonlyArray<{
+    key: string;
+    status: NativeTemplateStatus;
+    sourceChanged?: boolean;
+  }>,
+): boolean {
+  return templates.some((t) => isRequiredNativeMetaKey(t.key) && nativeMetaNeedsSubmit(t));
+}
+
+export function nativeMetaRequiredApproved(
+  templates: ReadonlyArray<{
+    key: string;
+    status: NativeTemplateStatus;
+    sourceChanged?: boolean;
+  }>,
+): boolean {
+  const required = templates.filter((t) => isRequiredNativeMetaKey(t.key));
+  return (
+    required.length === NATIVE_META_REQUIRED_KEYS.length &&
+    required.every((t) => t.status === "approved" && !t.sourceChanged)
+  );
 }
 
 export function allowedPlaceholderNames(key: NativeMetaMessageKey): Set<string> {
@@ -97,6 +134,19 @@ export function convertCopyToMetaBody(
 
 export function baseNativeTemplateName(key: NativeMetaMessageKey): string {
   return `cz_${key}`;
+}
+
+/**
+ * True quando o nome é de um aviso automático (`cz_<key>` ou `cz_<key>_vN`).
+ * A aba Modelos usa isto para separar automáticos de avulsos e não duplicar.
+ */
+const NATIVE_TEMPLATE_NAME_RE = new RegExp(
+  `^cz_(?:${NATIVE_META_MESSAGE_KEYS.join("|")})(?:_v\\d+)?$`,
+);
+
+export function isNativeTemplateName(name: string | null | undefined): boolean {
+  if (!name) return false;
+  return NATIVE_TEMPLATE_NAME_RE.test(name.trim());
 }
 
 /**

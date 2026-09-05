@@ -74,7 +74,7 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
     key: "booking_confirmed",
     label: "Agendamento confirmado",
     description:
-      "Enviada ao cliente quando um agendamento é criado com sucesso — inclusive quando é a IA que agenda dentro da conversa (nesse caso a IA não repete a confirmação em texto solto).",
+      "Enviada ao cliente quando um agendamento é criado — inclusive pela IA no chat. No WhatsApp oficial isso sai como texto livre enquanto a conversa está aberta (não precisa da Meta).",
     placeholders: [
       "{{cliente}}",
       "{{negocio}}",
@@ -162,7 +162,7 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
     key: "booking_reminder",
     label: "Lembrete de horário",
     description:
-      "Enviada antes do atendimento (não no momento em que agenda). O texto é o mesmo nos dois envios: o 1º costuma ser no dia anterior (reserva na agenda) e o 2º perto da hora (sai de casa). Nasce desativada. Em cada serviço você pode desligar só aquele item.",
+      "Enviada antes do atendimento, sozinha (24h e/ou X horas antes). No WhatsApp oficial precisa da Meta: o cliente em geral já não está no chat. Nasce desativada — ligue aqui depois da análise. Em cada serviço você pode desligar só aquele item.",
     placeholders: [
       "{{cliente}}",
       "{{negocio}}",
@@ -186,10 +186,10 @@ export const MESSAGE_DEFAULTS: Record<MessageKey, MessageMeta> = {
 
 /** Avisos que o sistema dispara sozinho (os mesmos enviados à Meta no oficial). */
 export const NOTICE_MESSAGE_KEYS: MessageKey[] = [
+  "booking_reminder",
   "booking_confirmed",
   "booking_rescheduled",
   "booking_cancelled",
-  "booking_reminder",
   "csat_survey",
 ];
 

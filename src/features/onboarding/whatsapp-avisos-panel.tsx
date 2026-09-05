@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { notify } from "@/lib/notify";
 import { MESSAGE_DEFAULTS } from "@/lib/message-defaults";
-import { NATIVE_META_MESSAGE_KEYS, nativeMetaNeedsSubmit } from "@/lib/meta-automation-template";
+import { NATIVE_META_REQUIRED_KEYS, nativeMetaRequiredApproved, nativeMetaRequiredNeedsSubmit } from "@/lib/meta-automation-template";
 import {
   getNativeMetaTemplateStatus,
   submitNativeMetaTemplates,
@@ -39,9 +39,8 @@ export function WhatsAppAvisosPanel() {
   const [busy, setBusy] = React.useState(false);
 
   const templates = q.data?.templates ?? [];
-  const needsSubmit = templates.some(nativeMetaNeedsSubmit);
-  const allApproved =
-    templates.length > 0 && templates.every((t) => t.status === "approved" && !t.sourceChanged);
+  const needsSubmit = nativeMetaRequiredNeedsSubmit(templates);
+  const allApproved = nativeMetaRequiredApproved(templates);
 
   const submit = async () => {
     setBusy(true);
@@ -62,10 +61,10 @@ export function WhatsAppAvisosPanel() {
     <div className="flex flex-col" style={{ gap: 12 }}>
       <HintCallout>
         {allApproved
-          ? "A Meta já aprovou os avisos. Lembrete e pesquisa saem mesmo quando o cliente não falou recentemente."
-          : "Lembrete e pesquisa só saem depois da Meta aprovar. Você pode pular e pedir depois em Configurações → Mensagens."}
+          ? "A Meta já aprovou o lembrete. Ele sai mesmo quando o cliente não falou recentemente."
+          : "O lembrete (horas antes do horário) só sai fora do chat depois da Meta aprovar. Confirmação na conversa da IA não precisa disso. Você pode pular e pedir depois em Integrações → Gerenciar."}
       </HintCallout>
-      {NATIVE_META_MESSAGE_KEYS.map((key) => {
+      {NATIVE_META_REQUIRED_KEYS.map((key) => {
         const meta = MESSAGE_DEFAULTS[key];
         const row = templates.find((t) => t.key === key);
         const text = row?.currentText?.trim() || meta.default;
@@ -94,7 +93,7 @@ export function WhatsAppAvisosPanel() {
       })}
       {needsSubmit && (
         <button type="button" style={buttonPrimary} disabled={busy} onClick={() => void submit()}>
-          {busy ? "Enviando…" : "Pedir análise da Meta"}
+          {busy ? "Enviando…" : "Pedir análise do lembrete"}
         </button>
       )}
     </div>

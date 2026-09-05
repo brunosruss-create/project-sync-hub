@@ -23,7 +23,7 @@ import {
   submitNativeMetaTemplates,
   type NativeMetaTemplateUi,
 } from "@/lib/meta-native-templates.functions";
-import { nativeMetaNeedsSubmit } from "@/lib/meta-automation-template";
+import { nativeMetaRequiredApproved, nativeMetaRequiredNeedsSubmit } from "@/lib/meta-automation-template";
 import {
   MESSAGE_DEFAULTS,
   MESSAGE_ORDER,
@@ -32,6 +32,7 @@ import {
   type MessageKey,
 } from "@/lib/message-defaults";
 import { renderTemplate } from "@/lib/message-templates";
+import { NativeMetaStatus } from "@/features/whatsapp/native-meta-status";
 import { useProfile } from "@/hooks/use-profile";
 
 export const Route = createFileRoute("/_authenticated/settings/messages")({
@@ -139,11 +140,9 @@ function MessagesPage() {
     for (const t of metaQ.data?.templates ?? []) m.set(t.key, t);
     return m;
   }, [metaQ.data]);
-  const needsMetaSubmit = (metaQ.data?.templates ?? []).some(nativeMetaNeedsSubmit);
+  const needsMetaSubmit = nativeMetaRequiredNeedsSubmit(metaQ.data?.templates ?? []);
   const metaAllApproved =
-    cloudConnected &&
-    (metaQ.data?.templates ?? []).length > 0 &&
-    (metaQ.data?.templates ?? []).every((t) => t.status === "approved" && !t.sourceChanged);
+    cloudConnected && nativeMetaRequiredApproved(metaQ.data?.templates ?? []);
 
   const submitMeta = async (keys?: NativeMetaTemplateUi["key"][]) => {
     setSubmittingMeta(keys?.join(",") ?? "all");
@@ -215,17 +214,17 @@ function MessagesPage() {
             <div>
               <h2 style={{ fontSize: 15, fontWeight: 600 }}>Avisos que o chatzen manda sozinho</h2>
               <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-                Confirmação, lembrete e pesquisa. A Meta lê o mesmo texto desta tela. Você não cria
-                modelo.
+                Confirmação na conversa sai como texto livre. O lembrete (horas antes) precisa da
+                Meta — o texto é este da tela.
               </p>
             </div>
             {cloudConnected && (
               <HintCallout>
                 {metaAllApproved ? (
-                  "A Meta já aprovou estes avisos. Eles saem mesmo quando o cliente não falou recentemente."
+                  "A Meta já aprovou o lembrete. Ele sai mesmo quando o cliente não falou recentemente."
                 ) : (
                   <>
-                    Sem a análise da Meta, lembrete e pesquisa só saem se o cliente acabou de falar.
+                    Sem a análise da Meta, o lembrete só sai se o cliente acabou de falar.
                     {needsMetaSubmit ? (
                       <>
                         {" "}
@@ -601,78 +600,3 @@ function WelcomeEditor({
   );
 }
 
-function NativeMetaStatus({
-  cloud,
-  busy,
-  onSubmit,
-}: {
-  cloud: NativeMetaTemplateUi;
-  busy: boolean;
-  onSubmit: () => void;
-}) {
-  const needsResend = cloud.sourceChanged && cloud.status !== "not_sent";
-  const label =
-    cloud.status === "pending" && !needsResend
-      ? "Em análise"
-      : cloud.status === "approved" && !needsResend
-        ? "Aprovado — já envia"
-        : cloud.status === "rejected"
-          ? "Recusado"
-          : cloud.status === "paused"
-            ? "Pausado"
-            : cloud.status === "not_sent"
-              ? null
-              : "Texto novo";
-  const action =
-    cloud.status === "pending" && !needsResend
-      ? null
-      : cloud.status === "approved" && !needsResend
-        ? null
-        : needsResend
-          ? "Pedir de novo"
-          : cloud.status === "rejected" || cloud.status === "paused"
-            ? "Pedir de novo"
-            : "Pedir análise";
-  const badgeVariant =
-    cloud.status === "approved" && !needsResend
-      ? "success"
-      : cloud.status === "pending" && !needsResend
-        ? "warning"
-        : cloud.status === "rejected"
-          ? "danger"
-          : "neutral";
-
-  return (
-    <div
-      className="flex flex-col"
-      style={{ gap: 6, marginBottom: 12 }}
-    >
-      <div className="flex flex-wrap items-center" style={{ gap: 8 }}>
-        {label && <Badge variant={badgeVariant as "success" | "warning" | "danger" | "neutral"}>{label}</Badge>}
-        {action && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onSubmit}
-            style={{
-              height: 28,
-              padding: "0 10px",
-              borderRadius: "var(--radius-pill)",
-              border: "1px solid var(--border-strong)",
-              background: "var(--bg-surface)",
-              color: "var(--text-primary)",
-              fontSize: 12,
-              fontWeight: 500,
-              cursor: busy ? "not-allowed" : "pointer",
-            }}
-          >
-            {busy ? "Enviando…" : action}
-          </button>
-        )}
-      </div>
-      {cloud.status === "rejected" && cloud.rejectionReason && (
-        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{cloud.rejectionReason}</div>
-      )}
-    </div>
-  );
-}
