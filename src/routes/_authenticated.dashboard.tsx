@@ -101,7 +101,7 @@ function Dashboard() {
           loading ? (
             <Skeleton key={k.label} h={104} />
           ) : (
-            <KPI key={k.label} {...k} />
+            <KPI key={k.label} {...k} period={period} />
           ),
         )}
       </div>
@@ -376,13 +376,16 @@ function KPI({
   value,
   delta,
   icon: Icon,
+  period,
 }: {
   label: string;
   value: string;
   delta: number;
   icon: React.ComponentType<{ size?: number; style?: React.CSSProperties }>;
+  period: Period;
 }) {
   const positive = delta >= 0;
+  const vsLabel = period === "today" ? "vs ontem" : "vs período anterior";
   return (
     <div
       style={{
@@ -414,7 +417,7 @@ function KPI({
         }}
       >
         {positive ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
-        {Math.abs(delta)}% vs ontem
+        {Math.abs(delta)}% {vsLabel}
       </div>
     </div>
   );

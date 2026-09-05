@@ -4,11 +4,18 @@ import { systemColumnDef } from "@/features/inbox/data";
 export type DashPeriod = "today" | "week" | "month" | "custom";
 
 function range(period: DashPeriod) {
-  const end = new Date();
-  const start = new Date(end);
-  if (period === "today") start.setHours(0, 0, 0, 0);
-  else if (period === "week") start.setDate(end.getDate() - 7);
-  else start.setDate(end.getDate() - 30); // month + custom fallback
+  const now = new Date();
+  const start = new Date(now);
+  let end = now;
+  if (period === "today") {
+    start.setHours(0, 0, 0, 0);
+    end = new Date(start);
+    end.setDate(end.getDate() + 1);
+  } else if (period === "week") {
+    start.setDate(now.getDate() - 7);
+  } else {
+    start.setDate(now.getDate() - 30); // month + custom fallback
+  }
   const span = end.getTime() - start.getTime();
   const prevEnd = new Date(start);
   const prevStart = new Date(start.getTime() - span);

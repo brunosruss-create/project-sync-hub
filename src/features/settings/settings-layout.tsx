@@ -19,8 +19,20 @@ export function SettingsLayout({
 }) {
   return (
     <div className="flex gap-6" data-settings-layout>
-      <section className="flex-1 min-w-0 flex flex-col">
-        <header style={{ marginBottom: 24 }}>
+      <section
+        className="flex-1 min-w-0 flex flex-col"
+        style={{
+          // Topbar 48 + padding-top do main 24. O padding-bottom do main
+          // some com margin negativo pra a barra colar no fim da tela.
+          // marginRight cancela o padding direito do main: a rolagem fica
+          // na borda da janela; o conteúdo recupera os 24px no padding interno.
+          height: "calc(100vh - 48px - 24px)",
+          marginBottom: -24,
+          marginRight: -24,
+          overflow: "hidden",
+        }}
+      >
+        <header style={{ marginBottom: 24, flexShrink: 0, paddingRight: 24 }}>
           <h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.01em" }}>
             {title}
           </h1>
@@ -31,19 +43,19 @@ export function SettingsLayout({
           )}
         </header>
 
-        <div className="flex-1">{children}</div>
+        <div className="flex-1" style={{ overflowY: "auto", minHeight: 0 }}>
+          <div style={{ paddingRight: 24 }}>{children}</div>
+        </div>
 
         {footer && (
           <div
             style={{
-              position: "sticky",
-              bottom: 0,
-              zIndex: 5,
-              marginTop: 16,
-              padding: "12px 0",
+              flexShrink: 0,
+              padding: "12px 24px 12px 0",
               borderTop: "1px solid var(--border)",
               background: "var(--bg-base)",
               display: "flex",
+              alignItems: "center",
               justifyContent: "flex-end",
               gap: 8,
             }}

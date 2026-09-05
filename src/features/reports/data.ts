@@ -3,14 +3,17 @@ import { supabase } from "@/integrations/supabase/client";
 export type Period = "today" | "7d" | "30d";
 
 export function periodRange(period: Period): { start: Date; end: Date; prevStart: Date; prevEnd: Date } {
-  const end = new Date();
-  const start = new Date(end);
+  const now = new Date();
+  const start = new Date(now);
+  let end = now;
   if (period === "today") {
     start.setHours(0, 0, 0, 0);
+    end = new Date(start);
+    end.setDate(end.getDate() + 1);
   } else if (period === "7d") {
-    start.setDate(end.getDate() - 7);
+    start.setDate(now.getDate() - 7);
   } else {
-    start.setDate(end.getDate() - 30);
+    start.setDate(now.getDate() - 30);
   }
   const span = end.getTime() - start.getTime();
   const prevEnd = new Date(start);

@@ -240,12 +240,12 @@ function ReportsPage() {
         })}
       </div>
 
-      {loading || reportTab !== tab ? (
+      {error ? (
+        <EmptyState title="Erro ao carregar" description={error} />
+      ) : loading || reportTab !== tab ? (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(320px, 100%), 1fr))", gap: 12 }}>
           {Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)}
         </div>
-      ) : error ? (
-        <EmptyState title="Erro ao carregar" description={error} />
       ) : tab === "redes" || tab === "inbox" ? (
         <ZernioReportTab tab={tab} report={zernioReport} />
       ) : !report ? (
@@ -275,11 +275,11 @@ function ZernioReportTab({ tab, report }: { tab: "redes" | "inbox"; report: any 
   if (!report) return <EmptyState title="Sem dados" description="Tente outro período." />;
   const sync = syncLabel(report.syncedAt);
   if (tab === "redes") {
-    if (report.empty) {
+    if (report.empty || !report.overview) {
       return (
         <EmptyState
           title="Sem dados de redes"
-          description={report.reason ?? "Nenhum post com métricas neste período."}
+          description={report.reason ?? "Não foi possível carregar."}
         />
       );
     }
@@ -319,11 +319,11 @@ function ZernioReportTab({ tab, report }: { tab: "redes" | "inbox"; report: any 
     );
   }
 
-  if (report.empty) {
+  if (report.empty || !report.kpis) {
     return (
       <EmptyState
         title="Sem dados de inbox"
-        description={report.reason ?? "Nenhuma mensagem no período."}
+        description={report.reason ?? "Não foi possível carregar."}
       />
     );
   }

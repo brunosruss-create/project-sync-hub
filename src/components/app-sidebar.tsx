@@ -150,6 +150,7 @@ export function AppSidebar() {
     (user?.user_metadata?.full_name as string | undefined) ||
     user?.email?.split("@")[0] ||
     "Usuário";
+  const email = profile?.email ?? user?.email ?? null;
   const avatar =
     profile?.avatar_url || (user?.user_metadata?.avatar_url as string | undefined);
   const businessName = workspaceProfile?.business_name || "Meu Negócio";
@@ -223,7 +224,7 @@ export function AppSidebar() {
         )}
 
         {/* Nav */}
-        <nav className="flex-1" style={{ padding: "8px 0" }}>
+        <nav className="flex-1" style={{ padding: "8px 0", minHeight: 0, overflowY: "auto" }}>
           <ul className="flex flex-col" style={{ gap: 2 }}>
             {items.map((item) => {
               const hasFlyout = item.label === "Configurações" || item.label === "Redes";
@@ -288,7 +289,7 @@ export function AppSidebar() {
         </nav>
 
         {/* Alternador recolher/expandir — discreto, na base antes do user */}
-        <div style={{ padding: "4px 8px" }}>
+        <div style={{ padding: "4px 8px", flexShrink: 0 }}>
           <button
             type="button"
             onClick={toggleExpanded}
@@ -347,6 +348,7 @@ export function AppSidebar() {
         {/* User */}
         <div
           style={{
+            flexShrink: 0,
             padding: "8px 8px 12px",
             display: "flex",
             alignItems: "center",
@@ -391,7 +393,7 @@ export function AppSidebar() {
             {!expanded && (
               <TooltipContent side="right">
                 {name}
-                {user?.email ? ` · ${user.email}` : ""}
+                {email ? ` · ${email}` : ""}
               </TooltipContent>
             )}
           </Tooltip>
@@ -403,12 +405,12 @@ export function AppSidebar() {
               >
                 {name}
               </span>
-              {user?.email && (
+              {email && (
                 <span
                   className="truncate"
                   style={{ fontSize: 11, color: "var(--text-muted)" }}
                 >
-                  {user.email}
+                  {email}
                 </span>
               )}
             </div>
