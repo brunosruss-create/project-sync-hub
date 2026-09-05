@@ -54,19 +54,19 @@ export const PLAN_DEFINITIONS: Record<ProductPlanId, PlanDefinition> = {
     id: "comecar",
     capabilities: COMECAR_CAPS,
     maxSeats: 2,
-    maxConversationsMonth: 1500,
+    maxConversationsMonth: 500,
   },
   recepcao: {
     id: "recepcao",
     capabilities: RECEPCAO_CAPS,
     maxSeats: 5,
-    maxConversationsMonth: 5000,
+    maxConversationsMonth: 1000,
   },
   operacao: {
     id: "operacao",
     capabilities: OPERACAO_CAPS,
     maxSeats: 10,
-    maxConversationsMonth: 10000,
+    maxConversationsMonth: 1500,
   },
 };
 

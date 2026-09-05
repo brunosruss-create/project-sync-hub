@@ -7,6 +7,11 @@ import { renderTemplate } from "@/lib/message-templates";
 // içado e só intercepta a resolução do módulo no topo.
 import { pickNextAgent } from "@/lib/rotation.server";
 import { shouldRunAi } from "@/lib/workspace-capabilities.server";
+import {
+  AI_LIVE_HISTORY_MAX,
+  AI_SUMMARY_THRESHOLD,
+  rowsToLiveHistory,
+} from "@/lib/ai-conversation-context";
 import { sendZernioToContact } from "@/lib/zernio.server";
 import { advanceKanbanOnOutbound, patchContactKanban } from "@/lib/kanban-contact.server";
 import {
@@ -122,8 +127,8 @@ async function maybeSendWelcomeMessage(
 
 async function buildConversationContext(ownerUserId: string, contactId: string) {
   // `is_internal` NÃO pode faltar aqui: nota interna é anotação privada da
-  // equipe e a linha 120 abaixo mapeia tudo que não é inbound para "assistant"
-  // — ou seja, sem este filtro a IA leria a nota como fala própria e poderia
+  // equipe e rowsToLiveHistory trata tudo que não é inbound como "assistant"
+  // — sem este filtro a IA leria a nota como fala própria e poderia
   // repeti-la ao cliente no WhatsApp.
   //
   // Falha FECHADA de propósito: se a coluna ainda não existe no banco
@@ -137,41 +142,20 @@ async function buildConversationContext(ownerUserId: string, contactId: string) 
     .eq("contact_id", contactId)
     .eq("is_internal", false)
     .order("created_at", { ascending: false })
-    .limit(100);
+    .limit(AI_LIVE_HISTORY_MAX + 1);
   if (historyError) {
     console.error(
       "[ai-context] histórico não carregado, seguindo SEM contexto (nunca sem o filtro de nota):",
       historyError.message,
     );
   }
-  const conversation_history = (history ?? [])
-    .reverse()
-    .map((h) => {
-      const role = h.direction === "inbound" ? ("user" as const) : ("assistant" as const);
-      let content = String(h.content ?? "").trim();
-      // Mensagem de foto: só a legenda (ou vazio) não deixa claro pra IA que
-      // uma imagem foi trocada. Sem isto, a IA manda a foto num turno e no
-      // seguinte jura que "não tem fotos" — não vê no histórico que já
-      // enviou. Marca explicitamente quem enviou a imagem.
-      if (h.message_type === "image") {
-        const legenda = content ? ` (legenda: "${content}")` : "";
-        content =
-          role === "assistant"
-            ? `[Você já enviou uma foto do serviço para o cliente nesta conversa${legenda}. Não diga que não tem fotos.]`
-            : `[O cliente enviou uma foto${legenda}]`;
-      }
-      return { role, content };
-    })
-    .filter((m) => m.content.length > 0)
-    .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
-  // remove a mensagem atual do histórico (já vai como `message`)
-  if (conversation_history.length > 0) conversation_history.pop();
+  const conversation_history = rowsToLiveHistory((history ?? []).slice().reverse());
 
   // ── Memória de longo prazo: resumo + sumarização em background ──
   // Mesmo filtro do histórico acima, e não por higiene: este count é o gatilho
-  // do resumo (aos 80) e é comparado em ai-summary.ts com o total já resumido.
-  // Se as duas contas usarem definições diferentes de "mensagem", o refresh do
-  // resumo desanda.
+  // do resumo (AI_SUMMARY_THRESHOLD) e é comparado em ai-summary.ts com o total
+  // já resumido. Se as duas contas usarem definições diferentes de "mensagem",
+  // o refresh do resumo desanda.
   const { count: totalCount } = await supabaseAdmin
     .from("messages")
     .select("id", { count: "exact", head: true })
@@ -179,7 +163,7 @@ async function buildConversationContext(ownerUserId: string, contactId: string) 
     .eq("contact_id", contactId)
     .eq("is_internal", false);
   const aiSummary = await getContactAiSummary(contactId, ownerUserId);
-  if (totalCount && totalCount > 80) {
+  if (totalCount && totalCount > AI_SUMMARY_THRESHOLD) {
     maybeUpdateAiSummary(contactId, ownerUserId, totalCount).catch((err) =>
       console.error("[ai-summary]", err?.message ?? err),
     );

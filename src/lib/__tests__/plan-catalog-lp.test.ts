@@ -42,16 +42,16 @@ describe("catálogo da LP = planos do produto", () => {
   });
 
   it("assentos e conversas da LP batem com os limites do produto", () => {
-    expect(limitsForPlan("comecar")).toEqual({ maxSeats: 2, maxConversationsMonth: 1500 });
-    expect(limitsForPlan("recepcao")).toEqual({ maxSeats: 5, maxConversationsMonth: 5000 });
-    expect(limitsForPlan("operacao")).toEqual({ maxSeats: 10, maxConversationsMonth: 10000 });
+    expect(limitsForPlan("comecar")).toEqual({ maxSeats: 2, maxConversationsMonth: 500 });
+    expect(limitsForPlan("recepcao")).toEqual({ maxSeats: 5, maxConversationsMonth: 1000 });
+    expect(limitsForPlan("operacao")).toEqual({ maxSeats: 10, maxConversationsMonth: 1500 });
 
-    expect(included("comecar", "1.500 conversas")).toBe(true);
+    expect(included("comecar", "500 conversas")).toBe(true);
     expect(included("comecar", "2 pessoas")).toBe(true);
-    expect(included("recepcao", "5.000 conversas")).toBe(true);
+    expect(included("recepcao", "1.000 conversas")).toBe(true);
     expect(included("recepcao", "5 pessoas")).toBe(true);
     expect(included("clinica", "10 pessoas")).toBe(true);
-    expect(included("clinica", "10.000 conversas")).toBe(true);
+    expect(included("clinica", "1.500 conversas")).toBe(true);
   });
 
   it("canais da LP batem com as capabilities", () => {

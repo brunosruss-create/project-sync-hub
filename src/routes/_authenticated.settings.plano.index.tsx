@@ -12,11 +12,18 @@ import {
 import {
   isUpgradeNeed,
   isPlanAbove,
+  nextPlan,
   suggestedPlanForNeed,
   upgradeNeedCopy,
 } from "@/lib/plan-upgrade";
 import type { ProductPlanId } from "@/lib/workspace-plan";
 import { PRODUCT_PLAN_LABELS } from "@/lib/workspace-plan";
+import {
+  CONVERSATION_USAGE_HINT,
+  NEAR_CONVERSATION_LIMIT_RATIO,
+  conversationUsageLabel,
+  conversationUsageRatio,
+} from "@/lib/conversation-quota-ui";
 
 const SearchSchema = z.object({
   need: z
@@ -34,17 +41,96 @@ function marketingToProduct(id: MarketingPlanId): ProductPlanId {
   return id === "clinica" ? "operacao" : id;
 }
 
+function ConversationUsageCard({
+  used,
+  limit,
+  canUpgrade,
+}: {
+  used: number;
+  limit: number;
+  canUpgrade: boolean;
+}) {
+  const ratio = Math.min(1, conversationUsageRatio(used, limit));
+  const barPct = Math.round(ratio * 100);
+
+  return (
+    <section
+      style={{
+        ...card,
+        marginBottom: 20,
+        display: "flex",
+        flexDirection: "column",
+        gap: 12,
+        maxWidth: 640,
+      }}
+    >
+      <div>
+        <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Conversas deste mês</div>
+        <div style={{ fontSize: 20, fontWeight: 600, marginTop: 4 }}>
+          {conversationUsageLabel(used, limit)}
+        </div>
+      </div>
+      <div
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={limit}
+        aria-valuenow={used}
+        aria-label="Conversas usadas neste mês"
+        style={{
+          height: 8,
+          borderRadius: 99,
+          background: "var(--bg-overlay)",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: `${barPct}%`,
+            height: "100%",
+            borderRadius: 99,
+            background:
+              ratio >= 1
+                ? "#EF4444"
+                : ratio >= NEAR_CONVERSATION_LIMIT_RATIO
+                  ? "#F59E0B"
+                  : "var(--brand-400)",
+          }}
+        />
+      </div>
+      <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>{CONVERSATION_USAGE_HINT}</p>
+      {canUpgrade ? (
+        <Link
+          to="/settings/plano"
+          search={{ need: "conversations" }}
+          style={{ ...buttonPrimary, textDecoration: "none", alignSelf: "flex-start" }}
+        >
+          Ver plano seguinte
+        </Link>
+      ) : null}
+    </section>
+  );
+}
+
 function PlanoPage() {
   const { need } = Route.useSearch();
-  const { plan: current, planLabel } = useWorkspacePlan();
+  const { plan: current, planLabel, data } = useWorkspacePlan();
   const suggested = suggestedPlanForNeed(need, current);
   const reason = upgradeNeedCopy(need);
+  const conv = data?.conversations;
+  const canUpgrade = nextPlan(current) !== null;
 
   return (
     <SettingsLayout
       title="Planos"
       description={`Você está no ${planLabel}. Escolha um plano acima para liberar mais canais, pessoas ou redes.`}
     >
+      {conv ? (
+        <ConversationUsageCard
+          used={conv.used}
+          limit={conv.limit}
+          canUpgrade={canUpgrade}
+        />
+      ) : null}
       {reason ? (
         <p style={{ fontSize: 14, marginBottom: 20, maxWidth: 640 }}>{reason}</p>
       ) : null}

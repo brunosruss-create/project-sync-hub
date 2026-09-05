@@ -7,11 +7,11 @@
 // ════════════════════════════════════════════════════════════
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { AI_SUMMARY_THRESHOLD } from "@/lib/ai-conversation-context";
 
-const SUMMARY_THRESHOLD = 80; // só sumariza acima desse total
-const MESSAGES_TO_SUMMARIZE = 60; // quantidade de msgs antigas resumidas por vez
-const MIN_DELTA_TO_REFRESH = 20; // só re-sumariza se chegaram N msgs novas
-const MIN_OLD_MESSAGES = 20; // não vale a pena resumir poucas msgs
+const MESSAGES_TO_SUMMARIZE = 40;
+const MIN_DELTA_TO_REFRESH = 12;
+const MIN_OLD_MESSAGES = 16;
 
 export async function getContactAiSummary(
   contactId: string,
@@ -37,7 +37,7 @@ export async function maybeUpdateAiSummary(
   totalMessageCount: number,
 ): Promise<void> {
   try {
-    if (!totalMessageCount || totalMessageCount < SUMMARY_THRESHOLD) return;
+    if (!totalMessageCount || totalMessageCount < AI_SUMMARY_THRESHOLD) return;
 
     const { data: contact } = await supabaseAdmin
       .from("contacts")

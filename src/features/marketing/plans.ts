@@ -39,7 +39,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
         items: [
           { text: "Responde sozinha no horário que você definir" },
           { text: "Marca o horário na agenda durante a conversa" },
-          { text: "Até 1.500 conversas/mês" },
+          { text: "Até 500 conversas/mês" },
         ],
       },
       {
@@ -78,7 +78,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
         label: "Secretária de IA",
         items: [
           { text: "Tudo do Começar" },
-          { text: "Até 5.000 conversas/mês" },
+          { text: "Até 1.000 conversas/mês" },
           { text: "Templates aprovados da Meta" },
         ],
       },
@@ -134,7 +134,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
         items: [
           { text: "Tudo do Recepção" },
           { text: "Acesso para 10 pessoas" },
-          { text: "Até 10.000 conversas/mês" },
+          { text: "Até 1.500 conversas/mês" },
         ],
       },
     ],
