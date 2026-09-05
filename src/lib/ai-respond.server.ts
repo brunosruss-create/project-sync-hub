@@ -1057,7 +1057,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
         ? (profile as any).msg_transfer_enabled
         : true;
     if (!transferEnabled) {
-      // Apenas marca a transferência interna, sem mensagem ao cliente.
+      // Sem texto ao cliente, mas o card ainda vai para Aguardando humano.
       if (!data.preview) {
         await supabaseAdmin.from("ai_usage_logs").insert({
           workspace_owner_id: data.workspace_owner_id,
@@ -1067,7 +1067,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
           dedup_key: dedupKey,
         });
       }
-      return { action: "skip", reason: "transfer_message_disabled" };
+      return { action: "transfer_to_human", response: "" };
     }
     if (!data.preview) {
       await supabaseAdmin.from("ai_usage_logs").insert({

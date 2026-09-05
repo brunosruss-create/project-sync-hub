@@ -649,6 +649,11 @@ export async function sendZernioToContact(params: {
   }
   await supabaseAdmin.from("messages").insert(insert);
 
+  if (params.sentBy) {
+    const { advanceKanbanOnOutbound } = await import("@/lib/kanban-contact.server");
+    await advanceKanbanOnOutbound(params.contactId, "human");
+  }
+
   return { ok: true, externalId };
 }
 

@@ -78,7 +78,7 @@ const COLUMN_FALLBACK: Record<string, { label: string; color: string }> = {
   scheduled: { label: "Agendado", color: "#25C880" },
   done: { label: "Concluído", color: "#10B981" },
   archived: { label: "Arquivado", color: "#6B7280" },
-  urgent: { label: "Urgente", color: "#EF4444" },
+  urgent: { label: "Follow-up", color: "#EF4444" },
 };
 
 export async function getDashboardData(period: DashPeriod, currentUserId?: string): Promise<DashboardData> {

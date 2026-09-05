@@ -54,7 +54,7 @@ export const DEFAULT_COLUMNS: KanbanColumnDef[] = [
   { id: "waiting", slug: "waiting", label: "Aguardando", emoji: "🟡", color: "#F59E0B", position: 0, is_system: true },
   { id: "in_progress", slug: "in_progress", label: "Em Atendimento", emoji: "🔵", color: "#3B82F6", position: 1, is_system: true },
   { id: "waiting_human", slug: "waiting_human", label: "Aguardando humano", emoji: "👤", color: "#6366F1", position: 2, is_system: true },
-  { id: "urgent", slug: "urgent", label: "Urgente", emoji: "🔴", color: "#EF4444", position: 3, is_system: true },
+  { id: "urgent", slug: "urgent", label: "Follow-up", emoji: "🔴", color: "#EF4444", position: 3, is_system: true },
   { id: "scheduled", slug: "scheduled", label: "Agendado", emoji: "📅", color: "#25C880", position: 4, is_system: true },
   { id: "resolved", slug: "resolved", label: "Resolvido", emoji: "✅", color: "#64748B", position: 5, is_system: true },
 ];

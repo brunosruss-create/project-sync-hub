@@ -19,7 +19,7 @@ import { sendMediaToContact } from "@/lib/evolution.server";
 import { WHATSAPP_IMAGE_MIMES } from "@/features/services/data";
 import { sendZernioToContact } from "@/lib/zernio.server";
 import { isZernioMessagingChannel, parseContactChannel } from "@/lib/contact-channel";
-import { patchContactKanban } from "@/lib/kanban-contact.server";
+import { patchContactKanban, releaseKanbanIfNoActiveAppointment } from "@/lib/kanban-contact.server";
 
 type ProfileLite = {
   id: string;
@@ -1118,6 +1118,11 @@ export async function cancelAppointmentFromAI(
       contactId: appt.contact_id ?? null,
     });
   }
+  // silent = reagendamento interno: o create seguinte já põe scheduled.
+  if (!data.silent) {
+    await releaseKanbanIfNoActiveAppointment(profile.id, appt.contact_id ?? data.contact_id ?? null);
+  }
+
   return {
     ok: true,
     previous_status: previousStatus,

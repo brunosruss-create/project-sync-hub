@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { isZernioMessagingChannel } from "@/lib/contact-channel";
+import { nextColumnOnOutbound } from "@/lib/kanban-policy";
 import { Composer, type ComposerMode } from "@/components/chat/Composer";
 import { ContactForm } from "@/components/contact/ContactForm";
 import { type ContactCard as Contact, formatRelative, formatPhone, initials } from "./data";
@@ -766,9 +767,14 @@ export function ConversationPanel({
     const quoted = buildQuoted(replyingTo);
     setReplyingTo(null);
 
+    const markInProgress = () => {
+      const nextCol = nextColumnOnOutbound(contact.kanban_column, "human");
+      if (nextCol) onContactUpdate?.(contact.id, { kanban_column: nextCol });
+    };
     try {
       // tenta enviar pelo WhatsApp via Evolution; o handler já grava em messages
       await sendViaEvolution({ data: { contactId: contact.id, text, quoted } });
+      markInProgress();
     } catch (e: any) {
       const msg = String(e?.message ?? "");
       // se Evolution não estiver configurado/conectado, persiste só no banco
@@ -783,6 +789,11 @@ export function ConversationPanel({
           sent_by: user?.id ?? null,
         });
         if (error) console.warn("[chat] persistência ignorada:", error.message);
+        const nextCol = nextColumnOnOutbound(contact.kanban_column, "human");
+        if (nextCol) {
+          await supabase.from("contacts").update({ kanban_column: nextCol }).eq("id", contact.id);
+          onContactUpdate?.(contact.id, { kanban_column: nextCol });
+        }
         toast.warning("WhatsApp não conectado — mensagem salva localmente.");
       } else {
         toast.error(msg || "Falha ao enviar");

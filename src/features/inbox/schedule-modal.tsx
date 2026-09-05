@@ -47,6 +47,20 @@ interface Props {
 
 const SLOTS: string[] = timeSlots(15);
 
+async function releaseKanbanAfterLostAppointment(contactId: string | null | undefined) {
+  if (!contactId) return;
+  const nowMinus1h = new Date(Date.now() - 3600_000).toISOString();
+  const { data } = await supabase
+    .from("appointments")
+    .select("id")
+    .eq("contact_id", contactId)
+    .gte("starts_at", nowMinus1h)
+    .not("status", "in", "(cancelled,completed,no_show)")
+    .limit(1);
+  if ((data ?? []).length > 0) return;
+  await supabase.from("contacts").update({ kanban_column: "in_progress" }).eq("id", contactId);
+}
+
 export function ScheduleModal({
   contact,
   open,
@@ -579,6 +593,7 @@ export function ScheduleModal({
     void notifyChangeFn({ data: { appointmentId: initial.id, kind: "cancelled" } }).catch((e) =>
       console.warn("[schedule-modal] notify cancel falhou:", e),
     );
+    await releaseKanbanAfterLostAppointment(initial.contact_id || contact?.id);
     toast.success("Agendamento cancelado.");
     onSubmitted?.();
     onClose();
@@ -595,6 +610,7 @@ export function ScheduleModal({
       setSubmitting(false);
       return;
     }
+    await releaseKanbanAfterLostAppointment(initial.contact_id || contact?.id);
     toast.success("Agendamento excluído.");
     onSubmitted?.();
     onClose();

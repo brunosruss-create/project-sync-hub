@@ -33,8 +33,8 @@ const EMPTY_STATES: Record<string, { title: string; subtitle: string }> = {
     subtitle: "Contatos com horário marcado aparecem aqui.",
   },
   urgent: {
-    title: "Nenhuma urgência no momento",
-    subtitle: "Marque conversas críticas como urgente quando necessário.",
+    title: "Nenhum follow-up no momento",
+    subtitle: "Conversas para retomar depois aparecem aqui.",
   },
 };
 

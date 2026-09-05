@@ -12,6 +12,7 @@ import {
 import { sendZernioToContact, persistZernioContactAvatar, isRehostedChatMediaUrl, zernio } from "@/lib/zernio.server";
 
 import { isZernioMessagingChannel, parseContactChannel, type ContactChannel } from "@/lib/contact-channel";
+import { advanceKanbanOnOutbound } from "@/lib/kanban-contact.server";
 
 // Descobre por qual canal o contato conversa. Contatos antigos (sem coluna
 // preenchida) caem em 'whatsapp_evolution' → fluxo Evolution intocado.
@@ -510,6 +511,8 @@ export const sendWhatsAppMessage = createServerFn({ method: "POST" })
       quoted_preview: data.quoted?.preview ?? null,
     });
 
+    await advanceKanbanOnOutbound(contact.id, "human");
+
     return { ok: true, externalId };
   });
 
@@ -657,7 +660,7 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
           : undefined,
       });
     }
-    return sendMediaToContact({
+    const sent = await sendMediaToContact({
       ownerUserId: ownerId,
       contactId: data.contactId,
       url: data.url,
@@ -667,6 +670,8 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
       sentBy: context.userId,
       quoted: data.quoted,
     });
+    await advanceKanbanOnOutbound(data.contactId, "human");
+    return sent;
   });
 
 const sendAudioInput = z.object({
@@ -730,6 +735,8 @@ export const sendWhatsAppAudio = createServerFn({ method: "POST" })
       quoted_message_id: data.quoted?.messageId ?? null,
       quoted_preview: data.quoted?.preview ?? null,
     });
+
+    await advanceKanbanOnOutbound(contact.id, "human");
 
     return { ok: true, externalId };
   });

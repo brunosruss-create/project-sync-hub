@@ -227,4 +227,44 @@ describe("sendAiReplyAndPersist — transfer_to_human", () => {
     const contactUpdates = calls.filter((c) => c.table === "contacts" && c.op === "update");
     expect(contactUpdates.some((c) => (c.payload as any)?.kanban_column === "in_progress")).toBe(true);
   });
+
+  it("send_message em card agendado atualiza o texto e não tira de Agendado", async () => {
+    enqueue("messages", "insert", { data: null, error: null });
+    enqueue("contacts", "select", { data: { kanban_column: "scheduled" } });
+    enqueue("contacts", "update", { data: null, error: null });
+
+    const ai: AiRunResult = {
+      action: "send_message",
+      response: "Pronto, agendado!",
+      tokens_total: 10,
+    };
+
+    vi.useFakeTimers();
+    const promise = sendAiReplyAndPersist(INSTANCE, OWNER_ID, CONTACT_ID, PHONE, ai, "test");
+    await vi.runAllTimersAsync();
+    await promise;
+    vi.useRealTimers();
+
+    const kanbanUpdate = calls.find((c) => c.table === "contacts" && c.op === "update");
+    expect(kanbanUpdate).toBeTruthy();
+    expect((kanbanUpdate!.payload as any).last_message).toBe("Pronto, agendado!");
+    expect((kanbanUpdate!.payload as any).kanban_column).toBeUndefined();
+  });
+
+  it("transferência sem texto ainda move para waiting_human e não envia WhatsApp", async () => {
+    enqueue("contacts", "select", { data: { kanban_column: "waiting" } });
+    enqueue("contacts", "update", { data: null, error: null });
+
+    const ai: AiRunResult = { action: "transfer_to_human", response: "" };
+
+    await sendAiReplyAndPersist(INSTANCE, OWNER_ID, CONTACT_ID, PHONE, ai, "test");
+
+    expect(evo.sendText).not.toHaveBeenCalled();
+    const kanbanUpdate = calls.find(
+      (c) => c.table === "contacts" && (c.payload as any)?.kanban_column === "waiting_human",
+    );
+    expect(kanbanUpdate).toBeTruthy();
+    expect((kanbanUpdate!.payload as any).is_unread).toBe(true);
+    expect((kanbanUpdate!.payload as any).last_message).toBeUndefined();
+  });
 });

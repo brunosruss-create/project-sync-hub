@@ -8,7 +8,7 @@ import { renderTemplate } from "@/lib/message-templates";
 import { pickNextAgent } from "@/lib/rotation.server";
 import { shouldRunAi } from "@/lib/workspace-capabilities.server";
 import { sendZernioToContact } from "@/lib/zernio.server";
-import { patchContactKanban } from "@/lib/kanban-contact.server";
+import { advanceKanbanOnOutbound, patchContactKanban } from "@/lib/kanban-contact.server";
 import {
   RetryableJobError,
   httpStatusFromErrorMessage,
@@ -210,55 +210,59 @@ export async function sendAiReplyAndPersist(
     ai.action === "transfer_to_human"
   ) {
     const responseText = ai.response?.trim();
-    if (!responseText) return;
+    const isTransfer = ai.action === "transfer_to_human";
+    // Transferência sem texto (mensagem desligada): ainda move o card.
+    if (!responseText && !isTransfer) return;
 
     // Roteamento por canal: instance_name "zernio:<channel>" (gravado pelo
     // webhook da Zernio ao enfileirar) → API oficial (WhatsApp Cloud/Instagram).
     // Qualquer outro valor → Evolution (fluxo antigo, intocado).
-    if (instanceName.startsWith("zernio:")) {
-      const channel = instanceName.slice("zernio:".length) as
-        | "whatsapp_cloud"
-        | "instagram"
-        | "facebook";
-      try {
-        // sendZernioToContact já persiste a mensagem (com is_ai quando sentBy=null).
-        await sendZernioToContact({
-          ownerUserId,
-          contactId,
-          channel,
-          text: responseText,
-          sentBy: null,
+    if (responseText) {
+      if (instanceName.startsWith("zernio:")) {
+        const channel = instanceName.slice("zernio:".length) as
+          | "whatsapp_cloud"
+          | "instagram"
+          | "facebook";
+        try {
+          // sendZernioToContact já persiste a mensagem (com is_ai quando sentBy=null).
+          await sendZernioToContact({
+            ownerUserId,
+            contactId,
+            channel,
+            text: responseText,
+            sentBy: null,
+          });
+        } catch (e: any) {
+          console.error(`[${logPrefix}] envio Zernio falhou:`, e?.message ?? e);
+        }
+      } else {
+        let waMessageId: string | null = null;
+        try {
+          await simulateTyping(instanceName, phone, responseText);
+          const r: any = await evo.sendText(instanceName, { number: phone, text: responseText });
+          waMessageId = r?.key?.id ?? r?.messageId ?? null;
+        } catch (e: any) {
+          console.error(`[${logPrefix}] sendText falhou:`, e?.message ?? e);
+        }
+        await supabaseAdmin.from("messages").insert({
+          owner_user_id: ownerUserId,
+          contact_id: contactId,
+          direction: "outbound",
+          content: responseText,
+          message_type: "text",
+          status: "sent",
+          whatsapp_message_id: waMessageId,
+          is_ai: true,
         });
-      } catch (e: any) {
-        console.error(`[${logPrefix}] envio Zernio falhou:`, e?.message ?? e);
       }
-    } else {
-      let waMessageId: string | null = null;
-      try {
-        await simulateTyping(instanceName, phone, responseText);
-        const r: any = await evo.sendText(instanceName, { number: phone, text: responseText });
-        waMessageId = r?.key?.id ?? r?.messageId ?? null;
-      } catch (e: any) {
-        console.error(`[${logPrefix}] sendText falhou:`, e?.message ?? e);
-      }
-      await supabaseAdmin.from("messages").insert({
-        owner_user_id: ownerUserId,
-        contact_id: contactId,
-        direction: "outbound",
-        content: responseText,
-        message_type: "text",
-        status: "sent",
-        whatsapp_message_id: waMessageId,
-        is_ai: true,
-      });
     }
 
     const afterReply: Record<string, unknown> = {
-      last_message: responseText,
       last_message_at: new Date().toISOString(),
       last_direction: "outbound",
     };
-    if (ai.action === "transfer_to_human") {
+    if (responseText) afterReply.last_message = responseText;
+    if (isTransfer) {
       let assigned: string | null = null;
       try {
         assigned = await pickNextAgent(ownerUserId);
@@ -268,10 +272,10 @@ export async function sendAiReplyAndPersist(
       afterReply.kanban_column = "waiting_human";
       afterReply.is_unread = true;
       if (assigned) afterReply.assigned_agent_id = assigned;
+      await patchContactKanban(contactId, afterReply);
     } else {
-      afterReply.kanban_column = "in_progress";
+      await advanceKanbanOnOutbound(contactId, "ai", afterReply);
     }
-    await patchContactKanban(contactId, afterReply);
   } else {
     console.log(`[${logPrefix}] skipped`, ai);
   }
