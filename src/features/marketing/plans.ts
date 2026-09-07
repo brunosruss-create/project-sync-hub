@@ -73,7 +73,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
       {
         label: "Canais de atendimento",
         items: [
-          { text: "1 WhatsApp Oficial (API da Meta)" },
+          { text: "1 número de WhatsApp (QR ou Oficial)" },
           { text: "Instagram Direct e Facebook Messenger no mesmo inbox" },
           { text: "A secretária de IA atende nos três" },
         ],

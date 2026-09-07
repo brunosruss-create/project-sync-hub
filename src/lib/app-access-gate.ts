@@ -25,12 +25,27 @@ export function mustSubscribeToUseApp(input: {
   return input.shouldOnboard && !hasActiveSubscription(input.subscriptionStatus);
 }
 
+export function isCheckoutReturnSearch(search: unknown): boolean {
+  if (typeof search === "string") {
+    const raw = search.startsWith("?") ? search.slice(1) : search;
+    const q = new URLSearchParams(raw);
+    return Boolean(q.get("ok") || q.get("sid"));
+  }
+  if (search && typeof search === "object") {
+    const s = search as { ok?: unknown; sid?: unknown };
+    if (s.ok === true || s.ok === "1" || s.ok === "true") return true;
+    if (typeof s.sid === "string" && s.sid.trim().length > 0) return true;
+  }
+  return false;
+}
+
 export function resolveAppAccess(input: {
   subscriptionStatus: string | null | undefined;
   shouldOnboard: boolean;
   isWorkspaceOwner: boolean;
   isSuperAdmin?: boolean;
   path: string;
+  checkoutReturn?: boolean;
 }): { redirectTo: "/settings/plano" | "/onboarding" | null; shell: "billing" | "onboarding" | "app" } {
   if (input.isSuperAdmin) {
     return { redirectTo: null, shell: "app" };
@@ -41,6 +56,9 @@ export function resolveAppAccess(input: {
     return { redirectTo: billing ? null : "/settings/plano", shell: "billing" };
   }
   if (input.shouldOnboard) {
+    if (billing && input.checkoutReturn) {
+      return { redirectTo: null, shell: "app" };
+    }
     return {
       redirectTo: onboarding ? null : "/onboarding",
       shell: "onboarding",

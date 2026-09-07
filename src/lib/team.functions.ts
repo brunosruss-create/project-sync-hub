@@ -146,7 +146,7 @@ export const createTeamMember = createServerFn({ method: "POST" })
     const { userId } = context;
     await assertManager(userId);
     const ownerId = await getOwnerId(userId);
-    await assertSeatAvailable(ownerId);
+    await assertSeatAvailable(ownerId, userId);
     const { member_user_id } = await provisionWorkspaceMember({
       ownerId,
       email: data.email,

@@ -49,7 +49,8 @@ import { listProfessionals } from "@/lib/professionals.functions";
 import { assignContact } from "@/lib/assignment.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
-import { isMessagingInboxReady } from "@/lib/inbox-connection";
+import { inboxEmptyCopy } from "@/lib/inbox-connection";
+import { useInboxConnection } from "@/hooks/use-inbox-connection";
 import { useRole } from "@/hooks/use-role";
 import { useContactActions } from "@/hooks/use-contact-actions";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
@@ -67,6 +68,8 @@ function InboxPage() {
   const { caps } = useWorkspacePlan();
   const { isSuperAdmin } = useIsSuperAdmin();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
+  const inboxConnection = useInboxConnection(workspaceOwnerId);
+  const emptyInboxCopy = inboxEmptyCopy(inboxConnection);
   const { isAgent, loading: roleLoading } = useRole();
   const [contacts, setContacts] = React.useState<Contact[]>([]);
   const [followupByContact, setFollowupByContact] = React.useState<
@@ -213,7 +216,7 @@ function InboxPage() {
   }, [workspaceOwnerId]);
 
   const [openContact, setOpenContact] = React.useState<Contact | null>(null);
-  const [whatsappStatus, setWhatsappStatus] = React.useState<"connected" | "disconnected" | "loading">("loading");
+  const whatsappStatus = inboxConnection.status;
   const [newContactOpen, setNewContactOpen] = React.useState(false);
   const [highlightId, setHighlightId] = React.useState<string | null>(null);
   const [menuState, setMenuState] = React.useState<CardMenuRequestDetail | null>(null);
@@ -224,35 +227,6 @@ function InboxPage() {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
-
-  // QR (Evolution) ou Oficial/IG/Messenger (Zernio) — um canal no ar já abre o quadro.
-  React.useEffect(() => {
-    if (!workspaceOwnerId) return;
-    let cancelled = false;
-    (async () => {
-      const [evo, zernio] = await Promise.all([
-        supabase
-          .from("whatsapp_instances")
-          .select("status")
-          .eq("owner_user_id", workspaceOwnerId)
-          .order("updated_at", { ascending: false })
-          .limit(1),
-        supabase
-          .from("zernio_accounts")
-          .select("platform,status")
-          .eq("owner_user_id", workspaceOwnerId),
-      ]);
-      if (cancelled) return;
-      const ready = isMessagingInboxReady({
-        evolutionStatus: evo.data?.[0]?.status as string | undefined,
-        zernioAccounts: (zernio.data ?? []) as { platform?: string; status?: string }[],
-      });
-      setWhatsappStatus(ready ? "connected" : "disconnected");
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [workspaceOwnerId]);
 
   // Carrega contatos reais do Supabase + realtime + refetch on focus.
   React.useEffect(() => {
@@ -869,8 +843,8 @@ function InboxPage() {
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <SharedEmptyState
             icon={<MessageSquare size={48} style={{ color: "var(--brand-400)" }} aria-hidden="true" />}
-            title="Nenhum canal conectado"
-            description="Conecte o WhatsApp (QR ou Oficial) para começar a receber conversas."
+            title={emptyInboxCopy.title}
+            description={emptyInboxCopy.description}
             action={{ label: "Conectar WhatsApp", onClick: () => (window.location.href = "/connections") }}
           />
         </div>
@@ -887,7 +861,7 @@ function InboxPage() {
                 borderRadius: "var(--radius-control)",
               }}
             >
-              Seu WhatsApp está conectado. Aguardando a primeira mensagem dos clientes…
+              {emptyInboxCopy.title}. {emptyInboxCopy.description}
             </div>
           )}
           <div

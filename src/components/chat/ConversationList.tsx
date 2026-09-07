@@ -25,6 +25,7 @@ import {
   type InboxChannelGroup,
   type WorkspaceCapabilities,
 } from "@/lib/workspace-capabilities";
+import { inboxEmptyCopy, type InboxConnectionDetail } from "@/lib/inbox-connection";
 
 type Filter = "all" | "mine" | "unassigned" | "resolved";
 
@@ -37,6 +38,7 @@ export function ConversationList({
   onNewContact,
   caps = DEFAULT_WORKSPACE_CAPABILITIES,
   isSuperAdmin = false,
+  connection,
 }: {
   contacts: Contact[];
   columns: KanbanColumnDef[];
@@ -46,6 +48,7 @@ export function ConversationList({
   onNewContact: () => void;
   caps?: WorkspaceCapabilities;
   isSuperAdmin?: boolean;
+  connection?: InboxConnectionDetail;
 }) {
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
@@ -468,18 +471,11 @@ export function ConversationList({
       {/* Lista */}
       <div style={{ flex: 1, overflowY: "auto" }}>
         {filtered.length === 0 && visibleHits.length === 0 && !searching ? (
-          <div
-            style={{
-              padding: 24,
-              textAlign: "center",
-              fontSize: 12.5,
-              color: "var(--text-muted)",
-            }}
-          >
-            {query.trim().length > 0 && query.trim().length < MIN_SEARCH_LEN
-              ? `Digite ao menos ${MIN_SEARCH_LEN} letras para buscar nas mensagens.`
-              : "Nenhuma conversa encontrada."}
-          </div>
+          <ConversationListEmpty
+            query={query}
+            hasContacts={contacts.length > 0}
+            connection={connection}
+          />
         ) : (
           filtered.map((c) => (
             <ConversationListItem
@@ -600,6 +596,41 @@ export function ConversationList({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+function ConversationListEmpty({
+  query,
+  hasContacts,
+  connection,
+}: {
+  query: string;
+  hasContacts: boolean;
+  connection?: InboxConnectionDetail;
+}) {
+  const copy = connection ? inboxEmptyCopy(connection) : null;
+  return (
+    <div
+      style={{
+        padding: 24,
+        textAlign: "center",
+        fontSize: 12.5,
+        color: "var(--text-muted)",
+      }}
+    >
+      {query.trim().length > 0 && query.trim().length < MIN_SEARCH_LEN ? (
+        `Digite ao menos ${MIN_SEARCH_LEN} letras para buscar nas mensagens.`
+      ) : !hasContacts && copy ? (
+        <>
+          <div style={{ fontWeight: 600, color: "var(--text-primary)", marginBottom: 6 }}>
+            {copy.title}
+          </div>
+          {copy.description}
+        </>
+      ) : (
+        "Nenhuma conversa encontrada."
+      )}
     </div>
   );
 }

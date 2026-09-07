@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ManagerOnly } from "@/components/manager-only";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { PLAN_UPSELL_COPY, upsellCopy } from "@/lib/workspace-capabilities";
 import {
   getInstance,
@@ -268,8 +269,11 @@ function ConnectionsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { caps } = useWorkspacePlan();
-  const goUpgrade = (need: "chat_instagram" | "chat_messenger" | "publish_social") =>
-    navigate({ to: "/settings/plano", search: { need } });
+  const { isSuperAdmin } = useIsSuperAdmin();
+  const goUpgrade = (need: "chat_instagram" | "chat_messenger" | "publish_social") => {
+    if (isSuperAdmin) return;
+    void navigate({ to: "/settings/plano", search: { need } });
+  };
   const fetchInstance = useServerFn(getInstance);
   const doConnect = useServerFn(connectInstance);
   const doDisconnect = useServerFn(disconnectInstance);
@@ -456,7 +460,7 @@ function ConnectionsPage() {
       onConnect: () => connectEvo.mutate(),
       onDisconnect: () => setConfirmDcEvo(true),
       loading: connectEvo.isPending,
-      gated: !caps.chat_whatsapp_qr || waCloud?.status === "connected",
+      gated: (!caps.chat_whatsapp_qr && !isSuperAdmin) || waCloud?.status === "connected",
       gateHint:
         waCloud?.status === "connected"
           ? "Já existe WhatsApp Oficial. Só vale 1 número."
@@ -487,7 +491,7 @@ function ConnectionsPage() {
       onConnect: () => connectZernio.mutate("whatsapp"),
       onDisconnect: () => setConfirmDcZernio("whatsapp"),
       loading: loadingZernio === "whatsapp",
-      gated: !caps.chat_whatsapp_cloud || evoStatus === "connected",
+      gated: (!caps.chat_whatsapp_cloud && !isSuperAdmin) || evoStatus === "connected",
       gateHint:
         evoStatus === "connected"
           ? "Já existe WhatsApp por QR. Só vale 1 número."
@@ -519,7 +523,9 @@ function ConnectionsPage() {
         { label: "Conectado em", value: igConnectedAt ? new Date(igConnectedAt).toLocaleString("pt-BR") : "—" },
       ] : undefined,
       onConnect: () =>
-        caps.chat_instagram ? connectZernio.mutate("instagram") : void goUpgrade("chat_instagram"),
+        caps.chat_instagram || isSuperAdmin
+          ? connectZernio.mutate("instagram")
+          : void goUpgrade("chat_instagram"),
       onDisconnect: () => setConfirmDcZernio("instagram"),
       loading: loadingZernio === "instagram",
       gated: false,
@@ -548,7 +554,9 @@ function ConnectionsPage() {
         { label: "Conectado em", value: fbConnectedAt ? new Date(fbConnectedAt).toLocaleString("pt-BR") : "—" },
       ] : undefined,
       onConnect: () =>
-        caps.chat_messenger ? connectZernio.mutate("facebook") : void goUpgrade("chat_messenger"),
+        caps.chat_messenger || isSuperAdmin
+          ? connectZernio.mutate("facebook")
+          : void goUpgrade("chat_messenger"),
       onDisconnect: () => setConfirmDcZernio("facebook"),
       loading: loadingZernio === "facebook",
       gated: false,
@@ -575,7 +583,9 @@ function ConnectionsPage() {
         { label: "Conectado em", value: ttAcc.connected_at ? new Date(ttAcc.connected_at).toLocaleString("pt-BR") : "—" },
       ] : undefined,
       onConnect: () =>
-        caps.publish_social ? connectSocial.mutate("tiktok") : void goUpgrade("publish_social"),
+        caps.publish_social || isSuperAdmin
+          ? connectSocial.mutate("tiktok")
+          : void goUpgrade("publish_social"),
       onDisconnect: () => { if (ttAcc?.id) setConfirmDcSocial(ttAcc.id); },
       loading: loadingSocial === "tiktok",
       shortcuts: ttAcc
@@ -593,7 +603,9 @@ function ConnectionsPage() {
         { label: "Conectado em", value: ytAcc.connected_at ? new Date(ytAcc.connected_at).toLocaleString("pt-BR") : "—" },
       ] : undefined,
       onConnect: () =>
-        caps.publish_social ? connectSocial.mutate("youtube") : void goUpgrade("publish_social"),
+        caps.publish_social || isSuperAdmin
+          ? connectSocial.mutate("youtube")
+          : void goUpgrade("publish_social"),
       onDisconnect: () => { if (ytAcc?.id) setConfirmDcSocial(ytAcc.id); },
       loading: loadingSocial === "youtube",
       shortcuts: ytAcc

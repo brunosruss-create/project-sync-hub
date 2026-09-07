@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  capabilitiesForActor,
   channelGroupsForPlan,
+  FULL_WORKSPACE_CAPABILITIES,
   inboxChannelGroup,
   matchesConversationScope,
 } from "@/lib/workspace-capabilities";
@@ -16,6 +18,21 @@ describe("inboxChannelGroup", () => {
   it("separa Instagram e Messenger", () => {
     expect(inboxChannelGroup("instagram")).toBe("instagram");
     expect(inboxChannelGroup("facebook")).toBe("messenger");
+  });
+});
+
+describe("capabilitiesForActor", () => {
+  it("Super Admin recebe tudo, mesmo no Começar", () => {
+    const comecar = capabilitiesForPlan("comecar");
+    expect(comecar.chat_instagram).toBe(false);
+    const caps = capabilitiesForActor(true, comecar);
+    expect(caps).toEqual(FULL_WORKSPACE_CAPABILITIES);
+    expect(Object.values(caps).every(Boolean)).toBe(true);
+  });
+
+  it("cliente comum continua no plano", () => {
+    const comecar = capabilitiesForPlan("comecar");
+    expect(capabilitiesForActor(false, comecar)).toEqual(comecar);
   });
 });
 

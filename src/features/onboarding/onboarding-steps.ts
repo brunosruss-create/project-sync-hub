@@ -68,10 +68,10 @@ export const ONBOARDING_STEPS: OnboardingStepDef[] = [
   {
     id: "whatsapp",
     label: "WhatsApp",
-    optional: true,
+    optional: false,
     what: "Ligar o número que vai receber e enviar mensagens no chatzen.",
     why: "Sem um canal conectado, Conversas fica vazio. Um número por workspace.",
-    how: "Conecte o WhatsApp oficial da Meta. Se o QR aparecer neste passo, é só para teste no celular.",
+    how: "Conecte o WhatsApp oficial da Meta (recomendado) ou o QR do celular. Precisa de um dos dois para continuar.",
   },
   {
     id: "whatsapp_avisos",
@@ -243,6 +243,17 @@ export function stepVisible(id: OnboardingStepId, ctx: OnboardingStepContext): b
   if (id === "whatsapp_avisos") return ctx.officialWhatsAppConnected;
   if (id === "instagram" || id === "messenger") return ctx.inboxSocial;
   return true;
+}
+
+/** Sem WhatsApp ligado, o guia não avança além deste passo (salvo revisão). */
+export function clampOnboardingToWhatsApp(input: {
+  step: number;
+  reviewMode: boolean;
+  whatsappConnected: boolean;
+}): number {
+  if (input.reviewMode || input.whatsappConnected) return input.step;
+  const wa = stepIndex("whatsapp");
+  return input.step > wa ? wa : input.step;
 }
 
 export function adjacentStepIndex(

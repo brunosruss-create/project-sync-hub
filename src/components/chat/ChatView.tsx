@@ -23,6 +23,8 @@ import { ConversationPanel } from "@/features/inbox/conversation-panel";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { isInboxChannelAllowed } from "@/lib/workspace-capabilities";
+import { useInboxConnection } from "@/hooks/use-inbox-connection";
+import { inboxEmptyCopy } from "@/lib/inbox-connection";
 
 const mapRow = mapContactRow;
 
@@ -32,6 +34,7 @@ export function ChatView() {
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const { caps } = useWorkspacePlan();
   const { isSuperAdmin } = useIsSuperAdmin();
+  const connection = useInboxConnection(workspaceOwnerId);
   const navigate = useNavigate({ from: "/conversations-chat" });
   const rootNavigate = useNavigate();
   const search = ChatRoute.useSearch();
@@ -213,6 +216,7 @@ export function ChatView() {
             onNewContact={() => setNewContactOpen(true)}
             caps={caps}
             isSuperAdmin={isSuperAdmin}
+            connection={connection}
           />
         </div>
       )}
@@ -255,8 +259,16 @@ export function ChatView() {
               <div className="flex flex-1 items-center justify-center">
                 <SharedEmptyState
                   icon={<MessageSquare size={40} style={{ color: "var(--brand-400)" }} aria-hidden />}
-                  title="Selecione uma conversa"
-                  description="Escolha um contato à esquerda para começar a atender"
+                  title={
+                    visibleContacts.length === 0
+                      ? inboxEmptyCopy(connection).title
+                      : "Selecione uma conversa"
+                  }
+                  description={
+                    visibleContacts.length === 0
+                      ? inboxEmptyCopy(connection).description
+                      : "Escolha um contato à esquerda para começar a atender"
+                  }
                 />
               </div>
             </div>

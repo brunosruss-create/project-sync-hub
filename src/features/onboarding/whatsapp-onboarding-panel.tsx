@@ -129,8 +129,12 @@ export function WhatsAppOnboardingPanel() {
           </Badge>
         </div>
         {cloudConnected ? (
-          <div style={{ fontSize: 13, marginTop: 12 }}>
+          <div style={{ fontSize: 13, marginTop: 12, lineHeight: 1.5 }}>
             Número: <strong>{waCloud?.username ?? "conectado"}</strong>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>
+              Conversas antigas da Meta não entram. As novas aparecem no inbox a
+              partir de agora.
+            </div>
           </div>
         ) : (
           <button
@@ -165,8 +169,11 @@ export function WhatsAppOnboardingPanel() {
         {isLoading ? (
           <div style={{ padding: 24, color: "var(--text-muted)", fontSize: 13 }}>Carregando…</div>
         ) : qrConnected ? (
-          <div style={{ fontSize: 13, marginTop: 12 }}>
+          <div style={{ fontSize: 13, marginTop: 12, lineHeight: 1.5 }}>
             {instance?.phone_number ?? instance?.profile_name ?? "Número conectado"}
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>
+              Vamos trazer as últimas conversas do celular. Pode levar um minuto.
+            </div>
           </div>
         ) : status === "pending" && instance?.qr_code ? (
           <div className="flex flex-col items-center" style={{ gap: 10, marginTop: 16 }}>

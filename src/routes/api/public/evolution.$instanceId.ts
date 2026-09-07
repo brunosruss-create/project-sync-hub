@@ -14,6 +14,7 @@ import { patchOnReopenFromTerminal } from "@/lib/assignment-policy";
 import { parseCsatRating } from "@/lib/csat";
 import { checkAwayReply } from "@/lib/away-message.server";
 import { onInboundFollowup } from "@/lib/lead-followup.server";
+import { enqueueQrHistoryImport } from "@/lib/evolution-history.server";
 
 type MediaKind = "image" | "audio" | "video" | "document";
 
@@ -212,6 +213,14 @@ export const Route = createFileRoute("/api/public/evolution/$instanceId")({
                   profile_name: data?.profileName ?? undefined,
                 })
                 .eq("id", row.id);
+              try {
+                await enqueueQrHistoryImport({
+                  ownerUserId: row.owner_user_id as string,
+                  instanceName: row.instance_name as string,
+                });
+              } catch (e: any) {
+                console.warn("[evolution] enqueue qr history falhou:", e?.message ?? e);
+              }
               // Sincroniza foto de perfil do WhatsApp do próprio usuário
               if (ownPhone) {
                 try {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   adjacentStepIndex,
+  clampOnboardingToWhatsApp,
   ONBOARDING_STEPS,
   onboardingStepAfterOAuth,
   stepIndex,
@@ -19,6 +20,37 @@ function ctxFromPlan(plan: ProductPlanId, officialWhatsAppConnected = false): On
     inboxSocial: capabilitiesForPlan(plan).chat_instagram,
   };
 }
+
+describe("passo whatsapp", () => {
+  it("é obrigatório", () => {
+    const step = ONBOARDING_STEPS.find((s) => s.id === "whatsapp");
+    expect(step?.optional).toBe(false);
+  });
+
+  it("puxa de volta se o passo salvo pulou o WhatsApp sem conexão", () => {
+    expect(
+      clampOnboardingToWhatsApp({
+        step: stepIndex("team"),
+        reviewMode: false,
+        whatsappConnected: false,
+      }),
+    ).toBe(stepIndex("whatsapp"));
+    expect(
+      clampOnboardingToWhatsApp({
+        step: stepIndex("team"),
+        reviewMode: false,
+        whatsappConnected: true,
+      }),
+    ).toBe(stepIndex("team"));
+    expect(
+      clampOnboardingToWhatsApp({
+        step: stepIndex("finish"),
+        reviewMode: true,
+        whatsappConnected: false,
+      }),
+    ).toBe(stepIndex("finish"));
+  });
+});
 
 describe("passo whatsapp_avisos", () => {
   it("só aparece com WhatsApp oficial ligado", () => {
@@ -122,7 +154,7 @@ describe("guia conforme o plano pago", () => {
       const c = ctxFromPlan(plan, true);
       expect(stepVisible("instagram", c)).toBe(true);
       expect(stepVisible("messenger", c)).toBe(true);
-      expect(capabilitiesForPlan(plan).chat_whatsapp_qr).toBe(false);
+      expect(capabilitiesForPlan(plan).chat_whatsapp_qr).toBe(true);
       expect(adjacentStepIndex(stepIndex("whatsapp_avisos"), 1, c)).toBe(stepIndex("instagram"));
       expect(adjacentStepIndex(stepIndex("instagram"), 1, c)).toBe(stepIndex("messenger"));
     }

@@ -13,7 +13,8 @@ import { SupportAccessBanner } from "@/features/support/support-access-banner";
 import { ConversationQuotaBanner } from "@/components/conversation-quota-banner";
 import { BrandLockup } from "@/components/brand-mark";
 import { getOnboardingStatus } from "@/lib/onboarding.functions";
-import { resolveAppAccess } from "@/lib/app-access-gate";
+import { isCheckoutReturnSearch, resolveAppAccess } from "@/lib/app-access-gate";
+import { CheckoutMetaConversion } from "@/features/settings/checkout-meta-conversion";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 
@@ -36,6 +37,12 @@ function AuthenticatedLayout() {
   const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const search = useRouterState({ select: (s) => s.location.search });
+  const checkoutReturn = isCheckoutReturnSearch(search);
+  const checkoutSid =
+    search && typeof search === "object" && typeof (search as { sid?: unknown }).sid === "string"
+      ? (search as { sid: string }).sid
+      : undefined;
   const isOnboarding = path === "/onboarding";
   const planQ = useWorkspacePlan();
   const { isSuperAdmin, loading: superAdminLoading } = useIsSuperAdmin();
@@ -54,6 +61,7 @@ function AuthenticatedLayout() {
           isWorkspaceOwner: !!onboardingQ.data?.is_workspace_owner,
           isSuperAdmin,
           path,
+          checkoutReturn,
         })
       : null;
 
@@ -98,14 +106,22 @@ function AuthenticatedLayout() {
       superAdminLoading ||
       (access?.redirectTo != null && path !== access.redirectTo));
 
+  const purchaseBeacon =
+    checkoutReturn && !isSuperAdmin ? (
+      <CheckoutMetaConversion sid={checkoutSid} plan={planQ.data?.plan ?? "comecar"} />
+    ) : null;
+
   if (loading || !user || waitingAccess) {
     return (
-      <div
-        className="flex min-h-screen items-center justify-center"
-        style={{ background: "var(--bg-base)" }}
-      >
-        <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando…</p>
-      </div>
+      <>
+        {purchaseBeacon}
+        <div
+          className="flex min-h-screen items-center justify-center"
+          style={{ background: "var(--bg-base)" }}
+        >
+          <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando…</p>
+        </div>
+      </>
     );
   }
 

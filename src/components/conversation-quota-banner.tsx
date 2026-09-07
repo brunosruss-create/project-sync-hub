@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { conversationInviteCopy, isNearConversationLimit } from "@/lib/conversation-quota-ui";
 
 function formatRemain(iso: string | null): string {
@@ -31,9 +32,10 @@ function PlansLink() {
 }
 
 export function ConversationQuotaBanner() {
+  const { isSuperAdmin } = useIsSuperAdmin();
   const { data } = useWorkspacePlan();
   const conv = data?.conversations;
-  if (!conv) return null;
+  if (isSuperAdmin || !conv) return null;
 
   if (conv.aiBlocked) {
     return (

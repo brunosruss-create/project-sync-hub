@@ -29,7 +29,7 @@ export const MARKETING_FAQ: Array<{ id: string; q: string; a: string }> = [
   {
     id: "whatsapp-oficial",
     q: "O chatzen funciona com WhatsApp Oficial?",
-    a: "Sim. O WhatsApp Oficial usa a API da Meta e oferece uma operação estável, com templates aprovados e atendimento em equipe. O plano Começar também permite conexão por QR.",
+    a: "Sim. Todos os planos aceitam WhatsApp Oficial (API da Meta) ou conexão por QR. O Oficial é o mais estável — templates aprovados e sem o risco de bloqueio por “aparelho conectado”. O QR serve para testar no celular. Vale 1 número por workspace.",
   },
   {
     id: "numero",

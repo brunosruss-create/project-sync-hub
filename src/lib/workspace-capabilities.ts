@@ -27,6 +27,26 @@ export const DEFAULT_WORKSPACE_CAPABILITIES: WorkspaceCapabilities = {
   meta_templates: false,
 };
 
+/** Super Admin: nada de plano, nada de upsell. */
+export const FULL_WORKSPACE_CAPABILITIES: WorkspaceCapabilities = {
+  chat_whatsapp_qr: true,
+  chat_whatsapp_cloud: true,
+  chat_instagram: true,
+  chat_messenger: true,
+  publish_social: true,
+  comment_to_dm: true,
+  departments: true,
+  rotation: true,
+  meta_templates: true,
+};
+
+export function capabilitiesForActor(
+  isSuperAdmin: boolean,
+  workspaceCaps: WorkspaceCapabilities,
+): WorkspaceCapabilities {
+  return isSuperAdmin ? FULL_WORKSPACE_CAPABILITIES : workspaceCaps;
+}
+
 export function upsellCopy(key: WorkspaceCapabilityKey): string {
   if (key === "chat_instagram" || key === "chat_messenger") {
     return "Instagram e Facebook no inbox entram a partir do plano Recepção.";
@@ -38,7 +58,7 @@ export function upsellCopy(key: WorkspaceCapabilityKey): string {
     return "Departamentos, rodízio e templates da Meta entram a partir do plano Recepção.";
   }
   if (key === "chat_whatsapp_qr") {
-    return "Conexão por QR está no plano Começar. Neste plano use o WhatsApp Oficial.";
+    return "Conexão por QR não está disponível neste workspace.";
   }
   if (key === "chat_whatsapp_cloud") {
     return "WhatsApp Oficial não está disponível neste plano.";

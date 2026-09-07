@@ -23,6 +23,7 @@ import {
 } from "@/lib/render-composition-worker.server";
 import { RetryableJobError } from "@/lib/job-retry";
 import { tryConsumeAiRate } from "@/lib/ai-rate.server";
+import { runQrHistoryImport } from "@/lib/evolution-history.server";
 
 initSentry("worker");
 
@@ -41,7 +42,8 @@ type JobType =
   | "content_generation"
   | "render_composition"
   | "booking_reminder"
-  | "lead_followup";
+  | "lead_followup"
+  | "qr_history_import";
 
 type JobRow = {
   id: string;
@@ -200,6 +202,12 @@ async function runJob(job: JobRow) {
       await processRenderCompositionJob(
         job.payload as unknown as RenderCompositionJobPayload,
       );
+    } else if (job.job_type === "qr_history_import") {
+      await runQrHistoryImport({
+        workspaceOwnerId: job.workspace_owner_id,
+        instanceName: job.instance_name,
+        attempts: job.attempts,
+      });
     } else {
       // Tipo desconhecido: marca done em vez de ficar reprocessando para sempre.
       console.warn("[job-worker] job_type desconhecido, ignorando:", job.job_type, job.id);

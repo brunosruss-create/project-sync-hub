@@ -266,7 +266,7 @@ export const createWorkspaceUser = createServerFn({ method: "POST" })
       .eq("member_user_id", data.ownerId)
       .maybeSingle();
     if (!ownerRow) throw new Error("Workspace não encontrado.");
-    await assertSeatAvailable(data.ownerId);
+    await assertSeatAvailable(data.ownerId, context.userId);
 
     const { member_user_id } = await provisionWorkspaceMember({
       ownerId: data.ownerId,

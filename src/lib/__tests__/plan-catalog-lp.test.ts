@@ -85,9 +85,9 @@ describe("catálogo da LP = planos do produto", () => {
     expect(comecar.chat_instagram).toBe(false);
     expect(comecar.chat_messenger).toBe(false);
 
-    expect(included("recepcao", "WhatsApp Oficial")).toBe(true);
+    expect(included("recepcao", "WhatsApp (QR ou Oficial)")).toBe(true);
     expect(recepcao.chat_whatsapp_cloud).toBe(true);
-    expect(recepcao.chat_whatsapp_qr).toBe(false);
+    expect(recepcao.chat_whatsapp_qr).toBe(true);
 
     expect(included("recepcao", "Instagram Direct e Facebook Messenger")).toBe(true);
     expect(recepcao.chat_instagram).toBe(true);

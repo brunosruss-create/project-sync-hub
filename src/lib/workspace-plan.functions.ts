@@ -3,7 +3,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 import {
   countActiveSeats,
-  loadWorkspaceCapabilities,
+  isSuperAdminUser,
+  loadCapabilitiesForActor,
   loadWorkspaceEntitlement,
   syncConversationQuota,
 } from "@/lib/workspace-capabilities.server";
@@ -35,12 +36,26 @@ export const getWorkspacePlanState = createServerFn({ method: "GET" })
     const ownerId = await resolveWorkspaceOwnerId(context.userId);
     const entitlement = await loadWorkspaceEntitlement(ownerId);
     const plan = entitlement.plan;
+    const actorIsSuper = await isSuperAdminUser(context.userId);
     const [capabilities, seatsUsed, conversations] = await Promise.all([
-      loadWorkspaceCapabilities(ownerId),
+      loadCapabilitiesForActor(context.userId, ownerId),
       countActiveSeats(ownerId),
       syncConversationQuota(ownerId),
     ]);
     const limits = limitsForPlan(plan);
+    const conv = actorIsSuper
+      ? {
+          ...conversations,
+          exceededAt: null,
+          graceEndsAt: null,
+          inGrace: false,
+          aiBlocked: false,
+          limit: Math.max(conversations.limit, conversations.used + 1_000),
+        }
+      : conversations;
+    const seats = actorIsSuper
+      ? { maxSeats: Math.max(limits.maxSeats, seatsUsed + 50), paid: true }
+      : { maxSeats: limits.maxSeats, paid: entitlement.paid };
     const { stripeCatalogReady } = await import("@/lib/stripe-plan");
     const { loadStripeConfig } = await import("@/lib/stripe-settings.server");
     const stripeCfg = await loadStripeConfig();
@@ -49,10 +64,10 @@ export const getWorkspacePlanState = createServerFn({ method: "GET" })
       plan,
       planLabel: PRODUCT_PLAN_LABELS[plan],
       capabilities,
-      maxSeats: limits.maxSeats,
+      maxSeats: seats.maxSeats,
       seatsUsed,
-      conversations,
-      paid: entitlement.paid,
+      conversations: conv,
+      paid: seats.paid,
       subscriptionStatus: entitlement.subscriptionStatus,
       hasStripeCustomer: Boolean(entitlement.stripeCustomerId),
       catalogReady: stripeCatalogReady(stripeCfg),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   hasActiveSubscription,
+  isCheckoutReturnSearch,
   mustSubscribeToUseApp,
   resolveAppAccess,
 } from "@/lib/app-access-gate";
@@ -111,14 +112,32 @@ describe("resolveAppAccess", () => {
     ).toEqual({ redirectTo: null, shell: "app" });
   });
 
-  it("depois de pagar, o guia abre mesmo se a pessoa estiver nos planos", () => {
+  it("depois de pagar, o guia abre se a pessoa estiver no app", () => {
+    expect(
+      resolveAppAccess({
+        subscriptionStatus: "active",
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+        path: "/dashboard",
+      }),
+    ).toEqual({ redirectTo: "/onboarding", shell: "onboarding" });
+  });
+
+  it("reconhece ?ok=1 e sid do Stripe", () => {
+    expect(isCheckoutReturnSearch({ ok: true, sid: "cs_test_1" })).toBe(true);
+    expect(isCheckoutReturnSearch("ok=1&sid=cs_test_1")).toBe(true);
+    expect(isCheckoutReturnSearch({ need: "conversations" })).toBe(false);
+  });
+
+  it("volta do Stripe (?ok=1) fica nos planos para disparar Purchase", () => {
     expect(
       resolveAppAccess({
         subscriptionStatus: "active",
         shouldOnboard: true,
         isWorkspaceOwner: true,
         path: "/settings/plano",
+        checkoutReturn: true,
       }),
-    ).toEqual({ redirectTo: "/onboarding", shell: "onboarding" });
+    ).toEqual({ redirectTo: null, shell: "app" });
   });
 });

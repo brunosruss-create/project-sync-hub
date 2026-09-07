@@ -35,7 +35,6 @@ const COMECAR_CAPS: WorkspaceCapabilities = {
 
 const RECEPCAO_CAPS: WorkspaceCapabilities = {
   ...COMECAR_CAPS,
-  chat_whatsapp_qr: false,
   chat_instagram: true,
   chat_messenger: true,
   departments: true,

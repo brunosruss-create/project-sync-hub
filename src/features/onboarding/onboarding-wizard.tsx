@@ -36,12 +36,14 @@ import {
   type BusinessHours,
 } from "@/lib/onboarding.functions";
 import { createTeamMember } from "@/lib/team.functions";
+import { getInstance } from "@/lib/evolution.functions";
 import { listZernioAccounts } from "@/lib/zernio.functions";
 import { PRESET_COLORS, formatCurrencyBRL } from "@/features/services/data";
 import {
   ONBOARDING_STEPS,
   ONBOARDING_STEP_IDS,
   adjacentStepIndex,
+  clampOnboardingToWhatsApp,
   readStoredStepIndex,
   stepIndex,
   stepVisible,
@@ -97,6 +99,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const completeFn = useServerFn(completeOnboarding);
   const inviteFn = useServerFn(createTeamMember);
   const fetchZernio = useServerFn(listZernioAccounts);
+  const fetchInstance = useServerFn(getInstance);
 
   const [step, setStep] = React.useState(0);
   const [stepReady, setStepReady] = React.useState(false);
@@ -200,11 +203,18 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
     queryKey: ["zernio-accounts"],
     queryFn: () => fetchZernio({ data: undefined as never }),
   });
+  const instanceQ = useQuery({
+    queryKey: ["whatsapp-instance"],
+    queryFn: () => fetchInstance({ data: undefined as never }),
+    refetchOnWindowFocus: false,
+  });
   const { caps, isLoading: planLoading } = useWorkspacePlan();
   const officialWhatsAppConnected = (zernioQ.data?.accounts ?? []).some(
     (a: { platform?: string; status?: string }) =>
       a.platform === "whatsapp" && a.status === "connected",
   );
+  const qrWhatsAppConnected = (instanceQ.data?.instance?.status as string) === "connected";
+  const whatsappConnected = officialWhatsAppConnected || qrWhatsAppConnected;
   const inboxSocial = Boolean(caps.chat_instagram);
   const stepCtx = { officialWhatsAppConnected, inboxSocial };
 
@@ -275,7 +285,16 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const visibleIndex = Math.max(0, visibleSteps.findIndex((s) => s.id === currentId));
 
   React.useEffect(() => {
-    if (zernioQ.isLoading || planLoading) return;
+    if (zernioQ.isLoading || instanceQ.isLoading || planLoading) return;
+    const clamped = clampOnboardingToWhatsApp({
+      step,
+      reviewMode,
+      whatsappConnected,
+    });
+    if (clamped !== step) {
+      setStep(clamped);
+      return;
+    }
     const ctx = { officialWhatsAppConnected, inboxSocial };
     if (stepVisible(currentId, ctx)) return;
     const next = adjacentStepIndex(step, 1, ctx);
@@ -285,7 +304,17 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
     }
     const prev = adjacentStepIndex(step, -1, ctx);
     if (prev !== step) setStep(prev);
-  }, [zernioQ.isLoading, planLoading, currentId, officialWhatsAppConnected, inboxSocial, step]);
+  }, [
+    zernioQ.isLoading,
+    instanceQ.isLoading,
+    planLoading,
+    currentId,
+    officialWhatsAppConnected,
+    inboxSocial,
+    step,
+    reviewMode,
+    whatsappConnected,
+  ]);
 
   const go = (next: number) => {
     setStep(Math.min(Math.max(next, 0), ONBOARDING_STEP_IDS.length - 1));
@@ -393,6 +422,10 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   };
 
   const handleNext = async () => {
+    if (currentId === "whatsapp" && !whatsappConnected) {
+      toast.error("Conecte o WhatsApp para continuar — oficial ou QR.");
+      return;
+    }
     setBusy(true);
     try {
       await saveCurrent(currentId);
@@ -1113,6 +1146,10 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                   <Field label="Nome">
                     <input
                       style={inputStyle}
+                      name="zf-invite-name"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={inviteName}
                       onChange={(e) => setInviteName(e.target.value)}
                     />
@@ -1121,6 +1158,8 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                     <input
                       style={inputStyle}
                       type="email"
+                      name="zf-invite-email"
+                      autoComplete="off"
                       value={inviteEmail}
                       onChange={(e) => setInviteEmail(e.target.value)}
                     />
@@ -1129,6 +1168,8 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                     <input
                       style={inputStyle}
                       type="password"
+                      name="zf-invite-password"
+                      autoComplete="new-password"
                       value={invitePassword}
                       onChange={(e) => setInvitePassword(e.target.value)}
                     />
@@ -1187,6 +1228,11 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
           <ArrowLeft size={14} /> Voltar
         </button>
         <div className="flex items-center gap-2">
+          {currentId === "whatsapp" && !whatsappConnected ? (
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              Conecte um número para continuar
+            </span>
+          ) : null}
           {current.optional && currentId !== "finish" && (
             <button type="button" style={buttonGhost} disabled={busy} onClick={() => void handleSkip()}>
               Pular por agora
@@ -1203,7 +1249,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               {reviewMode ? "Salvar e ir às Conversas" : "Concluir e abrir Conversas"}
             </button>
           ) : (
-            <button type="button" style={buttonPrimary} disabled={busy} onClick={() => void handleNext()}>
+            <button
+              type="button"
+              style={buttonPrimary}
+              disabled={busy || (currentId === "whatsapp" && !whatsappConnected)}
+              onClick={() => void handleNext()}
+            >
               {busy ? <Loader2 size={14} className="animate-spin" /> : <ArrowRight size={14} />}
               Continuar
             </button>

@@ -27,6 +27,7 @@ import {
 } from "@/lib/team.functions";
 import { DepartmentsPanel } from "@/features/settings/departments-panel";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { UpgradeCta } from "@/features/settings/upgrade-cta";
 
 export const Route = createFileRoute("/_authenticated/settings/team")({
@@ -130,6 +131,7 @@ const MEMBER_STATUS_VARIANT: Record<"active" | "inactive", "success" | "neutral"
 function TeamPage() {
   const navigate = useNavigate();
   const { caps, data: planState } = useWorkspacePlan();
+  const { isSuperAdmin } = useIsSuperAdmin();
   const qc = useQueryClient();
   const fetchList = useServerFn(listTeamMembers);
   const fetchDepartments = useServerFn(listDepartments);
@@ -247,7 +249,7 @@ function TeamPage() {
           style={buttonPrimary}
           className="flex items-center gap-2"
           onClick={() => {
-            if (planState && planState.seatsUsed >= planState.maxSeats) {
+            if (!isSuperAdmin && planState && planState.seatsUsed >= planState.maxSeats) {
               void navigate({ to: "/settings/plano", search: { need: "seats" } });
               return;
             }
@@ -707,6 +709,10 @@ function InviteModal({
         <Field label="Nome completo">
           <input
             style={inputStyle}
+            name="zf-invite-name"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Maria Silva"
@@ -716,6 +722,8 @@ function InviteModal({
         <Field label="Email">
           <input
             style={inputStyle}
+            name="zf-invite-email"
+            autoComplete="off"
             value={email}
             type="email"
             onChange={(e) => setEmail(e.target.value)}
@@ -725,6 +733,8 @@ function InviteModal({
         <Field label="Senha temporária (mínimo 6 caracteres)">
           <input
             style={inputStyle}
+            name="zf-invite-password"
+            autoComplete="new-password"
             value={password}
             type="text"
             onChange={(e) => setPassword(e.target.value)}

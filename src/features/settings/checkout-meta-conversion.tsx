@@ -6,6 +6,8 @@ import { getPublicMetaPixel } from "@/lib/meta-ads-public.functions";
 import { ensureMetaPixel, newMetaEventId, readMetaCookies, trackMetaPixel } from "@/lib/meta-pixel";
 import type { ProductPlanId } from "@/lib/workspace-plan";
 
+const fired = new Set<string>();
+
 function storageKey(sid: string | undefined) {
   return `meta-purchase:${sid || "ok"}`;
 }
@@ -22,23 +24,30 @@ export function CheckoutMetaConversion({
 
   React.useEffect(() => {
     const key = storageKey(sid);
+    if (fired.has(key)) return;
     try {
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, "1");
+      if (sessionStorage.getItem(key) === "done") return;
     } catch {
       /* private mode */
     }
 
-    let cancelled = false;
     void (async () => {
       const { pixelId } = await getPixel();
-      if (cancelled || !pixelId) return;
+      if (!pixelId || fired.has(key)) return;
+      fired.add(key);
       const eventBase = sid?.trim() || newMetaEventId();
       const cookies = readMetaCookies();
       ensureMetaPixel(pixelId);
-      let resolvedPlan = plan;
+      const params = conversionCustomData(plan);
+      trackMetaPixel("Purchase", params, conversionEventId(eventBase, "Purchase"));
+      trackMetaPixel("Subscribe", params, conversionEventId(eventBase, "Subscribe"));
       try {
-        const result = await report({
+        sessionStorage.setItem(key, "done");
+      } catch {
+        /* private mode */
+      }
+      try {
+        await report({
           data: {
             eventId: eventBase,
             plan,
@@ -47,19 +56,10 @@ export function CheckoutMetaConversion({
             sourceUrl: window.location.href,
           },
         });
-        resolvedPlan = result.plan;
       } catch {
         /* webhook ainda é a fonte da verdade */
       }
-      if (cancelled) return;
-      const params = conversionCustomData(resolvedPlan);
-      trackMetaPixel("Purchase", params, conversionEventId(eventBase, "Purchase"));
-      trackMetaPixel("Subscribe", params, conversionEventId(eventBase, "Subscribe"));
     })();
-
-    return () => {
-      cancelled = true;
-    };
   }, [sid, plan, getPixel, report]);
 
   return null;

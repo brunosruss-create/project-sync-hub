@@ -1,6 +1,8 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 import {
+  capabilitiesForActor,
+  FULL_WORKSPACE_CAPABILITIES,
   upsellCopy,
   type WorkspaceCapabilities,
   type WorkspaceCapabilityKey,
@@ -65,8 +67,29 @@ export async function loadWorkspacePlan(ownerUserId: string): Promise<ProductPla
 export async function loadWorkspaceCapabilities(
   ownerUserId: string,
 ): Promise<WorkspaceCapabilities> {
+  if (await isSuperAdminUser(ownerUserId)) return FULL_WORKSPACE_CAPABILITIES;
   const e = await loadWorkspaceEntitlement(ownerUserId);
   return e.paid ? capabilitiesForPlan(e.plan) : UNPAID_CAPABILITIES;
+}
+
+export async function isSuperAdminUser(userId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "super_admin")
+    .maybeSingle();
+  return Boolean(data);
+}
+
+export async function loadCapabilitiesForActor(
+  actorUserId: string,
+  ownerUserId: string,
+): Promise<WorkspaceCapabilities> {
+  return capabilitiesForActor(
+    await isSuperAdminUser(actorUserId),
+    await loadWorkspaceCapabilities(ownerUserId),
+  );
 }
 
 export async function assertWorkspaceCapability(
@@ -75,7 +98,7 @@ export async function assertWorkspaceCapability(
   message?: string,
 ): Promise<string> {
   const ownerId = await resolveWorkspaceOwnerId(userId);
-  const caps = await loadWorkspaceCapabilities(ownerId);
+  const caps = await loadCapabilitiesForActor(userId, ownerId);
   if (!caps[key]) throw new Error(message ?? upsellCopy(key));
   return ownerId;
 }
@@ -118,7 +141,9 @@ export async function countActiveSeats(ownerId: string): Promise<number> {
   return count ?? 0;
 }
 
-export async function assertSeatAvailable(ownerId: string): Promise<void> {
+export async function assertSeatAvailable(ownerId: string, actorUserId?: string): Promise<void> {
+  if (await isSuperAdminUser(ownerId)) return;
+  if (actorUserId && (await isSuperAdminUser(actorUserId))) return;
   const e = await loadWorkspaceEntitlement(ownerId);
   if (!e.paid) {
     throw new Error("Assine um plano para convidar pessoas.");
@@ -204,6 +229,7 @@ export async function syncConversationQuota(ownerId: string): Promise<Conversati
 }
 
 export async function shouldRunAi(ownerId: string): Promise<boolean> {
+  if (await isSuperAdminUser(ownerId)) return true;
   const e = await loadWorkspaceEntitlement(ownerId);
   if (!e.paid) return false;
   const state = await syncConversationQuota(ownerId);

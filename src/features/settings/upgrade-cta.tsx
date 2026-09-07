@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { UpgradeNeed } from "@/lib/plan-upgrade";
 import { upgradeNeedCopy } from "@/lib/plan-upgrade";
+import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 
 export function UpgradeCta({
   need,
@@ -10,6 +11,8 @@ export function UpgradeCta({
   need?: UpgradeNeed;
   label?: string;
 }) {
+  const { isSuperAdmin } = useIsSuperAdmin();
+  if (isSuperAdmin) return null;
   return (
     <Link
       to="/settings/plano"
@@ -33,6 +36,8 @@ export function UpgradePrompt({
   need: UpgradeNeed;
   extra?: ReactNode;
 }) {
+  const { isSuperAdmin } = useIsSuperAdmin();
+  if (isSuperAdmin) return extra ?? null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 520 }}>
       <p style={{ fontSize: 14, color: "var(--text-muted)", margin: 0 }}>{upgradeNeedCopy(need)}</p>

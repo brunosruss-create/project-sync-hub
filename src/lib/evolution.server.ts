@@ -203,6 +203,15 @@ export const evo = {
       `/chat/getBase64FromMediaMessage/${encodeURIComponent(name)}`,
       { method: "POST", json: body },
     ),
+
+  findChats: (name: string) =>
+    call(`/chat/findChats/${encodeURIComponent(name)}`, { method: "POST", json: {} }),
+
+  findMessages: (name: string, remoteJid: string) =>
+    call(`/chat/findMessages/${encodeURIComponent(name)}`, {
+      method: "POST",
+      json: { where: { key: { remoteJid } }, page: 1, offset: 1 },
+    }),
 };
 
 /**
