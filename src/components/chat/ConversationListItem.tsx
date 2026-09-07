@@ -78,8 +78,23 @@ export function ConversationListItem({
               color: "var(--text-primary)",
             }}
           >
-            {contact.name}
+            {contact.name || "Sem nome"}
           </span>
+          {contact.kanban_column === "resolved" && (
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 600,
+                padding: "1px 6px",
+                borderRadius: "var(--radius-pill)",
+                background: "color-mix(in oklab, var(--text-muted) 16%, transparent)",
+                color: "var(--text-muted)",
+                flexShrink: 0,
+              }}
+            >
+              Resolvido
+            </span>
+          )}
           <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>
             {formatRelative(contact.lastMessageAt)}
           </span>

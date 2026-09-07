@@ -16,16 +16,17 @@ import {
   type MessageHit,
 } from "@/lib/message-search";
 import { ConversationListItem } from "./ConversationListItem";
+import {
+  channelGroupsForPlan,
+  DEFAULT_WORKSPACE_CAPABILITIES,
+  inboxChannelGroup,
+  INBOX_CHANNEL_GROUP_LABELS,
+  matchesConversationScope,
+  type InboxChannelGroup,
+  type WorkspaceCapabilities,
+} from "@/lib/workspace-capabilities";
 
-type Filter = "all" | "mine" | "unassigned";
-type ChannelFilter = "all" | "whatsapp_evolution" | "whatsapp_cloud" | "instagram" | "facebook";
-
-const CHANNEL_LABEL: Record<Exclude<ChannelFilter, "all">, string> = {
-  whatsapp_evolution: "WhatsApp (QR)",
-  whatsapp_cloud: "WhatsApp Cloud",
-  instagram: "Instagram",
-  facebook: "Messenger",
-};
+type Filter = "all" | "mine" | "unassigned" | "resolved";
 
 export function ConversationList({
   contacts,
@@ -34,6 +35,8 @@ export function ConversationList({
   currentUserId,
   onSelect,
   onNewContact,
+  caps = DEFAULT_WORKSPACE_CAPABILITIES,
+  isSuperAdmin = false,
 }: {
   contacts: Contact[];
   columns: KanbanColumnDef[];
@@ -41,28 +44,23 @@ export function ConversationList({
   currentUserId: string | null;
   onSelect: (id: string) => void;
   onNewContact: () => void;
+  caps?: WorkspaceCapabilities;
+  isSuperAdmin?: boolean;
 }) {
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
   const [onlyUnread, setOnlyUnread] = React.useState(false);
   const [onlyUrgent, setOnlyUrgent] = React.useState(false);
-  const [channelFilter, setChannelFilter] = React.useState<ChannelFilter>("all");
+  const [channelFilter, setChannelFilter] = React.useState<InboxChannelGroup | "all">("all");
   const [tagFilter, setTagFilter] = React.useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = React.useState(false);
   const [hits, setHits] = React.useState<MessageHit[] | null>(null);
   const [searching, setSearching] = React.useState(false);
 
-  // Canais e tags disponíveis são derivados dos próprios contatos — evita
-  // mostrar filtro de "Instagram" pra quem só tem WhatsApp, ou lista de tags
-  // vazia que confunde. Sem canal detectável nos contatos, tratamos como
-  // whatsapp_evolution (compat com contatos antigos sem coluna channel).
-  const availableChannels = React.useMemo(() => {
-    const set = new Set<Exclude<ChannelFilter, "all">>();
-    for (const c of contacts) {
-      set.add((c.channel ?? "whatsapp_evolution") as Exclude<ChannelFilter, "all">);
-    }
-    return Array.from(set);
-  }, [contacts]);
+  const planChannelGroups = React.useMemo(
+    () => channelGroupsForPlan(caps, isSuperAdmin),
+    [caps, isSuperAdmin],
+  );
 
   const availableTags = React.useMemo(() => {
     const set = new Set<string>();
@@ -70,6 +68,7 @@ export function ConversationList({
     return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [contacts]);
 
+  const showChannelFilter = planChannelGroups.length > 1;
   const advancedActive = channelFilter !== "all" || !!tagFilter;
 
   // Fecha popover ao clicar fora.
@@ -84,6 +83,12 @@ export function ConversationList({
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, [advancedOpen]);
+
+  React.useEffect(() => {
+    if (channelFilter !== "all" && !planChannelGroups.includes(channelFilter)) {
+      setChannelFilter("all");
+    }
+  }, [channelFilter, planChannelGroups]);
 
   /**
    * Busca no conteúdo das mensagens, complementando o filtro local acima —
@@ -141,14 +146,12 @@ export function ConversationList({
 
   const filtered = React.useMemo(() => {
     return contacts.filter((c) => {
+      if (!matchesConversationScope(c.kanban_column, filter)) return false;
       if (filter === "mine" && c.assignedAgent !== (currentUserId ?? "")) return false;
       if (filter === "unassigned" && c.assignedAgent) return false;
       if (onlyUnread && !c.isUnread) return false;
       if (onlyUrgent && c.priority !== "urgent") return false;
-      if (channelFilter !== "all") {
-        const ch = c.channel ?? "whatsapp_evolution";
-        if (ch !== channelFilter) return false;
-      }
+      if (channelFilter !== "all" && inboxChannelGroup(c.channel) !== channelFilter) return false;
       if (tagFilter && !(c.tags ?? []).includes(tagFilter)) return false;
       if (query) {
         if (
@@ -278,6 +281,7 @@ export function ConversationList({
           { id: "all", label: "Todos" },
           { id: "mine", label: "Meus" },
           { id: "unassigned", label: "Sem atend." },
+          { id: "resolved", label: "Resolvidos" },
         ] as const).map((f) => {
           const active = filter === f.id;
           return (
@@ -311,7 +315,7 @@ export function ConversationList({
           onClick={() => setOnlyUrgent((v) => !v)}
         />
 
-        {(availableChannels.length > 1 || availableTags.length > 0) && (
+        {(showChannelFilter || availableTags.length > 0) && (
           <div ref={advancedRef} style={{ position: "relative" }}>
             <button
               type="button"
@@ -371,7 +375,7 @@ export function ConversationList({
                   gap: 10,
                 }}
               >
-                {availableChannels.length > 1 && (
+                {showChannelFilter && (
                   <div>
                     <div
                       style={{
@@ -391,10 +395,10 @@ export function ConversationList({
                         active={channelFilter === "all"}
                         onClick={() => setChannelFilter("all")}
                       />
-                      {availableChannels.map((ch) => (
+                      {planChannelGroups.map((ch) => (
                         <FilterTab
                           key={ch}
-                          label={CHANNEL_LABEL[ch]}
+                          label={INBOX_CHANNEL_GROUP_LABELS[ch]}
                           active={channelFilter === ch}
                           onClick={() => setChannelFilter(ch)}
                         />

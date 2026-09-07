@@ -211,6 +211,8 @@ export function ChatView() {
             currentUserId={user?.id ?? null}
             onSelect={handleSelect}
             onNewContact={() => setNewContactOpen(true)}
+            caps={caps}
+            isSuperAdmin={isSuperAdmin}
           />
         </div>
       )}

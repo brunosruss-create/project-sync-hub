@@ -20,8 +20,17 @@ import {
 import { SupportAccessCard } from "@/features/super-admin/support-access-card";
 import { PRODUCT_PLAN_IDS, PRODUCT_PLAN_LABELS, type ProductPlanId } from "@/lib/workspace-plan";
 
+const tabs = [
+  { id: "summary", label: "Resumo", Icon: BarChart3 },
+  { id: "members", label: "Usuários", Icon: Users },
+  { id: "contacts", label: "Contatos", Icon: MessageSquare },
+  { id: "settings", label: "Configurações", Icon: Settings },
+] as const satisfies ReadonlyArray<{ id: string; label: string; Icon: LucideIcon }>;
+type TabId = (typeof tabs)[number]["id"];
+
 type Props = {
   ownerId: string | null;
+  initialTab?: TabId;
   onClose: () => void;
 };
 
@@ -41,16 +50,6 @@ const drawerField: React.CSSProperties = {
   fontSize: 13,
   border: "1px solid #1F1F23",
 };
-
-// `as const` sem anotação de propósito: TabId abaixo deriva daqui como union
-// de literais ("summary" | "members" | ...), não como string.
-const tabs = [
-  { id: "summary", label: "Resumo", Icon: BarChart3 },
-  { id: "members", label: "Usuários", Icon: Users },
-  { id: "contacts", label: "Contatos", Icon: MessageSquare },
-  { id: "settings", label: "Configurações", Icon: Settings },
-] as const satisfies ReadonlyArray<{ id: string; label: string; Icon: LucideIcon }>;
-type TabId = (typeof tabs)[number]["id"];
 
 const PLANS = PRODUCT_PLAN_IDS;
 
@@ -83,8 +82,8 @@ function timeAgo(iso: string | null | undefined) {
   return `há ${d}d`;
 }
 
-export function InspectWorkspaceDrawer({ ownerId, onClose }: Props) {
-  const [tab, setTab] = React.useState<TabId>("summary");
+export function InspectWorkspaceDrawer({ ownerId, initialTab = "summary", onClose }: Props) {
+  const [tab, setTab] = React.useState<TabId>(initialTab);
   const qc = useQueryClient();
   const fetchDetail = useServerFn(getWorkspaceDetail);
 
@@ -95,8 +94,8 @@ export function InspectWorkspaceDrawer({ ownerId, onClose }: Props) {
   });
 
   React.useEffect(() => {
-    if (ownerId) setTab("summary");
-  }, [ownerId]);
+    if (ownerId) setTab(initialTab);
+  }, [ownerId, initialTab]);
 
   const open = !!ownerId;
 

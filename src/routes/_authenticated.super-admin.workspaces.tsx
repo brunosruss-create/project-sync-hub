@@ -41,6 +41,11 @@ function WorkspacesAdmin() {
   const [search, setSearch] = React.useState("");
   const [status, setStatus] = React.useState<"all" | "active" | "inactive">("all");
   const [inspectId, setInspectId] = React.useState<string | null>(null);
+  const [inspectTab, setInspectTab] = React.useState<"summary" | "settings">("summary");
+  const openInspect = (id: string, tab: "summary" | "settings" = "summary") => {
+    setInspectTab(tab);
+    setInspectId(id);
+  };
   const [formOpen, setFormOpen] = React.useState(false);
 
   const { data: items = [], isLoading, error } = useQuery({
@@ -166,13 +171,28 @@ function WorkspacesAdmin() {
                     </Td>
                     <Td>
                       <div className="flex items-center gap-1">
-                        <button style={adminBtnGhost} onClick={() => setInspectId(w.workspace_owner_id)}>
+                        <button
+                          style={adminBtnGhost}
+                          title="Ver workspace"
+                          aria-label="Ver workspace"
+                          onClick={() => openInspect(w.workspace_owner_id)}
+                        >
                           <Eye size={12} />
                         </button>
-                        <button style={adminBtnGhost} onClick={() => toast("Use o drawer → Configurações para suspender")}>
+                        <button
+                          style={adminBtnGhost}
+                          title="Suspender workspace"
+                          aria-label="Suspender workspace"
+                          onClick={() => openInspect(w.workspace_owner_id, "settings")}
+                        >
                           <PauseCircle size={12} />
                         </button>
-                        <button style={adminBtnDanger} onClick={() => toast("Use o drawer → Configurações para deletar")}>
+                        <button
+                          style={adminBtnDanger}
+                          title="Deletar workspace"
+                          aria-label="Deletar workspace"
+                          onClick={() => openInspect(w.workspace_owner_id, "settings")}
+                        >
                           <Trash2 size={12} />
                         </button>
                       </div>
@@ -192,7 +212,14 @@ function WorkspacesAdmin() {
           )}
         </div>
       )}
-      <InspectWorkspaceDrawer ownerId={inspectId} onClose={() => setInspectId(null)} />
+      <InspectWorkspaceDrawer
+        ownerId={inspectId}
+        initialTab={inspectTab}
+        onClose={() => {
+          setInspectId(null);
+          setInspectTab("summary");
+        }}
+      />
     </div>
   );
 }

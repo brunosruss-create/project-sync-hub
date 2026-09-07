@@ -87,3 +87,46 @@ export function isInboxChannelAllowed(
   if (channel === "facebook") return caps.chat_messenger;
   return true;
 }
+
+export const INBOX_CHANNEL_GROUPS = ["whatsapp", "instagram", "messenger"] as const;
+export type InboxChannelGroup = (typeof INBOX_CHANNEL_GROUPS)[number];
+
+export const INBOX_CHANNEL_GROUP_LABELS: Record<InboxChannelGroup, string> = {
+  whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  messenger: "Messenger",
+};
+
+/** QR e Cloud entram no mesmo grupo WhatsApp. Sem canal = WhatsApp (legado). */
+export function inboxChannelGroup(
+  channel: string | null | undefined,
+): InboxChannelGroup {
+  if (channel === "instagram") return "instagram";
+  if (channel === "facebook") return "messenger";
+  return "whatsapp";
+}
+
+export function channelGroupsForPlan(
+  caps: WorkspaceCapabilities,
+  bypass = false,
+): InboxChannelGroup[] {
+  if (bypass) return [...INBOX_CHANNEL_GROUPS];
+  const groups: InboxChannelGroup[] = [];
+  if (caps.chat_whatsapp_qr || caps.chat_whatsapp_cloud) groups.push("whatsapp");
+  if (caps.chat_instagram) groups.push("instagram");
+  if (caps.chat_messenger) groups.push("messenger");
+  return groups;
+}
+
+export function isResolvedConversation(column: string | null | undefined): boolean {
+  return column === "resolved";
+}
+
+/** Todos/Meus/Sem atend. escondem resolvido. A aba Resolvidos mostra só eles. */
+export function matchesConversationScope(
+  column: string | null | undefined,
+  filter: "all" | "mine" | "unassigned" | "resolved",
+): boolean {
+  const resolved = isResolvedConversation(column);
+  return filter === "resolved" ? resolved : !resolved;
+}
