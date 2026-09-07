@@ -73,9 +73,10 @@ function Privacidade() {
       <LegalP>
         Hospedagem e entrega do app (Vercel); banco e autenticação (Supabase); fila, worker e, se
         usado, conexão QR (Railway / Evolution); WhatsApp, Instagram e Facebook oficiais (Zernio e
-        Meta); modelos de linguagem (Google Gemini); cobrança (Stripe). Não vendemos lista de
-        clientes. Podemos cumprir ordem legal válida ou transferir a operação se o negócio for
-        cedido — o tratamento continua sujeito a esta política.
+        Meta); modelos de linguagem (Google Gemini); cobrança (Stripe); medição de anúncios (pixel
+        da Meta e Conversions API, só na página inicial e no retorno do pagamento). Não vendemos
+        lista de clientes. Podemos cumprir ordem legal válida ou transferir a operação se o
+        negócio for cedido — o tratamento continua sujeito a esta política.
       </LegalP>
 
       <LegalH>7. Isolamento</LegalH>
@@ -107,16 +108,21 @@ function Privacidade() {
         atende, avisamos sem demora injustificada e o que estamos fazendo a respeito.
       </LegalP>
 
-      <LegalH>11. Cookies</LegalH>
+      <LegalH>11. Cookies e anúncios</LegalH>
       <LegalP>
-        Cookies e armazenamento local essenciais à sessão (login, tema). O app não depende de
-        cookie de publicidade. Se ligarmos ferramenta de anúncio, esta página será atualizada.
+        Cookies e armazenamento local essenciais à sessão (login, tema). Na página inicial e no
+        retorno do pagamento no Stripe, se o anúncio estiver ligado, usamos o pixel da Meta e a
+        Conversions API para medir PageView, interesse em plano (ViewContent), clique em assinar
+        (InitiateCheckout) e assinatura concluída (Purchase e Subscribe), com o valor do plano em
+        reais. O e-mail, quando existe, vai só em hash SHA-256 para casar o evento. Cookies{" "}
+        <code>_fbp</code> e <code>_fbc</code> ajudam essa correspondência. Não disparamos esses
+        eventos no inbox, no kanban nem no restante do app.
       </LegalP>
 
       <LegalH>12. Fora do Brasil</LegalH>
       <LegalP>
-        Gemini, Vercel, Supabase e Stripe podem tratar dado fora do Brasil. Usamos as salvaguardas
-        contratuais desses provedores.
+        Gemini, Vercel, Supabase, Stripe e Meta (pixel e Conversions API) podem tratar dado fora
+        do Brasil. Usamos as salvaguardas contratuais desses provedores.
       </LegalP>
 
       <LegalH>13. Conta de menor</LegalH>

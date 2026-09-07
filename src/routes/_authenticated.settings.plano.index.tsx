@@ -7,6 +7,7 @@ import { Check, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { ConversationHint } from "@/features/marketing/conversation-hint";
 import { ManagerOnly } from "@/components/manager-only";
+import { CheckoutMetaConversion } from "@/features/settings/checkout-meta-conversion";
 import { SettingsLayout, buttonPrimary, buttonSecondary, card } from "@/features/settings/settings-layout";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { createPortalSession } from "@/lib/stripe.functions";
@@ -39,6 +40,7 @@ const searchSchema = z.object({
     .optional()
     .transform((value) => (value ? (true as const) : undefined))
     .catch(undefined),
+  sid: z.string().max(200).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authenticated/settings/plano/")({
@@ -125,7 +127,7 @@ function ConversationUsageCard({
 }
 
 function PlanoPage() {
-  const { need, ok } = Route.useSearch();
+  const { need, ok, sid } = Route.useSearch();
   const { plan: current, planLabel, data } = useWorkspacePlan();
   const unpaid = data?.paid === false;
   const suggested = suggestedPlanForNeed(need, current);
@@ -159,6 +161,7 @@ function PlanoPage() {
           : `Você está no ${planLabel}. Escolha um plano acima para liberar mais canais, pessoas ou redes.`
       }
     >
+      {ok ? <CheckoutMetaConversion sid={sid} plan={current} /> : null}
       {data?.hasStripeCustomer && !unpaid ? (
         <div style={{ marginBottom: 20 }}>
           <button

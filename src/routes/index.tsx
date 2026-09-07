@@ -1,13 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LandingPage } from "@/features/marketing/landing-page";
+import { getPublicMetaPixel } from "@/lib/meta-ads-public.functions";
 import { getPlatformBrand } from "@/lib/platform-brand.functions";
 
 export const Route = createFileRoute("/")({
-  loader: () => getPlatformBrand(),
+  loader: async () => {
+    const [brand, meta] = await Promise.all([getPlatformBrand(), getPublicMetaPixel()]);
+    return { brand, pixelId: meta.pixelId };
+  },
   component: Home,
 });
 
 function Home() {
-  const brand = Route.useLoaderData();
-  return <LandingPage brand={brand} />;
+  const { brand, pixelId } = Route.useLoaderData();
+  return <LandingPage brand={brand} pixelId={pixelId} />;
 }

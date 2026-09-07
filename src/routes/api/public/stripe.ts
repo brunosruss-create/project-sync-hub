@@ -11,11 +11,13 @@ export const Route = createFileRoute("/api/public/stripe")({
           const {
             applyCanceledSubscription,
             applySubscriptionToProfile,
+            appPublicUrl,
             constructStripeEvent,
             getStripe,
           } = await import("@/lib/stripe.server");
           const event = await constructStripeEvent(rawBody, signature);
           const stripe = await getStripe();
+          const conversionUrl = `${appPublicUrl()}/settings/plano?ok=1`;
 
           if (event.type === "checkout.session.completed") {
             const session = event.data.object;
@@ -26,6 +28,25 @@ export const Route = createFileRoute("/api/public/stripe")({
             if (subId) {
               const sub = await stripe.subscriptions.retrieve(subId);
               await applySubscriptionToProfile(sub);
+            }
+            try {
+              const { sendMetaPurchaseFromStripe } = await import("@/lib/meta-capi.server");
+              const { normalizeProductPlan } = await import("@/lib/workspace-plan");
+              const planRaw = session.metadata?.plan;
+              if (planRaw && session.id) {
+                const email =
+                  session.customer_details?.email ||
+                  session.customer_email ||
+                  null;
+                await sendMetaPurchaseFromStripe({
+                  eventBase: session.id,
+                  plan: normalizeProductPlan(planRaw),
+                  email,
+                  sourceUrl: conversionUrl,
+                });
+              }
+            } catch (capiErr) {
+              console.warn("[meta capi] checkout", capiErr instanceof Error ? capiErr.message : capiErr);
             }
           } else if (
             event.type === "customer.subscription.updated" ||
@@ -39,6 +60,9 @@ export const Route = createFileRoute("/api/public/stripe")({
             await applyCanceledSubscription(customerId, sub.id);
           } else if (event.type === "invoice.paid") {
             const invoice = event.data.object as {
+              id: string;
+              billing_reason?: string | null;
+              customer_email?: string | null;
               subscription?: string | { id?: string } | null;
               parent?: { subscription_details?: { subscription?: string } };
             };
@@ -48,6 +72,25 @@ export const Route = createFileRoute("/api/public/stripe")({
             if (subId) {
               const sub = await stripe.subscriptions.retrieve(subId);
               await applySubscriptionToProfile(sub);
+              try {
+                const { shouldSendInvoicePaidConversion } = await import("@/lib/meta-ads");
+                if (shouldSendInvoicePaidConversion(invoice.billing_reason)) {
+                  const { sendMetaPurchaseFromStripe } = await import("@/lib/meta-capi.server");
+                  const { normalizeProductPlan } = await import("@/lib/workspace-plan");
+                  const planRaw = sub.metadata?.plan;
+                  if (planRaw && invoice.id) {
+                    await sendMetaPurchaseFromStripe({
+                      eventBase: invoice.id,
+                      plan: normalizeProductPlan(planRaw),
+                      email: invoice.customer_email,
+                      sourceUrl: conversionUrl,
+                      events: ["Purchase"],
+                    });
+                  }
+                }
+              } catch (capiErr) {
+                console.warn("[meta capi] invoice", capiErr instanceof Error ? capiErr.message : capiErr);
+              }
             }
           }
 

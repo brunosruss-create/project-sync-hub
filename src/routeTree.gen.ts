@@ -61,6 +61,7 @@ import { Route as AuthenticatedSuperAdminIaRouteImport } from './routes/_authent
 import { Route as AuthenticatedSuperAdminUsersRouteImport } from './routes/_authenticated.super-admin.users'
 import { Route as AuthenticatedSuperAdminWorkspacesRouteImport } from './routes/_authenticated.super-admin.workspaces'
 import { Route as ApiInternalQueueHealthRouteImport } from './routes/api/internal/queue-health'
+import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
 import { Route as ApiPublicSocialReconcileRouteImport } from './routes/api/public/social-reconcile'
 import { Route as ApiPublicStripeRouteImport } from './routes/api/public/stripe'
 import { Route as ApiPublicZernioRouteImport } from './routes/api/public/zernio'
@@ -360,6 +361,11 @@ const ApiInternalQueueHealthRoute = ApiInternalQueueHealthRouteImport.update({
   path: '/api/internal/queue-health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMetaRoute = ApiPublicMetaRouteImport.update({
+  id: '/api/public/meta',
+  path: '/api/public/meta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSocialReconcileRoute =
   ApiPublicSocialReconcileRouteImport.update({
     id: '/api/public/social-reconcile',
@@ -469,6 +475,7 @@ export interface FileRoutesByFullPath {
   '/super-admin/users': typeof AuthenticatedSuperAdminUsersRoute
   '/super-admin/workspaces': typeof AuthenticatedSuperAdminWorkspacesRoute
   '/api/internal/queue-health': typeof ApiInternalQueueHealthRoute
+  '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/social-reconcile': typeof ApiPublicSocialReconcileRoute
   '/api/public/stripe': typeof ApiPublicStripeRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
@@ -529,6 +536,7 @@ export interface FileRoutesByTo {
   '/super-admin/users': typeof AuthenticatedSuperAdminUsersRoute
   '/super-admin/workspaces': typeof AuthenticatedSuperAdminWorkspacesRoute
   '/api/internal/queue-health': typeof ApiInternalQueueHealthRoute
+  '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/social-reconcile': typeof ApiPublicSocialReconcileRoute
   '/api/public/stripe': typeof ApiPublicStripeRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
@@ -594,6 +602,7 @@ export interface FileRoutesById {
   '/_authenticated/super-admin/users': typeof AuthenticatedSuperAdminUsersRoute
   '/_authenticated/super-admin/workspaces': typeof AuthenticatedSuperAdminWorkspacesRoute
   '/api/internal/queue-health': typeof ApiInternalQueueHealthRoute
+  '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/social-reconcile': typeof ApiPublicSocialReconcileRoute
   '/api/public/stripe': typeof ApiPublicStripeRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
@@ -659,6 +668,7 @@ export interface FileRouteTypes {
     | '/super-admin/users'
     | '/super-admin/workspaces'
     | '/api/internal/queue-health'
+    | '/api/public/meta'
     | '/api/public/social-reconcile'
     | '/api/public/stripe'
     | '/api/public/zernio'
@@ -719,6 +729,7 @@ export interface FileRouteTypes {
     | '/super-admin/users'
     | '/super-admin/workspaces'
     | '/api/internal/queue-health'
+    | '/api/public/meta'
     | '/api/public/social-reconcile'
     | '/api/public/stripe'
     | '/api/public/zernio'
@@ -783,6 +794,7 @@ export interface FileRouteTypes {
     | '/_authenticated/super-admin/users'
     | '/_authenticated/super-admin/workspaces'
     | '/api/internal/queue-health'
+    | '/api/public/meta'
     | '/api/public/social-reconcile'
     | '/api/public/stripe'
     | '/api/public/zernio'
@@ -809,6 +821,7 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   SocialCallbackRoute: typeof SocialCallbackRoute
   ApiInternalQueueHealthRoute: typeof ApiInternalQueueHealthRoute
+  ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiPublicSocialReconcileRoute: typeof ApiPublicSocialReconcileRoute
   ApiPublicStripeRoute: typeof ApiPublicStripeRoute
   ApiPublicZernioRoute: typeof ApiPublicZernioRoute
@@ -1182,6 +1195,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiInternalQueueHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/meta': {
+      id: '/api/public/meta'
+      path: '/api/public/meta'
+      fullPath: '/api/public/meta'
+      preLoaderRoute: typeof ApiPublicMetaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/social-reconcile': {
       id: '/api/public/social-reconcile'
       path: '/api/public/social-reconcile'
@@ -1428,6 +1448,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   SocialCallbackRoute: SocialCallbackRoute,
   ApiInternalQueueHealthRoute: ApiInternalQueueHealthRoute,
+  ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiPublicSocialReconcileRoute: ApiPublicSocialReconcileRoute,
   ApiPublicStripeRoute: ApiPublicStripeRoute,
   ApiPublicZernioRoute: ApiPublicZernioRoute,

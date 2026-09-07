@@ -238,7 +238,7 @@ export async function startCheckoutOrUpgrade(opts: {
     client_reference_id: opts.ownerId,
     locale: "pt-BR",
     line_items: [{ price: priceId, quantity: 1 }],
-    success_url: `${base}/settings/plano?ok=1`,
+    success_url: `${base}/settings/plano?ok=1&sid={CHECKOUT_SESSION_ID}`,
     cancel_url: `${base}/settings/plano`,
     metadata: { owner_user_id: opts.ownerId, plan: opts.plan },
     subscription_data: {

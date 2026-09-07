@@ -17,10 +17,22 @@ import {
   META_FEE_NOTE,
   PLAN_ASSURANCES,
 } from "@/features/marketing/plans";
+import {
+  landingCheckoutHref,
+  onLandingCheckoutClick,
+  useLandingMeta,
+} from "@/features/marketing/landing-meta";
 import "@/features/marketing/marketing.css";
 
-export function LandingPage({ brand }: { brand?: PlatformBrand }) {
+export function LandingPage({
+  brand,
+  pixelId,
+}: {
+  brand?: PlatformBrand;
+  pixelId?: string | null;
+}) {
   React.useEffect(() => bindMarketingAnchors(), []);
+  useLandingMeta(pixelId);
 
   return (
     <div className="mkt-page">
@@ -143,6 +155,7 @@ export function LandingPage({ brand }: { brand?: PlatformBrand }) {
                 <article
                   className={`mkt-plan ${plan.featured ? "is-featured" : ""}`}
                   id={`plano-${plan.id}`}
+                  data-meta-plan={plan.id}
                   key={plan.id}
                 >
                   {plan.badge && <span className="mkt-plan-badge">{plan.badge}</span>}
@@ -174,7 +187,8 @@ export function LandingPage({ brand }: { brand?: PlatformBrand }) {
                   </div>
                   <a
                     className="mkt-plan-cta"
-                    href={`/signup?plan=${plan.id === "clinica" ? "operacao" : plan.id}`}
+                    href={landingCheckoutHref(plan.id)}
+                    onClick={(event) => onLandingCheckoutClick(event, plan.id, pixelId)}
                   >
                     {plan.cta}
                   </a>
