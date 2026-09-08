@@ -29,6 +29,15 @@ async function contactChannel(ownerUserId: string, contactId: string): Promise<C
 
 const WEBHOOK_EVENTS = ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "SEND_MESSAGE_UPDATE", "CONNECTION_UPDATE", "QRCODE_UPDATED"];
 
+function publicWhatsappInstance<T extends Record<string, unknown> | null | undefined>(
+  row: T,
+  extra?: Record<string, unknown>,
+) {
+  if (!row) return null;
+  const { webhook_secret: _omit, ...safe } = row;
+  return extra ? { ...safe, ...extra } : safe;
+}
+
 function isPublicHost(host: string | null | undefined): host is string {
   if (!host) return false;
   return !/^(localhost|127\.|0\.0\.0\.0|::1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(host);
@@ -174,7 +183,7 @@ export const getInstance = createServerFn({ method: "GET" })
       .maybeSingle();
     const baseUrl = publicBaseUrl();
     const webhookUrl = data && baseUrl ? `${baseUrl}/api/public/evolution/${data.id}` : null;
-    return { instance: data ? { ...data, webhook_url: webhookUrl } : null, serverTime: Date.now() };
+    return { instance: publicWhatsappInstance(data, { webhook_url: webhookUrl }), serverTime: Date.now() };
   });
 
 export const connectInstance = createServerFn({ method: "POST" })
@@ -286,7 +295,7 @@ export const connectInstance = createServerFn({ method: "POST" })
       }
     }
 
-    return { instance: updated ? { ...updated, webhook_url: webhookUrl } : null, qr, serverTime: Date.now() };
+    return { instance: publicWhatsappInstance(updated, { webhook_url: webhookUrl }), qr, serverTime: Date.now() };
   });
 
 export const registerWebhook = createServerFn({ method: "POST" })
@@ -311,7 +320,7 @@ export const registerWebhook = createServerFn({ method: "POST" })
         events: WEBHOOK_EVENTS,
       },
     });
-    return { instance: { ...row, webhook_url: webhookUrl }, webhookUrl, serverTime: Date.now() };
+    return { instance: publicWhatsappInstance(row, { webhook_url: webhookUrl }), webhookUrl, serverTime: Date.now() };
   });
 
 const refreshInput = z.object({ forceQrRefresh: z.boolean().optional() }).optional();
@@ -403,7 +412,7 @@ export const refreshInstanceStatus = createServerFn({ method: "POST" })
       .select("*")
       .single();
 
-    return { instance: updated, serverTime: Date.now() };
+    return { instance: publicWhatsappInstance(updated), serverTime: Date.now() };
   });
 
 export const disconnectInstance = createServerFn({ method: "POST" })
@@ -421,7 +430,7 @@ export const disconnectInstance = createServerFn({ method: "POST" })
       .eq("instance_name", name)
       .select("*")
       .maybeSingle();
-    return { instance: data ?? null, serverTime: Date.now() };
+    return { instance: publicWhatsappInstance(data), serverTime: Date.now() };
   });
 
 const quotedInput = z
