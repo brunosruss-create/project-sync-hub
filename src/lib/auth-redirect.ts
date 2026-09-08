@@ -48,37 +48,76 @@ export function peekAuthRedirect(): string | null {
   }
 }
 
-/** Destino pós-login: ?redirect=…, senão ?plan=… → checkout, senão o que já estava no sessionStorage. */
-export function resolveAuthContinuePath(search: URLSearchParams = new URLSearchParams()): string | null {
-  const fromQuery = safeRedirect(search.get("redirect"));
-  if (fromQuery) return fromQuery;
-  const plan = search.get("plan");
-  if (isProductPlanId(plan)) return checkoutPathForPlan(plan);
-  return peekAuthRedirect();
+function isOnboardingPath(path: string): boolean {
+  return path === "/onboarding" || path.startsWith("/onboarding?");
 }
 
-/** Super Admin não entra no funil de pagamento nem no guia de cliente. */
+/**
+ * Destino pós-auth.
+ * Login ignora ?plan= e redirect de cobrança — cliente existente vai à home.
+ * Signup ainda usa ?plan= → checkout (conta nova).
+ */
+export function resolveAuthContinuePath(
+  search: URLSearchParams = new URLSearchParams(),
+  opts: { login?: boolean } = {},
+): string | null {
+  const fromQuery = safeRedirect(search.get("redirect"));
+  if (fromQuery && !(opts.login && isBillingPath(fromQuery))) return fromQuery;
+  if (!opts.login) {
+    const plan = search.get("plan");
+    if (isProductPlanId(plan)) return checkoutPathForPlan(plan);
+  }
+  const peeked = peekAuthRedirect();
+  if (peeked && !(opts.login && isBillingPath(peeked))) return peeked;
+  return null;
+}
+
+/** Super Admin e quem já tem plano não entram no checkout depois do login. */
 export function destinationAfterAuth(
   path: string | null | undefined,
   isSuperAdmin = false,
+  alreadySubscribed = false,
 ): string {
   const dest = safeRedirect(path) ?? "/dashboard";
-  if (isSuperAdmin && (isBillingPath(dest) || dest === "/onboarding" || dest.startsWith("/onboarding?"))) {
+  if (isSuperAdmin && (isBillingPath(dest) || isOnboardingPath(dest))) {
+    return "/dashboard";
+  }
+  if (alreadySubscribed && isBillingPath(dest)) {
     return "/dashboard";
   }
   return dest;
 }
 
-export function goAfterAuth(path: string | null | undefined, isSuperAdmin = false): void {
-  const dest = destinationAfterAuth(path, isSuperAdmin);
+export function goAfterAuth(
+  path: string | null | undefined,
+  isSuperAdmin = false,
+  alreadySubscribed = false,
+): void {
+  const dest = destinationAfterAuth(path, isSuperAdmin, alreadySubscribed);
   if (typeof window !== "undefined") window.location.assign(dest);
 }
 
 export async function goAfterAuthCheckingAdmin(path: string | null | undefined): Promise<void> {
   try {
     const { supabase } = await import("@/integrations/supabase/client");
-    const { data } = await supabase.rpc("is_super_admin");
-    goAfterAuth(path, data === true);
+    const { hasPaidEntitlement } = await import("@/lib/stripe-plan");
+    const [{ data: admin }, { data: sessionData }] = await Promise.all([
+      supabase.rpc("is_super_admin"),
+      supabase.auth.getUser(),
+    ]);
+    let alreadySubscribed = false;
+    const userId = sessionData.user?.id;
+    if (userId) {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("subscription_status")
+        .eq("id", userId)
+        .maybeSingle();
+      alreadySubscribed = hasPaidEntitlement(
+        (profile as { subscription_status?: string | null } | null)?.subscription_status,
+      );
+    }
+    goAfterAuth(path, admin === true, alreadySubscribed);
   } catch {
     goAfterAuth(path, false);
   }

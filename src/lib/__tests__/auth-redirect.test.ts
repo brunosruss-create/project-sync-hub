@@ -30,8 +30,26 @@ describe("auth-redirect", () => {
     );
   });
 
-  it("super admin não segue para o checkout depois do login", () => {
+  it("login ignora plan e redirect de cobrança", () => {
+    expect(
+      resolveAuthContinuePath(new URLSearchParams("plan=recepcao"), { login: true }),
+    ).toBeNull();
+    expect(
+      resolveAuthContinuePath(
+        new URLSearchParams("redirect=/settings/plano/checkout?plan=recepcao"),
+        { login: true },
+      ),
+    ).toBeNull();
+    expect(
+      resolveAuthContinuePath(new URLSearchParams("redirect=/inbox"), { login: true }),
+    ).toBe("/inbox");
+  });
+
+  it("super admin e assinante não seguem para o checkout depois do login", () => {
     expect(destinationAfterAuth("/settings/plano/checkout?plan=comecar", true)).toBe("/dashboard");
+    expect(destinationAfterAuth("/settings/plano/checkout?plan=comecar", false, true)).toBe(
+      "/dashboard",
+    );
     expect(destinationAfterAuth("/settings/plano/checkout?plan=comecar", false)).toBe(
       "/settings/plano/checkout?plan=comecar",
     );

@@ -12,7 +12,10 @@ export function GoogleButton({ label }: { label: string }) {
   const handleClick = async () => {
     setLoading(true);
     if (typeof window !== "undefined") {
-      rememberAuthRedirect(resolveAuthContinuePath(new URLSearchParams(window.location.search)));
+      const login = window.location.pathname === "/login";
+      rememberAuthRedirect(
+        resolveAuthContinuePath(new URLSearchParams(window.location.search), { login }),
+      );
     }
     const { error } = await signInWithGoogle();
     if (error) {

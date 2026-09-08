@@ -25,7 +25,7 @@ function LoginPage() {
   const afterLogin =
     typeof window === "undefined"
       ? null
-      : resolveAuthContinuePath(new URLSearchParams(window.location.search));
+      : resolveAuthContinuePath(new URLSearchParams(window.location.search), { login: true });
   const emailRef = React.useRef<HTMLInputElement>(null);
 
   const [email, setEmail] = React.useState("");

@@ -227,11 +227,16 @@
 .mkt-login {
   padding: 8px 15px;
   color: white;
-  border: 1px solid var(--mkt-line);
+  background: #4d68ee;
+  border: 1px solid transparent;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
+  box-shadow: 0 8px 22px rgba(77, 104, 238, 0.28);
+}
+.mkt-login:hover {
+  background: #5d76f1;
 }
 .mkt-menu-btn {
   display: none;
