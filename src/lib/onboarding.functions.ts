@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isValidDocument } from "@/lib/cpf-cnpj";
 import { resolveOnboardingGate } from "@/lib/onboarding-gate";
+import { isSuperAdminUser } from "@/lib/workspace-capabilities.server";
 
 export type BusinessHours = Record<
   string,
@@ -23,17 +24,39 @@ function mergeOutOfHoursMarker(hours: unknown, enabled: boolean) {
   return { ...base, __out_of_hours: { enabled } };
 }
 
+const SEGMENT_LIST_COLS =
+  "id,name,slug,description,icon,sort_order,default_assistant_name,suggested_services,is_active";
+
+/** Cliente só vê ativo. Super Admin também vê inativo (ex.: ChatZen interno). */
+async function loadAssignableSegment<T extends Record<string, unknown>>(
+  segmentId: string,
+  userId: string,
+  columns: string,
+): Promise<T | null> {
+  const { data } = await supabaseAdmin
+    .from("ai_segments")
+    .select(columns)
+    .eq("id", segmentId)
+    .maybeSingle();
+  if (!data) return null;
+  const row = data as unknown as T & { is_active?: boolean };
+  if (row.is_active) return row;
+  if (await isSuperAdminUser(userId)) return row;
+  return null;
+}
+
 // ============= LIST PUBLIC ACTIVE SEGMENTS (onboarding) =============
 export const listActiveSegments = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
-    const { data } = await supabaseAdmin
+  .handler(async ({ context }) => {
+    let q = supabaseAdmin
       .from("ai_segments")
-      .select(
-        "id,name,slug,description,icon,sort_order,default_assistant_name,suggested_services",
-      )
-      .eq("is_active", true)
+      .select(SEGMENT_LIST_COLS)
       .order("sort_order", { ascending: true });
+    if (!(await isSuperAdminUser(context.userId))) {
+      q = q.eq("is_active", true);
+    }
+    const { data } = await q;
     return { segments: data ?? [] };
   });
 
@@ -95,14 +118,18 @@ export const completeOnboarding = createServerFn({ method: "POST" })
     const userId = context.userId;
     const applyDefaults = data.apply_segment_defaults !== false;
 
-    const { data: segment } = await supabaseAdmin
-      .from("ai_segments")
-      .select(
-        "id,default_assistant_name,default_tone,default_transfer_keywords,default_transfer_after_messages",
-      )
-      .eq("id", data.segment_id)
-      .maybeSingle();
-    if (!segment) throw new Error("Segmento inválido");
+    const segment = await loadAssignableSegment<{
+      id: string;
+      default_assistant_name: string | null;
+      default_tone: string | null;
+      default_transfer_keywords: string[] | null;
+      default_transfer_after_messages: number | null;
+    }>(
+      data.segment_id,
+      userId,
+      "id,is_active,default_assistant_name,default_tone,default_transfer_keywords,default_transfer_after_messages",
+    );
+    if (!segment) throw new Error("Segmento inválido ou inativo");
 
     const profileUpdate: Record<string, unknown> = {
       onboarding_completed: true,
@@ -358,6 +385,7 @@ export const updateWorkspaceProfile = createServerFn({ method: "POST" })
     z
       .object({
         business_name: z.string().min(1).max(120),
+        business_description: z.string().max(500).optional(),
         segment_id: z.string().uuid(),
         business_hours: HoursSchema,
         business_timezone: z.string().min(1).max(64).optional(),
@@ -395,12 +423,11 @@ export const updateWorkspaceProfile = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { data: seg } = await supabaseAdmin
-      .from("ai_segments")
-      .select("id")
-      .eq("id", data.segment_id)
-      .eq("is_active", true)
-      .maybeSingle();
+    const seg = await loadAssignableSegment<{ id: string }>(
+      data.segment_id,
+      context.userId,
+      "id,is_active",
+    );
     if (!seg) throw new Error("Segmento inválido ou inativo");
     // Defesa em profundidade: a validação de dígito verificador já roda no
     // cliente, mas o servidor não confia nisso — recusa aqui também.
@@ -413,6 +440,9 @@ export const updateWorkspaceProfile = createServerFn({ method: "POST" })
       business_name: data.business_name,
       segment_id: data.segment_id,
     };
+    if (data.business_description !== undefined) {
+      update.business_description = data.business_description;
+    }
     if (data.business_general_info !== undefined) {
       update.business_general_info = data.business_general_info;
     }
@@ -487,14 +517,17 @@ export const updateWorkspaceSegmentWithDefaults = createServerFn({ method: "POST
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { data: segment } = await supabaseAdmin
-      .from("ai_segments")
-      .select(
-        "id,default_assistant_name,default_tone,default_transfer_keywords,default_transfer_after_messages",
-      )
-      .eq("id", data.segment_id)
-      .eq("is_active", true)
-      .maybeSingle();
+    const segment = await loadAssignableSegment<{
+      id: string;
+      default_assistant_name: string | null;
+      default_tone: string | null;
+      default_transfer_keywords: string[] | null;
+      default_transfer_after_messages: number | null;
+    }>(
+      data.segment_id,
+      context.userId,
+      "id,is_active,default_assistant_name,default_tone,default_transfer_keywords,default_transfer_after_messages",
+    );
     if (!segment) throw new Error("Segmento inválido ou inativo");
     const { error } = await supabaseAdmin
       .from("profiles")

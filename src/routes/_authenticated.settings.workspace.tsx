@@ -72,6 +72,7 @@ function WorkspacePage() {
   });
 
   const [name, setName] = React.useState("");
+  const [description, setDescription] = React.useState("");
   const [segmentId, setSegmentId] = React.useState<string>("");
   const [cep, setCep] = React.useState("");
   const [street, setStreet] = React.useState("");
@@ -121,6 +122,7 @@ function WorkspacePage() {
     const p = profileQ.data as
       | {
           business_name?: string;
+          business_description?: string;
           segment_id?: string | null;
           business_hours?: Hours | null;
           business_timezone?: string;
@@ -149,6 +151,7 @@ function WorkspacePage() {
       | undefined;
     if (!p) return;
     setName(p.business_name || "Meu Negócio");
+    setDescription(p.business_description || "");
     setSegmentId(p.segment_id ?? "");
     if (p.business_hours && typeof p.business_hours === "object") {
       // "até 00:00" é ambíguo (meia-noite = início ou fim do dia?) — migra
@@ -341,6 +344,7 @@ function WorkspacePage() {
       await updateProfileFn({
         data: {
           business_name: name.trim(),
+          business_description: description.trim(),
           segment_id: segmentId,
           business_hours: hours,
           business_timezone: tz,
@@ -522,6 +526,14 @@ function WorkspacePage() {
         <Field label="Nome do negócio">
           <input style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
+        <Field label="Descrição do negócio">
+          <textarea
+            style={textareaStyle}
+            value={description}
+            onChange={(e) => setDescription(e.target.value.slice(0, 500))}
+            placeholder="O que o estabelecimento faz. A IA usa isso no atendimento."
+          />
+        </Field>
         <Field label="Segmento">
           <select
             style={inputStyle}
@@ -535,6 +547,7 @@ function WorkspacePage() {
             {segments.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
+                {(s as { is_active?: boolean }).is_active === false ? " (interno)" : ""}
               </option>
             ))}
           </select>

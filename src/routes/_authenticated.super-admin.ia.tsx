@@ -21,6 +21,11 @@ import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
+import {
+  CHATZEN_SEGMENT_PROMPT,
+  CHATZEN_SEGMENT_SLUG,
+  CHATZEN_SUGGESTED_SERVICES,
+} from "@/lib/chatzen-atendimento";
 
 export const Route = createFileRoute("/_authenticated/super-admin/ia")({
   component: SuperAdminAIPage,
@@ -269,8 +274,50 @@ function SegmentsTab() {
 
   if (q.isLoading) return <p style={{ fontSize: 13, opacity: 0.6 }}>Carregando…</p>;
 
+  const openNew = (preset: "blank" | "chatzen") => {
+    if (preset === "chatzen") {
+      setEditing({
+        name: "ChatZen (interno)",
+        slug: CHATZEN_SEGMENT_SLUG,
+        description: "Atendimento oficial ChatZen — não escolher no onboarding.",
+        icon: "💬",
+        is_active: false,
+        segment_prompt: CHATZEN_SEGMENT_PROMPT,
+        default_assistant_name: "Sofia",
+        default_tone: "Amigável",
+        default_transfer_keywords: ["humano", "atendente", "bruno", "reclamação"],
+        default_required_fields: [],
+        default_general_info_fields: [],
+        suggested_services: [...CHATZEN_SUGGESTED_SERVICES],
+      });
+      return;
+    }
+    setEditing({
+      name: "",
+      slug: "",
+      description: "",
+      icon: "🏢",
+      is_active: false,
+      segment_prompt: "",
+      default_assistant_name: "Sofia",
+      default_tone: "Amigável",
+      default_transfer_keywords: [],
+      default_required_fields: [],
+      default_general_info_fields: [],
+      suggested_services: [],
+    });
+  };
+
   return (
     <div className="flex flex-col" style={{ gap: 12 }}>
+      <div className="flex flex-wrap" style={{ gap: 8 }}>
+        <button type="button" style={adminBtnGhost} onClick={() => openNew("blank")}>
+          Novo segmento
+        </button>
+        <button type="button" style={adminBtn} onClick={() => openNew("chatzen")}>
+          Criar ChatZen (interno)
+        </button>
+      </div>
       <div
         className="grid gap-3"
         style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))" }}
@@ -316,7 +363,9 @@ function SegmentsTab() {
           onClose={() => setEditing(null)}
           onSave={async (payload) => {
             try {
-              await upsertFn({ data: payload });
+              const data = { ...payload };
+              if (!data.id) delete data.id;
+              await upsertFn({ data });
               toast.success("Segmento salvo");
               setEditing(null);
               q.refetch();
@@ -407,19 +456,21 @@ function SegmentEditor({
   onClose: () => void;
   onSave: (p: any) => void;
 }) {
+  const isNew = !segment.id;
   const [s, setS] = React.useState({
     id: segment.id,
     name: segment.name,
-    slug: segment.slug,
+    slug: segment.slug ?? "",
     description: segment.description ?? "",
     icon: segment.icon ?? "🏢",
-    is_active: segment.is_active,
-    segment_prompt: segment.segment_prompt,
+    is_active: segment.is_active ?? false,
+    segment_prompt: segment.segment_prompt ?? "",
     default_assistant_name: segment.default_assistant_name ?? "Sofia",
     default_tone: segment.default_tone ?? "Amigável",
     default_transfer_keywords: segment.default_transfer_keywords ?? [],
     default_required_fields: segment.default_required_fields ?? [],
     default_general_info_fields: segment.default_general_info_fields ?? [],
+    suggested_services: segment.suggested_services ?? [],
   });
   const toggleField = (key: string, on: boolean) =>
     setS((prev) => ({
@@ -441,7 +492,7 @@ function SegmentEditor({
       onOpenChange={(o) => {
         if (!o) onClose();
       }}
-      title={`Editar: ${segment.name}`}
+      title={isNew ? "Novo segmento" : `Editar: ${segment.name}`}
       size="lg"
       footer={
         <>
@@ -463,6 +514,23 @@ function SegmentEditor({
             />
           </Field>
         </div>
+        <Field label="Slug (a-z, 0-9, _)">
+          <input
+            style={adminInput}
+            value={s.slug}
+            onChange={(e) =>
+              setS({ ...s, slug: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") })
+            }
+          />
+        </Field>
+        <label className="flex items-center" style={{ gap: 8, marginBottom: 12, fontSize: 13 }}>
+          <input
+            type="checkbox"
+            checked={s.is_active}
+            onChange={(e) => setS({ ...s, is_active: e.target.checked })}
+          />
+          Ativo no onboarding dos clientes
+        </label>
         <Field label="Descrição">
           <input
             style={adminInput}
