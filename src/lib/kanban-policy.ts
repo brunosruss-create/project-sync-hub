@@ -15,3 +15,13 @@ export function nextColumnOnOutbound(
   if (col === "waiting_human" && sender === "human") return "in_progress";
   return null;
 }
+
+/**
+ * Agendamento (chat, Agenda ou IA) move o card para Agendado.
+ * Arquivado não volta; Resolvido pode voltar quando nasce um horário novo.
+ */
+export function canMoveToScheduledOnBooking(
+  current: string | null | undefined,
+): boolean {
+  return (current || "waiting") !== "archived";
+}

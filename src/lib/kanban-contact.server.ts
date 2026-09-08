@@ -1,5 +1,9 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { nextColumnOnOutbound, type KanbanOutboundSender } from "@/lib/kanban-policy";
+import {
+  canMoveToScheduledOnBooking,
+  nextColumnOnOutbound,
+  type KanbanOutboundSender,
+} from "@/lib/kanban-policy";
 
 const TERMINAL = new Set(["resolved", "archived"]);
 
@@ -24,6 +28,23 @@ export async function patchContactKanban(
   }
   if (Object.keys(next).length === 0) return;
   await supabaseAdmin.from("contacts").update(next).eq("id", contactId);
+}
+
+/**
+ * Todo agendamento (criar/remarcar, inclusive pela IA) vai para Agendado.
+ * Sai de Resolvido; arquivado continua sem voltar.
+ */
+export async function moveContactToScheduled(contactId: string): Promise<void> {
+  if (!contactId) return;
+  const { data } = await supabaseAdmin
+    .from("contacts")
+    .select("kanban_column")
+    .eq("id", contactId)
+    .maybeSingle();
+  if (!data) return;
+  const current = String((data as { kanban_column?: string }).kanban_column ?? "waiting");
+  if (!canMoveToScheduledOnBooking(current)) return;
+  await supabaseAdmin.from("contacts").update({ kanban_column: "scheduled" }).eq("id", contactId);
 }
 
 /** Resposta da IA ou de um humano: tira de Aguardando (e da fila humana, se for humano). */

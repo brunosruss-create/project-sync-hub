@@ -11,10 +11,12 @@ type Props = {
   platform: SocialPlatform;
   value: PostType | null;
   onChange: (pt: PostType) => void;
+  /** Quando informado, mostra só estes formatos (os que a mídia atual aceita). */
+  types?: PostType[];
 };
 
-export function FormatPicker({ platform, value, onChange }: Props) {
-  const types = getSupportedPostTypes(platform);
+export function FormatPicker({ platform, value, onChange, types: typesProp }: Props) {
+  const types = typesProp ?? getSupportedPostTypes(platform);
   const hint = value ? describePostType(platform, value) : "";
 
   return (

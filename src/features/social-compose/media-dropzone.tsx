@@ -51,11 +51,11 @@ export function MediaDropzone({ items, onChange, ownerUserId, accept, helper }: 
         };
         try {
           if (check.type === "image") {
-            const dim = await probeImage(url);
+            const dim = await probeImage(item.url);
             item.width = dim.width;
             item.height = dim.height;
           } else {
-            const meta = await probeVideo(url);
+            const meta = await probeVideo(item.url);
             item.durationSec = meta.durationSec;
             item.width = meta.width;
             item.height = meta.height;

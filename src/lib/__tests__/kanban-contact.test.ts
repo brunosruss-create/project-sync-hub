@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { nextColumnOnOutbound } from "@/lib/kanban-policy";
+import { canMoveToScheduledOnBooking, nextColumnOnOutbound } from "@/lib/kanban-policy";
 
 type Result = { data?: unknown; error?: unknown };
 const queue: Result[] = [];
@@ -29,6 +29,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 
 import {
   advanceKanbanOnOutbound,
+  moveContactToScheduled,
   patchContactKanban,
   releaseKanbanIfNoActiveAppointment,
 } from "@/lib/kanban-contact.server";
@@ -53,6 +54,15 @@ describe("nextColumnOnOutbound", () => {
   });
 });
 
+describe("canMoveToScheduledOnBooking", () => {
+  it("sai de resolved para scheduled; archived não", () => {
+    expect(canMoveToScheduledOnBooking("resolved")).toBe(true);
+    expect(canMoveToScheduledOnBooking("waiting")).toBe(true);
+    expect(canMoveToScheduledOnBooking("in_progress")).toBe(true);
+    expect(canMoveToScheduledOnBooking("archived")).toBe(false);
+  });
+});
+
 describe("patchContactKanban", () => {
   beforeEach(() => {
     queue.length = 0;
@@ -74,6 +84,25 @@ describe("patchContactKanban", () => {
   it("não sobrescreve archived", async () => {
     queue.push({ data: { kanban_column: "archived" } });
     await patchContactKanban("c1", { kanban_column: "scheduled" });
+    expect(updates).toHaveLength(0);
+  });
+});
+
+describe("moveContactToScheduled", () => {
+  beforeEach(() => {
+    queue.length = 0;
+    updates.length = 0;
+  });
+
+  it("booking pode sair de resolved para scheduled", async () => {
+    queue.push({ data: { kanban_column: "resolved" } });
+    await moveContactToScheduled("c1");
+    expect(updates[0]).toEqual({ kanban_column: "scheduled" });
+  });
+
+  it("archived não volta para scheduled", async () => {
+    queue.push({ data: { kanban_column: "archived" } });
+    await moveContactToScheduled("c1");
     expect(updates).toHaveLength(0);
   });
 });

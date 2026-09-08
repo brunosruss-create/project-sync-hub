@@ -27,7 +27,7 @@ import {
   type NativeMetaMessageKey,
 } from "@/lib/meta-automation-template";
 import { loadApprovedNativeTemplate } from "@/lib/meta-native-templates.server";
-import { patchContactKanban, releaseKanbanIfNoActiveAppointment } from "@/lib/kanban-contact.server";
+import { moveContactToScheduled, releaseKanbanIfNoActiveAppointment } from "@/lib/kanban-contact.server";
 
 type ProfileLite = {
   id: string;
@@ -891,7 +891,7 @@ export async function createAppointmentFromAI(
   }
 
   if (contactId) {
-    await patchContactKanban(contactId, { kanban_column: "scheduled" });
+    await moveContactToScheduled(contactId);
   }
 
   return {

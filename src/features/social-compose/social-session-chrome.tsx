@@ -71,9 +71,10 @@ export function SocialSessionChrome() {
           : jobTitle(job);
   const accountName = connectedAccountName(accounts, channel);
   const hint = socialJobHint(job, channel);
-  // Canal só faz sentido onde o conteúdo é por-rede (Comentários, Automações,
-  // Novo post). Em Posts a lista é única e cada card mostra suas redes.
-  const showChannels = job !== "posts";
+  // Canal só faz sentido onde o conteúdo é por-rede (Comentários, Automações).
+  // Em Posts a lista é única; no Novo post a escolha de redes é multi-seleção
+  // dentro da própria tela, então não há aba Canal aqui.
+  const showChannels = job !== "posts" && job !== "compose";
 
   const go = (to: string, nextChannel: SocialChannel) => {
     const nextJob = jobFromPath(to);

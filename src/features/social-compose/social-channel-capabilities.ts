@@ -81,10 +81,7 @@ export function socialJobHint(job: SocialJobId, channel: SocialChannel): string 
     return "Suas publicações. Abra um post para editar ou ver comentários.";
   }
   if (job === "compose") {
-    if (channel === "youtube") return "Título, descrição e playlist são deste canal. Dá para marcar outras redes no mesmo post.";
-    if (channel === "tiktok") return "Vídeo neste canal. Foto não publica no TikTok. Dá para marcar outras redes no mesmo post.";
-    if (channel === "facebook") return "Legenda neste canal. Opcional: primeiro comentário na Página. Dá para marcar outras redes no mesmo post.";
-    return "Legenda neste canal. Dá para marcar outras redes no mesmo post.";
+    return "Escolha as redes. Cada uma publica no seu formato, com a mesma mídia e legenda.";
   }
   if (job === "comments") {
     if (!cap.comments) return null;

@@ -14,27 +14,27 @@ import {
   listYoutubePlaylists,
 } from "@/lib/social-publishing.functions";
 import {
-  validatePostTarget,
   PLATFORM_LABELS,
-  POST_TYPE_LABELS,
   getLimits,
-  getSupportedPostTypes,
-  suggestPostType,
   mediaSubsetForPlatform,
-  describePostType,
-  compatibleCrossPosts,
   type StoredMediaItem,
   type SocialPlatform,
-  type PostType,
 } from "@/lib/social-post-validation";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { UpgradePrompt } from "@/features/settings/upgrade-cta";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { MediaDropzone } from "@/features/social-compose/media-dropzone";
-import { AlsoPublishPicker, type TargetDraft } from "@/features/social-compose/network-picker";
+import { type TargetDraft } from "@/features/social-compose/network-picker";
 import { FormatPicker } from "@/features/social-compose/format-picker";
 import { PreviewPanel } from "@/features/social-compose/preview-panel";
-import { parseSocialChannel } from "@/features/social-compose/social-session";
+import {
+  compatibleTypesFor,
+  enabledSelections,
+  newNetSel,
+  reconcileSelection,
+  selectionValid,
+  type NetSel,
+} from "@/features/social-compose/compose-selection";
 
 const ComposeSearchSchema = z.object({
   aiAssetId: z.string().optional(),
@@ -51,6 +51,14 @@ export const Route = createFileRoute("/_authenticated/social/compose")({
   validateSearch: (search) => ComposeSearchSchema.parse(search),
 });
 
+type Account = {
+  id: string;
+  platform: SocialPlatform;
+  account_id?: string;
+  account_name?: string | null;
+  status?: string;
+};
+
 function SocialComposePage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
@@ -66,12 +74,12 @@ function SocialComposePage() {
     queryFn: () => listAccountsFn(),
   });
 
-  const accounts = (accountsQ.data?.accounts ?? []).filter(
+  const accounts: Account[] = (accountsQ.data?.accounts ?? []).filter(
     (a: any) => a.status === "connected",
   );
+  const accountSig = accounts.map((a) => `${a.id}:${a.platform}`).join("|");
 
-  const channel = parseSocialChannel(search.network ?? search.channel);
-  const channelTypes = getSupportedPostTypes(channel);
+  const preferredPlatform = search.network ?? search.channel;
 
   const initialText = React.useMemo(() => {
     if (!search.text) return "";
@@ -86,115 +94,76 @@ function SocialComposePage() {
   }, [search.text, search.hashtags]);
 
   const [baseText, setBaseText] = React.useState(initialText);
-  const [sharedTitle, setSharedTitle] = React.useState("");
   const [media, setMedia] = React.useState<StoredMediaItem[]>(
     search.mediaUrl
       ? [{ url: search.mediaUrl, type: /\.(mp4|mov|webm)$/i.test(search.mediaUrl) ? "video" : "image" }]
       : [],
   );
-  const [postType, setPostType] = React.useState<PostType | null>(channelTypes[0] ?? null);
-  const [alsoTargets, setAlsoTargets] = React.useState<TargetDraft[]>([]);
-  const [firstComment, setFirstComment] = React.useState("");
-  const [youtubePlaylistId, setYoutubePlaylistId] = React.useState("");
-  const [submitting, setSubmitting] = React.useState(false);
+  const [selections, setSelections] = React.useState<NetSel[]>([]);
   const [scheduledFor, setScheduledFor] = React.useState("");
   const [timezone] = React.useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const [aiHydrated, setAiHydrated] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
 
-  const mediaItems = media.map((m) => ({ type: m.type, mime: m.mime, durationSec: m.durationSec }));
   const mediaSig = media.map((m) => `${m.url}:${m.type}:${m.durationSec ?? ""}:${m.mime ?? ""}`).join("|");
 
+  // Monta/atualiza a lista de redes a partir das contas conectadas, preservando
+  // o que o usuário já editou, e recalcula formato/compatibilidade pela mídia.
   React.useEffect(() => {
-    const types = getSupportedPostTypes(channel);
-    const next =
-      media.length > 0
-        ? (suggestPostType(channel, mediaItems) ?? types[0] ?? null)
-        : (types[0] ?? null);
-    setPostType(next);
-    setAlsoTargets([]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao trocar o canal
-  }, [channel]);
-
-  React.useEffect(() => {
-    if (!postType) {
-      setAlsoTargets([]);
-      return;
-    }
-    const ok = compatibleCrossPosts(channel, postType, mediaItems);
-    setAlsoTargets((prev) =>
-      prev.filter((t) => ok.some((o) => o.platform === t.platform && o.postType === t.postType)),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mediaSig, postType, channel]);
-
-  React.useEffect(() => {
-    if (aiHydrated) return;
-    if (!search.aiAssetId || !search.network) return;
-    const suggested = suggestPostType(search.network as SocialPlatform, mediaItems);
-    if (suggested) setPostType(suggested);
-    setAiHydrated(true);
-  }, [aiHydrated, search.aiAssetId, search.network, mediaSig]);
-
-  const primaryAccount = accounts.find((a: any) => a.platform === channel) ?? null;
-  const cameFromAiFlow = Boolean(search.aiAssetId);
-  const aiFlowStuck =
-    cameFromAiFlow && !accountsQ.isLoading && !primaryAccount && aiHydrated;
-
-  const activeType =
-    postType && channelTypes.includes(postType) ? postType : (channelTypes[0] ?? null);
-  const limits = activeType ? getLimits(channel, activeType) : null;
-  const titleLimit = limits?.titleLimit ?? null;
-  const needsTitle = Boolean(titleLimit);
-  const dropAccept = limits
-    ? [...limits.imageFormats, ...limits.videoFormats].join(",")
-    : undefined;
-  const dropHelper = activeType
-    ? `${POST_TYPE_LABELS[activeType]}: ${describePostType(channel, activeType)}. WebP vira JPEG no envio.`
-    : undefined;
-
-  const primaryDraft: TargetDraft | null = primaryAccount && activeType
-    ? {
-        connectionId: primaryAccount.id,
-        platform: channel,
-        accountName: primaryAccount.account_name ?? channel,
-        postType: activeType,
-        title: sharedTitle || undefined,
-        firstComment: channel === "facebook" ? firstComment : undefined,
-        youtubePlaylistId: channel === "youtube" ? youtubePlaylistId : undefined,
+    if (!accountsQ.data) return;
+    setSelections((prev) => {
+      const byId = new Map(prev.map((s) => [s.connectionId, s]));
+      const next: NetSel[] = accounts.map((a) => {
+        const existing = byId.get(a.id);
+        if (existing) return existing;
+        return newNetSel({
+          connectionId: a.id,
+          platform: a.platform,
+          accountName: a.account_name ?? a.platform,
+          enabled: preferredPlatform ? a.platform === preferredPlatform : false,
+        });
+      });
+      if (next.length > 0 && !next.some((n) => n.enabled)) {
+        next[0] = { ...next[0], enabled: true };
       }
-    : null;
+      return reconcileSelection(next, media);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountSig, accountsQ.data]);
 
-  const allTargets = primaryDraft ? [primaryDraft, ...alsoTargets] : alsoTargets;
+  // Ao trocar a mídia: re-sugere formato e reavalia compatibilidade de cada rede.
+  React.useEffect(() => {
+    setSelections((prev) => reconcileSelection(prev, media));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mediaSig]);
 
-  const primaryValidation = activeType
-    ? validatePostTarget({
-        platform: channel,
-        postType: activeType,
-        text: baseText,
-        title: sharedTitle || undefined,
-        mediaItems,
-      })
-    : null;
-  const titleMissing = Boolean(titleLimit && !sharedTitle.trim());
-  const mediaWarning =
-    primaryValidation && !primaryValidation.valid
-      ? primaryValidation.violations[0]?.message
-      : null;
+  const patchSel = (connectionId: string, patch: Partial<NetSel>) =>
+    setSelections((prev) =>
+      prev.map((n) => (n.connectionId === connectionId ? { ...n, ...patch } : n)),
+    );
+  const toggleSel = (connectionId: string) =>
+    setSelections((prev) =>
+      prev.map((n) => (n.connectionId === connectionId ? { ...n, enabled: !n.enabled } : n)),
+    );
 
-  const isStory = activeType === "story" || activeType === "stories";
-  const onlyYoutube = channel === "youtube";
-  const textPlaceholder = onlyYoutube
-    ? "Descrição do YouTube…"
-    : activeType
-      ? `Legenda do ${POST_TYPE_LABELS[activeType]}…`
-      : "Escreva a legenda…";
+  const validation = selectionValid(selections, baseText, media);
+  const enabled = enabledSelections(selections);
+  const canSubmit = validation.canSubmit;
+  const errorByConn = new Map(validation.errors.map((e) => [e.connectionId, e.message]));
 
-  const canSubmit =
-    Boolean(primaryDraft && activeType && primaryValidation?.valid && !titleMissing);
+  const previewTargets: TargetDraft[] = enabled.map((n) => ({
+    connectionId: n.connectionId,
+    platform: n.platform,
+    accountName: n.accountName,
+    postType: n.postType,
+    title: n.title || undefined,
+    firstComment: n.platform === "facebook" ? n.firstComment || undefined : undefined,
+    youtubePlaylistId: n.platform === "youtube" ? n.youtubePlaylistId || undefined : undefined,
+  }));
 
   const handleSubmit = async (mode: "now" | "scheduled") => {
-    if (!canSubmit || !primaryDraft) {
-      toast.error(mediaWarning ?? "Complete o post antes de publicar.");
+    const v = selectionValid(selections, baseText, media);
+    if (!v.canSubmit) {
+      toast.error(v.errors[0]?.message ?? "Escolha ao menos uma rede compatível.");
       return;
     }
     if (mode === "scheduled" && !scheduledFor) {
@@ -208,9 +177,16 @@ function SocialComposePage() {
 
     setSubmitting(true);
     try {
+      const targets = enabledSelections(selections);
       const { id: postId } = await createDraftFn({ data: { baseText } });
-      const targetIds: string[] = [];
-      for (const t of allTargets) {
+      const meta: Array<{
+        targetId: string;
+        platform: SocialPlatform;
+        accountName: string;
+        firstComment?: string;
+        youtubePlaylistId?: string;
+      }> = [];
+      for (const t of targets) {
         const subset = mediaSubsetForPlatform(t.platform, media);
         const { id: targetId } = await addTargetFn({
           data: {
@@ -218,47 +194,64 @@ function SocialComposePage() {
             connectionId: t.connectionId,
             platform: t.platform,
             postType: t.postType!,
-            text: t.textOverride ?? baseText,
-            title: (t.title ?? sharedTitle) || undefined,
+            text: baseText,
+            title: t.title || undefined,
             mediaUrls: subset.map((m) => m.url),
             mediaItems: subset,
           },
         });
-        targetIds.push(targetId);
+        meta.push({
+          targetId,
+          platform: t.platform,
+          accountName: t.accountName,
+          firstComment: t.platform === "facebook" ? t.firstComment || undefined : undefined,
+          youtubePlaylistId: t.platform === "youtube" ? t.youtubePlaylistId || undefined : undefined,
+        });
       }
       const iso =
         mode === "scheduled" && scheduledFor
           ? new Date(scheduledFor).toISOString()
           : undefined;
-      await submitFn({
+      const resp = await submitFn({
         data: {
           postId,
-          targets: targetIds.map((id, i) => ({
-            targetId: id,
+          targets: meta.map((m) => ({
+            targetId: m.targetId,
             mode,
             ...(mode === "scheduled" ? { scheduledFor: iso, timezone } : {}),
-            firstComment: allTargets[i]?.firstComment,
-            youtubePlaylistId: allTargets[i]?.youtubePlaylistId,
+            firstComment: m.firstComment,
+            youtubePlaylistId: m.youtubePlaylistId,
           })),
         },
       });
-      toast.success(mode === "now" ? "Publicando..." : "Post agendado!");
-      if (caps.comment_to_dm && (channel === "instagram" || channel === "facebook")) {
+
+      const failed = (resp?.results ?? []).filter((r: { ok: boolean }) => !r.ok);
+      if (failed.length > 0) {
+        const names = failed.map((f: { targetId: string }) => {
+          const m = meta.find((x) => x.targetId === f.targetId);
+          return m ? PLATFORM_LABELS[m.platform] : "rede";
+        });
+        toast.error(`Não publicou em: ${names.join(", ")}.`);
+      } else {
+        toast.success(mode === "now" ? "Publicando..." : "Post agendado!");
+      }
+
+      const dmPlatform = enabled.find(
+        (n) => n.platform === "instagram" || n.platform === "facebook",
+      )?.platform;
+      if (caps.comment_to_dm && dmPlatform) {
         toast.message("Quer uma DM automática quando comentarem uma palavra?", {
           action: {
             label: "Criar regra",
             onClick: () =>
               navigate({
                 to: "/social/automations" as any,
-                search: { channel, postId } as any,
+                search: { channel: dmPlatform, postId } as any,
               }),
           },
         });
       }
-      navigate({
-        to: "/social/posts" as any,
-        search: { channel } as any,
-      });
+      navigate({ to: "/social/posts" as any, search: {} as any });
     } catch (e: any) {
       toast.error(e?.message ?? "Falha ao publicar.");
     } finally {
@@ -274,6 +267,8 @@ function SocialComposePage() {
       </div>
     );
   }
+
+  const noAccounts = !accountsQ.isLoading && accounts.length === 0;
 
   return (
     <div
@@ -291,11 +286,10 @@ function SocialComposePage() {
         }
       `}</style>
       <div className="flex flex-col" style={{ gap: 16, minWidth: 0 }}>
-
-        {aiFlowStuck || (!accountsQ.isLoading && !primaryAccount) ? (
+        {noAccounts ? (
           <Card style={{ padding: 14, background: "color-mix(in oklab, var(--danger, #EF4444) 8%, transparent)" }}>
             <div style={{ fontSize: 13 }}>
-              Nenhuma conta de {PLATFORM_LABELS[channel]} conectada.{" "}
+              Nenhuma conta conectada.{" "}
               <a href="/connections" style={{ color: "var(--brand-400)" }}>
                 Conecte em Integrações
               </a>
@@ -305,45 +299,120 @@ function SocialComposePage() {
         ) : null}
 
         <Card style={{ padding: 16 }}>
-          <FormatPicker platform={channel} value={activeType} onChange={setPostType} />
-        </Card>
-
-        <Card style={{ padding: 16 }}>
           <div style={labelStyle}>Mídia</div>
           <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
-            Arquivo deste formato. Para outro formato, troque a faixa acima e envie o arquivo certo.
+            Uma mídia para todas as redes. Cada rede publica no formato que ela aceita.
           </p>
           <MediaDropzone
             items={media}
             onChange={setMedia}
             ownerUserId={workspaceOwnerId}
-            accept={dropAccept}
-            helper={dropHelper}
+            helper="Foto ou vídeo. WebP vira JPEG no envio."
           />
-          {mediaWarning ? (
-            <p style={{ fontSize: 12, color: "#B45309", marginTop: 10 }}>{mediaWarning}</p>
-          ) : null}
         </Card>
 
         <Card style={{ padding: 16 }}>
-          <div style={labelStyle}>{onlyYoutube ? "Descrição" : "Texto"}</div>
-          {needsTitle && (
-            <div style={{ marginBottom: 10 }}>
-              <input
-                value={sharedTitle}
-                onChange={(e) => setSharedTitle(e.target.value.slice(0, titleLimit === 999 ? 100 : titleLimit ?? 100))}
-                placeholder="Título (YouTube ou carrossel TikTok)"
-                style={inputStyle}
-              />
-              <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>
-                {sharedTitle.length}/{titleLimit ?? 100} caracteres
-              </div>
+          <div style={labelStyle}>Redes</div>
+          {media.length === 0 ? (
+            <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              Envie a mídia acima para escolher as redes e os formatos.
+            </p>
+          ) : selections.length === 0 ? (
+            <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              Nenhuma conta conectada.
+            </p>
+          ) : (
+            <div className="flex flex-col" style={{ gap: 14 }}>
+              {selections.map((n) => {
+                const account = accounts.find((a) => a.id === n.connectionId);
+                const rowError = errorByConn.get(n.connectionId);
+                const titleLimit = n.postType
+                  ? getLimits(n.platform, n.postType)?.titleLimit ?? null
+                  : null;
+                return (
+                  <div
+                    key={n.connectionId}
+                    style={{
+                      border: "1px solid var(--border)",
+                      borderRadius: "var(--radius-control)",
+                      padding: 12,
+                      opacity: n.incompatible ? 0.7 : 1,
+                    }}
+                  >
+                    <label className="flex items-center" style={{ gap: 8, cursor: n.incompatible ? "not-allowed" : "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={n.enabled}
+                        disabled={n.incompatible}
+                        onChange={() => toggleSel(n.connectionId)}
+                      />
+                      <span style={{ fontSize: 14, fontWeight: 600 }}>
+                        {PLATFORM_LABELS[n.platform]}
+                        {n.accountName ? (
+                          <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>
+                            {" "}({n.accountName})
+                          </span>
+                        ) : null}
+                      </span>
+                    </label>
+
+                    {n.incompatible ? (
+                      <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
+                        {n.incompatibleReason ?? "Este arquivo não serve nesta rede."}
+                      </p>
+                    ) : n.enabled ? (
+                      <div style={{ marginTop: 10 }}>
+                        <FormatPicker
+                          platform={n.platform}
+                          value={n.postType}
+                          types={compatibleTypesFor(n.platform, media)}
+                          onChange={(pt) => patchSel(n.connectionId, { postType: pt })}
+                        />
+                        {titleLimit ? (
+                          <input
+                            value={n.title}
+                            onChange={(e) =>
+                              patchSel(n.connectionId, { title: e.target.value.slice(0, titleLimit) })
+                            }
+                            placeholder="Título (obrigatório nesta rede)"
+                            style={{ ...inputStyle, marginTop: 10 }}
+                          />
+                        ) : null}
+                        {n.platform === "facebook" ? (
+                          <input
+                            value={n.firstComment}
+                            onChange={(e) => patchSel(n.connectionId, { firstComment: e.target.value })}
+                            placeholder="Primeiro comentário na Página (opcional)"
+                            style={{ ...inputStyle, marginTop: 10 }}
+                          />
+                        ) : null}
+                        {n.platform === "youtube" ? (
+                          <div style={{ marginTop: 10 }}>
+                            <YoutubePlaylistField
+                              accountId={account?.account_id ?? ""}
+                              value={n.youtubePlaylistId}
+                              onChange={(id) => patchSel(n.connectionId, { youtubePlaylistId: id })}
+                            />
+                          </div>
+                        ) : null}
+                        {rowError ? (
+                          <p style={{ fontSize: 12, color: "#B45309", marginTop: 8 }}>{rowError}</p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
           )}
+        </Card>
+
+        <Card style={{ padding: 16 }}>
+          <div style={labelStyle}>Texto</div>
           <textarea
             value={baseText}
             onChange={(e) => setBaseText(e.target.value)}
-            placeholder={textPlaceholder}
+            placeholder="Escreva a legenda…"
             style={{
               width: "100%",
               minHeight: 120,
@@ -357,133 +426,73 @@ function SocialComposePage() {
               resize: "vertical",
             }}
           />
-          {limits ? (
+          {validation.charLimit != null ? (
             <div style={{ marginTop: 8, fontSize: 11, color: "var(--text-muted)" }}>
-              {baseText.length}/{limits.charLimit}
+              {baseText.length}/{validation.charLimit}
             </div>
-          ) : null}
-          {isStory ? (
-            <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
-              No Stories a API não desenha a legenda em cima da arte. Se a frase precisa aparecer, coloque na
-              imagem.
-            </p>
           ) : null}
         </Card>
 
-        {activeType ? (
-          <AlsoPublishPicker
-            accounts={accounts}
-            media={media}
-            sourcePlatform={channel}
-            sourceType={activeType}
-            selected={alsoTargets}
-            onChange={setAlsoTargets}
-          />
-        ) : null}
-
-        {(channel === "facebook" || channel === "youtube") && primaryAccount && (
-          <Card style={{ padding: 16 }}>
-            <div style={labelStyle}>
-              {channel === "facebook" ? "Opções do Facebook" : "Opções do YouTube"}
-            </div>
-            {channel === "facebook" && (
-              <label style={{ fontSize: 12 }}>
-                Primeiro comentário na Página (opcional)
-                <input
-                  value={firstComment}
-                  onChange={(e) => setFirstComment(e.target.value)}
-                  style={inputStyle}
-                />
-              </label>
-            )}
-            {channel === "youtube" && (
-              <YoutubePlaylistField
-                accountId={(primaryAccount as any).account_id ?? ""}
-                value={youtubePlaylistId}
-                onChange={setYoutubePlaylistId}
-              />
-            )}
-          </Card>
-        )}
-
-        {primaryDraft && (
-          <Card style={{ padding: 16 }}>
-            {titleMissing ? (
-              <p style={{ marginBottom: 12, fontSize: 12, color: "#B45309" }}>Preencha o título.</p>
-            ) : null}
-            <div className="flex flex-wrap items-center" style={{ gap: 10, marginBottom: 12 }}>
-              <input
-                type="datetime-local"
-                value={scheduledFor}
-                onChange={(e) => setScheduledFor(e.target.value)}
-                style={{
-                  height: 34,
-                  padding: "0 10px",
-                  borderRadius: "var(--radius-control)",
-                  border: "1px solid var(--border-strong)",
-                  background: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  fontSize: 13,
-                }}
-              />
-              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{timezone}</span>
-            </div>
-            <div className="flex items-center" style={{ gap: 8 }}>
-              <button
-                type="button"
-                onClick={() => handleSubmit("now")}
-                disabled={submitting || !canSubmit}
-                className="btn-primary"
-              >
-                <Send size={14} />
-                {submitting ? "Publicando..." : "Publicar agora"}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSubmit("scheduled")}
-                disabled={submitting || !canSubmit}
-                className="inline-flex items-center"
-                style={{
-                  gap: 6,
-                  height: 32,
-                  padding: "0 14px",
-                  borderRadius: "var(--radius-pill)",
-                  border: "1px solid var(--border-strong)",
-                  background: "transparent",
-                  color: "var(--text-primary)",
-                  fontSize: 13,
-                  fontWeight: 500,
-                  cursor: "pointer",
-                }}
-              >
-                <Clock size={14} />
-                Agendar
-              </button>
-            </div>
-          </Card>
-        )}
+        <Card style={{ padding: 16 }}>
+          <div className="flex flex-wrap items-center" style={{ gap: 10, marginBottom: 12 }}>
+            <input
+              type="datetime-local"
+              value={scheduledFor}
+              onChange={(e) => setScheduledFor(e.target.value)}
+              style={{
+                height: 34,
+                padding: "0 10px",
+                borderRadius: "var(--radius-control)",
+                border: "1px solid var(--border-strong)",
+                background: "var(--bg-surface)",
+                color: "var(--text-primary)",
+                fontSize: 13,
+              }}
+            />
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{timezone}</span>
+          </div>
+          <div className="flex items-center" style={{ gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => handleSubmit("now")}
+              disabled={submitting || !canSubmit}
+              className="btn-primary"
+            >
+              <Send size={14} />
+              {submitting ? "Publicando..." : "Publicar agora"}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSubmit("scheduled")}
+              disabled={submitting || !canSubmit}
+              className="inline-flex items-center"
+              style={{
+                gap: 6,
+                height: 32,
+                padding: "0 14px",
+                borderRadius: "var(--radius-pill)",
+                border: "1px solid var(--border-strong)",
+                background: "transparent",
+                color: "var(--text-primary)",
+                fontSize: 13,
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+            >
+              <Clock size={14} />
+              Agendar
+            </button>
+          </div>
+        </Card>
       </div>
 
       <aside className="zf-compose-preview" style={{ position: "sticky", top: 16 }}>
         <div style={{ ...labelStyle, marginBottom: 10 }}>Preview</div>
         <PreviewPanel
-          targets={
-            allTargets.length > 0
-              ? allTargets
-              : activeType
-                ? [
-                    {
-                      connectionId: "preview",
-                      platform: channel,
-                      accountName: PLATFORM_LABELS[channel],
-                      postType: activeType,
-                    },
-                  ]
-                : []
-          }
+          targets={previewTargets}
           media={media}
           baseText={baseText}
-          sharedTitle={sharedTitle}
+          sharedTitle={enabled.find((n) => n.title)?.title ?? ""}
         />
       </aside>
     </div>

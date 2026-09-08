@@ -35,6 +35,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { listProfessionals } from "@/lib/professionals.functions";
 import { notifyAppointmentChange } from "@/lib/appointments.functions";
+import { moveContactToScheduled } from "@/lib/kanban-scheduled";
 
 interface Props {
   /** Quando ausente, o modal mostra um picker de contato (uso pela Agenda). */
@@ -509,8 +510,6 @@ export function ScheduleModal({
         }
       }
 
-      await supabase.from("contacts").update({ kanban_column: "scheduled" }).eq("id", ctc.id);
-
       await supabase.from("messages").insert({
         owner_user_id: workspaceOwnerId,
         contact_id: ctc.id,
@@ -521,6 +520,8 @@ export function ScheduleModal({
         sent_by: user?.id ?? null,
       });
     }
+
+    await moveContactToScheduled(ctc.id);
 
     const kind: "created" | "rescheduled" = initial?.id
       ? previousStartsAtUtcIso && previousStartsAtUtcIso !== startsAtUtc.toISOString()

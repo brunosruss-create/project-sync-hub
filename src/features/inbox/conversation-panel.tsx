@@ -3,7 +3,6 @@ import {
   X,
   MoreVertical,
   CheckCheck,
-  UserPlus,
   AlertOctagon,
   Tag,
   Ban,
@@ -1037,6 +1036,11 @@ export function ConversationPanel({
                     {releasingAi ? "Devolvendo…" : "Devolver para a IA"}
                   </HeaderButton>
                 )}
+                {contact.kanban_column !== "resolved" && (
+                  <HeaderButton onClick={() => void actions.resolveContact(contact.id)}>
+                    Resolver
+                  </HeaderButton>
+                )}
                 <HeaderButton onClick={() => setTransferOpen(true)}>
                   Transferir
                 </HeaderButton>
@@ -1070,9 +1074,6 @@ export function ConversationPanel({
                   }}
                   onMouseLeave={() => setMenuOpen(false)}
                 >
-                  <MenuItem icon={<UserPlus size={14} />} onClick={() => { setMenuOpen(false); setTransferOpen(true); }}>
-                    Transferir para agente
-                  </MenuItem>
                   {contact.assignedAgent && (
                     <MenuItem
                       icon={<Bot size={14} />}
@@ -1090,16 +1091,6 @@ export function ConversationPanel({
                   </MenuItem>
                   <MenuItem icon={<Tag size={14} />} onClick={() => { setMenuOpen(false); setTab("contact"); }}>
                     Adicionar tag
-                  </MenuItem>
-                  <MenuItem icon={<CalendarPlus size={14} />} onClick={() => { setMenuOpen(false); openSchedule(); }}>
-                    Agendar atendimento
-                  </MenuItem>
-                  <MenuItem
-                    icon={<CheckCheck size={14} style={{ color: "#64748B" }} />}
-                    onClick={() => { setMenuOpen(false); void actions.resolveContact(contact.id); }}
-                    disabled={contact.kanban_column === "resolved"}
-                  >
-                    Resolver conversa
                   </MenuItem>
                   <MenuItem
                     icon={<Ban size={14} style={{ color: "#EF4444" }} />}
