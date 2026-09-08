@@ -30,9 +30,15 @@ export const getAiGlobalSettings = createServerFn({ method: "POST" })
       .from("global_settings")
       .select("key,value,description")
       .in("key", SETTING_KEYS as unknown as string[]);
-    const map: Record<string, { value: string; description: string | null }> = {};
+    const { maskSecret } = await import("@/lib/stripe-settings.server");
+    const map: Record<string, { value: string; description: string | null; length: number }> = {};
     for (const r of data ?? []) {
-      map[r.key] = { value: r.value ?? "", description: r.description ?? null };
+      const raw = r.value ?? "";
+      map[r.key] = {
+        value: r.key === "gemini_api_key" ? (maskSecret(raw) ?? "") : raw,
+        description: r.description ?? null,
+        length: raw.length,
+      };
     }
     return { settings: map };
   });

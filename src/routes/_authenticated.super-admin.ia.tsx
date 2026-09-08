@@ -88,7 +88,8 @@ function GeminiTab() {
   const testFn = useServerFn(testGeminiConnection);
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["ai-globals"], queryFn: () => fetchFn() });
-  const savedKeyValue = q.data?.settings?.gemini_api_key?.value ?? "";
+  const savedKeyMasked = q.data?.settings?.gemini_api_key?.value ?? "";
+  const savedKeyLength = q.data?.settings?.gemini_api_key?.length ?? 0;
   const [form, setForm] = React.useState<Record<string, string>>({});
   React.useEffect(() => {
     if (q.data?.settings) {
@@ -165,14 +166,14 @@ function GeminiTab() {
             style={adminInput}
             value={form.gemini_api_key ?? ""}
             onChange={(e) => setForm({ ...form, gemini_api_key: e.target.value })}
-            placeholder={savedKeyValue ? "Deixe vazio para manter a chave atual" : "AIzaSy…"}
+            placeholder={savedKeyLength ? "Deixe vazio para manter a chave atual" : "AIzaSy…"}
             autoComplete="off"
           />
           <div style={{ marginTop: 6 }}>
-            {savedKeyValue ? (
+            {savedKeyLength ? (
               <Badge variant="success">
                 <CheckCircle2 size={11} aria-hidden />
-                Chave salva no banco (••••{savedKeyValue.slice(-4)}, {savedKeyValue.length} caracteres)
+                Chave salva no banco ({savedKeyMasked}, {savedKeyLength} caracteres)
               </Badge>
             ) : (
               <Badge variant="warning">
