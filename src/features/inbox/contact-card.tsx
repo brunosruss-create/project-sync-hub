@@ -1,7 +1,8 @@
 import * as React from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertTriangle, Lock, MoreVertical } from "lucide-react";
+import { AlertTriangle, Check, Lock, MoreVertical, X } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
 import {
   type ContactCard as Contact,
   formatRelative,
@@ -9,6 +10,10 @@ import {
   formatMessagePreview,
 } from "./data";
 import { ContactAvatar } from "./contact-avatar";
+import { applyAttendanceOutcome } from "./apply-attendance";
+import { canMarkAttendance } from "./appointment-outcome";
+import { markAppointmentAttendance } from "@/lib/appointments.functions";
+import type { OpenAppointmentRef } from "./use-open-appointments-by-contact";
 
 // Evento global emitido ao clicar no ⋮ — escutado pelo /inbox
 export type CardMenuRequestDetail = {
@@ -23,6 +28,8 @@ type Props = {
   isSelected?: boolean;
   /** Sequência de resgate ativa: mostra "Follow-up N/M" no card. */
   followup?: { attempt: number; max: number } | null;
+  /** Próximo horário aberto — Compareceu/Faltou só depois do início. */
+  attendance?: OpenAppointmentRef | null;
 };
 
 // Hash determinístico → cor do avatar
@@ -41,7 +48,105 @@ function useTick(ms = 60_000) {
   }, [ms]);
 }
 
-export function ContactCard({ contact, onClick, isOverlay, isSelected, followup }: Props) {
+function CardAttendanceButtons({
+  contactId,
+  attendance,
+}: {
+  contactId: string;
+  attendance: OpenAppointmentRef;
+}) {
+  useTick(30_000);
+  const markFn = useServerFn(markAppointmentAttendance);
+  const [busy, setBusy] = React.useState<"completed" | "no_show" | null>(null);
+  if (!canMarkAttendance(attendance.starts_at)) return null;
+
+  const mark = (outcome: "completed" | "no_show") => {
+    void (async () => {
+      setBusy(outcome);
+      try {
+        const ok = await applyAttendanceOutcome({
+          appointmentId: attendance.id,
+          contactId,
+          outcome,
+          startsAt: attendance.starts_at,
+        });
+        if (ok) {
+          void markFn({ data: { appointmentId: attendance.id, outcome } }).catch(() => {});
+        }
+      } finally {
+        setBusy(null);
+      }
+    })();
+  };
+
+  return (
+    <div
+      className="flex items-center"
+      style={{ marginTop: 8, gap: 6 }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        disabled={!!busy}
+        aria-label="Compareceu"
+        onClick={() => mark("completed")}
+        style={{
+          height: 24,
+          padding: "0 8px",
+          borderRadius: "var(--radius-pill)",
+          border: "1px solid color-mix(in oklab, #25C880 45%, var(--border))",
+          background: "color-mix(in oklab, #25C880 16%, transparent)",
+          color: "var(--text-primary)",
+          fontSize: 10,
+          fontWeight: 600,
+          cursor: busy ? "wait" : "pointer",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 3,
+          opacity: busy && busy !== "completed" ? 0.5 : 1,
+        }}
+      >
+        <Check size={11} />
+        {busy === "completed" ? "…" : "Compareceu"}
+      </button>
+      <button
+        type="button"
+        disabled={!!busy}
+        aria-label="Faltou"
+        onClick={() => mark("no_show")}
+        style={{
+          height: 24,
+          padding: "0 8px",
+          borderRadius: "var(--radius-pill)",
+          border: "1px solid color-mix(in oklab, #F59E0B 45%, var(--border))",
+          background: "color-mix(in oklab, #F59E0B 14%, transparent)",
+          color: "var(--text-primary)",
+          fontSize: 10,
+          fontWeight: 600,
+          cursor: busy ? "wait" : "pointer",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 3,
+          opacity: busy && busy !== "no_show" ? 0.5 : 1,
+        }}
+      >
+        <X size={11} />
+        {busy === "no_show" ? "…" : "Faltou"}
+      </button>
+    </div>
+  );
+}
+
+export function ContactCard({
+  contact,
+  onClick,
+  isOverlay,
+  isSelected,
+  followup,
+  attendance,
+}: Props) {
   useTick(60_000); // recalcula tempo relativo a cada 60s sem refetch
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: contact.id,
@@ -265,6 +370,10 @@ export function ContactCard({ contact, onClick, isOverlay, isSelected, followup 
       </div>
 
       {/* Badge de resgate de lead ativo */}
+      {!isOverlay && attendance && (
+        <CardAttendanceButtons contactId={contact.id} attendance={attendance} />
+      )}
+
       {followup && (
         <div
           aria-label={`Follow-up, tentativa ${followup.attempt} de ${followup.max}`}

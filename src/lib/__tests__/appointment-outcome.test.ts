@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canMarkAttendance,
   formatAppointmentWhen,
   pickAttendanceAppointment,
 } from "@/features/inbox/appointment-outcome";
@@ -52,6 +53,14 @@ describe("pickAttendanceAppointment", () => {
       NOW,
     );
     expect(picked?.id).toBe("y");
+  });
+});
+
+describe("canMarkAttendance", () => {
+  it("só depois do início do horário", () => {
+    expect(canMarkAttendance("2026-09-04T15:00:00-03:00", NOW)).toBe(true);
+    expect(canMarkAttendance("2026-09-04T15:00:01-03:00", NOW)).toBe(false);
+    expect(canMarkAttendance("2026-09-04T14:59:00-03:00", NOW)).toBe(true);
   });
 });
 

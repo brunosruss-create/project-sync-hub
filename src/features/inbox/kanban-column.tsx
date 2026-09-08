@@ -4,6 +4,7 @@ import { Clock, MessageCircle, CalendarCheck, AlertTriangle, CheckCircle2, Inbox
 import { ContactCard } from "./contact-card";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
 import type { ContactCard as Contact, KanbanColumnDef } from "./data";
+import type { OpenAppointmentRef } from "./use-open-appointments-by-contact";
 
 // Ícone fixo das colunas de sistema. O quadro do dia não é personalizável.
 export const SYSTEM_COLUMN_ICON: Record<string, LucideIcon> = {
@@ -61,9 +62,16 @@ type Props = {
   onCardClick: (contact: Contact) => void;
   /** contact_id → progresso do resgate de lead ("Follow-up N/M"). */
   followupByContact?: Record<string, { attempt: number; max: number }>;
+  attendanceByContact?: Record<string, OpenAppointmentRef>;
 };
 
-export function KanbanColumn({ column, contacts, onCardClick, followupByContact }: Props) {
+export function KanbanColumn({
+  column,
+  contacts,
+  onCardClick,
+  followupByContact,
+  attendanceByContact,
+}: Props) {
   const { id, slug, label, emoji, color, is_system } = column;
   const SystemIcon = is_system ? SYSTEM_COLUMN_ICON[slug] : undefined;
   const { setNodeRef, isOver } = useDroppable({ id: slug });
@@ -162,6 +170,7 @@ export function KanbanColumn({ column, contacts, onCardClick, followupByContact 
             contact={c}
             onClick={() => onCardClick(c)}
             followup={followupByContact?.[c.id] ?? null}
+            attendance={attendanceByContact?.[c.id] ?? null}
           />
         ))}
         {contacts.length === 0 && <ColumnEmptyState slug={slug} />}

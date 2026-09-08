@@ -5,18 +5,28 @@ import { CalendarCheck, Check, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { markAppointmentAttendance } from "@/lib/appointments.functions";
 import { notify } from "@/lib/notify";
+import { applyAttendanceOutcome } from "./apply-attendance";
 import {
+  canMarkAttendance,
   formatAppointmentWhen,
   pickAttendanceAppointment,
 } from "./appointment-outcome";
-import { RESOLVE_CONTACT_PATCH } from "@/lib/assignment-policy";
 
 type Props = {
   contactId: string;
   onResolved?: () => void;
 };
 
+function useTick(ms = 30_000) {
+  const [, setT] = React.useState(0);
+  React.useEffect(() => {
+    const id = window.setInterval(() => setT((v) => v + 1), ms);
+    return () => window.clearInterval(id);
+  }, [ms]);
+}
+
 export function AppointmentOutcomeBar({ contactId, onResolved }: Props) {
+  useTick();
   const markFn = useServerFn(markAppointmentAttendance);
   const qc = useQueryClient();
   const [busy, setBusy] = React.useState<"completed" | "no_show" | null>(null);
@@ -70,41 +80,21 @@ export function AppointmentOutcomeBar({ contactId, onResolved }: Props) {
   const label = picked.professionalName
     ? `${when} · ${picked.professionalName}`
     : when;
+  const showOutcome = canMarkAttendance(picked.starts_at);
 
   const mark = async (outcome: "completed" | "no_show") => {
+    if (!canMarkAttendance(picked.starts_at)) return;
     setBusy(outcome);
     try {
-      const { error } = await supabase
-        .from("appointments")
-        .update({ status: outcome })
-        .eq("id", picked.id);
-      if (error) {
-        notify.error(error.message || "Não foi possível registrar o desfecho.");
-        return;
-      }
-
-      const { error: kanbanErr } = await supabase
-        .from("contacts")
-        .update(RESOLVE_CONTACT_PATCH)
-        .eq("id", contactId);
-      if (kanbanErr) {
-        console.warn("[attendance] kanban:", kanbanErr.message);
-      } else {
-        window.dispatchEvent(
-          new CustomEvent("zf:contact-updated", {
-            detail: {
-              id: contactId,
-              patch: { kanban_column: "resolved", assignedAgent: null },
-            },
-          }),
-        );
-        onResolved?.();
-      }
-
-      notify.success(outcome === "completed" ? "Compareceu — agenda atualizada." : "Faltou — agenda atualizada.");
+      const ok = await applyAttendanceOutcome({
+        appointmentId: picked.id,
+        contactId,
+        outcome,
+        startsAt: picked.starts_at,
+      });
+      if (!ok) return;
+      onResolved?.();
       await qc.invalidateQueries({ queryKey: ["contact-open-appointments", contactId] });
-      window.dispatchEvent(new CustomEvent("zf:appointment-created", { detail: { contactId } }));
-
       void markFn({ data: { appointmentId: picked.id, outcome } }).catch((e) => {
         console.warn("[attendance] histórico/lembrete:", e);
       });
@@ -133,6 +123,8 @@ export function AppointmentOutcomeBar({ contactId, onResolved }: Props) {
       >
         {label}
       </span>
+      {showOutcome && (
+      <>
       <button
         type="button"
         disabled={!!busy}
@@ -179,6 +171,8 @@ export function AppointmentOutcomeBar({ contactId, onResolved }: Props) {
         <X size={12} />
         {busy === "no_show" ? "Salvando…" : "Faltou"}
       </button>
+      </>
+      )}
     </div>
   );
 }

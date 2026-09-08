@@ -180,6 +180,11 @@ export const markAppointmentAttendance = createServerFn({ method: "POST" })
       return { ok: false as const, reason: "already_cancelled" };
     }
 
+    const startsMs = new Date(appt.starts_at as string).getTime();
+    if (Number.isFinite(startsMs) && startsMs > Date.now() + 60_000) {
+      return { ok: false as const, reason: "too_early" };
+    }
+
     const ownerFilter = appt.owner_user_id ?? allowedOwner;
     if (appt.status !== outcome) {
       const upd = supabaseAdmin

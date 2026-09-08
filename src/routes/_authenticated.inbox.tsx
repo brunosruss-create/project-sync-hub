@@ -56,6 +56,7 @@ import { useContactActions } from "@/hooks/use-contact-actions";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { isInboxChannelAllowed } from "@/lib/workspace-capabilities";
+import { useOpenAppointmentsByContact } from "@/features/inbox/use-open-appointments-by-contact";
 
 export const Route = createFileRoute("/_authenticated/inbox")({
   component: InboxPage,
@@ -547,6 +548,12 @@ function InboxPage() {
     return map;
   }, [filtered]);
 
+  const scheduledIds = React.useMemo(
+    () => (byColumn.scheduled ?? []).map((c) => c.id),
+    [byColumn.scheduled],
+  );
+  const attendanceByContact = useOpenAppointmentsByContact(scheduledIds);
+
   const urgentSlug = "urgent";
   const urgentCount = byColumn[urgentSlug]?.length ?? 0;
 
@@ -875,6 +882,7 @@ function InboxPage() {
                 contacts={byColumn[c.slug] ?? []}
                 onCardClick={setOpenContact}
                 followupByContact={followupByContact}
+                attendanceByContact={attendanceByContact}
               />
             ))}
           </div>

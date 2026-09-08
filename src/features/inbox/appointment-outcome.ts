@@ -30,6 +30,12 @@ export function pickAttendanceAppointment<T extends AttendanceAppointment>(
   )[0] ?? null;
 }
 
+/** Compareceu / Faltou só depois do início do horário. */
+export function canMarkAttendance(startsAt: string | Date, now = Date.now()): boolean {
+  const t = new Date(startsAt).getTime();
+  return Number.isFinite(t) && t <= now;
+}
+
 export function formatAppointmentWhen(startsAt: Date, now = new Date()): string {
   const time = startsAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   const startToday = new Date(now);
