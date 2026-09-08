@@ -18,13 +18,10 @@ import {
   type ContactCard as Contact,
   type KanbanColumnId,
 } from "./data";
-import {
-  CONTACT_COLUMNS,
-  CONTACT_COLUMNS_LEGACY,
-  isMissingColumnError,
-  mapContactRow,
-} from "./contact-row";
+import { mapContactRow } from "./contact-row";
 import { SYSTEM_COLUMN_ICON } from "./kanban-column";
+import { useServerFn } from "@tanstack/react-start";
+import { createInboxContact, lookupInboxContactByPhone } from "@/lib/inbox-contact.functions";
 
 interface Props {
   open: boolean;
@@ -121,6 +118,8 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
   const nameRef = React.useRef<HTMLInputElement>(null);
   const phoneRef = React.useRef<HTMLInputElement>(null);
   const checkTimer = React.useRef<number | null>(null);
+  const lookupFn = useServerFn(lookupInboxContactByPhone);
+  const createFn = useServerFn(createInboxContact);
 
   // reset on open
   React.useEffect(() => {
@@ -173,32 +172,15 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
     setPhoneStatus("checking");
     checkTimer.current = window.setTimeout(async () => {
       if (!user?.id) return;
-      const phoneDigits = normalized.replace("+", "");
-      // procura por phone normalizado e variantes (sem +)
-      let { data, error } = await supabase
-        .from("contacts")
-        .select(CONTACT_COLUMNS)
-        .eq("owner_user_id", workspaceOwnerId)
-        .or(`phone.eq.${normalized},phone.eq.${phoneDigits}`)
-        .maybeSingle();
-      if (isMissingColumnError(error)) {
-        const r = await supabase
-          .from("contacts")
-          .select(CONTACT_COLUMNS_LEGACY)
-          .eq("owner_user_id", workspaceOwnerId)
-          .or(`phone.eq.${normalized},phone.eq.${phoneDigits}`)
-          .maybeSingle();
-        data = r.data as any;
-        error = r.error;
-      }
-      if (error && error.code !== "PGRST116") {
-        setPhoneStatus("valid");
-        return;
-      }
-      if (data) {
-        setDuplicate(mapContactRow(data));
-        setPhoneStatus("duplicate");
-      } else {
+      try {
+        const found = await lookupFn({ data: { phone: normalized } });
+        if (found.contact) {
+          setDuplicate(mapContactRow(found.contact));
+          setPhoneStatus("duplicate");
+        } else {
+          setPhoneStatus("valid");
+        }
+      } catch {
         setPhoneStatus("valid");
       }
     }, 600);
@@ -273,67 +255,28 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
 
     setSubmitting(true);
     try {
-      const insertPayload: Record<string, any> = {
-        owner_user_id: workspaceOwnerId,
-        // Espelha em user_id caso a coluna legada ainda exista (compat).
-        user_id: user.id,
-        name: finalName,
-        phone: normalized,
-        kanban_column: column,
-        is_unread: false,
-        tags,
-        last_message: showSendMessage && openingMessage.trim() ? openingMessage.trim() : null,
-        last_message_at: new Date().toISOString(),
-      };
-      if (assignSelf) insertPayload.assigned_agent_id = user.id;
-
-      // O cast é necessário porque a lista completa de colunas passa do limite de
-      // inferência do PostgREST-js (sem tipos gerados do banco, ele cai em
-      // GenericStringError). mapContactRow é o que garante o shape daqui pra frente.
-      let { data: created, error } = (await supabase
-        .from("contacts")
-        .insert(insertPayload)
-        .select(CONTACT_COLUMNS)
-        .single()) as { data: any; error: any };
-
-      // Se a coluna user_id não existir mais, refaz sem ela.
-      if (error && /user_id/i.test(error.message ?? "") && /column/i.test(error.message ?? "")) {
-        delete insertPayload.user_id;
-        const retry = (await supabase
-          .from("contacts")
-          .insert(insertPayload)
-          .select(CONTACT_COLUMNS)
-          .single()) as { data: any; error: any };
-        created = retry.data;
-        error = retry.error;
-      }
-
-      if (error || !created) {
-        console.error("[new-contact] insert error", {
-          message: error?.message,
-          code: (error as any)?.code,
-          details: (error as any)?.details,
-          hint: (error as any)?.hint,
-        });
-        notify.error(error?.message ?? "Não foi possível criar o contato.");
+      const result = await createFn({
+        data: {
+          name: finalName,
+          phone: normalized,
+          column,
+          tags,
+          assignSelf,
+          openingMessage: showSendMessage ? openingMessage.trim() : undefined,
+        },
+      });
+      if (!result.contact) {
+        notify.error("Não foi possível criar o contato.");
         setSubmitting(false);
         return;
       }
-
-      // mensagem inicial
-      if (showSendMessage && openingMessage.trim()) {
-        const { error: msgErr } = await supabase.from("messages").insert({
-          owner_user_id: workspaceOwnerId,
-          contact_id: created.id,
-          direction: "outbound",
-          content: openingMessage.trim(),
-          message_type: "text",
-          status: "sent",
-        });
-        if (msgErr) console.warn("[new-contact] msg insert:", msgErr.message);
+      const contact: Contact = mapContactRow(result.contact);
+      if (result.existing) {
+        notify.success("Contato já existia.", "Abrindo conversa...");
+        onCreated(contact, { openExisting: true });
+        onClose();
+        return;
       }
-
-      const contact: Contact = mapContactRow(created);
 
       notify.success("Contato criado!", "Abrindo conversa...");
       onCreated(contact, { openExisting: false });

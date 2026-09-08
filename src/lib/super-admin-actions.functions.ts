@@ -480,3 +480,21 @@ export const deleteWorkspace = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+
+export const archiveDuplicateOpenContacts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ ownerId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.userId);
+    const { archiveOpenDuplicateContacts } = await import("@/lib/find-open-contact.server");
+    const result = await archiveOpenDuplicateContacts(data.ownerId);
+    await audit(
+      context.userId,
+      context.user.email ?? null,
+      "archive_duplicate_contacts",
+      "workspace",
+      data.ownerId,
+      result,
+    );
+    return result;
+  });

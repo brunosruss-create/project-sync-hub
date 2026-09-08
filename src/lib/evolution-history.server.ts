@@ -6,6 +6,7 @@ import {
   type ParsedHistoryChat,
 } from "@/lib/evolution-history";
 import { RetryableJobError } from "@/lib/job-retry";
+import { findReusableContact } from "@/lib/find-open-contact.server";
 
 const IMPORT_DELAY_MS = 12_000;
 const EMPTY_RETRY_MS = 15_000;
@@ -89,12 +90,11 @@ async function importOneChat(
   instanceName: string,
   chat: ParsedHistoryChat,
 ): Promise<boolean> {
-  const { data: existing } = await supabaseAdmin
-    .from("contacts")
-    .select("id")
-    .eq("owner_user_id", ownerUserId)
-    .eq("phone", chat.phone)
-    .maybeSingle();
+  const existing = await findReusableContact({
+    ownerUserId,
+    channel: "whatsapp_evolution",
+    phone: chat.phone,
+  });
   if (existing?.id) return false;
 
   const last = await resolveLastMessage(instanceName, chat);

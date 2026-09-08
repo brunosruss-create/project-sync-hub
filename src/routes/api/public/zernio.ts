@@ -7,6 +7,11 @@ import { captureException } from "@/lib/sentry.server";
 import { downloadZernioMedia, persistZernioContactAvatar, sendZernioToContact } from "@/lib/zernio.server";
 import { isWorkspaceAiEnabled, pickAgentForWaiting } from "@/lib/rotation.server";
 import { patchOnReopenFromTerminal } from "@/lib/assignment-policy";
+import {
+  findReusableContact,
+  identityReusePatch,
+  shouldReopenKanban,
+} from "@/lib/find-open-contact.server";
 
 // Mídia recebida via WhatsApp Zernio expira em ~7 dias e exige auth para baixar
 // (ver downloadZernioMedia). Baixamos no recebimento e persistimos no Storage,
@@ -41,17 +46,20 @@ function extFromMime(mime: string, fallback: string): string {
  */
 type SharedLinkPreview = { url: string; title: string | null; thumbnail: string | null };
 
+const OG_TAG_RES = {
+  image: [
+    /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i,
+  ],
+  title: [
+    /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i,
+  ],
+} as const;
+
 /** Extrai um atributo de uma meta tag OpenGraph do HTML (property og:xxx). */
-function ogTag(html: string, prop: string): string | null {
-  // Aceita as duas ordens de atributo (property antes ou depois de content).
-  const re1 = new RegExp(
-    `<meta[^>]+property=["']og:${prop}["'][^>]+content=["']([^"']+)["']`,
-    "i",
-  );
-  const re2 = new RegExp(
-    `<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:${prop}["']`,
-    "i",
-  );
+function ogTag(html: string, prop: keyof typeof OG_TAG_RES): string | null {
+  const [re1, re2] = OG_TAG_RES[prop];
   const m = html.match(re1) ?? html.match(re2);
   if (!m) return null;
   // Decodifica entidades HTML básicas do content.
@@ -229,12 +237,13 @@ async function upsertContact(params: {
   phone: string | null;
   preview: string;
 }) {
-  const { data: existing } = await supabaseAdmin
-    .from("contacts")
-    .select("id,assigned_agent_id,avatar_url,kanban_column")
-    .eq("owner_user_id", params.ownerUserId)
-    .eq("external_conversation_id", params.conversationId)
-    .maybeSingle();
+  const existing = await findReusableContact({
+    ownerUserId: params.ownerUserId,
+    channel: params.channel,
+    conversationId: params.conversationId,
+    participantId: params.participantId,
+    phone: params.phone,
+  });
 
   if (existing?.id) {
     // Só re-hospeda se ainda não temos um avatar nosso (não a cada mensagem).
@@ -254,9 +263,15 @@ async function upsertContact(params: {
       is_unread: true,
       last_message: params.preview,
       last_message_at: new Date().toISOString(),
+      ...identityReusePatch(existing, {
+        channel: params.channel,
+        conversationId: params.conversationId,
+        participantId: params.participantId,
+        phone: params.phone,
+      }),
       ...avatarPatch,
     };
-    if (kanbanColumn === "resolved" || kanbanColumn === "archived") {
+    if (shouldReopenKanban(kanbanColumn)) {
       const autoAssign = !assignedAgentId
         ? await pickAgentForWaiting(params.ownerUserId)
         : null;

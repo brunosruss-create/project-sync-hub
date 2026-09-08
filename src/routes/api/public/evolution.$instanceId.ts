@@ -15,6 +15,11 @@ import { parseCsatRating } from "@/lib/csat";
 import { checkAwayReply } from "@/lib/away-message.server";
 import { onInboundFollowup } from "@/lib/lead-followup.server";
 import { enqueueQrHistoryImport } from "@/lib/evolution-history.server";
+import {
+  findReusableContact,
+  identityReusePatch,
+  shouldReopenKanban,
+} from "@/lib/find-open-contact.server";
 
 type MediaKind = "image" | "audio" | "video" | "document";
 
@@ -367,23 +372,15 @@ export const Route = createFileRoute("/api/public/evolution/$instanceId")({
                   ? caption || "[mídia]"
                   : caption || KIND_LABEL[mediaType as MediaKind];
 
-              // upsert contato
-              const { data: existing, error: selErr } = await supabaseAdmin
-                .from("contacts")
-                .select("id,assigned_agent_id,kanban_column")
-                .eq("phone", phone)
-                .eq("owner_user_id", row.owner_user_id)
-                .maybeSingle();
-              if (selErr) {
-                console.error("[evolution upsert] select contact", {
-                  phone,
-                  error: selErr.message,
-                });
-              }
+              const existing = await findReusableContact({
+                ownerUserId: row.owner_user_id as string,
+                channel: "whatsapp_evolution",
+                phone,
+              });
 
-              let contactId = existing?.id as string | undefined;
-              let assignedAgentId = existing?.assigned_agent_id as string | null | undefined;
-              const kanbanColumn = existing?.kanban_column as string | null | undefined;
+              let contactId = existing?.id;
+              let assignedAgentId = existing?.assigned_agent_id;
+              const kanbanColumn = existing?.kanban_column;
 
               // Rodízio para workspace SEM IA. Com IA ligada quem distribui é o
               // handoff (`transfer_to_human`); aqui cobrimos justamente quem
@@ -406,6 +403,7 @@ export const Route = createFileRoute("/api/public/evolution/$instanceId")({
                   .insert({
                     owner_user_id: row.owner_user_id,
                     phone,
+                    channel: "whatsapp_evolution",
                     name: pushName ?? phone,
                     avatar_url: avatarUrl,
                     kanban_column: "waiting",
@@ -435,8 +433,12 @@ export const Route = createFileRoute("/api/public/evolution/$instanceId")({
                   is_unread: true,
                   last_message: previewText,
                   last_message_at: new Date().toISOString(),
+                  ...identityReusePatch(existing!, {
+                    channel: "whatsapp_evolution",
+                    phone,
+                  }),
                 };
-                if (kanbanColumn === "resolved" || kanbanColumn === "archived") {
+                if (shouldReopenKanban(kanbanColumn)) {
                   const reopen = patchOnReopenFromTerminal({
                     aiEnabled: await isWorkspaceAiEnabled(row.owner_user_id as string),
                     currentAssignedId: assignedAgentId ?? null,

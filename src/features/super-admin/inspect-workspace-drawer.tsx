@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   getWorkspaceDetail,
+  archiveDuplicateOpenContacts,
   createWorkspaceUser,
   setUserRole,
   setUserBlocked,
@@ -185,7 +186,9 @@ export function InspectWorkspaceDrawer({ ownerId, initialTab = "summary", onClos
             <div style={{ flex: 1, overflowY: "auto", padding: 16 }}>
               {tab === "summary" && <SummaryTab data={data} />}
               {tab === "members" && <MembersTab data={data} onChanged={invalidate} />}
-              {tab === "contacts" && <ContactsTab data={data} />}
+              {tab === "contacts" && (
+                <ContactsTab data={data} ownerId={ownerId!} onChanged={invalidate} />
+              )}
               {tab === "settings" && (
                 <SettingsTab data={data} onChanged={invalidate} onClose={onClose} />
               )}
@@ -639,39 +642,93 @@ function MemberRow({
   );
 }
 
-function ContactsTab({ data }: { data: Detail }) {
-  if (data.contacts.length === 0) {
-    return <div style={{ fontSize: 13, color: "rgba(255,255,255,0.5)" }}>Sem contatos.</div>;
-  }
+function ContactsTab({
+  data,
+  ownerId,
+  onChanged,
+}: {
+  data: Detail;
+  ownerId: string;
+  onChanged: () => void;
+}) {
+  const archiveFn = useServerFn(archiveDuplicateOpenContacts);
+  const archiveM = useMutation({
+    mutationFn: () => archiveFn({ data: { ownerId } }),
+    onSuccess: (r) => {
+      toast.success(
+        r.archived
+          ? `${r.archived} clone(s) arquivado(s) em ${r.groups} grupo(s).`
+          : "Nenhum clone aberto para arquivar.",
+      );
+      onChanged();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   return (
     <div>
-      <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)", marginBottom: 8 }}>
-        Mostrando {data.contacts.length} de {data.summary.contacts} contatos · read-only
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          marginBottom: 8,
+        }}
+      >
+        <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)" }}>
+          {data.contacts.length === 0
+            ? "Sem contatos."
+            : `Mostrando ${data.contacts.length} de ${data.summary.contacts} contatos`}
+        </div>
+        <button
+          type="button"
+          disabled={archiveM.isPending}
+          onClick={() => {
+            if (!window.confirm("Arquivar cards abertos duplicados (mesmo WhatsApp ou mesmo IG/FB)? Não apaga mensagem.")) {
+              return;
+            }
+            archiveM.mutate();
+          }}
+          style={{
+            height: 28,
+            padding: "0 10px",
+            borderRadius: 8,
+            border: "1px solid #1F1F23",
+            background: "#15151A",
+            color: "#E5E7EB",
+            fontSize: 12,
+            cursor: archiveM.isPending ? "wait" : "pointer",
+          }}
+        >
+          {archiveM.isPending ? "Arquivando…" : "Arquivar clones abertos"}
+        </button>
       </div>
-      <div style={{ ...card, padding: 0, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-          <thead>
-            <tr style={{ background: "#15151A", color: "rgba(255,255,255,0.55)" }}>
-              <th style={cellH}>Nome</th>
-              <th style={cellH}>Telefone</th>
-              <th style={cellH}>Coluna</th>
-              <th style={cellH}>Última msg</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.contacts.map((c) => (
-              <tr key={c.id} style={{ borderTop: "1px solid #1F1F23" }}>
-                <td style={cell}>{c.name ?? "—"}</td>
-                <td style={cell}>{c.phone ?? "—"}</td>
-                <td style={cell}>{c.kanban_column ?? "—"}</td>
-                <td style={{ ...cell, color: "rgba(255,255,255,0.5)" }}>
-                  {timeAgo(c.last_message_at)}
-                </td>
+      {data.contacts.length === 0 ? null : (
+        <div style={{ ...card, padding: 0, overflow: "hidden" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+            <thead>
+              <tr style={{ background: "#15151A", color: "rgba(255,255,255,0.55)" }}>
+                <th style={cellH}>Nome</th>
+                <th style={cellH}>Telefone</th>
+                <th style={cellH}>Coluna</th>
+                <th style={cellH}>Última msg</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {data.contacts.map((c) => (
+                <tr key={c.id} style={{ borderTop: "1px solid #1F1F23" }}>
+                  <td style={cell}>{c.name ?? "—"}</td>
+                  <td style={cell}>{c.phone ?? "—"}</td>
+                  <td style={cell}>{c.kanban_column ?? "—"}</td>
+                  <td style={{ ...cell, color: "rgba(255,255,255,0.5)" }}>
+                    {timeAgo(c.last_message_at)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
