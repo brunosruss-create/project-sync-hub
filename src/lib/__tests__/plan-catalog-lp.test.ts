@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONVERSATION_EXPLAIN, CONVERSATION_QUOTA_NOTE, MARKETING_PLANS, type MarketingPlanId } from "@/features/marketing/plans";
+import { CONVERSATION_EXPLAIN, CONVERSATION_QUOTA_NOTE, MARKETING_PLANS, PLAN_GUARANTEE_SEAL, type MarketingPlanId } from "@/features/marketing/plans";
 import { MARKETING_FAQ } from "@/features/marketing/faq";
 import {
   capabilitiesForPlan,
@@ -156,5 +156,11 @@ describe("catálogo da LP = planos do produto", () => {
     expect(operacao.chat_whatsapp_cloud).toBe(true);
     expect(included("clinica", "Tudo do Recepção")).toBe(true);
     expect(included("recepcao", "Tudo do Começar")).toBe(true);
+  });
+
+  it("selo de garantia nos cards bate com a FAQ", () => {
+    expect(PLAN_GUARANTEE_SEAL.title).toBe("Garantia de 7 dias");
+    expect(PLAN_GUARANTEE_SEAL.text).toMatch(/100% da primeira mensalidade/);
+    expect(MARKETING_FAQ.find((item) => item.id === "garantia")?.a).toMatch(/7 dias/);
   });
 });

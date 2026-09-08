@@ -28,6 +28,11 @@ export type WorkspacePlanState = {
   subscriptionStatus: string | null;
   hasStripeCustomer: boolean;
   catalogReady: boolean;
+  canCancelSubscription: boolean;
+  inGuarantee: boolean;
+  guaranteeEndsAt: string | null;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEndAt: string | null;
 };
 
 export const getWorkspacePlanState = createServerFn({ method: "GET" })
@@ -58,7 +63,29 @@ export const getWorkspacePlanState = createServerFn({ method: "GET" })
       : { maxSeats: limits.maxSeats, paid: entitlement.paid };
     const { stripeCatalogReady } = await import("@/lib/stripe-plan");
     const { loadStripeConfig } = await import("@/lib/stripe-settings.server");
+    const {
+      canCancelStripeSubscription,
+      guaranteeAnchorMs,
+      guaranteeEndsAtIso,
+      isWithinGuaranteeWindow,
+    } = await import("@/lib/stripe-guarantee");
     const stripeCfg = await loadStripeConfig();
+    let cancelAtPeriodEnd = false;
+    let currentPeriodEndAt: string | null = null;
+    let subCreated: number | null = null;
+    if (entitlement.stripeSubscriptionId && canCancelStripeSubscription(entitlement.subscriptionStatus)) {
+      try {
+        const { loadSubscriptionCancelPreview } = await import("@/lib/stripe.server");
+        const preview = await loadSubscriptionCancelPreview(entitlement.stripeSubscriptionId);
+        cancelAtPeriodEnd = preview.cancelAtPeriodEnd;
+        currentPeriodEndAt = preview.periodEndAt;
+        subCreated = preview.created;
+      } catch {
+        // Plano continua mesmo se o Stripe oscilar.
+      }
+    }
+    const anchor = guaranteeAnchorMs(entitlement.firstPaidAt, subCreated);
+    const inGuarantee = isWithinGuaranteeWindow(anchor);
     return {
       ownerId,
       plan,
@@ -71,5 +98,13 @@ export const getWorkspacePlanState = createServerFn({ method: "GET" })
       subscriptionStatus: entitlement.subscriptionStatus,
       hasStripeCustomer: Boolean(entitlement.stripeCustomerId),
       catalogReady: stripeCatalogReady(stripeCfg),
+      canCancelSubscription:
+        Boolean(entitlement.stripeSubscriptionId) &&
+        canCancelStripeSubscription(entitlement.subscriptionStatus) &&
+        !cancelAtPeriodEnd,
+      inGuarantee,
+      guaranteeEndsAt: anchor ? guaranteeEndsAtIso(anchor) : null,
+      cancelAtPeriodEnd,
+      currentPeriodEndAt,
     };
   });

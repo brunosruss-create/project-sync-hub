@@ -268,7 +268,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function ConnectionsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { caps } = useWorkspacePlan();
+  const { caps, data: planData } = useWorkspacePlan();
   const { isSuperAdmin } = useIsSuperAdmin();
   const goUpgrade = (need: "chat_instagram" | "chat_messenger" | "publish_social") => {
     if (isSuperAdmin) return;
@@ -627,6 +627,26 @@ function ConnectionsPage() {
           Só liga e desliga canais. Atender DM é em Conversas. Posts, comentários e regras ficam em Redes.
         </p>
       </div>
+
+      {planData?.paid && zernioAccounts.some((a) => a.status === "disconnected") ? (
+        <div
+          className="flex items-start"
+          style={{
+            gap: 10,
+            padding: "10px 12px",
+            borderRadius: 10,
+            border: "1px solid #F59E0B",
+            background: "color-mix(in oklab, #F59E0B 12%, transparent)",
+          }}
+        >
+          <AlertTriangle size={16} style={{ color: "#B45309", flexShrink: 0, marginTop: 1 }} />
+          <div style={{ fontSize: 12, color: "#92400E", lineHeight: 1.4 }}>
+            Sua assinatura está ativa, mas o WhatsApp Oficial, Instagram ou Facebook foi
+            desligado. Clique em <strong>Conectar</strong> no canal desejado para reconectar —
+            é preciso refazer o login com a Meta.
+          </div>
+        </div>
+      ) : null}
 
       <div className="flex flex-col" style={{ gap: 10 }}>
         <SectionLabel>Atendimento</SectionLabel>

@@ -187,4 +187,56 @@ export async function deleteRemoteIfUnused(ownerUserId: string, accountId: strin
   }
 }
 
+/**
+ * Solta TODAS as contas Zernio do workspace (WhatsApp Oficial, Instagram,
+ * Facebook) para parar a cobrança por dia conectado da Zernio. Usado quando o
+ * workspace perde o direito (cancelou / não pagou). Best-effort e idempotente:
+ * só age no que ainda está conectado. NÃO toca Evolution/QR (não custa Zernio).
+ *
+ * Marca chat e publicação como desconectados localmente e depois faz o hard
+ * delete remoto de cada account_id que ninguém mais usa (reusa
+ * deleteRemoteIfUnused, que confere os dois lados antes de apagar).
+ */
+export async function disconnectAllZernioForWorkspace(
+  ownerUserId: string,
+): Promise<{ disconnected: number }> {
+  const { data: chatRows } = await supabaseAdmin
+    .from("zernio_accounts")
+    .select("id,account_id")
+    .eq("owner_user_id", ownerUserId)
+    .eq("status", "connected");
+
+  const { data: socialRows } = await supabaseAdmin
+    .from("social_account_connections")
+    .select("id,account_id")
+    .eq("owner_user_id", ownerUserId)
+    .eq("status", "connected");
+
+  const accountIds = new Set<string>();
+  for (const row of [...(chatRows ?? []), ...(socialRows ?? [])]) {
+    const id = (row as any)?.account_id;
+    if (typeof id === "string" && id.length > 0) accountIds.add(id);
+  }
+
+  const now = new Date().toISOString();
+  // Solta os dois lados localmente antes do delete remoto, senão
+  // deleteRemoteIfUnused acha que o account_id ainda está em uso e não apaga.
+  await supabaseAdmin
+    .from("zernio_accounts")
+    .update({ status: "disconnected", account_id: null })
+    .eq("owner_user_id", ownerUserId)
+    .eq("status", "connected");
+  await supabaseAdmin
+    .from("social_account_connections")
+    .update({ status: "disconnected", account_id: null, updated_at: now })
+    .eq("owner_user_id", ownerUserId)
+    .eq("status", "connected");
+
+  for (const accountId of accountIds) {
+    await deleteRemoteIfUnused(ownerUserId, accountId);
+  }
+
+  return { disconnected: accountIds.size };
+}
+
 export { isMeta };

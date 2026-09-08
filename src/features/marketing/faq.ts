@@ -59,7 +59,7 @@ export const MARKETING_FAQ: Array<{ id: string; q: string; a: string }> = [
   {
     id: "garantia",
     q: "Como funciona a garantia de 7 dias?",
-    a: "Você pode conhecer a operação real durante os primeiros 7 dias da assinatura. Se o chatzen não fizer sentido para o seu negócio, solicite o cancelamento dentro desse período para receber o valor da primeira mensalidade de volta.",
+    a: "Nos primeiros 7 dias, cancele em Configurações → Planos. A primeira mensalidade volta e o acesso encerra na hora. Se não cancelar, a cobrança segue mês a mês.",
   },
   {
     id: "privacidade",

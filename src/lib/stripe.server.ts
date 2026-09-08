@@ -107,6 +107,75 @@ export async function applySubscriptionToProfile(sub: Stripe.Subscription): Prom
 
   const { error } = await supabaseAdmin.from("profiles").update(patch).eq("id", ownerId);
   if (error) console.warn("[stripe] gravar perfil falhou:", error.message);
+
+  await enforceZernioForBillingState(ownerId, sub.status);
+}
+
+/**
+ * Aplica a regra de conexão Zernio conforme o status de cobrança. A Zernio
+ * cobra por dia conectado; perder o direito solta a instância. Best-effort:
+ * nunca deixa a gravação do perfil falhar por erro de Zernio/fila.
+ */
+export async function enforceZernioForBillingState(
+  ownerId: string,
+  status: string | null | undefined,
+): Promise<void> {
+  try {
+    const { zernioActionForStatus, ZERNIO_GRACE_MS } = await import(
+      "@/lib/billing-enforcement"
+    );
+    const action = zernioActionForStatus(status);
+    if (action === "disconnect_now") {
+      const { disconnectAllZernioForWorkspace } = await import(
+        "@/lib/zernio-account-sync.server"
+      );
+      await disconnectAllZernioForWorkspace(ownerId);
+      await cancelPendingZernioDisconnectJob(ownerId);
+    } else if (action === "schedule_grace") {
+      await scheduleZernioDisconnectJob(ownerId, Date.now() + ZERNIO_GRACE_MS);
+    } else {
+      await cancelPendingZernioDisconnectJob(ownerId);
+    }
+  } catch (e) {
+    console.warn(
+      "[stripe] enforce zernio falhou:",
+      e instanceof Error ? e.message : e,
+    );
+  }
+}
+
+/** Agenda a desconexão da Zernio para daqui a N ms (dedup por workspace). */
+async function scheduleZernioDisconnectJob(
+  ownerId: string,
+  runAtMs: number,
+): Promise<void> {
+  const { data: existing } = await supabaseAdmin
+    .from("message_jobs")
+    .select("id")
+    .eq("workspace_owner_id", ownerId)
+    .eq("job_type", "billing_disconnect_zernio")
+    .eq("status", "pending")
+    .maybeSingle();
+  if (existing?.id) return; // já tem timer rodando; não empilha
+  await supabaseAdmin.from("message_jobs").insert({
+    workspace_owner_id: ownerId,
+    contact_id: null,
+    instance_name: "billing",
+    job_type: "billing_disconnect_zernio",
+    scheduled_at: new Date(runAtMs).toISOString(),
+    status: "pending",
+    payload: { reason: "past_due_grace" },
+  });
+}
+
+/** Cancela (soft) o job de desconexão pendente ao voltar a pagar. */
+async function cancelPendingZernioDisconnectJob(ownerId: string): Promise<void> {
+  await supabaseAdmin
+    .from("message_jobs")
+    .update({ status: "done", last_error: "billing_recovered" })
+    .eq("workspace_owner_id", ownerId)
+    .eq("job_type", "billing_disconnect_zernio")
+    .eq("status", "pending");
 }
 
 export async function applyCanceledSubscription(customerId: string, subscriptionId: string) {
@@ -134,6 +203,8 @@ export async function applyCanceledSubscription(customerId: string, subscription
     })
     .eq("id", ownerId);
   if (error) console.warn("[stripe] cancelar perfil falhou:", error.message);
+
+  await enforceZernioForBillingState(ownerId, "canceled");
 }
 
 export async function ensureStripeCustomer(ownerId: string, email: string | null): Promise<string> {
@@ -355,6 +426,206 @@ export async function ensureStripeCatalog(): Promise<{
   });
 
   return { prices, portalConfigurationId };
+}
+
+function asStripeId(value: unknown): string | null {
+  if (typeof value === "string" && value) return value;
+  if (value && typeof value === "object" && "id" in value) {
+    const id = (value as { id?: unknown }).id;
+    if (typeof id === "string" && id) return id;
+  }
+  return null;
+}
+
+function periodEndIso(sub: Stripe.Subscription): string | null {
+  const item = sub.items?.data?.[0] as { current_period_end?: number } | undefined;
+  const unix =
+    item?.current_period_end ??
+    (sub as { current_period_end?: number }).current_period_end ??
+    sub.cancel_at ??
+    null;
+  return unix ? new Date(unix * 1000).toISOString() : null;
+}
+
+function invoiceRefundTarget(inv: Stripe.Invoice): { paymentIntent?: string; charge?: string } {
+  const raw = inv as unknown as Record<string, unknown>;
+  const payments = raw.payments as
+    | { data?: Array<{ payment?: { payment_intent?: unknown; charge?: unknown } }> }
+    | undefined;
+  const pay = payments?.data?.[0]?.payment;
+  return {
+    paymentIntent:
+      asStripeId(raw.payment_intent) ?? asStripeId(pay?.payment_intent) ?? undefined,
+    charge:
+      asStripeId(raw.charge) ??
+      asStripeId(raw.latest_charge) ??
+      asStripeId(pay?.charge) ??
+      undefined,
+  };
+}
+
+function alreadyRefundedError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e);
+  return /already been refunded|charge_already_refunded|refund.*exceed/i.test(msg);
+}
+
+async function refundPaidInvoicesSince(
+  stripe: Stripe,
+  customerId: string,
+  sinceUnix: number,
+): Promise<number> {
+  const invoices = await stripe.invoices.list({
+    customer: customerId,
+    status: "paid",
+    created: { gte: sinceUnix - 60 },
+    limit: 20,
+  });
+  let refunded = 0;
+  for (const inv of invoices.data) {
+    const amountPaid = Number((inv as { amount_paid?: number }).amount_paid ?? 0);
+    if (amountPaid <= 0) continue;
+    const target = invoiceRefundTarget(inv);
+    try {
+      if (target.paymentIntent) {
+        await stripe.refunds.create({
+          payment_intent: target.paymentIntent,
+          reason: "requested_by_customer",
+        });
+        refunded += 1;
+      } else if (target.charge) {
+        await stripe.refunds.create({
+          charge: target.charge,
+          reason: "requested_by_customer",
+        });
+        refunded += 1;
+      }
+    } catch (e) {
+      if (alreadyRefundedError(e)) {
+        refunded += 1;
+        continue;
+      }
+      throw e;
+    }
+  }
+  return refunded;
+}
+
+export type CancelSubscriptionResult = {
+  refunded: boolean;
+  refundedCount: number;
+  atPeriodEnd: boolean;
+  periodEndAt: string | null;
+};
+
+export async function cancelOwnSubscription(ownerId: string): Promise<CancelSubscriptionResult> {
+  const { canCancelStripeSubscription, guaranteeAnchorMs, resolveCancelIntent } =
+    await import("@/lib/stripe-guarantee");
+  const { data } = await supabaseAdmin
+    .from("profiles")
+    .select("stripe_customer_id, stripe_subscription_id, first_paid_at, subscription_status")
+    .eq("id", ownerId)
+    .maybeSingle();
+  const row = data as {
+    stripe_customer_id?: string | null;
+    stripe_subscription_id?: string | null;
+    first_paid_at?: string | null;
+    subscription_status?: string | null;
+  } | null;
+  const subId = row?.stripe_subscription_id;
+  if (!subId || !canCancelStripeSubscription(row?.subscription_status)) {
+    throw new Error("Nenhuma assinatura ativa para cancelar.");
+  }
+
+  const stripe = await getStripe();
+  const sub = await stripe.subscriptions.retrieve(subId);
+  if (sub.status === "canceled") {
+    await applyCanceledSubscription(customerIdOf(sub), sub.id);
+    throw new Error("Assinatura já cancelada.");
+  }
+  if (sub.cancel_at_period_end) {
+    return {
+      refunded: false,
+      refundedCount: 0,
+      atPeriodEnd: true,
+      periodEndAt: periodEndIso(sub),
+    };
+  }
+
+  const anchor = guaranteeAnchorMs(row?.first_paid_at, sub.created);
+  if (resolveCancelIntent(anchor) === "refund_now" && anchor) {
+    const refundedCount = await refundPaidInvoicesSince(
+      stripe,
+      customerIdOf(sub),
+      Math.floor(anchor / 1000),
+    );
+    if (refundedCount === 0) {
+      throw new Error("Não achei a cobrança para devolver. Fale com o suporte.");
+    }
+    await stripe.subscriptions.update(subId, {
+      metadata: { ...sub.metadata, guarantee_refunded: "1" },
+    });
+    const canceled = await stripe.subscriptions.cancel(subId, {
+      invoice_now: false,
+      prorate: false,
+    });
+    await applyCanceledSubscription(customerIdOf(canceled), canceled.id);
+    return { refunded: true, refundedCount, atPeriodEnd: false, periodEndAt: null };
+  }
+
+  const updated = await stripe.subscriptions.update(subId, { cancel_at_period_end: true });
+  await applySubscriptionToProfile(updated);
+  return {
+    refunded: false,
+    refundedCount: 0,
+    atPeriodEnd: true,
+    periodEndAt: periodEndIso(updated),
+  };
+}
+
+/** Rede: se cancelarem no portal da Stripe ainda nos 7 dias, estorna igual. */
+export async function honorGuaranteeOnSubscriptionChange(sub: Stripe.Subscription): Promise<void> {
+  if (sub.metadata?.guarantee_refunded === "1") return;
+  const canceledNow = sub.status === "canceled" || Boolean(sub.cancel_at_period_end);
+  if (!canceledNow) return;
+
+  const { guaranteeAnchorMs, isWithinGuaranteeWindow } = await import("@/lib/stripe-guarantee");
+  const customerId = customerIdOf(sub);
+  const { data } = await supabaseAdmin
+    .from("profiles")
+    .select("first_paid_at")
+    .eq("stripe_customer_id", customerId)
+    .maybeSingle();
+  const firstPaidAt = (data as { first_paid_at?: string | null } | null)?.first_paid_at ?? null;
+  const anchor = guaranteeAnchorMs(firstPaidAt, sub.created);
+  if (!isWithinGuaranteeWindow(anchor) || !anchor) return;
+
+  const stripe = await getStripe();
+  const refundedCount = await refundPaidInvoicesSince(
+    stripe,
+    customerId,
+    Math.floor(anchor / 1000),
+  );
+  if (refundedCount === 0) return;
+  await stripe.subscriptions.update(sub.id, {
+    metadata: { ...sub.metadata, guarantee_refunded: "1" },
+  });
+  if (sub.cancel_at_period_end && sub.status !== "canceled") {
+    await stripe.subscriptions.cancel(sub.id, { invoice_now: false, prorate: false });
+  }
+}
+
+export async function loadSubscriptionCancelPreview(subscriptionId: string): Promise<{
+  cancelAtPeriodEnd: boolean;
+  periodEndAt: string | null;
+  created: number;
+}> {
+  const stripe = await getStripe();
+  const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  return {
+    cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end),
+    periodEndAt: periodEndIso(sub),
+    created: sub.created,
+  };
 }
 
 export { stripeCatalogReady };

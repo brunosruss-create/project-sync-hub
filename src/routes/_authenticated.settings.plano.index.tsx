@@ -1,5 +1,6 @@
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -8,9 +9,10 @@ import { toast } from "sonner";
 import { ConversationHint } from "@/features/marketing/conversation-hint";
 import { ManagerOnly } from "@/components/manager-only";
 import { CheckoutMetaConversion } from "@/features/settings/checkout-meta-conversion";
-import { SettingsLayout, buttonPrimary, buttonSecondary, card } from "@/features/settings/settings-layout";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { SettingsLayout, buttonDanger, buttonPrimary, buttonSecondary, card } from "@/features/settings/settings-layout";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
-import { createPortalSession } from "@/lib/stripe.functions";
+import { cancelOwnSubscription, createPortalSession } from "@/lib/stripe.functions";
 import {
   formatBrl,
   MARKETING_PLANS,
@@ -54,6 +56,13 @@ export const Route = createFileRoute("/_authenticated/settings/plano/")({
 
 function marketingToProduct(id: MarketingPlanId): ProductPlanId {
   return id === "clinica" ? "operacao" : id;
+}
+
+function formatDateBr(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return null;
+  return new Date(t).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 }
 
 function ConversationUsageCard({
@@ -135,7 +144,11 @@ function PlanoPage() {
   const conv = unpaid ? null : data?.conversations;
   const canUpgrade = !unpaid && nextPlan(current) !== null;
   const openPortal = useServerFn(createPortalSession);
+  const cancelSub = useServerFn(cancelOwnSubscription);
+  const qc = useQueryClient();
   const [portalBusy, setPortalBusy] = React.useState(false);
+  const [cancelBusy, setCancelBusy] = React.useState(false);
+  const [confirmCancel, setConfirmCancel] = React.useState(false);
 
   React.useEffect(() => {
     if (ok) toast.success("Assinatura atualizada.");
@@ -152,6 +165,45 @@ function PlanoPage() {
     }
   };
 
+  const confirmCancelCopy = data?.inGuarantee
+    ? {
+        title: "Cancelar e devolver a primeira mensalidade?",
+        description:
+          "Estamos na garantia de 7 dias. A cobrança volta e o acesso encerra agora. Tarifas da Meta, se houver, não entram.",
+        confirmLabel: "Cancelar e reembolsar",
+      }
+    : {
+        title: "Cancelar no fim do ciclo?",
+        description: data?.currentPeriodEndAt
+          ? `O acesso segue até ${formatDateBr(data.currentPeriodEndAt)}. Sem reembolso deste ciclo.`
+          : "O acesso segue até o fim do ciclo já pago. Sem reembolso.",
+        confirmLabel: "Cancelar no fim do ciclo",
+      };
+
+  const runCancel = async () => {
+    setCancelBusy(true);
+    try {
+      const result = await cancelSub();
+      await qc.invalidateQueries({ queryKey: ["workspace-plan"] });
+      if (result.refunded) {
+        toast.success("Assinatura cancelada.", {
+          description: "A primeira mensalidade será devolvida.",
+        });
+      } else {
+        const until = formatDateBr(result.periodEndAt);
+        toast.success("Cancelamento agendado.", {
+          description: until
+            ? `O acesso segue até ${until}.`
+            : "O acesso segue até o fim do ciclo já pago.",
+        });
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível cancelar.");
+    } finally {
+      setCancelBusy(false);
+    }
+  };
+
   return (
     <SettingsLayout
       title="Planos"
@@ -163,17 +215,58 @@ function PlanoPage() {
     >
       {ok ? <CheckoutMetaConversion sid={sid} plan={current} /> : null}
       {data?.hasStripeCustomer && !unpaid ? (
-        <div style={{ marginBottom: 20 }}>
+        <div
+          style={{
+            marginBottom: 20,
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
           <button
             type="button"
             style={buttonSecondary}
-            disabled={portalBusy}
+            disabled={portalBusy || cancelBusy}
             onClick={() => void manageSubscription()}
           >
             {portalBusy ? "Abrindo…" : "Gerenciar assinatura"}
           </button>
+          {data.canCancelSubscription ? (
+            <button
+              type="button"
+              style={buttonDanger}
+              disabled={cancelBusy}
+              onClick={() => setConfirmCancel(true)}
+            >
+              {cancelBusy
+                ? "Cancelando…"
+                : data.inGuarantee
+                  ? "Cancelar e reembolsar"
+                  : "Cancelar no fim do ciclo"}
+            </button>
+          ) : null}
+          {data.cancelAtPeriodEnd ? (
+            <span style={{ fontSize: 13, color: "var(--text-muted)" }}>
+              {data.currentPeriodEndAt
+                ? `Acesso até ${formatDateBr(data.currentPeriodEndAt)}.`
+                : "Cancelamento já agendado no fim do ciclo."}
+            </span>
+          ) : data.inGuarantee && data.guaranteeEndsAt ? (
+            <span style={{ fontSize: 13, color: "var(--text-muted)" }}>
+              Garantia até {formatDateBr(data.guaranteeEndsAt)}.
+            </span>
+          ) : null}
         </div>
       ) : null}
+      <ConfirmDialog
+        open={confirmCancel}
+        onClose={() => setConfirmCancel(false)}
+        onConfirm={() => void runCancel()}
+        title={confirmCancelCopy.title}
+        description={confirmCancelCopy.description}
+        confirmLabel={confirmCancelCopy.confirmLabel}
+      />
       {conv ? (
         <ConversationUsageCard
           used={conv.used}

@@ -43,7 +43,8 @@ type JobType =
   | "render_composition"
   | "booking_reminder"
   | "lead_followup"
-  | "qr_history_import";
+  | "qr_history_import"
+  | "billing_disconnect_zernio";
 
 type JobRow = {
   id: string;
@@ -208,6 +209,23 @@ async function runJob(job: JobRow) {
         instanceName: job.instance_name,
         attempts: job.attempts,
       });
+    } else if (job.job_type === "billing_disconnect_zernio") {
+      // Tolerância do atraso venceu. Relê o status atual: se o cliente pagou
+      // nesse meio-tempo, não desconecta. Zernio cobra por dia conectado.
+      const { data: prof } = await supabaseAdmin
+        .from("profiles")
+        .select("subscription_status")
+        .eq("id", job.workspace_owner_id)
+        .maybeSingle();
+      const status = (prof as { subscription_status?: string | null } | null)
+        ?.subscription_status;
+      const { shouldDisconnectOnGraceRun } = await import("@/lib/billing-enforcement");
+      if (shouldDisconnectOnGraceRun(status)) {
+        const { disconnectAllZernioForWorkspace } = await import(
+          "@/lib/zernio-account-sync.server"
+        );
+        await disconnectAllZernioForWorkspace(job.workspace_owner_id);
+      }
     } else {
       // Tipo desconhecido: marca done em vez de ficar reprocessando para sempre.
       console.warn("[job-worker] job_type desconhecido, ignorando:", job.job_type, job.id);

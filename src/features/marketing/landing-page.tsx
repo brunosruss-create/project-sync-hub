@@ -16,6 +16,7 @@ import {
   CONVERSATION_QUOTA_NOTE,
   META_FEE_NOTE,
   PLAN_ASSURANCES,
+  PLAN_GUARANTEE_SEAL,
 } from "@/features/marketing/plans";
 import {
   landingCheckoutHref,
@@ -184,6 +185,13 @@ export function LandingPage({
                         </ul>
                       </div>
                     ))}
+                  </div>
+                  <div className="mkt-plan-seal">
+                    <ShieldCheck size={16} aria-hidden />
+                    <div>
+                      <strong>{PLAN_GUARANTEE_SEAL.title}</strong>
+                      <span>{PLAN_GUARANTEE_SEAL.text}</span>
+                    </div>
                   </div>
                   <a
                     className="mkt-plan-cta"

@@ -27,3 +27,13 @@ export const createPortalSession = createServerFn({ method: "POST" })
     await stripe.assertBillingManager(context.userId, ownerId);
     return stripe.startPortalSession(ownerId);
   });
+
+export const cancelOwnSubscription = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const stripe = await import("@/lib/stripe.server");
+    const { resolveWorkspaceOwnerId } = await import("@/lib/workspace.server");
+    const ownerId = await resolveWorkspaceOwnerId(context.userId);
+    await stripe.assertBillingManager(context.userId, ownerId);
+    return stripe.cancelOwnSubscription(ownerId);
+  });

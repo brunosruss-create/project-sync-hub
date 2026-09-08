@@ -148,6 +148,12 @@ export const MARKETING_PLANS: MarketingPlan[] = [
 
 export const PLAN_GUARANTEE = "7 dias de garantia na primeira mensalidade";
 
+/** Faixa no card, na hora do clique. */
+export const PLAN_GUARANTEE_SEAL = {
+  title: "Garantia de 7 dias",
+  text: "Devolvemos 100% da primeira mensalidade se não ficar satisfeito.",
+} as const;
+
 /** Resumo curto no card de uso e na nota abaixo dos planos. */
 export const CONVERSATION_QUOTA_NOTE =
   "Uma conversa é uma pessoa que te escreveu neste mês, no mesmo canal. A mesma pessoa o mês inteiro conta 1. Quem fala no WhatsApp e no Instagram conta 2. Lembrete que você envia e o cliente não responde não entra. O contador zera no dia 1º.";

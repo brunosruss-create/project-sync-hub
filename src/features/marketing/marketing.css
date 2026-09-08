@@ -1518,9 +1518,42 @@
 .mkt-plan li.is-off svg {
   color: #5b6172;
 }
+.mkt-plan-seal {
+  margin-top: 18px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid rgba(127, 150, 255, 0.22);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+}
+.mkt-plan.is-featured .mkt-plan-seal {
+  border-color: rgba(127, 150, 255, 0.3);
+  background: rgba(82, 108, 237, 0.12);
+}
+.mkt-plan-seal svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #7f96ff;
+}
+.mkt-plan-seal strong {
+  display: block;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.mkt-plan-seal span {
+  display: block;
+  margin-top: 2px;
+  color: #c5cbd8;
+  font-size: 12px;
+  line-height: 1.4;
+}
 .mkt-plan > .mkt-plan-cta {
   height: 43px;
-  margin-top: 16px;
+  margin-top: 12px;
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);

@@ -11,6 +11,7 @@ export const Route = createFileRoute("/api/public/stripe")({
           const {
             applyCanceledSubscription,
             applySubscriptionToProfile,
+            honorGuaranteeOnSubscriptionChange,
             appPublicUrl,
             constructStripeEvent,
             getStripe,
@@ -53,10 +54,12 @@ export const Route = createFileRoute("/api/public/stripe")({
             event.type === "customer.subscription.created"
           ) {
             await applySubscriptionToProfile(event.data.object);
+            await honorGuaranteeOnSubscriptionChange(event.data.object);
           } else if (event.type === "customer.subscription.deleted") {
             const sub = event.data.object;
             const customerId =
               typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+            await honorGuaranteeOnSubscriptionChange(sub);
             await applyCanceledSubscription(customerId, sub.id);
           } else if (event.type === "invoice.paid") {
             const invoice = event.data.object as {

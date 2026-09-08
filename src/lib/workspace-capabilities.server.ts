@@ -22,6 +22,8 @@ export type WorkspaceEntitlement = {
   plan: ProductPlanId;
   subscriptionStatus: string | null;
   stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
+  firstPaidAt: string | null;
   paid: boolean;
 };
 
@@ -30,7 +32,7 @@ export async function loadWorkspaceEntitlement(
 ): Promise<WorkspaceEntitlement> {
   const full = await supabaseAdmin
     .from("profiles")
-    .select("plan, subscription_status, stripe_customer_id")
+    .select("plan, subscription_status, stripe_customer_id, stripe_subscription_id, first_paid_at")
     .eq("id", ownerUserId)
     .maybeSingle();
   if (full.error) {
@@ -43,6 +45,8 @@ export async function loadWorkspaceEntitlement(
       plan: normalizeProductPlan((legacy.data as { plan?: unknown } | null)?.plan),
       subscriptionStatus: null,
       stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      firstPaidAt: null,
       paid: true,
     };
   }
@@ -50,12 +54,16 @@ export async function loadWorkspaceEntitlement(
     plan?: unknown;
     subscription_status?: string | null;
     stripe_customer_id?: string | null;
+    stripe_subscription_id?: string | null;
+    first_paid_at?: string | null;
   } | null;
   const subscriptionStatus = row?.subscription_status ?? null;
   return {
     plan: normalizeProductPlan(row?.plan),
     subscriptionStatus,
     stripeCustomerId: row?.stripe_customer_id ?? null,
+    stripeSubscriptionId: row?.stripe_subscription_id ?? null,
+    firstPaidAt: row?.first_paid_at ?? null,
     paid: hasPaidEntitlement(subscriptionStatus),
   };
 }
