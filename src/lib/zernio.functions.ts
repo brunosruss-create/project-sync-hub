@@ -12,7 +12,8 @@ import {
 import {
   upsertPairedMetaConnection,
   reconcileDuplicateMetaAccounts,
-  deleteRemoteIfUnused,
+  disconnectZernioAccountEverywhere,
+  removeZernioAccountRemote,
   activeAccountIdsForWorkspace,
   isMeta,
 } from "@/lib/zernio-account-sync.server";
@@ -223,7 +224,7 @@ function extractAccountId(a: any): string | null {
 async function reconcileOrphanZernioAccountsInternal(ownerUserId: string): Promise<void> {
   const profileIds = await collectMessagingProfileIds(ownerUserId);
 
-  // Contas ativas localmente (account_id não nulo = conexão em uso agora).
+  // Só connected. Desconectada com account_id leftover é órfã na Zernio.
   const activeLocalIds = await activeAccountIdsForWorkspace(ownerUserId);
 
   for (const profileId of profileIds) {
@@ -244,7 +245,7 @@ async function reconcileOrphanZernioAccountsInternal(ownerUserId: string): Promi
       const accountId = extractAccountId(a);
       if (!accountId || activeLocalIds.has(accountId)) continue;
       try {
-        await zernio.deleteAccount(accountId);
+        await removeZernioAccountRemote(accountId);
       } catch (e: any) {
         console.warn(`[reconcile zernio] deleteAccount(${accountId}):`, e?.message ?? e);
       }
@@ -275,30 +276,47 @@ export const disconnectZernioAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => platformInput.parse(d))
   .handler(async ({ data, context }) => {
-    // 1) Lê o account_id atual antes de zerar localmente — precisamos dele
-    //    pro hard delete remoto na Zernio.
-    const { data: row } = await supabaseAdmin
-      .from("zernio_accounts")
-      .select("account_id")
-      .eq("owner_user_id", context.userId)
-      .eq("platform", data.platform)
-      .maybeSingle();
+    const [{ data: chat }, { data: social }] = await Promise.all([
+      supabaseAdmin
+        .from("zernio_accounts")
+        .select("account_id")
+        .eq("owner_user_id", context.userId)
+        .eq("platform", data.platform)
+        .maybeSingle(),
+      isMeta(data.platform)
+        ? supabaseAdmin
+            .from("social_account_connections")
+            .select("account_id")
+            .eq("owner_user_id", context.userId)
+            .eq("platform", data.platform)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
 
-    // 2) Hard delete na Zernio para liberar o slot do plano. Falhas não
-    //    bloqueiam a limpeza local: se a conta já não existir mais na Zernio
-    //    (ex.: usuário revogou pela Meta / limpeza dupla), a nossa base ainda
-    //    precisa ficar coerente. Logamos pra observabilidade.
-    // 2) Marca chat como desconectado. Instagram/Facebook compartilham a
-    //    account com Publicações — só apaga na Zernio se o outro lado também
-    //    já estiver desconectado.
+    const ids = new Set<string>();
+    for (const row of [chat, social]) {
+      const id = (row as { account_id?: string | null } | null)?.account_id;
+      if (typeof id === "string" && id.length > 0) ids.add(id);
+    }
+
+    // Remoto primeiro. Instagram/Facebook são a mesma conta na Zernio:
+    // desligar o canal no ChatZen solta inbox, publicação e o relógio lá.
+    for (const accountId of ids) {
+      await disconnectZernioAccountEverywhere(context.userId, accountId);
+    }
+
+    const now = new Date().toISOString();
     await supabaseAdmin
       .from("zernio_accounts")
       .update({ status: "disconnected", account_id: null })
       .eq("owner_user_id", context.userId)
       .eq("platform", data.platform);
-
-    if (row?.account_id) {
-      await deleteRemoteIfUnused(context.userId, row.account_id as string);
+    if (isMeta(data.platform)) {
+      await supabaseAdmin
+        .from("social_account_connections")
+        .update({ status: "disconnected", account_id: null, updated_at: now })
+        .eq("owner_user_id", context.userId)
+        .eq("platform", data.platform);
     }
     return { ok: true };
   });

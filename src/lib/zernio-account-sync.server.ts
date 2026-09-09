@@ -73,17 +73,77 @@ export async function upsertPairedMetaConnection(params: {
   }
 }
 
-export async function activeAccountIdsForWorkspace(ownerUserId: string): Promise<Set<string>> {
+/** Só conta account_id de linha ainda `connected`. Desconectado com id
+ *  leftover não segura a cobrança na Zernio nem bloqueia o prune remoto. */
+export function accountIdsInUse(
+  chat: Array<{ account_id?: string | null; status?: string | null }>,
+  social: Array<{ account_id?: string | null; status?: string | null }>,
+): Set<string> {
   const ids = new Set<string>();
-  const [{ data: chat }, { data: social }] = await Promise.all([
-    supabaseAdmin.from("zernio_accounts").select("account_id").eq("owner_user_id", ownerUserId),
-    supabaseAdmin.from("social_account_connections").select("account_id").eq("owner_user_id", ownerUserId),
-  ]);
-  for (const row of [...(chat ?? []), ...(social ?? [])]) {
-    const id = (row as any)?.account_id;
+  for (const row of [...chat, ...social]) {
+    if (row.status !== "connected") continue;
+    const id = row.account_id;
     if (typeof id === "string" && id.length > 0) ids.add(id);
   }
   return ids;
+}
+
+export async function activeAccountIdsForWorkspace(ownerUserId: string): Promise<Set<string>> {
+  const [{ data: chat }, { data: social }] = await Promise.all([
+    supabaseAdmin
+      .from("zernio_accounts")
+      .select("account_id,status")
+      .eq("owner_user_id", ownerUserId)
+      .eq("status", "connected"),
+    supabaseAdmin
+      .from("social_account_connections")
+      .select("account_id,status")
+      .eq("owner_user_id", ownerUserId)
+      .eq("status", "connected"),
+  ]);
+  return accountIdsInUse(
+    (chat ?? []) as Array<{ account_id?: string | null; status?: string | null }>,
+    (social ?? []) as Array<{ account_id?: string | null; status?: string | null }>,
+  );
+}
+
+export function isZernioGoneError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e ?? "");
+  return /404|not found|already (deleted|disconnected)|does not exist|não encontr/i.test(msg);
+}
+
+/** Hard delete na Zernio. 404 / já apagada conta como sucesso. Outro erro propaga. */
+export async function removeZernioAccountRemote(accountId: string): Promise<void> {
+  try {
+    await zernioPublishing.disconnectAccount(accountId);
+  } catch (e) {
+    if (isZernioGoneError(e)) return;
+    try {
+      await zernio.deleteAccount(accountId);
+    } catch (e2) {
+      if (isZernioGoneError(e2)) return;
+      throw e2 instanceof Error ? e2 : new Error(String(e2));
+    }
+  }
+}
+
+/** Apaga na Zernio e solta inbox + publicação locais deste account_id. */
+export async function disconnectZernioAccountEverywhere(
+  ownerUserId: string,
+  accountId: string,
+): Promise<void> {
+  await removeZernioAccountRemote(accountId);
+  const now = new Date().toISOString();
+  await supabaseAdmin
+    .from("zernio_accounts")
+    .update({ status: "disconnected", account_id: null })
+    .eq("owner_user_id", ownerUserId)
+    .eq("account_id", accountId);
+  await supabaseAdmin
+    .from("social_account_connections")
+    .update({ status: "disconnected", account_id: null, updated_at: now })
+    .eq("owner_user_id", ownerUserId)
+    .eq("account_id", accountId);
 }
 
 /**
@@ -114,7 +174,7 @@ export async function reconcileDuplicateMetaAccounts(ownerUserId: string): Promi
 
     if (chatId && socialId && chatId !== socialId) {
       try {
-        await zernio.deleteAccount(socialId);
+        await removeZernioAccountRemote(socialId);
       } catch (e: any) {
         console.warn("[zernio sync] delete duplicata:", e?.message ?? e);
       }
@@ -159,32 +219,9 @@ export async function reconcileDuplicateMetaAccounts(ownerUserId: string): Promi
 
 /** Só apaga na Zernio se nem chat nem publicação ainda usam este account_id. */
 export async function deleteRemoteIfUnused(ownerUserId: string, accountId: string): Promise<void> {
-  const [{ data: chat }, { data: social }] = await Promise.all([
-    supabaseAdmin
-      .from("zernio_accounts")
-      .select("id")
-      .eq("owner_user_id", ownerUserId)
-      .eq("account_id", accountId)
-      .eq("status", "connected")
-      .maybeSingle(),
-    supabaseAdmin
-      .from("social_account_connections")
-      .select("id")
-      .eq("owner_user_id", ownerUserId)
-      .eq("account_id", accountId)
-      .eq("status", "connected")
-      .maybeSingle(),
-  ]);
-  if (chat?.id || social?.id) return;
-  try {
-    await zernioPublishing.disconnectAccount(accountId);
-  } catch (e: any) {
-    try {
-      await zernio.deleteAccount(accountId);
-    } catch (e2: any) {
-      console.error("[zernio sync] delete remoto falhou:", e2?.message ?? e?.message ?? e2);
-    }
-  }
+  const inUse = await activeAccountIdsForWorkspace(ownerUserId);
+  if (inUse.has(accountId)) return;
+  await removeZernioAccountRemote(accountId);
 }
 
 /**
@@ -193,9 +230,8 @@ export async function deleteRemoteIfUnused(ownerUserId: string, accountId: strin
  * workspace perde o direito (cancelou / não pagou). Best-effort e idempotente:
  * só age no que ainda está conectado. NÃO toca Evolution/QR (não custa Zernio).
  *
- * Marca chat e publicação como desconectados localmente e depois faz o hard
- * delete remoto de cada account_id que ninguém mais usa (reusa
- * deleteRemoteIfUnused, que confere os dois lados antes de apagar).
+ * Hard delete remoto primeiro (para a Zernio parar o relógio) e depois
+ * marca chat e publicação como desconectados localmente.
  */
 export async function disconnectAllZernioForWorkspace(
   ownerUserId: string,
@@ -218,9 +254,13 @@ export async function disconnectAllZernioForWorkspace(
     if (typeof id === "string" && id.length > 0) accountIds.add(id);
   }
 
+  // Remoto primeiro: se a Zernio recusar, o job/retry ainda vê as linhas
+  // conectadas e tenta de novo. 404 = já saiu, segue.
+  for (const accountId of accountIds) {
+    await removeZernioAccountRemote(accountId);
+  }
+
   const now = new Date().toISOString();
-  // Solta os dois lados localmente antes do delete remoto, senão
-  // deleteRemoteIfUnused acha que o account_id ainda está em uso e não apaga.
   await supabaseAdmin
     .from("zernio_accounts")
     .update({ status: "disconnected", account_id: null })
@@ -231,10 +271,6 @@ export async function disconnectAllZernioForWorkspace(
     .update({ status: "disconnected", account_id: null, updated_at: now })
     .eq("owner_user_id", ownerUserId)
     .eq("status", "connected");
-
-  for (const accountId of accountIds) {
-    await deleteRemoteIfUnused(ownerUserId, accountId);
-  }
 
   return { disconnected: accountIds.size };
 }

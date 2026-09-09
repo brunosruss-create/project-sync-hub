@@ -79,12 +79,6 @@ describe("disconnectAllZernioForWorkspace", () => {
     enqueueSelect("social_account_connections", {
       data: [{ id: "s1", account_id: "acc_ig" }],
     });
-    // deleteRemoteIfUnused para acc_wa: nada mais usa
-    enqueueSelect("zernio_accounts", { data: null });
-    enqueueSelect("social_account_connections", { data: null });
-    // deleteRemoteIfUnused para acc_ig: nada mais usa
-    enqueueSelect("zernio_accounts", { data: null });
-    enqueueSelect("social_account_connections", { data: null });
 
     const res = await disconnectAllZernioForWorkspace("owner-1");
 
@@ -110,5 +104,25 @@ describe("disconnectAllZernioForWorkspace", () => {
     expect(res.disconnected).toBe(0);
     expect(disconnectAccount).not.toHaveBeenCalled();
     expect(deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("404 na Zernio conta como já desconectado", async () => {
+    enqueueSelect("zernio_accounts", { data: [{ id: "z1", account_id: "acc_fb" }] });
+    enqueueSelect("social_account_connections", { data: [] });
+    disconnectAccount.mockRejectedValueOnce(new Error("Zernio 404"));
+
+    const res = await disconnectAllZernioForWorkspace("owner-3");
+    expect(res.disconnected).toBe(1);
+    expect(deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("erro remoto que não é 404 propaga e não marca local", async () => {
+    enqueueSelect("zernio_accounts", { data: [{ id: "z1", account_id: "acc_tt" }] });
+    enqueueSelect("social_account_connections", { data: [] });
+    disconnectAccount.mockRejectedValueOnce(new Error("Zernio 500"));
+    deleteAccount.mockRejectedValueOnce(new Error("Zernio 500"));
+
+    await expect(disconnectAllZernioForWorkspace("owner-4")).rejects.toThrow(/500/);
+    expect(updates).toHaveLength(0);
   });
 });

@@ -18,7 +18,8 @@ import { assertWorkspaceCapability } from "@/lib/workspace-capabilities.server";
 import {
   upsertPairedMetaConnection,
   reconcileDuplicateMetaAccounts,
-  deleteRemoteIfUnused,
+  disconnectZernioAccountEverywhere,
+  removeZernioAccountRemote,
   activeAccountIdsForWorkspace,
   isMeta,
 } from "@/lib/zernio-account-sync.server";
@@ -130,9 +131,9 @@ export const listSocialAccounts = createServerFn({ method: "POST" })
 
 const DisconnectSchema = z.object({ connectionId: z.string().uuid() });
 
-/** Desconecta uma conta social: hard delete na Zernio (libera slot do plano)
- *  + marca localmente como disconnected. Falha remota não bloqueia a limpeza
- *  local — mesma abordagem de `disconnectZernioAccount` em zernio.functions.ts.
+/** Desconecta uma conta social: hard delete na Zernio (para o relógio)
+ *  e zera account_id local. Se a Zernio recusar (exceto 404), a UI vê o erro
+ *  e a linha local permanece para retry.
  */
 export const disconnectSocialAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -146,16 +147,21 @@ export const disconnectSocialAccount = createServerFn({ method: "POST" })
       .eq("owner_user_id", context.userId)
       .maybeSingle();
 
+    if (row?.account_id) {
+      await disconnectZernioAccountEverywhere(context.userId, row.account_id as string);
+    }
+
     const { error } = await supabaseAdmin
       .from("social_account_connections")
-      .update({ status: "disconnected", updated_at: new Date().toISOString() })
+      .update({
+        status: "disconnected",
+        account_id: null,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", data.connectionId)
       .eq("owner_user_id", context.userId);
     if (error) throw new Error(error.message);
 
-    if (row?.account_id) {
-      await deleteRemoteIfUnused(context.userId, row.account_id as string);
-    }
     return { ok: true };
   });
 
@@ -1097,8 +1103,8 @@ async function collectWorkspaceProfileIds(userId: string): Promise<Set<string>> 
 async function reconcileOrphanSocialAccountsInternal(userId: string) {
   const profileIds = await collectWorkspaceProfileIds(userId);
 
-  // Fonte de verdade local: qualquer accountId presente em qualquer linha
-  // (mesmo desconectada) NÃO é órfão — o usuário pode reconectar depois.
+  // Só conta o que ainda está connected. Linha desconectada com account_id
+  // leftover é órfã na Zernio e deve ser apagada (para o relógio parar).
   const localIds = await activeAccountIdsForWorkspace(userId);
 
   const removed: Array<{ accountId: string; platform: string | null }> = [];
@@ -1125,7 +1131,7 @@ async function reconcileOrphanSocialAccountsInternal(userId: string) {
       if (!accountId) continue;
       if (localIds.has(accountId)) continue;
       try {
-        await zernioPublishing.disconnectAccount(accountId);
+        await removeZernioAccountRemote(accountId);
         removed.push({ accountId, platform: extractPlatform(a) });
       } catch (e: any) {
         failed.push({ accountId, error: String(e?.message ?? e) });
