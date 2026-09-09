@@ -107,6 +107,40 @@ export async function activeAccountIdsForWorkspace(ownerUserId: string): Promise
   );
 }
 
+/** Janela após um "Conectar" em que a reconciliação NÃO apaga órfãs — cobre a
+ *  corrida entre a Zernio criar a conta e o callback OAuth gravar aqui. */
+export const CONNECT_GRACE_MS = 15 * 60 * 1000;
+
+export function isConnectPending(
+  pendingAt: string | number | Date | null | undefined,
+  nowMs = Date.now(),
+): boolean {
+  if (!pendingAt) return false;
+  const ms = pendingAt instanceof Date ? pendingAt.getTime() : new Date(pendingAt).getTime();
+  if (!Number.isFinite(ms)) return false;
+  return nowMs - ms < CONNECT_GRACE_MS;
+}
+
+/** Marca que este workspace acabou de iniciar um Conectar (OAuth). */
+export async function markChannelConnectPending(ownerUserId: string): Promise<void> {
+  await supabaseAdmin
+    .from("profiles")
+    .update({ channel_connect_pending_at: new Date().toISOString() })
+    .eq("id", ownerUserId);
+}
+
+/** True se há um Conectar recente — a reconciliação deve adiar o prune. */
+export async function hasPendingChannelConnect(ownerUserId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from("profiles")
+    .select("channel_connect_pending_at")
+    .eq("id", ownerUserId)
+    .maybeSingle();
+  return isConnectPending(
+    (data as { channel_connect_pending_at?: string | null } | null)?.channel_connect_pending_at,
+  );
+}
+
 export function isZernioGoneError(e: unknown): boolean {
   const msg = e instanceof Error ? e.message : String(e ?? "");
   return /404|not found|already (deleted|disconnected)|does not exist|não encontr/i.test(msg);

@@ -21,6 +21,8 @@ import {
   disconnectZernioAccountEverywhere,
   removeZernioAccountRemote,
   activeAccountIdsForWorkspace,
+  markChannelConnectPending,
+  hasPendingChannelConnect,
   isMeta,
 } from "@/lib/zernio-account-sync.server";
 import {
@@ -68,6 +70,9 @@ export const getSocialConnectUrl = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertWorkspaceCapability(context.userId, "publish_social");
     const profileId = await getSocialProfileId(context.userId);
+
+    // Blinda a corrida do OAuth (ver markChannelConnectPending).
+    await markChannelConnectPending(context.userId);
 
     if (isMeta(data.platform)) {
       const { data: chat } = await supabaseAdmin
@@ -1101,6 +1106,18 @@ async function collectWorkspaceProfileIds(userId: string): Promise<Set<string>> 
  * nenhum vocabulário interno pra UI.
  */
 async function reconcileOrphanSocialAccountsInternal(userId: string) {
+  // Corrida do OAuth: adia o prune se há um Conectar recente (ver
+  // markChannelConnectPending) — evita apagar conta com callback pendente.
+  if (await hasPendingChannelConnect(userId)) {
+    return {
+      profilesScanned: 0,
+      totalRemote: 0,
+      totalLocal: 0,
+      removed: [] as Array<{ accountId: string; platform: string | null }>,
+      failed: [] as Array<{ accountId: string; error: string }>,
+    };
+  }
+
   const profileIds = await collectWorkspaceProfileIds(userId);
 
   // Só conta o que ainda está connected. Linha desconectada com account_id

@@ -13,6 +13,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 import {
   accountIdsInUse,
   isZernioGoneError,
+  isConnectPending,
+  CONNECT_GRACE_MS,
 } from "@/lib/zernio-account-sync.server";
 
 describe("accountIdsInUse", () => {
@@ -49,5 +51,19 @@ describe("isZernioGoneError", () => {
   it("não engole falha de verdade", () => {
     expect(isZernioGoneError(new Error("Zernio 500"))).toBe(false);
     expect(isZernioGoneError(new Error("Forbidden"))).toBe(false);
+  });
+});
+
+describe("isConnectPending", () => {
+  const now = 1_000_000_000_000;
+  it("true dentro da janela de graça", () => {
+    expect(isConnectPending(new Date(now - 60_000).toISOString(), now)).toBe(true);
+    expect(isConnectPending(now - (CONNECT_GRACE_MS - 1), now)).toBe(true);
+  });
+  it("false fora da janela ou sem carimbo", () => {
+    expect(isConnectPending(now - (CONNECT_GRACE_MS + 1), now)).toBe(false);
+    expect(isConnectPending(null, now)).toBe(false);
+    expect(isConnectPending(undefined, now)).toBe(false);
+    expect(isConnectPending("data-invalida", now)).toBe(false);
   });
 });

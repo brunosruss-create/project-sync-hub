@@ -15,6 +15,8 @@ import {
   disconnectZernioAccountEverywhere,
   removeZernioAccountRemote,
   activeAccountIdsForWorkspace,
+  markChannelConnectPending,
+  hasPendingChannelConnect,
   isMeta,
 } from "@/lib/zernio-account-sync.server";
 
@@ -60,6 +62,10 @@ export const getZernioConnectUrl = createServerFn({ method: "POST" })
     }
 
     const profileId = await ensureZernioProfile(ownerUserId);
+
+    // Blinda a corrida do OAuth: enquanto esse carimbo estiver fresco, a
+    // reconciliação não apaga órfã (a conta pode estar sendo criada agora).
+    await markChannelConnectPending(ownerUserId);
 
     // Registra/atualiza a linha do canal como "connecting", guardando o profileId.
     const { data: existing } = await supabaseAdmin
@@ -222,6 +228,10 @@ function extractAccountId(a: any): string | null {
 }
 
 async function reconcileOrphanZernioAccountsInternal(ownerUserId: string): Promise<void> {
+  // Corrida do OAuth: se há um Conectar recente, adia o prune para o próximo
+  // carregamento — a conta órfã de agora pode ser um callback ainda pendente.
+  if (await hasPendingChannelConnect(ownerUserId)) return;
+
   const profileIds = await collectMessagingProfileIds(ownerUserId);
 
   // Só connected. Desconectada com account_id leftover é órfã na Zernio.
