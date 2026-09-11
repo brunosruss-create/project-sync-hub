@@ -16,18 +16,24 @@ import {
   rememberAuthRedirect,
   resolveAuthContinuePath,
 } from "@/lib/auth-redirect";
+import {
+  AUTH_MSG_ALREADY_WRONG_PASSWORD,
+  mapAuthErrorToPt,
+  shouldSignInAfterSignupError,
+} from "@/lib/auth-errors";
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
 });
 
 function SignupPage() {
-  const { signUp, user } = useAuth();
+  const { signUp, signIn, user } = useAuth();
   const continueTo =
     typeof window === "undefined"
       ? null
       : resolveAuthContinuePath(new URLSearchParams(window.location.search));
   const nameRef = React.useRef<HTMLInputElement>(null);
+  const inFlight = React.useRef(false);
 
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -73,6 +79,7 @@ function SignupPage() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlight.current) return;
     const next = {
       fullName: validateName(),
       email: validateEmail(),
@@ -80,12 +87,26 @@ function SignupPage() {
     };
     setErrors(next);
     if (Object.values(next).some(Boolean)) return;
+    inFlight.current = true;
     setLoading(true);
     rememberAuthRedirect(continueTo);
-    const { error } = await signUp(email, password, { fullName: fullName.trim() });
-    setLoading(false);
-    if (error) return toast.error(error.message);
-    toast.success("Conta criada. Se pedir confirmação, veja seu email.");
+    try {
+      const { error } = await signUp(email, password, { fullName: fullName.trim() });
+      if (!error) {
+        toast.success("Conta criada. Se pedir confirmação, veja seu email.");
+        return;
+      }
+      if (shouldSignInAfterSignupError(error.message)) {
+        const { error: signInError } = await signIn(email, password);
+        if (!signInError) return;
+        toast.error(AUTH_MSG_ALREADY_WRONG_PASSWORD);
+        return;
+      }
+      toast.error(mapAuthErrorToPt(error.message));
+    } finally {
+      inFlight.current = false;
+      setLoading(false);
+    }
   };
 
   return (
