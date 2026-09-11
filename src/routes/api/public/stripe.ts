@@ -64,7 +64,9 @@ export const Route = createFileRoute("/api/public/stripe")({
           } else if (event.type === "invoice.paid") {
             const invoice = event.data.object as {
               id: string;
+              amount_paid?: number | null;
               billing_reason?: string | null;
+              customer?: string | { id?: string } | null;
               customer_email?: string | null;
               subscription?: string | { id?: string } | null;
               parent?: { subscription_details?: { subscription?: string } };
@@ -72,9 +74,18 @@ export const Route = createFileRoute("/api/public/stripe")({
             const subId =
               (typeof invoice.subscription === "string" ? invoice.subscription : invoice.subscription?.id) ||
               invoice.parent?.subscription_details?.subscription;
-            if (subId) {
-              const sub = await stripe.subscriptions.retrieve(subId);
-              await applySubscriptionToProfile(sub);
+            const sub = subId ? await stripe.subscriptions.retrieve(subId) : null;
+            if (sub) await applySubscriptionToProfile(sub);
+            try {
+              const { recordAffiliateCommission } = await import("@/lib/affiliate-ledger.server");
+              await recordAffiliateCommission(invoice);
+            } catch (affErr) {
+              console.warn(
+                "[affiliate] invoice.paid ledger:",
+                affErr instanceof Error ? affErr.message : affErr,
+              );
+            }
+            if (sub) {
               try {
                 const { shouldSendInvoicePaidConversion } = await import("@/lib/meta-ads");
                 if (shouldSendInvoicePaidConversion(invoice.billing_reason)) {
@@ -93,6 +104,21 @@ export const Route = createFileRoute("/api/public/stripe")({
                 }
               } catch (capiErr) {
                 console.warn("[meta capi] invoice", capiErr instanceof Error ? capiErr.message : capiErr);
+              }
+            }
+          } else if (event.type === "charge.refunded" || event.type === "charge.dispute.created") {
+            const charge = event.data.object as { invoice?: string | { id?: string } | null };
+            const invoiceId =
+              typeof charge.invoice === "string" ? charge.invoice : charge.invoice?.id;
+            if (invoiceId) {
+              try {
+                const { voidOrClawbackInvoice } = await import("@/lib/affiliate-ledger.server");
+                await voidOrClawbackInvoice(invoiceId);
+              } catch (affErr) {
+                console.warn(
+                  "[affiliate] refund/dispute:",
+                  affErr instanceof Error ? affErr.message : affErr,
+                );
               }
             }
           }

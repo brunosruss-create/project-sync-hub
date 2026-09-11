@@ -326,6 +326,30 @@ function SummaryTab({ data }: { data: Detail }) {
 
       <div style={card}>
         <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)", marginBottom: 10 }}>
+          Afiliado
+        </div>
+        {data.affiliate ? (
+          <>
+            <Row k="Nome" v={data.affiliate.name} />
+            <Row k="Código" v={data.affiliate.code ?? "—"} />
+            <Row
+              k="Origem"
+              v={
+                data.affiliate.source === "manual"
+                  ? "X1"
+                  : data.affiliate.source === "link"
+                    ? "Link"
+                    : "—"
+              }
+            />
+          </>
+        ) : (
+          <div style={{ fontSize: 13, color: "rgba(255,255,255,0.45)" }}>Sem afiliado.</div>
+        )}
+      </div>
+
+      <div style={card}>
+        <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)", marginBottom: 10 }}>
           Atividade recente
         </div>
         {data.audit.length === 0 ? (

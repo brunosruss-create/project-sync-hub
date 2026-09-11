@@ -22,6 +22,14 @@ describe("auth-redirect", () => {
     expect(checkoutPathForPlan("operacao")).toBe("/settings/plano/checkout?plan=operacao");
   });
 
+  it("next do convite de afiliado", () => {
+    expect(resolveAuthContinuePath(new URLSearchParams("next=/afiliado/onboarding"))).toBe(
+      "/afiliado/onboarding",
+    );
+    expect(destinationAfterAuth("/afiliado/onboarding", false)).toBe("/afiliado/onboarding");
+    expect(destinationAfterAuth("/afiliado/onboarding", true)).toBe("/afiliado/onboarding");
+  });
+
   it("prioridade redirect > plan", () => {
     const search = new URLSearchParams("plan=comecar&redirect=/settings/plano/checkout?plan=recepcao");
     expect(resolveAuthContinuePath(search)).toBe("/settings/plano/checkout?plan=recepcao");

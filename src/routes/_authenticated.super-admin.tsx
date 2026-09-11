@@ -19,6 +19,7 @@ import {
   Moon,
   Sun,
   Image,
+  Handshake,
   LifeBuoy,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
@@ -41,6 +42,7 @@ const NAV = [
   { to: "/super-admin/brand", label: "Marca", icon: Image },
   { to: "/super-admin/health", label: "Saúde", icon: Activity },
   { to: "/super-admin/billing", label: "Cobrança", icon: CreditCard },
+  { to: "/super-admin/afiliados", label: "Afiliados", icon: Handshake },
   { to: "/super-admin/suporte", label: "Suporte", icon: LifeBuoy },
 ] as const;
 

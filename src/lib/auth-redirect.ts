@@ -52,6 +52,10 @@ function isOnboardingPath(path: string): boolean {
   return path === "/onboarding" || path.startsWith("/onboarding?");
 }
 
+function isAffiliateDest(path: string): boolean {
+  return path === "/afiliado" || path.startsWith("/afiliado/");
+}
+
 /**
  * Destino pós-auth.
  * Login ignora ?plan= e redirect de cobrança — cliente existente vai à home.
@@ -61,6 +65,8 @@ export function resolveAuthContinuePath(
   search: URLSearchParams = new URLSearchParams(),
   opts: { login?: boolean } = {},
 ): string | null {
+  const fromNext = safeRedirect(search.get("next"));
+  if (fromNext) return fromNext;
   const fromQuery = safeRedirect(search.get("redirect"));
   if (fromQuery && !(opts.login && isBillingPath(fromQuery))) return fromQuery;
   if (!opts.login) {
@@ -79,6 +85,7 @@ export function destinationAfterAuth(
   alreadySubscribed = false,
 ): string {
   const dest = safeRedirect(path) ?? "/dashboard";
+  if (isAffiliateDest(dest)) return dest;
   if (isSuperAdmin && (isBillingPath(dest) || isOnboardingPath(dest))) {
     return "/dashboard";
   }

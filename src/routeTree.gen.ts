@@ -18,6 +18,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as ZernioCallbackRouteImport } from './routes/zernio-callback'
+import { Route as AuthenticatedAfiliadoRouteImport } from './routes/_authenticated.afiliado'
 import { Route as AuthenticatedAiAgentRouteImport } from './routes/_authenticated.ai-agent'
 import { Route as AuthenticatedConnectionsRouteImport } from './routes/_authenticated.connections'
 import { Route as AuthenticatedContactsRouteImport } from './routes/_authenticated.contacts'
@@ -32,7 +33,10 @@ import { Route as AuthenticatedServicesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSocialRouteImport } from './routes/_authenticated.social'
 import { Route as AuthenticatedSuperAdminRouteImport } from './routes/_authenticated.super-admin'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as SocialCallbackRouteImport } from './routes/social.callback'
+import { Route as AuthenticatedAfiliadoIndexRouteImport } from './routes/_authenticated.afiliado.index'
+import { Route as AuthenticatedAfiliadoOnboardingRouteImport } from './routes/_authenticated.afiliado.onboarding'
 import { Route as AuthenticatedContentAssetsRouteImport } from './routes/_authenticated.content.assets'
 import { Route as AuthenticatedContentBrandRouteImport } from './routes/_authenticated.content.brand'
 import { Route as AuthenticatedContentComposeRouteImport } from './routes/_authenticated.content.compose'
@@ -55,6 +59,7 @@ import { Route as AuthenticatedSocialCommentsRouteImport } from './routes/_authe
 import { Route as AuthenticatedSocialComposeRouteImport } from './routes/_authenticated.social.compose'
 import { Route as AuthenticatedSocialPermissionsRouteImport } from './routes/_authenticated.social.permissions'
 import { Route as AuthenticatedSocialPostsRouteImport } from './routes/_authenticated.social.posts'
+import { Route as AuthenticatedSuperAdminAfiliadosRouteImport } from './routes/_authenticated.super-admin.afiliados'
 import { Route as AuthenticatedSuperAdminBillingRouteImport } from './routes/_authenticated.super-admin.billing'
 import { Route as AuthenticatedSuperAdminBrandRouteImport } from './routes/_authenticated.super-admin.brand'
 import { Route as AuthenticatedSuperAdminHealthRouteImport } from './routes/_authenticated.super-admin.health'
@@ -122,6 +127,11 @@ const ZernioCallbackRoute = ZernioCallbackRouteImport.update({
   id: '/zernio-callback',
   path: '/zernio-callback',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAfiliadoRoute = AuthenticatedAfiliadoRouteImport.update({
+  id: '/afiliado',
+  path: '/afiliado',
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedAiAgentRoute = AuthenticatedAiAgentRouteImport.update({
   id: '/ai-agent',
@@ -195,11 +205,28 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RCodeRoute = RCodeRouteImport.update({
+  id: '/r/$code',
+  path: '/r/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SocialCallbackRoute = SocialCallbackRouteImport.update({
   id: '/social/callback',
   path: '/social/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAfiliadoIndexRoute =
+  AuthenticatedAfiliadoIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedAfiliadoRoute,
+  } as any)
+const AuthenticatedAfiliadoOnboardingRoute =
+  AuthenticatedAfiliadoOnboardingRouteImport.update({
+    id: '/onboarding',
+    path: '/onboarding',
+    getParentRoute: () => AuthenticatedAfiliadoRoute,
+  } as any)
 const AuthenticatedContentAssetsRoute =
   AuthenticatedContentAssetsRouteImport.update({
     id: '/assets',
@@ -331,6 +358,12 @@ const AuthenticatedSocialPostsRoute =
     id: '/posts',
     path: '/posts',
     getParentRoute: () => AuthenticatedSocialRoute,
+  } as any)
+const AuthenticatedSuperAdminAfiliadosRoute =
+  AuthenticatedSuperAdminAfiliadosRouteImport.update({
+    id: '/afiliados',
+    path: '/afiliados',
+    getParentRoute: () => AuthenticatedSuperAdminRoute,
   } as any)
 const AuthenticatedSuperAdminBillingRoute =
   AuthenticatedSuperAdminBillingRouteImport.update({
@@ -475,6 +508,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/termos': typeof TermosRoute
   '/zernio-callback': typeof ZernioCallbackRoute
+  '/afiliado': typeof AuthenticatedAfiliadoRouteWithChildren
   '/ai-agent': typeof AuthenticatedAiAgentRoute
   '/connections': typeof AuthenticatedConnectionsRoute
   '/contacts': typeof AuthenticatedContactsRoute
@@ -489,7 +523,9 @@ export interface FileRoutesByFullPath {
   '/social': typeof AuthenticatedSocialRouteWithChildren
   '/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/r/$code': typeof RCodeRoute
   '/social/callback': typeof SocialCallbackRoute
+  '/afiliado/onboarding': typeof AuthenticatedAfiliadoOnboardingRoute
   '/content/assets': typeof AuthenticatedContentAssetsRoute
   '/content/brand': typeof AuthenticatedContentBrandRoute
   '/content/compose': typeof AuthenticatedContentComposeRoute
@@ -511,6 +547,7 @@ export interface FileRoutesByFullPath {
   '/social/compose': typeof AuthenticatedSocialComposeRoute
   '/social/permissions': typeof AuthenticatedSocialPermissionsRoute
   '/social/posts': typeof AuthenticatedSocialPostsRouteWithChildren
+  '/super-admin/afiliados': typeof AuthenticatedSuperAdminAfiliadosRoute
   '/super-admin/billing': typeof AuthenticatedSuperAdminBillingRoute
   '/super-admin/brand': typeof AuthenticatedSuperAdminBrandRoute
   '/super-admin/health': typeof AuthenticatedSuperAdminHealthRoute
@@ -524,6 +561,7 @@ export interface FileRoutesByFullPath {
   '/api/public/stripe': typeof ApiPublicStripeRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
+  '/afiliado/': typeof AuthenticatedAfiliadoIndexRoute
   '/social/': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
   '/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
@@ -558,7 +596,9 @@ export interface FileRoutesByTo {
   '/services': typeof AuthenticatedServicesRoute
   '/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/r/$code': typeof RCodeRoute
   '/social/callback': typeof SocialCallbackRoute
+  '/afiliado/onboarding': typeof AuthenticatedAfiliadoOnboardingRoute
   '/content/assets': typeof AuthenticatedContentAssetsRoute
   '/content/brand': typeof AuthenticatedContentBrandRoute
   '/content/compose': typeof AuthenticatedContentComposeRoute
@@ -577,6 +617,7 @@ export interface FileRoutesByTo {
   '/social/comments': typeof AuthenticatedSocialCommentsRoute
   '/social/compose': typeof AuthenticatedSocialComposeRoute
   '/social/permissions': typeof AuthenticatedSocialPermissionsRoute
+  '/super-admin/afiliados': typeof AuthenticatedSuperAdminAfiliadosRoute
   '/super-admin/billing': typeof AuthenticatedSuperAdminBillingRoute
   '/super-admin/brand': typeof AuthenticatedSuperAdminBrandRoute
   '/super-admin/health': typeof AuthenticatedSuperAdminHealthRoute
@@ -589,6 +630,7 @@ export interface FileRoutesByTo {
   '/api/public/stripe': typeof ApiPublicStripeRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
+  '/afiliado': typeof AuthenticatedAfiliadoIndexRoute
   '/social': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
   '/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
@@ -612,6 +654,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/termos': typeof TermosRoute
   '/zernio-callback': typeof ZernioCallbackRoute
+  '/_authenticated/afiliado': typeof AuthenticatedAfiliadoRouteWithChildren
   '/_authenticated/ai-agent': typeof AuthenticatedAiAgentRoute
   '/_authenticated/connections': typeof AuthenticatedConnectionsRoute
   '/_authenticated/contacts': typeof AuthenticatedContactsRoute
@@ -626,7 +669,9 @@ export interface FileRoutesById {
   '/_authenticated/social': typeof AuthenticatedSocialRouteWithChildren
   '/_authenticated/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/r/$code': typeof RCodeRoute
   '/social/callback': typeof SocialCallbackRoute
+  '/_authenticated/afiliado/onboarding': typeof AuthenticatedAfiliadoOnboardingRoute
   '/_authenticated/content/assets': typeof AuthenticatedContentAssetsRoute
   '/_authenticated/content/brand': typeof AuthenticatedContentBrandRoute
   '/_authenticated/content/compose': typeof AuthenticatedContentComposeRoute
@@ -648,6 +693,7 @@ export interface FileRoutesById {
   '/_authenticated/social/compose': typeof AuthenticatedSocialComposeRoute
   '/_authenticated/social/permissions': typeof AuthenticatedSocialPermissionsRoute
   '/_authenticated/social/posts': typeof AuthenticatedSocialPostsRouteWithChildren
+  '/_authenticated/super-admin/afiliados': typeof AuthenticatedSuperAdminAfiliadosRoute
   '/_authenticated/super-admin/billing': typeof AuthenticatedSuperAdminBillingRoute
   '/_authenticated/super-admin/brand': typeof AuthenticatedSuperAdminBrandRoute
   '/_authenticated/super-admin/health': typeof AuthenticatedSuperAdminHealthRoute
@@ -661,6 +707,7 @@ export interface FileRoutesById {
   '/api/public/stripe': typeof ApiPublicStripeRoute
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
+  '/_authenticated/afiliado/': typeof AuthenticatedAfiliadoIndexRoute
   '/_authenticated/social/': typeof AuthenticatedSocialIndexRoute
   '/_authenticated/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
   '/_authenticated/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
@@ -684,6 +731,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/termos'
     | '/zernio-callback'
+    | '/afiliado'
     | '/ai-agent'
     | '/connections'
     | '/contacts'
@@ -698,7 +746,9 @@ export interface FileRouteTypes {
     | '/social'
     | '/super-admin'
     | '/auth/callback'
+    | '/r/$code'
     | '/social/callback'
+    | '/afiliado/onboarding'
     | '/content/assets'
     | '/content/brand'
     | '/content/compose'
@@ -720,6 +770,7 @@ export interface FileRouteTypes {
     | '/social/compose'
     | '/social/permissions'
     | '/social/posts'
+    | '/super-admin/afiliados'
     | '/super-admin/billing'
     | '/super-admin/brand'
     | '/super-admin/health'
@@ -733,6 +784,7 @@ export interface FileRouteTypes {
     | '/api/public/stripe'
     | '/api/public/zernio'
     | '/api/public/zernio-social'
+    | '/afiliado/'
     | '/social/'
     | '/content/review/$assetId'
     | '/settings/plano/checkout'
@@ -767,7 +819,9 @@ export interface FileRouteTypes {
     | '/services'
     | '/super-admin'
     | '/auth/callback'
+    | '/r/$code'
     | '/social/callback'
+    | '/afiliado/onboarding'
     | '/content/assets'
     | '/content/brand'
     | '/content/compose'
@@ -786,6 +840,7 @@ export interface FileRouteTypes {
     | '/social/comments'
     | '/social/compose'
     | '/social/permissions'
+    | '/super-admin/afiliados'
     | '/super-admin/billing'
     | '/super-admin/brand'
     | '/super-admin/health'
@@ -798,6 +853,7 @@ export interface FileRouteTypes {
     | '/api/public/stripe'
     | '/api/public/zernio'
     | '/api/public/zernio-social'
+    | '/afiliado'
     | '/social'
     | '/content/review/$assetId'
     | '/settings/plano/checkout'
@@ -820,6 +876,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/termos'
     | '/zernio-callback'
+    | '/_authenticated/afiliado'
     | '/_authenticated/ai-agent'
     | '/_authenticated/connections'
     | '/_authenticated/contacts'
@@ -834,7 +891,9 @@ export interface FileRouteTypes {
     | '/_authenticated/social'
     | '/_authenticated/super-admin'
     | '/auth/callback'
+    | '/r/$code'
     | '/social/callback'
+    | '/_authenticated/afiliado/onboarding'
     | '/_authenticated/content/assets'
     | '/_authenticated/content/brand'
     | '/_authenticated/content/compose'
@@ -856,6 +915,7 @@ export interface FileRouteTypes {
     | '/_authenticated/social/compose'
     | '/_authenticated/social/permissions'
     | '/_authenticated/social/posts'
+    | '/_authenticated/super-admin/afiliados'
     | '/_authenticated/super-admin/billing'
     | '/_authenticated/super-admin/brand'
     | '/_authenticated/super-admin/health'
@@ -869,6 +929,7 @@ export interface FileRouteTypes {
     | '/api/public/stripe'
     | '/api/public/zernio'
     | '/api/public/zernio-social'
+    | '/_authenticated/afiliado/'
     | '/_authenticated/social/'
     | '/_authenticated/content/review/$assetId'
     | '/_authenticated/settings/plano/checkout'
@@ -893,6 +954,7 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   ZernioCallbackRoute: typeof ZernioCallbackRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  RCodeRoute: typeof RCodeRoute
   SocialCallbackRoute: typeof SocialCallbackRoute
   ApiInternalQueueHealthRoute: typeof ApiInternalQueueHealthRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
@@ -967,6 +1029,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/zernio-callback'
       preLoaderRoute: typeof ZernioCallbackRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/afiliado': {
+      id: '/_authenticated/afiliado'
+      path: '/afiliado'
+      fullPath: '/afiliado'
+      preLoaderRoute: typeof AuthenticatedAfiliadoRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/ai-agent': {
       id: '/_authenticated/ai-agent'
@@ -1066,12 +1135,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/r/$code': {
+      id: '/r/$code'
+      path: '/r/$code'
+      fullPath: '/r/$code'
+      preLoaderRoute: typeof RCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/social/callback': {
       id: '/social/callback'
       path: '/social/callback'
       fullPath: '/social/callback'
       preLoaderRoute: typeof SocialCallbackRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/afiliado/': {
+      id: '/_authenticated/afiliado/'
+      path: '/'
+      fullPath: '/afiliado/'
+      preLoaderRoute: typeof AuthenticatedAfiliadoIndexRouteImport
+      parentRoute: typeof AuthenticatedAfiliadoRoute
+    }
+    '/_authenticated/afiliado/onboarding': {
+      id: '/_authenticated/afiliado/onboarding'
+      path: '/onboarding'
+      fullPath: '/afiliado/onboarding'
+      preLoaderRoute: typeof AuthenticatedAfiliadoOnboardingRouteImport
+      parentRoute: typeof AuthenticatedAfiliadoRoute
     }
     '/_authenticated/content/assets': {
       id: '/_authenticated/content/assets'
@@ -1226,6 +1316,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/social/posts'
       preLoaderRoute: typeof AuthenticatedSocialPostsRouteImport
       parentRoute: typeof AuthenticatedSocialRoute
+    }
+    '/_authenticated/super-admin/afiliados': {
+      id: '/_authenticated/super-admin/afiliados'
+      path: '/afiliados'
+      fullPath: '/super-admin/afiliados'
+      preLoaderRoute: typeof AuthenticatedSuperAdminAfiliadosRouteImport
+      parentRoute: typeof AuthenticatedSuperAdminRoute
     }
     '/_authenticated/super-admin/billing': {
       id: '/_authenticated/super-admin/billing'
@@ -1391,6 +1488,21 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedAfiliadoRouteChildren {
+  AuthenticatedAfiliadoOnboardingRoute: typeof AuthenticatedAfiliadoOnboardingRoute
+  AuthenticatedAfiliadoIndexRoute: typeof AuthenticatedAfiliadoIndexRoute
+}
+
+const AuthenticatedAfiliadoRouteChildren: AuthenticatedAfiliadoRouteChildren = {
+  AuthenticatedAfiliadoOnboardingRoute: AuthenticatedAfiliadoOnboardingRoute,
+  AuthenticatedAfiliadoIndexRoute: AuthenticatedAfiliadoIndexRoute,
+}
+
+const AuthenticatedAfiliadoRouteWithChildren =
+  AuthenticatedAfiliadoRoute._addFileChildren(
+    AuthenticatedAfiliadoRouteChildren,
+  )
+
 interface AuthenticatedContentRouteChildren {
   AuthenticatedContentAssetsRoute: typeof AuthenticatedContentAssetsRoute
   AuthenticatedContentBrandRoute: typeof AuthenticatedContentBrandRoute
@@ -1467,6 +1579,7 @@ const AuthenticatedSuperAdminSuporteRouteWithChildren =
   )
 
 interface AuthenticatedSuperAdminRouteChildren {
+  AuthenticatedSuperAdminAfiliadosRoute: typeof AuthenticatedSuperAdminAfiliadosRoute
   AuthenticatedSuperAdminBillingRoute: typeof AuthenticatedSuperAdminBillingRoute
   AuthenticatedSuperAdminBrandRoute: typeof AuthenticatedSuperAdminBrandRoute
   AuthenticatedSuperAdminHealthRoute: typeof AuthenticatedSuperAdminHealthRoute
@@ -1478,6 +1591,8 @@ interface AuthenticatedSuperAdminRouteChildren {
 
 const AuthenticatedSuperAdminRouteChildren: AuthenticatedSuperAdminRouteChildren =
   {
+    AuthenticatedSuperAdminAfiliadosRoute:
+      AuthenticatedSuperAdminAfiliadosRoute,
     AuthenticatedSuperAdminBillingRoute: AuthenticatedSuperAdminBillingRoute,
     AuthenticatedSuperAdminBrandRoute: AuthenticatedSuperAdminBrandRoute,
     AuthenticatedSuperAdminHealthRoute: AuthenticatedSuperAdminHealthRoute,
@@ -1530,6 +1645,7 @@ const AuthenticatedSettingsSuporteRouteWithChildren =
   )
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedAfiliadoRoute: typeof AuthenticatedAfiliadoRouteWithChildren
   AuthenticatedAiAgentRoute: typeof AuthenticatedAiAgentRoute
   AuthenticatedConnectionsRoute: typeof AuthenticatedConnectionsRoute
   AuthenticatedContactsRoute: typeof AuthenticatedContactsRoute
@@ -1558,6 +1674,7 @@ interface AuthenticatedRouteChildren {
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedAfiliadoRoute: AuthenticatedAfiliadoRouteWithChildren,
   AuthenticatedAiAgentRoute: AuthenticatedAiAgentRoute,
   AuthenticatedConnectionsRoute: AuthenticatedConnectionsRoute,
   AuthenticatedContactsRoute: AuthenticatedContactsRoute,
@@ -1604,6 +1721,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermosRoute: TermosRoute,
   ZernioCallbackRoute: ZernioCallbackRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  RCodeRoute: RCodeRoute,
   SocialCallbackRoute: SocialCallbackRoute,
   ApiInternalQueueHealthRoute: ApiInternalQueueHealthRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,

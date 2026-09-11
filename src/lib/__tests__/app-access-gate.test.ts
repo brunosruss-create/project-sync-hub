@@ -80,6 +80,30 @@ describe("mustSubscribeToUseApp", () => {
   });
 });
 
+describe("resolveAppAccess affiliate", () => {
+  it("rota /afiliado não manda para o checkout", () => {
+    expect(
+      resolveAppAccess({
+        subscriptionStatus: "incomplete",
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+        path: "/afiliado",
+      }),
+    ).toEqual({ redirectTo: null, shell: "affiliate" });
+  });
+
+  it("rota /afiliado/onboarding fica no shell do afiliado", () => {
+    expect(
+      resolveAppAccess({
+        subscriptionStatus: "incomplete",
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+        path: "/afiliado/onboarding",
+      }),
+    ).toEqual({ redirectTo: null, shell: "affiliate" });
+  });
+});
+
 describe("resolveAppAccess", () => {
   it("voltar do checkout sem pagar volta para os planos, não para o onboarding", () => {
     expect(

@@ -15,6 +15,7 @@ import {
   rememberAuthRedirect,
   resolveAuthContinuePath,
 } from "@/lib/auth-redirect";
+import { persistReferralFromSearch } from "@/lib/affiliate-commission";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -38,6 +39,7 @@ function LoginPage() {
   }, []);
 
   React.useEffect(() => {
+    persistReferralFromSearch(new URLSearchParams(window.location.search));
     rememberAuthRedirect(afterLogin);
   }, [afterLogin]);
 

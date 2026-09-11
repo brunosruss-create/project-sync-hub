@@ -21,6 +21,7 @@ import {
   mapAuthErrorToPt,
   shouldSignInAfterSignupError,
 } from "@/lib/auth-errors";
+import { persistReferralFromSearch } from "@/lib/affiliate-commission";
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
@@ -46,6 +47,7 @@ function SignupPage() {
   const [loading, setLoading] = React.useState(false);
 
   React.useEffect(() => {
+    persistReferralFromSearch(new URLSearchParams(window.location.search));
     rememberAuthRedirect(continueTo);
   }, [continueTo]);
 

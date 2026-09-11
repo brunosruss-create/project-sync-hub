@@ -17,6 +17,7 @@ import {
   PRODUCT_PLAN_IDS,
   PRODUCT_PLAN_LABELS,
 } from "@/lib/workspace-plan";
+import { loadAffiliateById } from "@/lib/affiliates.server";
 
 type AppRole = "super_admin" | "manager" | "agent";
 
@@ -71,11 +72,12 @@ export const getWorkspaceDetail = createServerFn({ method: "POST" })
       { count: apptCount },
       { count: monthMessages },
       { data: auditRows },
+      { data: attribution },
     ] = await Promise.all([
       supabaseAdmin.auth.admin.getUserById(ownerId),
       supabaseAdmin
         .from("profiles")
-        .select("id, email, full_name, plan, is_blocked, conversation_quota_exceeded_at")
+        .select("id, email, full_name, plan, is_blocked, conversation_quota_exceeded_at, affiliate_id")
         .eq("id", ownerId)
         .maybeSingle(),
       supabaseAdmin
@@ -119,6 +121,11 @@ export const getWorkspaceDetail = createServerFn({ method: "POST" })
         .eq("resource_id", ownerId)
         .order("created_at", { ascending: false })
         .limit(5),
+      supabaseAdmin
+        .from("affiliate_attributions")
+        .select("affiliate_id, source")
+        .eq("workspace_owner_id", ownerId)
+        .maybeSingle(),
     ]);
 
     // Profiles for members
@@ -155,6 +162,14 @@ export const getWorkspaceDetail = createServerFn({ method: "POST" })
     const plan = normalizeProductPlan(profile?.plan);
     const conversationsMonth = await countMonthlyConversations(ownerId);
     const limits = limitsForPlan(plan);
+    const affiliateId =
+      (profile as { affiliate_id?: string | null } | null)?.affiliate_id ??
+      (attribution as { affiliate_id?: string } | null)?.affiliate_id ??
+      null;
+    const affiliateRow = affiliateId ? await loadAffiliateById(affiliateId) : null;
+    const attributionSource =
+      (attribution as { source?: "link" | "manual" } | null)?.source ??
+      (affiliateRow ? "link" : null);
 
     return {
       owner: {
@@ -204,6 +219,13 @@ export const getWorkspaceDetail = createServerFn({ method: "POST" })
       })),
       contacts: contacts ?? [],
       audit: auditRows ?? [],
+      affiliate: affiliateRow
+        ? {
+            name: affiliateRow.legal_name || affiliateRow.name,
+            code: affiliateRow.code,
+            source: attributionSource,
+          }
+        : null,
     };
   });
 

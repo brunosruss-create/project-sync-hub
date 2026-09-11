@@ -1,7 +1,12 @@
 import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { consumeAuthRedirect, goAfterAuthCheckingAdmin, safeRedirect } from "@/lib/auth-redirect";
+import {
+  consumeAuthRedirect,
+  goAfterAuthCheckingAdmin,
+  rememberAuthRedirect,
+  safeRedirect,
+} from "@/lib/auth-redirect";
 
 export const Route = createFileRoute("/auth/callback")({
   component: AuthCallback,
@@ -21,7 +26,9 @@ function AuthCallback() {
 
   React.useEffect(() => {
     const recovery = isRecoveryCallback();
-    const dest = consumeAuthRedirect();
+    const next = safeRedirect(new URLSearchParams(window.location.search).get("next"));
+    if (next) rememberAuthRedirect(next);
+    const dest = consumeAuthRedirect() ?? next;
 
     const finish = (session: boolean, event?: string) => {
       if (event === "PASSWORD_RECOVERY" || recovery) {

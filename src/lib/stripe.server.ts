@@ -11,6 +11,7 @@ import {
 import type { ProductPlanId } from "@/lib/workspace-plan";
 import { normalizeProductPlan } from "@/lib/workspace-plan";
 import { RANK } from "@/lib/plan-upgrade";
+import { loadAffiliateIdForOwner } from "@/lib/affiliates.server";
 import {
   loadStripeConfig,
   saveStripeSettings,
@@ -292,10 +293,16 @@ export async function startCheckoutOrUpgrade(opts: {
     const sub = await stripe.subscriptions.retrieve(subId);
     const itemId = itemIdOf(sub);
     if (!itemId) throw new Error("Assinatura sem item no Stripe.");
+    const affId = await loadAffiliateIdForOwner(opts.ownerId);
+    const meta: Record<string, string> = {
+      owner_user_id: opts.ownerId,
+      plan: opts.plan,
+      ...(affId ? { affiliate_id: affId } : {}),
+    };
     await stripe.subscriptions.update(subId, {
       items: [{ id: itemId, price: priceId }],
       proration_behavior: "always_invoice",
-      metadata: { owner_user_id: opts.ownerId, plan: opts.plan },
+      metadata: { ...sub.metadata, ...meta },
     });
     const fresh = await stripe.subscriptions.retrieve(subId);
     await applySubscriptionToProfile(fresh);
@@ -303,6 +310,12 @@ export async function startCheckoutOrUpgrade(opts: {
   }
 
   const base = appPublicUrl();
+  const affId = await loadAffiliateIdForOwner(opts.ownerId);
+  const meta: Record<string, string> = {
+    owner_user_id: opts.ownerId,
+    plan: opts.plan,
+    ...(affId ? { affiliate_id: affId } : {}),
+  };
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer: customerId,
@@ -311,9 +324,9 @@ export async function startCheckoutOrUpgrade(opts: {
     line_items: [{ price: priceId, quantity: 1 }],
     success_url: `${base}/settings/plano?ok=1&sid={CHECKOUT_SESSION_ID}`,
     cancel_url: `${base}/settings/plano`,
-    metadata: { owner_user_id: opts.ownerId, plan: opts.plan },
+    metadata: meta,
     subscription_data: {
-      metadata: { owner_user_id: opts.ownerId, plan: opts.plan },
+      metadata: meta,
     },
   });
   if (!session.url) throw new Error("Stripe não devolveu a URL do Checkout.");
@@ -611,6 +624,18 @@ export async function honorGuaranteeOnSubscriptionChange(sub: Stripe.Subscriptio
   });
   if (sub.cancel_at_period_end && sub.status !== "canceled") {
     await stripe.subscriptions.cancel(sub.id, { invoice_now: false, prorate: false });
+  }
+  try {
+    const { voidFirstHoldForWorkspace } = await import("@/lib/affiliate-ledger.server");
+    const { data: prof } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("stripe_customer_id", customerId)
+      .maybeSingle();
+    const ownerId = (prof as { id?: string } | null)?.id;
+    if (ownerId) await voidFirstHoldForWorkspace(ownerId);
+  } catch (e) {
+    console.warn("[stripe] void comissão 1ª falhou:", e instanceof Error ? e.message : e);
   }
 }
 

@@ -35,11 +35,17 @@ type Workspace = {
   user_count: number;
   contact_count: number;
   has_whatsapp: boolean;
+  affiliate_name: string | null;
+  affiliate_code: string | null;
+  attribution_source: "link" | "manual" | null;
 };
+
+type AffFilter = "all" | "none" | "link" | "manual" | `code:${string}`;
 
 function WorkspacesAdmin() {
   const [search, setSearch] = React.useState("");
   const [status, setStatus] = React.useState<"all" | "active" | "inactive">("all");
+  const [affFilter, setAffFilter] = React.useState<AffFilter>("all");
   const [inspectId, setInspectId] = React.useState<string | null>(null);
   const [inspectTab, setInspectTab] = React.useState<"summary" | "settings">("summary");
   const openInspect = (id: string, tab: "summary" | "settings" = "summary") => {
@@ -57,12 +63,26 @@ function WorkspacesAdmin() {
     },
   });
 
+  const affiliatesInList = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const w of items) {
+      if (w.affiliate_code) {
+        map.set(w.affiliate_code, w.affiliate_name || w.affiliate_code);
+      }
+    }
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
+  }, [items]);
+
   const filtered = items.filter((w) => {
     const isActive = w.has_whatsapp;
     if (status === "active" && !isActive) return false;
     if (status === "inactive" && isActive) return false;
+    if (affFilter === "none" && w.affiliate_code) return false;
+    if (affFilter === "link" && w.attribution_source !== "link") return false;
+    if (affFilter === "manual" && w.attribution_source !== "manual") return false;
+    if (affFilter.startsWith("code:") && w.affiliate_code !== affFilter.slice(5)) return false;
     if (search) {
-      const hay = `${w.owner_name ?? ""} ${w.owner_email ?? ""}`.toLowerCase();
+      const hay = `${w.owner_name ?? ""} ${w.owner_email ?? ""} ${w.affiliate_name ?? ""} ${w.affiliate_code ?? ""}`.toLowerCase();
       if (!hay.includes(search.toLowerCase())) return false;
     }
     return true;
@@ -70,7 +90,7 @@ function WorkspacesAdmin() {
 
   const { page, totalPages, pageItems, setPage, total, showPager } = useListPagination(
     filtered,
-    `${search}|${status}`,
+    `${search}|${status}|${affFilter}`,
   );
 
   return (
@@ -123,6 +143,21 @@ function WorkspacesAdmin() {
           <option value="active">Com WhatsApp conectado</option>
           <option value="inactive">Sem WhatsApp</option>
         </select>
+        <select
+          style={adminInput}
+          value={affFilter}
+          onChange={(e) => setAffFilter(e.target.value as AffFilter)}
+        >
+          <option value="all">Todos os afiliados</option>
+          <option value="none">Sem afiliado</option>
+          <option value="link">Veio do link</option>
+          <option value="manual">X1</option>
+          {affiliatesInList.map(([code, name]) => (
+            <option key={code} value={`code:${code}`}>
+              Afiliado: {name}
+            </option>
+          ))}
+        </select>
       </div>
 
       {error ? (
@@ -136,6 +171,7 @@ function WorkspacesAdmin() {
               <tr style={{ background: "var(--bg-overlay)", color: "var(--text-muted)", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em" }}>
                 <Th>Dono</Th>
                 <Th>Email</Th>
+                <Th>Afiliado</Th>
                 <Th>Usuários</Th>
                 <Th>Contatos</Th>
                 <Th>WhatsApp</Th>
@@ -146,7 +182,7 @@ function WorkspacesAdmin() {
             <tbody>
               {filtered.length === 0 && !isLoading ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: 24, textAlign: "center", color: "var(--text-muted)" }}>
+                  <td colSpan={8} style={{ padding: 24, textAlign: "center", color: "var(--text-muted)" }}>
                     Nenhum workspace encontrado.
                   </td>
                 </tr>
@@ -155,6 +191,20 @@ function WorkspacesAdmin() {
                   <tr key={w.workspace_owner_id} style={{ borderTop: "1px solid var(--border)" }}>
                     <Td style={{ fontWeight: 500 }}>{w.owner_name ?? "—"}</Td>
                     <Td style={{ color: "var(--text-muted)" }}>{w.owner_email ?? "—"}</Td>
+                    <Td>
+                      {w.affiliate_name || w.affiliate_code ? (
+                        <span>
+                          {w.affiliate_name || w.affiliate_code}
+                          {w.attribution_source === "manual" ? (
+                            <span style={{ color: "var(--text-muted)" }}> · X1</span>
+                          ) : w.attribution_source === "link" ? (
+                            <span style={{ color: "var(--text-muted)" }}> · link</span>
+                          ) : null}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </Td>
                     <Td>{w.user_count}</Td>
                     <Td>{Number(w.contact_count).toLocaleString("pt-BR")}</Td>
                     <Td>

@@ -13,7 +13,10 @@ import { SupportAccessBanner } from "@/features/support/support-access-banner";
 import { ConversationQuotaBanner } from "@/components/conversation-quota-banner";
 import { BrandLockup } from "@/components/brand-mark";
 import { getOnboardingStatus } from "@/lib/onboarding.functions";
-import { isCheckoutReturnSearch, resolveAppAccess } from "@/lib/app-access-gate";
+import { claimAffiliateSession } from "@/lib/affiliates.functions";
+import { readStoredReferralCode } from "@/lib/affiliate-commission";
+import { isAffiliatePath, isBillingPath, isCheckoutReturnSearch, resolveAppAccess } from "@/lib/app-access-gate";
+import { hasPaidEntitlement } from "@/lib/stripe-plan";
 import { CheckoutMetaConversion } from "@/features/settings/checkout-meta-conversion";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
@@ -47,23 +50,45 @@ function AuthenticatedLayout() {
   const planQ = useWorkspacePlan();
   const { isSuperAdmin, loading: superAdminLoading } = useIsSuperAdmin();
   const getOnboardingStatusFn = useServerFn(getOnboardingStatus);
+  const claimAffFn = useServerFn(claimAffiliateSession);
+  const claimQ = useQuery({
+    queryKey: ["affiliate", "session", user?.id],
+    queryFn: () => claimAffFn({ data: { code: readStoredReferralCode() ?? undefined } }),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
   const onboardingQ = useQuery({
     queryKey: ["onboarding-status"],
     queryFn: () => getOnboardingStatusFn(),
     enabled: !!user,
     staleTime: 30_000,
   });
+  const isAffiliateUser = claimQ.data?.isAffiliate === true;
+  const needsAffiliateOnboarding = claimQ.data?.needsOnboarding === true;
+  const unpaidOwner =
+    !!user &&
+    !isSuperAdmin &&
+    !planQ.isLoading &&
+    !hasPaidEntitlement(planQ.data?.subscriptionStatus);
   const access =
-    user && !onboardingQ.isLoading && !planQ.isLoading && !superAdminLoading
-      ? resolveAppAccess({
-          subscriptionStatus: planQ.data?.subscriptionStatus,
-          shouldOnboard: !!onboardingQ.data?.should_onboard,
-          isWorkspaceOwner: !!onboardingQ.data?.is_workspace_owner,
-          isSuperAdmin,
-          path,
-          checkoutReturn,
-        })
-      : null;
+    user && path === "/afiliado" && needsAffiliateOnboarding
+      ? { redirectTo: "/afiliado/onboarding" as const, shell: "affiliate" as const }
+      : user && isAffiliatePath(path)
+      ? { redirectTo: null as null, shell: "affiliate" as const }
+      : user && isAffiliateUser && needsAffiliateOnboarding && !isBillingPath(path)
+        ? { redirectTo: "/afiliado/onboarding" as const, shell: "affiliate" as const }
+      : user && isAffiliateUser && unpaidOwner && !isBillingPath(path)
+        ? { redirectTo: "/afiliado" as const, shell: "affiliate" as const }
+        : user && !onboardingQ.isLoading && !planQ.isLoading && !superAdminLoading
+          ? resolveAppAccess({
+              subscriptionStatus: planQ.data?.subscriptionStatus,
+              shouldOnboard: !!onboardingQ.data?.should_onboard,
+              isWorkspaceOwner: !!onboardingQ.data?.is_workspace_owner,
+              isSuperAdmin,
+              path,
+              checkoutReturn,
+            })
+          : null;
 
   // Notificações globais (title, som, web push) — hook único no layout raiz.
   // Chama sempre; o hook decide internamente se dispara efeitos.
@@ -101,9 +126,11 @@ function AuthenticatedLayout() {
 
   const waitingAccess =
     !!user &&
+    !isAffiliatePath(path) &&
     (onboardingQ.isLoading ||
       planQ.isLoading ||
       superAdminLoading ||
+      (claimQ.isLoading && !isBillingPath(path)) ||
       (access?.redirectTo != null && path !== access.redirectTo));
 
   const purchaseBeacon =
@@ -126,6 +153,10 @@ function AuthenticatedLayout() {
   }
 
   if (access?.shell === "onboarding" || isOnboarding) {
+    return <Outlet />;
+  }
+
+  if (access?.shell === "affiliate" || isAffiliatePath(path)) {
     return <Outlet />;
   }
 

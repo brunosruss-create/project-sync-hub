@@ -4,6 +4,10 @@ export function isBillingPath(path: string): boolean {
   return path === "/settings/plano" || path.startsWith("/settings/plano/");
 }
 
+export function isAffiliatePath(path: string): boolean {
+  return path === "/afiliado" || path.startsWith("/afiliado/");
+}
+
 /** Status que o Stripe (ou o Super Admin) gravou — null legado não conta. */
 export function hasActiveSubscription(status: string | null | undefined): boolean {
   return (PAID_SUBSCRIPTION_STATUSES as readonly string[]).includes(status ?? "");
@@ -46,9 +50,12 @@ export function resolveAppAccess(input: {
   isSuperAdmin?: boolean;
   path: string;
   checkoutReturn?: boolean;
-}): { redirectTo: "/settings/plano" | "/onboarding" | null; shell: "billing" | "onboarding" | "app" } {
+}): { redirectTo: "/settings/plano" | "/onboarding" | null; shell: "billing" | "onboarding" | "app" | "affiliate" } {
   if (input.isSuperAdmin) {
     return { redirectTo: null, shell: "app" };
+  }
+  if (isAffiliatePath(input.path)) {
+    return { redirectTo: null, shell: "affiliate" };
   }
   const billing = isBillingPath(input.path);
   const onboarding = input.path === "/onboarding";
