@@ -349,7 +349,7 @@ async function whatsappCloudAccountId(ownerUserId: string): Promise<string> {
     .eq("platform", "whatsapp")
     .maybeSingle();
   if (!data?.account_id) {
-    throw new Error("Nenhuma conta WhatsApp oficial (Zernio) conectada neste workspace.");
+    throw new Error("Nenhuma conta WhatsApp Oficial conectada neste workspace.");
   }
   return data.account_id as string;
 }
@@ -422,7 +422,7 @@ export const sendZernioTemplate = createServerFn({ method: "POST" })
       .eq("owner_user_id", ownerId)
       .maybeSingle();
     if (!contact?.external_conversation_id) {
-      throw new Error("Contato sem conversa Zernio associada.");
+      throw new Error("Contato sem conversa associada neste canal.");
     }
     if (contact.channel !== "whatsapp_cloud") {
       throw new Error("Templates só podem ser enviados para contatos do WhatsApp oficial.");

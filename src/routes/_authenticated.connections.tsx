@@ -232,7 +232,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
           <AlertTriangle size={13} style={{ color: "#B45309", flexShrink: 0, marginTop: 1 }} />
           <div className="min-w-0" style={{ fontSize: 11, color: "#92400E", lineHeight: 1.4, overflowWrap: "anywhere" }}>
             Conexão via QR Code (não-oficial). O chatzen <strong>não se responsabiliza</strong> por bloqueios
-            ou banimentos. Para conexão estável, use a API Oficial.
+            ou banimentos. Para conexão estável, use o WhatsApp Oficial.
           </div>
         </div>
       )}
@@ -442,7 +442,7 @@ function ConnectionsPage() {
     {
       id: "evo",
       icon: <WhatsAppIcon />,
-      title: "WhatsApp (QR)",
+      title: "WhatsApp por QR",
       subtitle: "Conexão via leitura de QR Code",
       badge: "qr",
       status: evoStatus,
@@ -661,7 +661,7 @@ function ConnectionsPage() {
       <Modal
         open={configureQr}
         onOpenChange={setConfigureQr}
-        title="WhatsApp (QR)"
+        title="WhatsApp por QR"
         description="Foto do perfil e reconectar o aparelho."
         size="lg"
       >
@@ -670,7 +670,7 @@ function ConnectionsPage() {
       <Modal
         open={showPendingQr}
         onOpenChange={setShowPendingQr}
-        title="Conectar WhatsApp (QR)"
+        title="Conectar WhatsApp por QR"
         description="Escaneie o código no celular."
         size="md"
       >

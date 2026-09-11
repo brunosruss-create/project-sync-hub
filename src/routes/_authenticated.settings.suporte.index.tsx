@@ -72,7 +72,7 @@ function SupportTicketsPage() {
   return (
     <SettingsLayout
       title="Suporte"
-      description="Fale com o time ChatZen. A IA responde neste ticket; se não resolver, um humano assume."
+      description="Fale com o time ChatZen. A assistente lê e responde neste ticket. Se precisar de uma pessoa, é só escrever."
       footer={
         <Button type="button" onClick={() => setOpen(true)}>
           <Plus size={14} />
@@ -90,7 +90,7 @@ function SupportTicketsPage() {
         <EmptyState
           icon={<LifeBuoy size={28} />}
           title="Nenhum ticket ainda"
-          description="Abra um ticket descrevendo a dúvida ou o problema. A IA responde aqui; se precisar, o time assume."
+          description="Abra um ticket descrevendo a dúvida ou o problema. A assistente do ChatZen responde aqui. Se precisar de uma pessoa, é só escrever."
           action={{ label: "Abrir ticket", onClick: () => setOpen(true) }}
         />
       ) : (

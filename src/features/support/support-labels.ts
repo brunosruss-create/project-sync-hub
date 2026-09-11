@@ -8,7 +8,7 @@ import type {
 
 export const STATUS_LABEL: Record<SupportTicketStatus, string> = {
   aberto: "Aberto",
-  em_atendimento_ia: "IA atendendo",
+  em_atendimento_ia: "Assistente respondendo",
   escalado: "Escalado",
   em_atendimento_humano: "Humano atendendo",
   aguardando_usuario: "Aguardando você",
@@ -53,7 +53,7 @@ export const CATEGORY_LABEL: Record<SupportTicketCategory, string> = {
 
 export const AUTHOR_LABEL: Record<SupportTicketAuthorType, string> = {
   usuario: "Você",
-  ia: "IA ChatZen",
+  ia: "Assistente ChatZen",
   agente: "Suporte ChatZen",
   sistema: "Sistema",
 };

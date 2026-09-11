@@ -115,27 +115,33 @@ function SupportTicketDetailPage() {
       description={`${CATEGORY_LABEL[ticket.category]} · atualizado em ${new Date(ticket.updated_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`}
       footer={
         canReply ? (
-          <div className="flex items-end" style={{ gap: 8, width: "100%" }}>
+          <div className="flex flex-col" style={{ gap: 8, width: "100%" }}>
+            <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0, lineHeight: 1.45 }}>
+              A assistente do ChatZen lê e responde neste ticket. Se precisar de uma pessoa, é só
+              escrever.
+            </p>
             <Field>
               <textarea
-                style={{ ...textareaStyle, minHeight: 44 }}
+                style={{ ...textareaStyle, minHeight: 112, width: "100%", boxSizing: "border-box" }}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={
                   ticket.status === "resolvido" || ticket.status === "fechado"
                     ? "Escreva para reabrir o ticket…"
-                    : "Escreva uma mensagem…"
+                    : "Escreva sua dúvida…"
                 }
-                rows={2}
+                rows={4}
               />
             </Field>
-            <Button
-              type="button"
-              disabled={sendM.isPending || draft.trim().length < 1}
-              onClick={() => sendM.mutate()}
-            >
-              Enviar
-            </Button>
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                disabled={sendM.isPending || draft.trim().length < 1}
+                onClick={() => sendM.mutate()}
+              >
+                Enviar
+              </Button>
+            </div>
           </div>
         ) : undefined
       }
@@ -154,7 +160,7 @@ function SupportTicketDetailPage() {
             disabled={resolveM.isPending}
             onClick={() => resolveM.mutate()}
           >
-            A IA resolveu
+            Isso resolveu
           </Button>
         )}
       </div>

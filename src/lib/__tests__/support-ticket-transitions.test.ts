@@ -97,8 +97,10 @@ describe("systemMessageForTransition", () => {
     );
   });
 
-  it("explica a abertura com IA", () => {
-    expect(systemMessageForTransition("aberto", "em_atendimento_ia")).toMatch(/IA/);
+  it("explica a abertura com a assistente", () => {
+    expect(systemMessageForTransition("aberto", "em_atendimento_ia")).toMatch(
+      /assistente do ChatZen/,
+    );
   });
 
   it("recusa transição inválida", () => {

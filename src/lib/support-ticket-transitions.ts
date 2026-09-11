@@ -57,7 +57,7 @@ export const USER_SUPPORT_TICKET_TRANSITIONS: Partial<
 };
 
 const SYSTEM_MESSAGES: Partial<Record<`${SupportTicketStatus}>${SupportTicketStatus}`, string>> = {
-  "aberto>em_atendimento_ia": "Ticket aberto. A IA está atendendo.",
+  "aberto>em_atendimento_ia": "Ticket aberto. A assistente do ChatZen vai responder aqui.",
   "em_atendimento_ia>escalado": "Ticket escalado para atendimento humano.",
   "em_atendimento_ia>resolvido": "Ticket marcado como resolvido.",
   "escalado>em_atendimento_humano": "Um agente assumiu o ticket.",
@@ -68,7 +68,7 @@ const SYSTEM_MESSAGES: Partial<Record<`${SupportTicketStatus}>${SupportTicketSta
   "resolvido>fechado": "Ticket fechado.",
   "resolvido>reaberto": "Ticket reaberto.",
   "fechado>reaberto": "Ticket reaberto.",
-  "reaberto>em_atendimento_ia": "Ticket reaberto. A IA está atendendo.",
+  "reaberto>em_atendimento_ia": "Ticket reaberto. A assistente do ChatZen vai responder aqui.",
   "reaberto>escalado": "Ticket reaberto e escalado para a fila humana.",
   "reaberto>em_atendimento_humano": "Ticket reaberto. Um agente assumiu.",
 };

@@ -110,7 +110,7 @@ export const getSocialNetworkReport = createServerFn({ method: "POST" })
     const ov = raw?.overview ?? {};
     return {
       empty: posts.length === 0,
-      reason: pending ? "A Zernio ainda está sincronizando métricas." : null,
+      reason: pending ? "Ainda estamos sincronizando as métricas." : null,
       fromDate,
       toDate,
       syncedAt,

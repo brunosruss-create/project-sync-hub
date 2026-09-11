@@ -307,7 +307,7 @@ export function EvolutionPendingQr() {
   if (status === "error") {
     return (
       <div className="flex flex-col items-center text-center" style={{ gap: 12, padding: 16 }}>
-        <p style={{ fontSize: 14 }}>A Evolution respondeu sem QR Code.</p>
+        <p style={{ fontSize: 14 }}>Não foi possível gerar o QR. Tente de novo.</p>
         <button type="button" style={buttonPrimary} disabled={connect.isPending} onClick={() => connect.mutate()}>
           {connect.isPending ? "Reconectando…" : "Reconectar"}
         </button>

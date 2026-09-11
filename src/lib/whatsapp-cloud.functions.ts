@@ -261,7 +261,7 @@ export const sendWhatsAppCloudInteractive = createServerFn({ method: "POST" })
       .eq("owner_user_id", ownerId)
       .maybeSingle();
     if (!contact || (contact as any).channel !== "whatsapp_cloud") {
-      throw new Error("Só funciona na conversa do WhatsApp oficial (Cloud).");
+      throw new Error("Só funciona na conversa do WhatsApp Oficial.");
     }
 
     let interactive: Record<string, unknown> | undefined;
@@ -464,7 +464,7 @@ export const createAndPublishLeadFlow = createServerFn({ method: "POST" })
       categories: ["LEAD_GENERATION"],
     });
     const flowId = created?.flow?.id ?? created?.id;
-    if (!flowId) throw new Error("A Zernio não devolveu o id do Flow.");
+    if (!flowId) throw new Error("Não foi possível criar o Flow. Tente de novo ou abra um ticket.");
     await zernio.uploadWhatsAppFlowJson(String(flowId), {
       accountId,
       flow_json: DEFAULT_FLOW_JSON,

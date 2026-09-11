@@ -55,7 +55,7 @@ export function SettingsLayout({
               borderTop: "1px solid var(--border)",
               background: "var(--bg-base)",
               display: "flex",
-              alignItems: "center",
+              alignItems: "stretch",
               justifyContent: "flex-end",
               gap: 8,
             }}

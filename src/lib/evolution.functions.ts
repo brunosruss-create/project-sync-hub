@@ -129,7 +129,7 @@ async function ensureWebhook(name: string, webhookUrl: string, webhookSecret: st
     if (isAuthError(msg)) {
       console.error("[evolution] setWebhook auth error:", msg);
       throw new Error(
-        "Evolution API recusou a autenticação ao registrar o webhook. Verifique EVOLUTION_API_KEY (Lovable) vs AUTHENTICATION_API_KEY (Railway).",
+        "Não foi possível conectar. Tente de novo ou abra um ticket.",
       );
     }
     console.warn("[evolution] setWebhook:", msg);
@@ -159,7 +159,7 @@ async function configureEvolutionInstance(name: string, webhookUrl: string, webh
     } else if (isAuthError(msg)) {
       console.error("[evolution] createInstance auth error:", msg);
       throw new Error(
-        "Evolution API recusou a autenticação (Forbidden). Verifique se o secret EVOLUTION_API_KEY no Lovable é EXATAMENTE igual ao AUTHENTICATION_API_KEY no Railway, e se EVOLUTION_API_URL aponta para o SERVER_URL correto da Evolution.",
+        "Não foi possível conectar. Tente de novo ou abra um ticket.",
       );
     } else {
       console.warn("[evolution] createInstance:", msg);
@@ -211,7 +211,7 @@ export const connectInstance = createServerFn({ method: "POST" })
       const msg = String(e?.message ?? e);
       if (isAuthError(msg)) {
         throw new Error(
-          "Evolution API recusou a autenticação (Forbidden). Verifique EVOLUTION_API_KEY (Lovable) vs AUTHENTICATION_API_KEY (Railway).",
+          "Não foi possível conectar. Tente de novo ou abra um ticket.",
         );
       }
       if (/404|not found|does not exist/i.test(msg)) {
@@ -245,7 +245,7 @@ export const connectInstance = createServerFn({ method: "POST" })
       const msg = String(e?.message ?? e);
       if (isAuthError(msg)) {
         throw new Error(
-          "Evolution API recusou a autenticação (Forbidden) ao criar a instância. Verifique EVOLUTION_API_KEY.",
+          "Não foi possível conectar. Tente de novo ou abra um ticket.",
         );
       }
       if (!/already|exist|in use/i.test(msg)) {
@@ -780,7 +780,7 @@ async function loadOwnedMessage(ownerId: string, messageId: string) {
   // Evolution precisa do telefone (JID); Zernio precisa da conversa externa.
   if (!isZernio && !contact.phone) throw new Error("Contato sem telefone.");
   if (isZernio && !contact.external_conversation_id) {
-    throw new Error("Contato sem conversa Zernio associada.");
+    throw new Error("Contato sem conversa associada neste canal.");
   }
   return { msg, contact, channel, isZernio };
 }

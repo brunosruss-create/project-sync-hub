@@ -109,7 +109,7 @@ export const upsertCommentAutomation = createServerFn({ method: "POST" })
         .from("social_comment_automations")
         .update({
           status: "failed",
-          error_message: e?.message ?? "Falha ao ligar na Zernio.",
+          error_message: e?.message ?? "Não foi possível ligar a automação. Tente de novo ou abra um ticket.",
           updated_at: new Date().toISOString(),
         })
         .eq("id", id);

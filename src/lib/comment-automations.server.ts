@@ -92,7 +92,7 @@ export async function activateCommentAutomationRow(rowId: string): Promise<void>
   });
 
   const remoteId = resp?.automation?.id ?? resp?.automation?._id;
-  if (!remoteId) throw new Error("A Zernio não devolveu o id da automação.");
+  if (!remoteId) throw new Error("Não foi possível ligar a automação. Tente de novo ou abra um ticket.");
 
   await supabaseAdmin
     .from("social_comment_automations")

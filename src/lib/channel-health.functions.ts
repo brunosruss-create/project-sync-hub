@@ -29,8 +29,8 @@ export type ChannelHealth = {
 };
 
 const LABELS: Record<ChannelKey, string> = {
-  whatsapp_evolution: "WhatsApp (QR)",
-  whatsapp_cloud: "WhatsApp Cloud",
+  whatsapp_evolution: "WhatsApp por QR",
+  whatsapp_cloud: "WhatsApp Oficial",
   instagram: "Instagram",
   facebook: "Messenger",
 };
