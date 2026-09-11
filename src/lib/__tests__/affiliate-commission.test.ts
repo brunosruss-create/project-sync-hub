@@ -11,6 +11,8 @@ import {
   canBindAttribution,
   parseAffCookie,
   parseBps,
+  percentToBps,
+  bpsToPercent,
   parsePayoutDay,
   payoutCycleDate,
   serializeAffCookie,
@@ -22,6 +24,14 @@ import {
   parseTaxId,
   suggestAffiliateCode,
 } from "@/lib/affiliate-commission";
+
+describe("percent ↔ bps", () => {
+  it("10% vira 1000 bps", () => {
+    expect(percentToBps(10)).toBe(1000);
+    expect(percentToBps("10,5")).toBe(1050);
+    expect(bpsToPercent(1000)).toBe(10);
+  });
+});
 
 describe("commissionCents", () => {
   it("arredonda para baixo", () => {

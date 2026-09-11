@@ -25,6 +25,19 @@ export function parseBps(raw: unknown): number {
   return n;
 }
 
+/** 10 → 1000 bps. Aceita vírgula. */
+export function percentToBps(raw: unknown): number {
+  const n = typeof raw === "number" ? raw : Number(String(raw).trim().replace(",", "."));
+  if (!Number.isFinite(n) || n < 0 || n > 100) {
+    throw new Error("Informe a porcentagem de 0 a 100.");
+  }
+  return parseBps(Math.round(n * 100));
+}
+
+export function bpsToPercent(bps: number): number {
+  return parseBps(bps) / 100;
+}
+
 export function parsePayoutDay(raw: unknown): number {
   const n = typeof raw === "number" ? raw : Number(raw);
   if (!Number.isInteger(n) || n < MIN_PAYOUT_DAY || n > MAX_PAYOUT_DAY) {
