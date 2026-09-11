@@ -44,7 +44,8 @@ type JobType =
   | "booking_reminder"
   | "lead_followup"
   | "qr_history_import"
-  | "billing_disconnect_zernio";
+  | "billing_disconnect_zernio"
+  | "support_ai_reply";
 
 type JobRow = {
   id: string;
@@ -226,6 +227,25 @@ async function runJob(job: JobRow) {
         );
         await disconnectAllZernioForWorkspace(job.workspace_owner_id);
       }
+    } else if (job.job_type === "support_ai_reply") {
+      const allowed = await tryConsumeAiRate(
+        job.workspace_owner_id,
+        PER_WORKSPACE_LIMIT_PER_MINUTE,
+      );
+      if (!allowed) {
+        await releaseBackToPending(job.id, job.attempts);
+        return;
+      }
+      const ticketId =
+        typeof (job.payload as { ticket_id?: unknown }).ticket_id === "string"
+          ? (job.payload as { ticket_id: string }).ticket_id
+          : "";
+      if (!ticketId) throw new Error("support_ai_reply sem ticket_id");
+      const { processSupportAiReplyJob } = await import("@/lib/support-agent.server");
+      await processSupportAiReplyJob({
+        workspaceOwnerId: job.workspace_owner_id,
+        ticketId,
+      });
     } else {
       // Tipo desconhecido: marca done em vez de ficar reprocessando para sempre.
       console.warn("[job-worker] job_type desconhecido, ignorando:", job.job_type, job.id);

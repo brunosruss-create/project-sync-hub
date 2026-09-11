@@ -44,6 +44,7 @@ import { Route as AuthenticatedSettingsPlanoRouteImport } from './routes/_authen
 import { Route as AuthenticatedSettingsProfessionalsRouteImport } from './routes/_authenticated.settings.professionals'
 import { Route as AuthenticatedSettingsProfileRouteImport } from './routes/_authenticated.settings.profile'
 import { Route as AuthenticatedSettingsQuickRepliesRouteImport } from './routes/_authenticated.settings.quick-replies'
+import { Route as AuthenticatedSettingsSuporteRouteImport } from './routes/_authenticated.settings.suporte'
 import { Route as AuthenticatedSettingsTeamRouteImport } from './routes/_authenticated.settings.team'
 import { Route as AuthenticatedSettingsWhatsappRouteImport } from './routes/_authenticated.settings.whatsapp'
 import { Route as AuthenticatedSettingsWorkspaceRouteImport } from './routes/_authenticated.settings.workspace'
@@ -58,6 +59,7 @@ import { Route as AuthenticatedSuperAdminBillingRouteImport } from './routes/_au
 import { Route as AuthenticatedSuperAdminBrandRouteImport } from './routes/_authenticated.super-admin.brand'
 import { Route as AuthenticatedSuperAdminHealthRouteImport } from './routes/_authenticated.super-admin.health'
 import { Route as AuthenticatedSuperAdminIaRouteImport } from './routes/_authenticated.super-admin.ia'
+import { Route as AuthenticatedSuperAdminSuporteRouteImport } from './routes/_authenticated.super-admin.suporte'
 import { Route as AuthenticatedSuperAdminUsersRouteImport } from './routes/_authenticated.super-admin.users'
 import { Route as AuthenticatedSuperAdminWorkspacesRouteImport } from './routes/_authenticated.super-admin.workspaces'
 import { Route as ApiInternalQueueHealthRouteImport } from './routes/api/internal/queue-health'
@@ -69,8 +71,12 @@ import { Route as ApiPublicZernioSocialRouteImport } from './routes/api/public/z
 import { Route as AuthenticatedContentReviewAssetIdRouteImport } from './routes/_authenticated.content.review.$assetId'
 import { Route as AuthenticatedSettingsPlanoIndexRouteImport } from './routes/_authenticated.settings.plano.index'
 import { Route as AuthenticatedSettingsPlanoCheckoutRouteImport } from './routes/_authenticated.settings.plano.checkout'
+import { Route as AuthenticatedSettingsSuporteIndexRouteImport } from './routes/_authenticated.settings.suporte.index'
+import { Route as AuthenticatedSettingsSuporteTicketIdRouteImport } from './routes/_authenticated.settings.suporte.$ticketId'
 import { Route as AuthenticatedSocialPostsIndexRouteImport } from './routes/_authenticated.social.posts.index'
 import { Route as AuthenticatedSocialPostsPostIdRouteImport } from './routes/_authenticated.social.posts.$postId'
+import { Route as AuthenticatedSuperAdminSuporteIndexRouteImport } from './routes/_authenticated.super-admin.suporte.index'
+import { Route as AuthenticatedSuperAdminSuporteTicketIdRouteImport } from './routes/_authenticated.super-admin.suporte.$ticketId'
 import { Route as ApiPublicEvolutionInstanceIdRouteImport } from './routes/api/public/evolution.$instanceId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -260,6 +266,12 @@ const AuthenticatedSettingsQuickRepliesRoute =
     path: '/settings/quick-replies',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedSettingsSuporteRoute =
+  AuthenticatedSettingsSuporteRouteImport.update({
+    id: '/settings/suporte',
+    path: '/settings/suporte',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedSettingsTeamRoute =
   AuthenticatedSettingsTeamRouteImport.update({
     id: '/settings/team',
@@ -344,6 +356,12 @@ const AuthenticatedSuperAdminIaRoute =
     path: '/ia',
     getParentRoute: () => AuthenticatedSuperAdminRoute,
   } as any)
+const AuthenticatedSuperAdminSuporteRoute =
+  AuthenticatedSuperAdminSuporteRouteImport.update({
+    id: '/suporte',
+    path: '/suporte',
+    getParentRoute: () => AuthenticatedSuperAdminRoute,
+  } as any)
 const AuthenticatedSuperAdminUsersRoute =
   AuthenticatedSuperAdminUsersRouteImport.update({
     id: '/users',
@@ -405,6 +423,18 @@ const AuthenticatedSettingsPlanoCheckoutRoute =
     path: '/checkout',
     getParentRoute: () => AuthenticatedSettingsPlanoRoute,
   } as any)
+const AuthenticatedSettingsSuporteIndexRoute =
+  AuthenticatedSettingsSuporteIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedSettingsSuporteRoute,
+  } as any)
+const AuthenticatedSettingsSuporteTicketIdRoute =
+  AuthenticatedSettingsSuporteTicketIdRouteImport.update({
+    id: '/$ticketId',
+    path: '/$ticketId',
+    getParentRoute: () => AuthenticatedSettingsSuporteRoute,
+  } as any)
 const AuthenticatedSocialPostsIndexRoute =
   AuthenticatedSocialPostsIndexRouteImport.update({
     id: '/',
@@ -416,6 +446,18 @@ const AuthenticatedSocialPostsPostIdRoute =
     id: '/$postId',
     path: '/$postId',
     getParentRoute: () => AuthenticatedSocialPostsRoute,
+  } as any)
+const AuthenticatedSuperAdminSuporteIndexRoute =
+  AuthenticatedSuperAdminSuporteIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedSuperAdminSuporteRoute,
+  } as any)
+const AuthenticatedSuperAdminSuporteTicketIdRoute =
+  AuthenticatedSuperAdminSuporteTicketIdRouteImport.update({
+    id: '/$ticketId',
+    path: '/$ticketId',
+    getParentRoute: () => AuthenticatedSuperAdminSuporteRoute,
   } as any)
 const ApiPublicEvolutionInstanceIdRoute =
   ApiPublicEvolutionInstanceIdRouteImport.update({
@@ -459,6 +501,7 @@ export interface FileRoutesByFullPath {
   '/settings/professionals': typeof AuthenticatedSettingsProfessionalsRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
   '/settings/quick-replies': typeof AuthenticatedSettingsQuickRepliesRoute
+  '/settings/suporte': typeof AuthenticatedSettingsSuporteRouteWithChildren
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/settings/whatsapp': typeof AuthenticatedSettingsWhatsappRoute
   '/settings/workspace': typeof AuthenticatedSettingsWorkspaceRoute
@@ -472,6 +515,7 @@ export interface FileRoutesByFullPath {
   '/super-admin/brand': typeof AuthenticatedSuperAdminBrandRoute
   '/super-admin/health': typeof AuthenticatedSuperAdminHealthRoute
   '/super-admin/ia': typeof AuthenticatedSuperAdminIaRoute
+  '/super-admin/suporte': typeof AuthenticatedSuperAdminSuporteRouteWithChildren
   '/super-admin/users': typeof AuthenticatedSuperAdminUsersRoute
   '/super-admin/workspaces': typeof AuthenticatedSuperAdminWorkspacesRoute
   '/api/internal/queue-health': typeof ApiInternalQueueHealthRoute
@@ -483,10 +527,14 @@ export interface FileRoutesByFullPath {
   '/social/': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
   '/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
+  '/settings/suporte/$ticketId': typeof AuthenticatedSettingsSuporteTicketIdRoute
   '/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
+  '/super-admin/suporte/$ticketId': typeof AuthenticatedSuperAdminSuporteTicketIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
   '/settings/plano/': typeof AuthenticatedSettingsPlanoIndexRoute
+  '/settings/suporte/': typeof AuthenticatedSettingsSuporteIndexRoute
   '/social/posts/': typeof AuthenticatedSocialPostsIndexRoute
+  '/super-admin/suporte/': typeof AuthenticatedSuperAdminSuporteIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -544,10 +592,14 @@ export interface FileRoutesByTo {
   '/social': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
   '/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
+  '/settings/suporte/$ticketId': typeof AuthenticatedSettingsSuporteTicketIdRoute
   '/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
+  '/super-admin/suporte/$ticketId': typeof AuthenticatedSuperAdminSuporteTicketIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
   '/settings/plano': typeof AuthenticatedSettingsPlanoIndexRoute
+  '/settings/suporte': typeof AuthenticatedSettingsSuporteIndexRoute
   '/social/posts': typeof AuthenticatedSocialPostsIndexRoute
+  '/super-admin/suporte': typeof AuthenticatedSuperAdminSuporteIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -586,6 +638,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/professionals': typeof AuthenticatedSettingsProfessionalsRoute
   '/_authenticated/settings/profile': typeof AuthenticatedSettingsProfileRoute
   '/_authenticated/settings/quick-replies': typeof AuthenticatedSettingsQuickRepliesRoute
+  '/_authenticated/settings/suporte': typeof AuthenticatedSettingsSuporteRouteWithChildren
   '/_authenticated/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/_authenticated/settings/whatsapp': typeof AuthenticatedSettingsWhatsappRoute
   '/_authenticated/settings/workspace': typeof AuthenticatedSettingsWorkspaceRoute
@@ -599,6 +652,7 @@ export interface FileRoutesById {
   '/_authenticated/super-admin/brand': typeof AuthenticatedSuperAdminBrandRoute
   '/_authenticated/super-admin/health': typeof AuthenticatedSuperAdminHealthRoute
   '/_authenticated/super-admin/ia': typeof AuthenticatedSuperAdminIaRoute
+  '/_authenticated/super-admin/suporte': typeof AuthenticatedSuperAdminSuporteRouteWithChildren
   '/_authenticated/super-admin/users': typeof AuthenticatedSuperAdminUsersRoute
   '/_authenticated/super-admin/workspaces': typeof AuthenticatedSuperAdminWorkspacesRoute
   '/api/internal/queue-health': typeof ApiInternalQueueHealthRoute
@@ -610,10 +664,14 @@ export interface FileRoutesById {
   '/_authenticated/social/': typeof AuthenticatedSocialIndexRoute
   '/_authenticated/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
   '/_authenticated/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
+  '/_authenticated/settings/suporte/$ticketId': typeof AuthenticatedSettingsSuporteTicketIdRoute
   '/_authenticated/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
+  '/_authenticated/super-admin/suporte/$ticketId': typeof AuthenticatedSuperAdminSuporteTicketIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
   '/_authenticated/settings/plano/': typeof AuthenticatedSettingsPlanoIndexRoute
+  '/_authenticated/settings/suporte/': typeof AuthenticatedSettingsSuporteIndexRoute
   '/_authenticated/social/posts/': typeof AuthenticatedSocialPostsIndexRoute
+  '/_authenticated/super-admin/suporte/': typeof AuthenticatedSuperAdminSuporteIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -652,6 +710,7 @@ export interface FileRouteTypes {
     | '/settings/professionals'
     | '/settings/profile'
     | '/settings/quick-replies'
+    | '/settings/suporte'
     | '/settings/team'
     | '/settings/whatsapp'
     | '/settings/workspace'
@@ -665,6 +724,7 @@ export interface FileRouteTypes {
     | '/super-admin/brand'
     | '/super-admin/health'
     | '/super-admin/ia'
+    | '/super-admin/suporte'
     | '/super-admin/users'
     | '/super-admin/workspaces'
     | '/api/internal/queue-health'
@@ -676,10 +736,14 @@ export interface FileRouteTypes {
     | '/social/'
     | '/content/review/$assetId'
     | '/settings/plano/checkout'
+    | '/settings/suporte/$ticketId'
     | '/social/posts/$postId'
+    | '/super-admin/suporte/$ticketId'
     | '/api/public/evolution/$instanceId'
     | '/settings/plano/'
+    | '/settings/suporte/'
     | '/social/posts/'
+    | '/super-admin/suporte/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -737,10 +801,14 @@ export interface FileRouteTypes {
     | '/social'
     | '/content/review/$assetId'
     | '/settings/plano/checkout'
+    | '/settings/suporte/$ticketId'
     | '/social/posts/$postId'
+    | '/super-admin/suporte/$ticketId'
     | '/api/public/evolution/$instanceId'
     | '/settings/plano'
+    | '/settings/suporte'
     | '/social/posts'
+    | '/super-admin/suporte'
   id:
     | '__root__'
     | '/'
@@ -778,6 +846,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/professionals'
     | '/_authenticated/settings/profile'
     | '/_authenticated/settings/quick-replies'
+    | '/_authenticated/settings/suporte'
     | '/_authenticated/settings/team'
     | '/_authenticated/settings/whatsapp'
     | '/_authenticated/settings/workspace'
@@ -791,6 +860,7 @@ export interface FileRouteTypes {
     | '/_authenticated/super-admin/brand'
     | '/_authenticated/super-admin/health'
     | '/_authenticated/super-admin/ia'
+    | '/_authenticated/super-admin/suporte'
     | '/_authenticated/super-admin/users'
     | '/_authenticated/super-admin/workspaces'
     | '/api/internal/queue-health'
@@ -802,10 +872,14 @@ export interface FileRouteTypes {
     | '/_authenticated/social/'
     | '/_authenticated/content/review/$assetId'
     | '/_authenticated/settings/plano/checkout'
+    | '/_authenticated/settings/suporte/$ticketId'
     | '/_authenticated/social/posts/$postId'
+    | '/_authenticated/super-admin/suporte/$ticketId'
     | '/api/public/evolution/$instanceId'
     | '/_authenticated/settings/plano/'
+    | '/_authenticated/settings/suporte/'
     | '/_authenticated/social/posts/'
+    | '/_authenticated/super-admin/suporte/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1076,6 +1150,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsQuickRepliesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/settings/suporte': {
+      id: '/_authenticated/settings/suporte'
+      path: '/settings/suporte'
+      fullPath: '/settings/suporte'
+      preLoaderRoute: typeof AuthenticatedSettingsSuporteRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/settings/team': {
       id: '/_authenticated/settings/team'
       path: '/settings/team'
@@ -1174,6 +1255,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSuperAdminIaRouteImport
       parentRoute: typeof AuthenticatedSuperAdminRoute
     }
+    '/_authenticated/super-admin/suporte': {
+      id: '/_authenticated/super-admin/suporte'
+      path: '/suporte'
+      fullPath: '/super-admin/suporte'
+      preLoaderRoute: typeof AuthenticatedSuperAdminSuporteRouteImport
+      parentRoute: typeof AuthenticatedSuperAdminRoute
+    }
     '/_authenticated/super-admin/users': {
       id: '/_authenticated/super-admin/users'
       path: '/users'
@@ -1251,6 +1339,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsPlanoCheckoutRouteImport
       parentRoute: typeof AuthenticatedSettingsPlanoRoute
     }
+    '/_authenticated/settings/suporte/': {
+      id: '/_authenticated/settings/suporte/'
+      path: '/'
+      fullPath: '/settings/suporte/'
+      preLoaderRoute: typeof AuthenticatedSettingsSuporteIndexRouteImport
+      parentRoute: typeof AuthenticatedSettingsSuporteRoute
+    }
+    '/_authenticated/settings/suporte/$ticketId': {
+      id: '/_authenticated/settings/suporte/$ticketId'
+      path: '/$ticketId'
+      fullPath: '/settings/suporte/$ticketId'
+      preLoaderRoute: typeof AuthenticatedSettingsSuporteTicketIdRouteImport
+      parentRoute: typeof AuthenticatedSettingsSuporteRoute
+    }
     '/_authenticated/social/posts/': {
       id: '/_authenticated/social/posts/'
       path: '/'
@@ -1264,6 +1366,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/social/posts/$postId'
       preLoaderRoute: typeof AuthenticatedSocialPostsPostIdRouteImport
       parentRoute: typeof AuthenticatedSocialPostsRoute
+    }
+    '/_authenticated/super-admin/suporte/': {
+      id: '/_authenticated/super-admin/suporte/'
+      path: '/'
+      fullPath: '/super-admin/suporte/'
+      preLoaderRoute: typeof AuthenticatedSuperAdminSuporteIndexRouteImport
+      parentRoute: typeof AuthenticatedSuperAdminSuporteRoute
+    }
+    '/_authenticated/super-admin/suporte/$ticketId': {
+      id: '/_authenticated/super-admin/suporte/$ticketId'
+      path: '/$ticketId'
+      fullPath: '/super-admin/suporte/$ticketId'
+      preLoaderRoute: typeof AuthenticatedSuperAdminSuporteTicketIdRouteImport
+      parentRoute: typeof AuthenticatedSuperAdminSuporteRoute
     }
     '/api/public/evolution/$instanceId': {
       id: '/api/public/evolution/$instanceId'
@@ -1332,11 +1448,30 @@ const AuthenticatedSocialRouteChildren: AuthenticatedSocialRouteChildren = {
 const AuthenticatedSocialRouteWithChildren =
   AuthenticatedSocialRoute._addFileChildren(AuthenticatedSocialRouteChildren)
 
+interface AuthenticatedSuperAdminSuporteRouteChildren {
+  AuthenticatedSuperAdminSuporteTicketIdRoute: typeof AuthenticatedSuperAdminSuporteTicketIdRoute
+  AuthenticatedSuperAdminSuporteIndexRoute: typeof AuthenticatedSuperAdminSuporteIndexRoute
+}
+
+const AuthenticatedSuperAdminSuporteRouteChildren: AuthenticatedSuperAdminSuporteRouteChildren =
+  {
+    AuthenticatedSuperAdminSuporteTicketIdRoute:
+      AuthenticatedSuperAdminSuporteTicketIdRoute,
+    AuthenticatedSuperAdminSuporteIndexRoute:
+      AuthenticatedSuperAdminSuporteIndexRoute,
+  }
+
+const AuthenticatedSuperAdminSuporteRouteWithChildren =
+  AuthenticatedSuperAdminSuporteRoute._addFileChildren(
+    AuthenticatedSuperAdminSuporteRouteChildren,
+  )
+
 interface AuthenticatedSuperAdminRouteChildren {
   AuthenticatedSuperAdminBillingRoute: typeof AuthenticatedSuperAdminBillingRoute
   AuthenticatedSuperAdminBrandRoute: typeof AuthenticatedSuperAdminBrandRoute
   AuthenticatedSuperAdminHealthRoute: typeof AuthenticatedSuperAdminHealthRoute
   AuthenticatedSuperAdminIaRoute: typeof AuthenticatedSuperAdminIaRoute
+  AuthenticatedSuperAdminSuporteRoute: typeof AuthenticatedSuperAdminSuporteRouteWithChildren
   AuthenticatedSuperAdminUsersRoute: typeof AuthenticatedSuperAdminUsersRoute
   AuthenticatedSuperAdminWorkspacesRoute: typeof AuthenticatedSuperAdminWorkspacesRoute
 }
@@ -1347,6 +1482,8 @@ const AuthenticatedSuperAdminRouteChildren: AuthenticatedSuperAdminRouteChildren
     AuthenticatedSuperAdminBrandRoute: AuthenticatedSuperAdminBrandRoute,
     AuthenticatedSuperAdminHealthRoute: AuthenticatedSuperAdminHealthRoute,
     AuthenticatedSuperAdminIaRoute: AuthenticatedSuperAdminIaRoute,
+    AuthenticatedSuperAdminSuporteRoute:
+      AuthenticatedSuperAdminSuporteRouteWithChildren,
     AuthenticatedSuperAdminUsersRoute: AuthenticatedSuperAdminUsersRoute,
     AuthenticatedSuperAdminWorkspacesRoute:
       AuthenticatedSuperAdminWorkspacesRoute,
@@ -1374,6 +1511,24 @@ const AuthenticatedSettingsPlanoRouteWithChildren =
     AuthenticatedSettingsPlanoRouteChildren,
   )
 
+interface AuthenticatedSettingsSuporteRouteChildren {
+  AuthenticatedSettingsSuporteTicketIdRoute: typeof AuthenticatedSettingsSuporteTicketIdRoute
+  AuthenticatedSettingsSuporteIndexRoute: typeof AuthenticatedSettingsSuporteIndexRoute
+}
+
+const AuthenticatedSettingsSuporteRouteChildren: AuthenticatedSettingsSuporteRouteChildren =
+  {
+    AuthenticatedSettingsSuporteTicketIdRoute:
+      AuthenticatedSettingsSuporteTicketIdRoute,
+    AuthenticatedSettingsSuporteIndexRoute:
+      AuthenticatedSettingsSuporteIndexRoute,
+  }
+
+const AuthenticatedSettingsSuporteRouteWithChildren =
+  AuthenticatedSettingsSuporteRoute._addFileChildren(
+    AuthenticatedSettingsSuporteRouteChildren,
+  )
+
 interface AuthenticatedRouteChildren {
   AuthenticatedAiAgentRoute: typeof AuthenticatedAiAgentRoute
   AuthenticatedConnectionsRoute: typeof AuthenticatedConnectionsRoute
@@ -1396,6 +1551,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSettingsProfessionalsRoute: typeof AuthenticatedSettingsProfessionalsRoute
   AuthenticatedSettingsProfileRoute: typeof AuthenticatedSettingsProfileRoute
   AuthenticatedSettingsQuickRepliesRoute: typeof AuthenticatedSettingsQuickRepliesRoute
+  AuthenticatedSettingsSuporteRoute: typeof AuthenticatedSettingsSuporteRouteWithChildren
   AuthenticatedSettingsTeamRoute: typeof AuthenticatedSettingsTeamRoute
   AuthenticatedSettingsWhatsappRoute: typeof AuthenticatedSettingsWhatsappRoute
   AuthenticatedSettingsWorkspaceRoute: typeof AuthenticatedSettingsWorkspaceRoute
@@ -1426,6 +1582,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSettingsProfileRoute: AuthenticatedSettingsProfileRoute,
   AuthenticatedSettingsQuickRepliesRoute:
     AuthenticatedSettingsQuickRepliesRoute,
+  AuthenticatedSettingsSuporteRoute:
+    AuthenticatedSettingsSuporteRouteWithChildren,
   AuthenticatedSettingsTeamRoute: AuthenticatedSettingsTeamRoute,
   AuthenticatedSettingsWhatsappRoute: AuthenticatedSettingsWhatsappRoute,
   AuthenticatedSettingsWorkspaceRoute: AuthenticatedSettingsWorkspaceRoute,

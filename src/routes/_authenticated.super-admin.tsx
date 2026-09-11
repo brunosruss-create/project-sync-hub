@@ -19,11 +19,16 @@ import {
   Moon,
   Sun,
   Image,
+  LifeBuoy,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { useTheme } from "@/hooks/use-theme";
 import { SupportAccessBanner } from "@/features/support/support-access-banner";
+import { SupportNotifyBell } from "@/features/support/support-notify-bell";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getAdminMetrics } from "@/lib/support-tickets.functions";
 
 export const Route = createFileRoute("/_authenticated/super-admin")({
   component: SuperAdminLayout,
@@ -36,6 +41,7 @@ const NAV = [
   { to: "/super-admin/brand", label: "Marca", icon: Image },
   { to: "/super-admin/health", label: "Saúde", icon: Activity },
   { to: "/super-admin/billing", label: "Cobrança", icon: CreditCard },
+  { to: "/super-admin/suporte", label: "Suporte", icon: LifeBuoy },
 ] as const;
 
 function SuperAdminLayout() {
@@ -45,6 +51,14 @@ function SuperAdminLayout() {
   const { isSuperAdmin, loading: checking } = useIsSuperAdmin();
   const { theme, toggle } = useTheme();
   const [denied, setDenied] = React.useState(false);
+  const metricsFn = useServerFn(getAdminMetrics);
+  const metricsQ = useQuery({
+    queryKey: ["admin", "support-metrics"],
+    queryFn: () => metricsFn(),
+    staleTime: 30_000,
+    enabled: isSuperAdmin,
+  });
+  const escalatedOpen = metricsQ.data?.escalatedOpen ?? 0;
 
   React.useEffect(() => {
     if (checking) return;
@@ -138,6 +152,26 @@ function SuperAdminLayout() {
                   >
                     <Icon size={15} />
                     {n.label}
+                    {n.to === "/super-admin/suporte" && escalatedOpen > 0 && (
+                      <span
+                        aria-label={`${escalatedOpen} tickets escalados`}
+                        style={{
+                          marginLeft: "auto",
+                          minWidth: 18,
+                          height: 18,
+                          borderRadius: 999,
+                          background: "var(--brand-400)",
+                          color: "#fff",
+                          fontSize: 10,
+                          fontWeight: 600,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        {escalatedOpen > 99 ? "99+" : escalatedOpen}
+                      </span>
+                    )}
                   </Link>
                 </li>
               );
@@ -193,6 +227,7 @@ function SuperAdminLayout() {
             <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
               {user?.email}
             </span>
+            <SupportNotifyBell />
             <button
               type="button"
               onClick={toggle}

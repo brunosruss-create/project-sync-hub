@@ -8,6 +8,7 @@ import {
   Bot,
   Zap,
   CreditCard,
+  LifeBuoy,
 } from "lucide-react";
 
 /**
@@ -31,6 +32,8 @@ export const SETTINGS_ITEMS: SettingsEntry[] = [
   { kind: "item", label: "Mensagens", to: "/settings/messages", icon: MessageSquare },
   { kind: "item", label: "Respostas rápidas", to: "/settings/quick-replies", icon: Zap },
   { kind: "item", label: "Planos", to: "/settings/plano", icon: CreditCard },
+  { kind: "section", label: "Ajuda" },
+  { kind: "item", label: "Suporte", to: "/settings/suporte", icon: LifeBuoy },
 ];
 
 /** A engrenagem do rail acende em qualquer uma destas rotas. */

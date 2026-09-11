@@ -4,6 +4,7 @@ import { Moon, Sun, LogOut, Search } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { MobileSidebarTrigger } from "@/components/mobile-sidebar";
+import { SupportNotifyBell } from "@/features/support/support-notify-bell";
 
 const TITLES: Record<string, string> = {
   dashboard: "Dashboard",
@@ -25,6 +26,7 @@ const TITLES: Record<string, string> = {
   billing: "Cobrança",
   plano: "Planos",
   checkout: "Checkout",
+  suporte: "Suporte",
   health: "Saúde",
   users: "Usuários",
   workspaces: "Workspaces",
@@ -147,6 +149,7 @@ export function AppTopbar() {
         >
           <Search size={16} />
         </button>
+        {!path.startsWith("/super-admin") && <SupportNotifyBell />}
         <button
           type="button"
           onClick={toggle}
