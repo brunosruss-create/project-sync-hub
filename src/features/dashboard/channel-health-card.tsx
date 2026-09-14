@@ -1,9 +1,8 @@
 // Widget "Saúde dos Canais" no dashboard. Um card, uma leitura visual:
-// quem tá conectado, quem tá recebendo, quem tá em silêncio.
+// quem tá conectado, quem tá desconectado, quem ainda não ligou.
 //
-// Mostra até 3 canais (evolution/cloud/instagram); se um está `not_configured`
-// mantemos ele visível de propósito — é convite discreto pra ligar, não motivo
-// pra esconder. Mesma lógica das colunas do Kanban vazias.
+// Mostra os canais mesmo quando `not_configured` — é convite discreto pra
+// ligar, não motivo pra esconder. Mesma lógica das colunas do Kanban vazias.
 
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -12,7 +11,7 @@ import { Link } from "@tanstack/react-router";
 import { WifiOff, Wifi, AlertTriangle, Clock, Plug } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
-import { getChannelHealth, type ChannelHealth, type ChannelStatus } from "@/lib/channel-health.functions";
+import { getChannelHealth, type ChannelStatus } from "@/lib/channel-health.functions";
 
 const STATUS_VARIANT: Record<ChannelStatus, BadgeVariant> = {
   connected: "success",
@@ -47,15 +46,6 @@ function formatRelative(dateIso: string | null): string {
   if (diff < 3600) return `há ${Math.floor(diff / 60)}min`;
   if (diff < 86400) return `há ${Math.floor(diff / 3600)}h`;
   return `há ${Math.floor(diff / 86400)}d`;
-}
-
-/**
- * "Silencioso" = conectado + 0 mensagens em 24h. Não é erro por si só, mas
- * merece um destaque discreto: pode ser fim de semana, pode ser webhook
- * quebrado. Cabe ao dono investigar.
- */
-function isQuiet(c: ChannelHealth): boolean {
-  return c.status === "connected" && c.count24h === 0;
 }
 
 export function ChannelHealthCard() {
@@ -105,9 +95,7 @@ export function ChannelHealthCard() {
         </div>
       ) : (
         <div className="flex flex-col" style={{ gap: 8 }}>
-          {channels.map((c) => {
-            const quiet = isQuiet(c);
-            return (
+          {channels.map((c) => (
               <div
                 key={c.channel}
                 className="flex items-center"
@@ -129,11 +117,6 @@ export function ChannelHealthCard() {
                     <Badge variant={STATUS_VARIANT[c.status]}>
                       {STATUS_LABEL[c.status]}
                     </Badge>
-                    {quiet && (
-                      <Badge variant="warning" title="Conectado mas sem mensagens em 24h">
-                        Silencioso
-                      </Badge>
-                    )}
                   </div>
                   <div
                     style={{
@@ -155,8 +138,7 @@ export function ChannelHealthCard() {
                   </div>
                 </div>
               </div>
-            );
-          })}
+          ))}
         </div>
       )}
     </Card>
