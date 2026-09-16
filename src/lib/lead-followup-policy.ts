@@ -9,17 +9,34 @@ export const DEFAULT_MAX_ATTEMPTS = 3;
 export const DEFAULT_GHOST_HOURS = 4;
 export const DEFAULT_NO_SHOW_HOURS = 4;
 export const DEFAULT_INTERVALS_HOURS = [24, 72, 168, 336];
+// Anti-spam: o pedido de parar precisa valer em qualquer idioma que a gente
+// vende. Só português deixaria o cliente de fora sem saída a não ser bloquear.
 export const DEFAULT_OPTOUT = [
+  // pt
   "pare",
+  "para de",
   "parar",
   "nao quero",
   "não quero",
-  "stop",
   "descadastrar",
   "sair",
   "me deixe",
   "não perturbe",
   "nao perturbe",
+  // en
+  "stop",
+  "unsubscribe",
+  "do not contact",
+  "don't contact",
+  "leave me alone",
+  "remove me",
+  // es
+  "no quiero",
+  "dame de baja",
+  "darme de baja",
+  "no me contacten",
+  "déjame en paz",
+  "dejame en paz",
 ];
 
 export type FollowupTrigger = "ghosted" | "no_show" | "abandoned_booking";

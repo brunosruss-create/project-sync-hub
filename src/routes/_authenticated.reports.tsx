@@ -25,7 +25,6 @@ import {
   getAppointmentsReport,
   getServicesReport,
   getTeamReport,
-  formatBRL,
   formatDuration,
   type Period,
   type ServiceReport,
@@ -79,15 +78,10 @@ const TABS = [
   { id: "inbox", labelKey: "reports.tabInbox" as const, icon: Inbox },
 ] as const;
 
-type AnyReport =
-  | ServiceReport
-  | AppointmentsReport
-  | ServicesReport
-  | TeamReport
-  | CsatDashData;
+type AnyReport = ServiceReport | AppointmentsReport | ServicesReport | TeamReport | CsatDashData;
 
 function ReportsPage() {
-  const { t } = useLocale();
+  const { t, formatMoney } = useLocale();
   const { period, tab } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const socialFn = useServerFn(getSocialNetworkReport);
@@ -106,28 +100,50 @@ function ReportsPage() {
     const load = async () => {
       if (tab === "redes") {
         const r = await socialFn({ data: { period: period as Period } });
-        if (!cancelled) { setZernioReport(r); setReport(null); setReportTab(tab); }
+        if (!cancelled) {
+          setZernioReport(r);
+          setReport(null);
+          setReportTab(tab);
+        }
         return;
       }
       if (tab === "inbox") {
         const r = await inboxFn({ data: { period: period as Period } });
-        if (!cancelled) { setZernioReport(r); setReport(null); setReportTab(tab); }
+        if (!cancelled) {
+          setZernioReport(r);
+          setReport(null);
+          setReportTab(tab);
+        }
         return;
       }
-      const fetcher =
-        tab === "service" ? getServiceReport
-        : tab === "appointments" ? getAppointmentsReport
-        : tab === "services" ? getServicesReport
-        : tab === "csat" ? getCsatDashboard
-        : getTeamReport;
+      const fetcher: (p: Period) => Promise<unknown> =
+        tab === "service"
+          ? getServiceReport
+          : tab === "appointments"
+            ? (p) => getAppointmentsReport(p, formatMoney)
+            : tab === "services"
+              ? (p) => getServicesReport(p, formatMoney)
+              : tab === "csat"
+                ? getCsatDashboard
+                : getTeamReport;
       const r = await fetcher(period as Period);
-      if (!cancelled) { setReport(r as AnyReport); setZernioReport(null); setReportTab(tab); }
+      if (!cancelled) {
+        setReport(r as AnyReport);
+        setZernioReport(null);
+        setReportTab(tab);
+      }
     };
     load()
-      .catch((e) => { if (!cancelled) setError(e?.message ?? t("reports.loadFail")); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [period, tab, socialFn, inboxFn]);
+      .catch((e) => {
+        if (!cancelled) setError(e?.message ?? t("reports.loadFail"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [period, tab, socialFn, inboxFn, formatMoney]);
 
   const exportCsv = () => {
     const rows = (
@@ -148,7 +164,9 @@ function ReportsPage() {
     <div className="flex flex-col" style={{ gap: 16 }}>
       <div className="flex flex-wrap items-center justify-between" style={{ gap: 12 }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>{t("reports.title")}</h1>
+          <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
+            {t("reports.title")}
+          </h1>
           <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
             {t("reports.subtitle")}
           </p>
@@ -246,8 +264,16 @@ function ReportsPage() {
       {error ? (
         <EmptyState title={t("common.loadError")} description={error} />
       ) : loading || reportTab !== tab ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(320px, 100%), 1fr))", gap: 12 }}>
-          {Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(320px, 100%), 1fr))",
+            gap: 12,
+          }}
+        >
+          {Array.from({ length: 4 }).map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
         </div>
       ) : tab === "redes" || tab === "inbox" ? (
         <ZernioReportTab tab={tab} report={zernioReport} />
@@ -257,9 +283,7 @@ function ReportsPage() {
         <ReportTab tab={tab} report={report} />
       )}
 
-      <p style={{ fontSize: 11, color: "var(--text-muted)" }}>
-        {t("reports.hint")}
-      </p>
+      <p style={{ fontSize: 11, color: "var(--text-muted)" }}>{t("reports.hint")}</p>
     </div>
   );
 }
@@ -278,7 +302,8 @@ function syncLabel(
 
 function ZernioReportTab({ tab, report }: { tab: "redes" | "inbox"; report: any }) {
   const { t } = useLocale();
-  if (!report) return <EmptyState title={t("common.noData")} description={t("reports.tryOtherPeriod")} />;
+  if (!report)
+    return <EmptyState title={t("common.noData")} description={t("reports.tryOtherPeriod")} />;
   const sync = syncLabel(report.syncedAt, t);
   if (tab === "redes") {
     if (report.empty || !report.overview) {
@@ -293,8 +318,16 @@ function ZernioReportTab({ tab, report }: { tab: "redes" | "inbox"; report: any 
     return (
       <div className="flex flex-col" style={{ gap: 12 }}>
         {sync && <p style={{ fontSize: 12, color: "var(--text-muted)" }}>{sync}</p>}
-        {report.reason && <p style={{ fontSize: 12, color: "var(--text-muted)" }}>{report.reason}</p>}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+        {report.reason && (
+          <p style={{ fontSize: 12, color: "var(--text-muted)" }}>{report.reason}</p>
+        )}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+            gap: 10,
+          }}
+        >
           <Kpi title={t("reports.reach")} value={ov.reach} />
           <Kpi title={t("reports.impressions")} value={ov.impressions} />
           <Kpi title={t("reports.engagement")} value={ov.engagement} />
@@ -303,15 +336,26 @@ function ZernioReportTab({ tab, report }: { tab: "redes" | "inbox"; report: any 
         {report.bestPost && (
           <UICard style={{ padding: 16 }}>
             <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("reports.bestPost")}</div>
-            <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{report.bestPost.caption || t("reports.noText")}</div>
+            <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>
+              {report.bestPost.caption || t("reports.noText")}
+            </div>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-              {t("reports.reachLikes", { reach: report.bestPost.reach, likes: report.bestPost.likes })}
+              {t("reports.reachLikes", {
+                reach: report.bestPost.reach,
+                likes: report.bestPost.likes,
+              })}
             </div>
           </UICard>
         )}
         <UICard style={{ padding: 16 }}>
           <SimpleTable
-            cols={[t("reports.colPost"), t("reports.reach"), t("reports.impressions"), t("reports.colLikes"), t("reports.colComments")]}
+            cols={[
+              t("reports.colPost"),
+              t("reports.reach"),
+              t("reports.impressions"),
+              t("reports.colLikes"),
+              t("reports.colComments"),
+            ]}
             rows={(report.posts ?? []).map((p: any) => [
               p.caption || "—",
               p.reach,
@@ -336,19 +380,33 @@ function ZernioReportTab({ tab, report }: { tab: "redes" | "inbox"; report: any 
   return (
     <div className="flex flex-col" style={{ gap: 12 }}>
       {sync && <p style={{ fontSize: 12, color: "var(--text-muted)" }}>{sync}</p>}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+          gap: 10,
+        }}
+      >
         <Kpi title={t("reports.inbound")} value={report.kpis.inbound} />
         <Kpi title={t("reports.outbound")} value={report.kpis.outbound} />
         <Kpi title={t("reports.conversations")} value={report.kpis.conversations} />
       </div>
       <UICard style={{ padding: 16 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>{t("reports.volumeByDay")}</div>
+        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
+          {t("reports.volumeByDay")}
+        </div>
         <ResponsiveContainer width="100%" height={220}>
           <BarChart data={report.series}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
             <XAxis dataKey="d" tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
             <YAxis tick={{ fontSize: 11, fill: "var(--text-muted)" }} allowDecimals={false} />
-            <Tooltip contentStyle={{ background: "var(--bg-surface)", border: "1px solid var(--border)", fontSize: 12 }} />
+            <Tooltip
+              contentStyle={{
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border)",
+                fontSize: 12,
+              }}
+            />
             <Bar dataKey="inbound" fill="var(--brand-400)" radius={[4, 4, 0, 0]} />
             <Bar dataKey="outbound" fill="var(--text-muted)" radius={[4, 4, 0, 0]} />
           </BarChart>
@@ -369,7 +427,9 @@ function ZernioReportTab({ tab, report }: { tab: "redes" | "inbox"; report: any 
 function Kpi({ title, value }: { title: string; value: number }) {
   return (
     <UICard style={{ padding: 14 }}>
-      <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase" }}>{title}</div>
+      <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase" }}>
+        {title}
+      </div>
       <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>{value}</div>
     </UICard>
   );
@@ -382,28 +442,55 @@ function ReportTab({
   tab: "service" | "appointments" | "services" | "team" | "csat" | "redes" | "inbox";
   report: AnyReport;
 }) {
-  const { t } = useLocale();
+  const { t, formatMoney } = useLocale();
   if (tab === "service") {
     const r = report as ServiceReport;
     if (r.totalInbound === 0 && r.ranking.length === 0) {
-      return <EmptyState title={t("reports.noInboxPeriod")} description={t("reports.noInboxPeriodBody")} />;
+      return (
+        <EmptyState
+          title={t("reports.noInboxPeriod")}
+          description={t("reports.noInboxPeriodBody")}
+        />
+      );
     }
     return (
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: 12 }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))",
+          gap: 12,
+        }}
+      >
         <ReportCard title={t("reports.volumeInbox")} span={2}>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={r.series}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="d" tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
               <YAxis tick={{ fontSize: 11, fill: "var(--text-muted)" }} allowDecimals={false} />
-              <Tooltip contentStyle={{ background: "var(--bg-surface)", border: "1px solid var(--border)", fontSize: 12 }} />
+              <Tooltip
+                contentStyle={{
+                  background: "var(--bg-surface)",
+                  border: "1px solid var(--border)",
+                  fontSize: 12,
+                }}
+              />
               <Bar dataKey="v" fill="var(--brand-400)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </ReportCard>
 
-        <KpiCard label={t("reports.kpiTmr")} value={formatDuration(r.tmrSeconds)} delta={r.tmrDelta.label} good={r.tmrDelta.good} />
-        <KpiCard label={t("reports.kpiResolution")} value={r.resolvedPct} delta={r.resolvedDelta.label} good={r.resolvedDelta.good} />
+        <KpiCard
+          label={t("reports.kpiTmr")}
+          value={formatDuration(r.tmrSeconds)}
+          delta={r.tmrDelta.label}
+          good={r.tmrDelta.good}
+        />
+        <KpiCard
+          label={t("reports.kpiResolution")}
+          value={r.resolvedPct}
+          delta={r.resolvedDelta.label}
+          good={r.resolvedDelta.good}
+        />
 
         {/* CSAT só aparece se houve pesquisa enviada no período — sem isso a
             tela ficaria com dois cards vazios para quem não usa a pesquisa. */}
@@ -440,8 +527,17 @@ function ReportTab({
                   <BarChart data={r.csatDistribution}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="rating" tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
-                    <YAxis tick={{ fontSize: 11, fill: "var(--text-muted)" }} allowDecimals={false} />
-                    <Tooltip contentStyle={{ background: "var(--bg-surface)", border: "1px solid var(--border)", fontSize: 12 }} />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+                      allowDecimals={false}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--bg-surface)",
+                        border: "1px solid var(--border)",
+                        fontSize: 12,
+                      }}
+                    />
                     <Bar dataKey="count" fill="var(--brand-400)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -455,7 +551,12 @@ function ReportTab({
             <EmptyState title={t("reports.noAgent")} description={t("reports.noAgentBody")} />
           ) : (
             <SimpleTable
-              cols={[t("reports.colAgent"), t("reports.colInbox"), t("reports.colTmr"), t("reports.colResolved")]}
+              cols={[
+                t("reports.colAgent"),
+                t("reports.colInbox"),
+                t("reports.colTmr"),
+                t("reports.colResolved"),
+              ]}
               rows={r.ranking.map((x) => [x.name, x.total, x.tmr, x.resolved])}
             />
           )}
@@ -470,22 +571,55 @@ function ReportTab({
       return <EmptyState title={t("reports.noAppts")} description={t("reports.noApptsBody")} />;
     }
     return (
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: 12 }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))",
+          gap: 12,
+        }}
+      >
         <ReportCard title={t("reports.apptsByDay")} span={2}>
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={r.series}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="d" tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
               <YAxis tick={{ fontSize: 11, fill: "var(--text-muted)" }} allowDecimals={false} />
-              <Tooltip contentStyle={{ background: "var(--bg-surface)", border: "1px solid var(--border)", fontSize: 12 }} />
-              <Line type="monotone" dataKey="v" stroke="var(--brand-400)" strokeWidth={2} dot={false} />
+              <Tooltip
+                contentStyle={{
+                  background: "var(--bg-surface)",
+                  border: "1px solid var(--border)",
+                  fontSize: 12,
+                }}
+              />
+              <Line
+                type="monotone"
+                dataKey="v"
+                stroke="var(--brand-400)"
+                strokeWidth={2}
+                dot={false}
+              />
             </LineChart>
           </ResponsiveContainer>
         </ReportCard>
 
-        <KpiCard label={t("reports.cancelRate")} value={r.cancelPct} delta={r.cancelDelta.label} good={!r.cancelDelta.good} />
-        <KpiCard label={t("reports.noShowRate")} value={r.noShowPct} delta={r.noShowDelta.label} good={!r.noShowDelta.good} />
-        <KpiCard label={t("reports.estRevenue")} value={formatBRL(r.revenueCents)} delta={r.revenueDelta.label} good={r.revenueDelta.good} />
+        <KpiCard
+          label={t("reports.cancelRate")}
+          value={r.cancelPct}
+          delta={r.cancelDelta.label}
+          good={!r.cancelDelta.good}
+        />
+        <KpiCard
+          label={t("reports.noShowRate")}
+          value={r.noShowPct}
+          delta={r.noShowDelta.label}
+          good={!r.noShowDelta.good}
+        />
+        <KpiCard
+          label={t("reports.estRevenue")}
+          value={formatMoney(r.revenueCents)}
+          delta={r.revenueDelta.label}
+          good={r.revenueDelta.good}
+        />
 
         <ReportCard title={t("reports.topBooked")} span={2}>
           {r.topServices.length === 0 ? (
@@ -508,15 +642,38 @@ function ReportTab({
   if (tab === "services") {
     const r = report as ServicesReport;
     if (r.total === 0) {
-      return <EmptyState title={t("reports.noCompleted")} description={t("reports.noCompletedBody")} />;
+      return (
+        <EmptyState title={t("reports.noCompleted")} description={t("reports.noCompletedBody")} />
+      );
     }
     return (
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: 12 }}>
-        <KpiCard label={t("reports.totalRevenue")} value={formatBRL(r.totalRevenueCents)} delta={r.revenueDelta.label} good={r.revenueDelta.good} />
-        <KpiCard label={t("reports.avgTicket")} value={formatBRL(r.ticketCents)} delta={r.ticketDelta.label} good={r.ticketDelta.good} />
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))",
+          gap: 12,
+        }}
+      >
+        <KpiCard
+          label={t("reports.totalRevenue")}
+          value={formatMoney(r.totalRevenueCents)}
+          delta={r.revenueDelta.label}
+          good={r.revenueDelta.good}
+        />
+        <KpiCard
+          label={t("reports.avgTicket")}
+          value={formatMoney(r.ticketCents)}
+          delta={r.ticketDelta.label}
+          good={r.ticketDelta.good}
+        />
         <ReportCard title={t("reports.revenueByService")} span={2}>
           <SimpleTable
-            cols={[t("reports.colService"), t("reports.colSales"), t("reports.colRevenue"), t("reports.avgTicket")]}
+            cols={[
+              t("reports.colService"),
+              t("reports.colSales"),
+              t("reports.colRevenue"),
+              t("reports.avgTicket"),
+            ]}
             rows={r.rows.map((x) => [x.name, x.qty, x.revenue, x.avg])}
           />
         </ReportCard>
@@ -529,10 +686,21 @@ function ReportTab({
     return <EmptyState title={t("reports.noTeam")} description={t("reports.noTeamBody")} />;
   }
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: 12 }}>
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))",
+        gap: 12,
+      }}
+    >
       <ReportCard title={t("reports.productivity")} span={2}>
         <SimpleTable
-          cols={[t("reports.colAgent"), t("reports.colInbox"), t("reports.colAvgTime"), t("reports.colResolved")]}
+          cols={[
+            t("reports.colAgent"),
+            t("reports.colInbox"),
+            t("reports.colAvgTime"),
+            t("reports.colResolved"),
+          ]}
           rows={r.rows.map((x) => [x.name, x.total, x.tmr, x.resolved])}
         />
       </ReportCard>
@@ -542,7 +710,15 @@ function ReportTab({
 
 /* -------------- Components -------------- */
 
-function ReportCard({ title, children, span = 1 }: { title: string; children: React.ReactNode; span?: number }) {
+function ReportCard({
+  title,
+  children,
+  span = 1,
+}: {
+  title: string;
+  children: React.ReactNode;
+  span?: number;
+}) {
   return (
     <UICard
       // O span precisa ser 1 no mobile. Com `span 2` fixo o grid é obrigado a
@@ -559,7 +735,17 @@ function ReportCard({ title, children, span = 1 }: { title: string; children: Re
   );
 }
 
-function KpiCard({ label, value, delta, good }: { label: string; value: string; delta: string; good?: boolean }) {
+function KpiCard({
+  label,
+  value,
+  delta,
+  good,
+}: {
+  label: string;
+  value: string;
+  delta: string;
+  good?: boolean;
+}) {
   return (
     <div
       style={{

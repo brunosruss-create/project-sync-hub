@@ -62,7 +62,7 @@ function valuesFromContact(c: ContactCard): FormValues {
 }
 
 export function ContactForm({ contact, onSaved }: ContactFormProps) {
-  const { t } = useLocale();
+  const { t, country } = useLocale();
   const actions = useContactActions();
   const viaCep = useViaCep();
 
@@ -183,7 +183,7 @@ export function ContactForm({ contact, onSaved }: ContactFormProps) {
       {/* DADOS BÁSICOS */}
       <SectionLabel>{t("inbox.formBasics")}</SectionLabel>
       <Field label={t("inbox.formName")} value={values.name} onChange={(v) => set("name", v)} />
-      <Field label={t("inbox.formPhone")} value={formatPhone(contact.phone)} readOnly />
+      <Field label={t("inbox.formPhone")} value={formatPhone(contact.phone, country)} readOnly />
       <Field label={t("inbox.formEmail")} value={values.email} onChange={(v) => set("email", v)} type="email" />
       <Field
         label={t("inbox.formBirth")}

@@ -3,6 +3,12 @@ import {
   type PriceDisclosurePolicy,
   type ServiceKind,
 } from "@/features/services/data";
+import type { UiLocale } from "@/i18n/locales";
+import {
+  DEFAULT_SERVICE_CURRENCY,
+  formatServiceMoney,
+  type ServiceCurrency,
+} from "@/lib/service-currency";
 
 export type CatalogItem = {
   name: string;
@@ -13,15 +19,25 @@ export type CatalogItem = {
   kind?: string | null;
 };
 
-function formatPriceBRL(cents: number | null | undefined): string | null {
+/**
+ * O texto da moeda é o único pedaço deste prompt que sai literal para o
+ * cliente — o resto é instrução interna em português. Por isso ele segue a
+ * moeda e o idioma do workspace, não `R$` cravado.
+ */
+function formatPrice(
+  cents: number | null | undefined,
+  currency: ServiceCurrency,
+  locale: UiLocale,
+): string | null {
   if (cents == null || Number.isNaN(cents)) return null;
-  const v = (cents / 100).toFixed(2).replace(".", ",");
-  return `R$ ${v}`;
+  return formatServiceMoney(cents, currency, locale);
 }
 
 function priceLines(
   s: CatalogItem,
   kind: ServiceKind,
+  currency: ServiceCurrency,
+  locale: UiLocale,
 ): string[] {
   const effectivePolicy: PriceDisclosurePolicy = s.price_disclosure_policy ?? "on_request";
   const freeConsult = kind === "consultation" && (!s.price_cents || s.price_cents <= 0);
@@ -30,7 +46,7 @@ function priceLines(
       "  Valor: gratuita [informe que a consulta não tem custo se o cliente perguntar preço ou se é cobrada]",
     ];
   }
-  const price = formatPriceBRL(s.price_cents);
+  const price = formatPrice(s.price_cents, currency, locale);
   if (effectivePolicy === "always" && price) {
     return [`  Valor: ${price}`];
   }
@@ -47,21 +63,30 @@ function priceLines(
   return [];
 }
 
-function itemBlock(s: CatalogItem, kind: ServiceKind): string[] {
+function itemBlock(
+  s: CatalogItem,
+  kind: ServiceKind,
+  currency: ServiceCurrency,
+  locale: UiLocale,
+): string[] {
   const dur = s.duration_minutes && s.duration_minutes > 0 ? `${s.duration_minutes} min` : null;
   const header = dur ? `- ${s.name} (${dur})` : `- ${s.name}`;
   const desc = (s.description ?? "").trim();
   const descLine = desc
     ? `  Descrição: ${desc}`
     : `  Descrição: (não informada — não invente detalhes; se perguntarem, diga que vai pedir mais informações a um atendente)`;
-  return [header, descLine, ...priceLines(s, kind), ""];
+  return [header, descLine, ...priceLines(s, kind, currency, locale), ""];
 }
 
 /**
  * Prompt da IA: consulta e serviço no mesmo cadastro, contextos diferentes.
  * Consulta não entra na resposta de "quais serviços vocês fazem".
  */
-export function buildServicesLayer(services: CatalogItem[]): string {
+export function buildServicesLayer(
+  services: CatalogItem[],
+  currency: ServiceCurrency = DEFAULT_SERVICE_CURRENCY,
+  locale: UiLocale = "pt",
+): string {
   if (!services || services.length === 0) {
     return [
       "=== CATÁLOGO OFICIAL DE SERVIÇOS ===",
@@ -87,17 +112,17 @@ export function buildServicesLayer(services: CatalogItem[]): string {
       "Consulta é avaliação, retorno ou primeiro passo. Tudo vira horários na agenda, mas o contexto é outro.",
     );
     lines.push(
-      'Quando o cliente perguntar QUAIS SERVIÇOS, O QUE VOCÊS FAZEM ou procedimentos, NÃO liste consulta como se fosse um item do catálogo.',
+      "Quando o cliente perguntar QUAIS SERVIÇOS, O QUE VOCÊS FAZEM ou procedimentos, NÃO liste consulta como se fosse um item do catálogo.",
     );
     lines.push(
       "Informe o valor da consulta (ou que é gratuita) só se o cliente perguntar de consulta / avaliação / retorno — respeitando a linha Valor de cada uma.",
     );
     lines.push(
-      "Se o cliente quiser agendar sem citar um procedimento, ofereça a consulta. Se citar um serviço, fale do serviço; a consulta só entra como caminho (\"avalia na consulta\") quando fizer sentido.",
+      'Se o cliente quiser agendar sem citar um procedimento, ofereça a consulta. Se citar um serviço, fale do serviço; a consulta só entra como caminho ("avalia na consulta") quando fizer sentido.',
     );
     lines.push("");
     for (const s of consultations) {
-      lines.push(...itemBlock(s, "consultation"));
+      lines.push(...itemBlock(s, "consultation", currency, locale));
     }
   }
 
@@ -108,7 +133,7 @@ export function buildServicesLayer(services: CatalogItem[]): string {
     );
     lines.push("");
     for (const s of procedures) {
-      lines.push(...itemBlock(s, "service"));
+      lines.push(...itemBlock(s, "service", currency, locale));
     }
     lines.push("REGRAS DE USO DESTE CATÁLOGO:");
     lines.push(

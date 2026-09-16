@@ -2,7 +2,12 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type Period = "today" | "7d" | "30d";
 
-export function periodRange(period: Period): { start: Date; end: Date; prevStart: Date; prevEnd: Date } {
+export function periodRange(period: Period): {
+  start: Date;
+  end: Date;
+  prevStart: Date;
+  prevEnd: Date;
+} {
   const now = new Date();
   const start = new Date(now);
   let end = now;
@@ -21,10 +26,15 @@ export function periodRange(period: Period): { start: Date; end: Date; prevStart
   return { start, end, prevStart, prevEnd };
 }
 
-const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-export function formatBRL(cents: number): string {
-  return BRL.format((cents || 0) / 100);
-}
+/**
+ * A moeda do lojista vive no `profiles`, que é contexto de React. Estas
+ * funções são de dados, então quem chama injeta o formatador — o fallback só
+ * existe para chamada solta em teste.
+ */
+export type MoneyFormatter = (cents: number) => string;
+
+const FALLBACK_MONEY: MoneyFormatter = (cents) =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((cents || 0) / 100);
 export function formatDuration(seconds: number): string {
   if (!seconds || !isFinite(seconds)) return "—";
   if (seconds < 60) return `${Math.round(seconds)}s`;
@@ -36,10 +46,17 @@ export function pct(part: number, total: number): string {
   if (!total) return "—";
   return `${Math.round((part / total) * 100)}%`;
 }
-export function deltaPct(curr: number, prev: number): { value: number | null; label: string; good: boolean } {
+export function deltaPct(
+  curr: number,
+  prev: number,
+): { value: number | null; label: string; good: boolean } {
   if (!prev) return { value: null, label: "—", good: true };
   const v = ((curr - prev) / prev) * 100;
-  return { value: v, label: `${v >= 0 ? "+" : ""}${v.toFixed(1)}% vs. período anterior`, good: v >= 0 };
+  return {
+    value: v,
+    label: `${v >= 0 ? "+" : ""}${v.toFixed(1)}% vs. período anterior`,
+    good: v >= 0,
+  };
 }
 
 /* --------------- shared types --------------- */
@@ -111,12 +128,17 @@ async function fetchAppointments(start: Date, end: Date): Promise<ApptRow[]> {
   return (data ?? []) as ApptRow[];
 }
 
-async function fetchServices(ids: string[]): Promise<Map<string, { name: string; price_cents: number }>> {
+async function fetchServices(
+  ids: string[],
+): Promise<Map<string, { name: string; price_cents: number }>> {
   const map = new Map<string, { name: string; price_cents: number }>();
   if (ids.length === 0) return map;
   const { data } = await supabase.from("services").select("id, name, price_cents").in("id", ids);
   for (const r of data ?? []) {
-    map.set(String((r as any).id), { name: (r as any).name ?? "—", price_cents: (r as any).price_cents ?? 0 });
+    map.set(String((r as any).id), {
+      name: (r as any).name ?? "—",
+      price_cents: (r as any).price_cents ?? 0,
+    });
   }
   return map;
 }
@@ -169,9 +191,18 @@ function avgResponseSeconds(msgs: MessageRow[], filterAgent?: string): number {
 
 /* --------------- bucketing --------------- */
 
-function bucketByDay(rows: { created_at?: string; starts_at?: string }[], start: Date, end: Date, period: Period, key: "created_at" | "starts_at") {
+function bucketByDay(
+  rows: { created_at?: string; starts_at?: string }[],
+  start: Date,
+  end: Date,
+  period: Period,
+  key: "created_at" | "starts_at",
+) {
   if (period === "today") {
-    const arr = Array.from({ length: 24 }, (_, h) => ({ d: `${String(h).padStart(2, "0")}h`, v: 0 }));
+    const arr = Array.from({ length: 24 }, (_, h) => ({
+      d: `${String(h).padStart(2, "0")}h`,
+      v: 0,
+    }));
     for (const r of rows) {
       const t = (r as any)[key] as string | undefined;
       if (!t) continue;
@@ -187,7 +218,11 @@ function bucketByDay(rows: { created_at?: string; starts_at?: string }[], start:
   for (let i = 0; i < days; i++) {
     const d = new Date(base);
     d.setDate(base.getDate() + i);
-    arr.push({ d: d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }), v: 0, iso: d.toISOString().slice(0, 10) });
+    arr.push({
+      d: d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
+      v: 0,
+      iso: d.toISOString().slice(0, 10),
+    });
   }
   const idx = new Map(arr.map((x, i) => [x.iso, i]));
   for (const r of rows) {
@@ -299,7 +334,12 @@ export async function getServiceReport(period: Period): Promise<ServiceReport> {
     // entram porque a janela já passou.
     csatSent: csat.length,
     csatDistribution,
-    exportRows: ranking.map((r) => ({ Agente: r.name, Atendimentos: r.total, TMR: r.tmr, Resolvidos: r.resolved })),
+    exportRows: ranking.map((r) => ({
+      Agente: r.name,
+      Atendimentos: r.total,
+      TMR: r.tmr,
+      Resolvidos: r.resolved,
+    })),
   };
 }
 
@@ -316,7 +356,10 @@ export interface AppointmentsReport {
   exportRows: Array<Record<string, string | number>>;
 }
 
-export async function getAppointmentsReport(period: Period): Promise<AppointmentsReport> {
+export async function getAppointmentsReport(
+  period: Period,
+  money: MoneyFormatter = FALLBACK_MONEY,
+): Promise<AppointmentsReport> {
   const { start, end, prevStart, prevEnd } = periodRange(period);
   const [appts, prevAppts] = await Promise.all([
     fetchAppointments(start, end),
@@ -341,12 +384,22 @@ export async function getAppointmentsReport(period: Period): Promise<Appointment
     prevAppts.length ? prevNoShows / prevAppts.length : 0,
   );
 
-  const billable = (a: ApptRow) => a.status === "confirmed" || a.status === "in_progress" || a.status === "completed";
-  const serviceIds = Array.from(new Set([...appts, ...prevAppts].filter((a) => a.service_id).map((a) => a.service_id as string)));
+  const billable = (a: ApptRow) =>
+    a.status === "confirmed" || a.status === "in_progress" || a.status === "completed";
+  const serviceIds = Array.from(
+    new Set(
+      [...appts, ...prevAppts].filter((a) => a.service_id).map((a) => a.service_id as string),
+    ),
+  );
   const services = await fetchServices(serviceIds);
 
   const sumRevenue = (rows: ApptRow[]) =>
-    rows.filter(billable).reduce((acc, a) => acc + (a.service_id ? services.get(a.service_id)?.price_cents ?? 0 : 0), 0);
+    rows
+      .filter(billable)
+      .reduce(
+        (acc, a) => acc + (a.service_id ? (services.get(a.service_id)?.price_cents ?? 0) : 0),
+        0,
+      );
   const revenueCents = sumRevenue(appts);
   const prevRevenue = sumRevenue(prevAppts);
   const revenueDelta = deltaPct(revenueCents, prevRevenue);
@@ -360,7 +413,11 @@ export async function getAppointmentsReport(period: Period): Promise<Appointment
     byService.set(a.service_id, r);
   }
   const topServices = Array.from(byService.entries())
-    .map(([id, r]) => ({ name: services.get(id)?.name ?? "—", qty: r.qty, revenue: formatBRL(r.revenue) }))
+    .map(([id, r]) => ({
+      name: services.get(id)?.name ?? "—",
+      qty: r.qty,
+      revenue: money(r.revenue),
+    }))
     .sort((a, b) => b.qty - a.qty)
     .slice(0, 10);
 
@@ -374,7 +431,11 @@ export async function getAppointmentsReport(period: Period): Promise<Appointment
     revenueDelta,
     topServices,
     total: appts.length,
-    exportRows: topServices.map((r) => ({ Serviço: r.name, Agendamentos: r.qty, Receita: r.revenue })),
+    exportRows: topServices.map((r) => ({
+      Serviço: r.name,
+      Agendamentos: r.qty,
+      Receita: r.revenue,
+    })),
   };
 }
 
@@ -388,7 +449,10 @@ export interface ServicesReport {
   exportRows: Array<Record<string, string | number>>;
 }
 
-export async function getServicesReport(period: Period): Promise<ServicesReport> {
+export async function getServicesReport(
+  period: Period,
+  money: MoneyFormatter = FALLBACK_MONEY,
+): Promise<ServicesReport> {
   const { start, end, prevStart, prevEnd } = periodRange(period);
   const [appts, prevAppts] = await Promise.all([
     fetchAppointments(start, end),
@@ -396,10 +460,20 @@ export async function getServicesReport(period: Period): Promise<ServicesReport>
   ]);
   const completed = appts.filter((a) => a.status === "completed");
   const prevCompleted = prevAppts.filter((a) => a.status === "completed");
-  const ids = Array.from(new Set([...completed, ...prevCompleted].filter((a) => a.service_id).map((a) => a.service_id as string)));
+  const ids = Array.from(
+    new Set(
+      [...completed, ...prevCompleted]
+        .filter((a) => a.service_id)
+        .map((a) => a.service_id as string),
+    ),
+  );
   const services = await fetchServices(ids);
 
-  const sum = (rows: ApptRow[]) => rows.reduce((acc, a) => acc + (a.service_id ? services.get(a.service_id)?.price_cents ?? 0 : 0), 0);
+  const sum = (rows: ApptRow[]) =>
+    rows.reduce(
+      (acc, a) => acc + (a.service_id ? (services.get(a.service_id)?.price_cents ?? 0) : 0),
+      0,
+    );
   const totalRevenueCents = sum(completed);
   const prevRev = sum(prevCompleted);
   const ticketCents = completed.length ? Math.round(totalRevenueCents / completed.length) : 0;
@@ -417,8 +491,8 @@ export async function getServicesReport(period: Period): Promise<ServicesReport>
     .map(([id, r]) => ({
       name: services.get(id)?.name ?? "—",
       qty: r.qty,
-      revenue: formatBRL(r.revenue),
-      avg: formatBRL(r.qty ? Math.round(r.revenue / r.qty) : 0),
+      revenue: money(r.revenue),
+      avg: money(r.qty ? Math.round(r.revenue / r.qty) : 0),
     }))
     .sort((a, b) => b.qty - a.qty);
 
@@ -429,7 +503,12 @@ export async function getServicesReport(period: Period): Promise<ServicesReport>
     ticketDelta: deltaPct(ticketCents, prevTicket),
     rows,
     total: completed.length,
-    exportRows: rows.map((r) => ({ Serviço: r.name, Vendas: r.qty, Receita: r.revenue, "Ticket médio": r.avg })),
+    exportRows: rows.map((r) => ({
+      Serviço: r.name,
+      Vendas: r.qty,
+      Receita: r.revenue,
+      "Ticket médio": r.avg,
+    })),
   };
 }
 
@@ -442,6 +521,11 @@ export async function getTeamReport(period: Period): Promise<TeamReport> {
   const svc = await getServiceReport(period);
   return {
     rows: svc.ranking,
-    exportRows: svc.ranking.map((r) => ({ Agente: r.name, Atendimentos: r.total, "Tempo médio": r.tmr, Resolvidos: r.resolved })),
+    exportRows: svc.ranking.map((r) => ({
+      Agente: r.name,
+      Atendimentos: r.total,
+      "Tempo médio": r.tmr,
+      Resolvidos: r.resolved,
+    })),
   };
 }

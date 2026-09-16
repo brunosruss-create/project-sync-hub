@@ -6,6 +6,7 @@
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { ContactChannel } from "@/lib/contact-channel";
+import { phoneCanonicalKey, phoneLookupValues, phonesMatch } from "@/lib/phone";
 
 const OPEN_BLOCKED = new Set(["resolved", "archived"]);
 
@@ -46,22 +47,18 @@ export function identityFamily(
   return "whatsapp";
 }
 
-/** Dígitos nacionais (sem 55). Null se não der para casar com segurança. */
+/**
+ * Chave de identidade do contato: E.164 canônico.
+ *
+ * Antes eram os dígitos nacionais depois de tirar um `55` cravado, e a busca
+ * caía num `phone.like %chave` — o que casava pelos dígitos finais e juntava
+ * numa conversa só duas pessoas de países diferentes com final parecido.
+ */
 export function whatsappPhoneKey(phone: string | null | undefined): string | null {
-  let digits = (phone ?? "").replace(/\D/g, "");
-  if (digits.length >= 12 && digits.startsWith("55")) digits = digits.slice(2);
-  if (digits.length < 10) return null;
-  return digits;
+  return phoneCanonicalKey(phone);
 }
 
-export function phonesMatch(
-  a: string | null | undefined,
-  b: string | null | undefined,
-): boolean {
-  const ka = whatsappPhoneKey(a);
-  const kb = whatsappPhoneKey(b);
-  return !!ka && !!kb && ka === kb;
-}
+export { phonesMatch };
 
 function newer(a: ContactIdentityRow, b: ContactIdentityRow): ContactIdentityRow {
   const ta = a.last_message_at ? Date.parse(a.last_message_at) : 0;
@@ -132,14 +129,10 @@ export function identityReusePatch(
   }
   if (identityFamily(query.channel) === "whatsapp" && isWhatsAppChannel(existing.channel)) {
     if (query.channel !== existing.channel) patch.channel = query.channel;
-    const incoming = whatsappPhoneKey(query.phone);
-    const current = whatsappPhoneKey(existing.phone);
-    if (incoming && (!current || incoming.length >= current.length) && query.phone) {
-      const raw = query.phone.replace(/\D/g, "");
-      if (raw && raw !== (existing.phone ?? "").replace(/\D/g, "")) {
-        patch.phone = raw;
-      }
-    }
+    // Grava sempre o E.164 canônico: o inbound pode chegar sem o nono dígito
+    // e o card não pode oscilar de forma a cada mensagem.
+    const incoming = phoneCanonicalKey(query.phone);
+    if (incoming && incoming !== existing.phone) patch.phone = incoming;
   }
   return patch;
 }
@@ -165,15 +158,16 @@ async function loadByConversation(
 async function loadIdentityCandidates(query: FindContactQuery): Promise<ContactIdentityRow[]> {
   const family = identityFamily(query.channel);
   if (family === "whatsapp") {
-    const key = whatsappPhoneKey(query.phone);
-    if (!key) return [];
+    const values = phoneLookupValues(query.phone);
+    if (values.length === 0) return [];
     const { data } = await supabaseAdmin
       .from("contacts")
       .select(SELECT_COLS)
       .eq("owner_user_id", query.ownerUserId)
       .eq("is_archived", false)
       .in("channel", ["whatsapp_evolution", "whatsapp_cloud"])
-      .or(`phone.eq.${key},phone.eq.55${key},phone.like.%${key}`);
+      // Igualdade exata nas formas possíveis, não `like` pelos dígitos finais.
+      .in("phone", values);
     return (data ?? []) as ContactIdentityRow[];
   }
   const pid = (query.participantId ?? "").trim();
@@ -215,7 +209,7 @@ export function planArchiveOpenDuplicates(
     const family = identityFamily(row.channel);
     let key: string | null = null;
     if (family === "whatsapp") {
-      const phone = whatsappPhoneKey(row.phone);
+      const phone = phoneCanonicalKey(row.phone);
       if (phone) key = `wa:${phone}`;
     } else {
       const pid = (row.external_participant_id ?? "").trim();

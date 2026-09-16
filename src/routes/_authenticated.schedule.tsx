@@ -361,55 +361,59 @@ function SchedulePage() {
     <div className="flex flex-col" style={{ gap: 16, height: "calc(100vh - 48px - 48px)" }}>
       {/* Header */}
       <div className="flex flex-col" style={{ gap: 16 }}>
-      <div className="flex flex-wrap items-center justify-between" style={{ gap: 12 }}>
-        <div>
-          <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>{t("schedule.title")}</h1>
-          <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
-            {t(visibleCount === 1 ? "schedule.countOne" : "schedule.countMany", { n: visibleCount })}
-            {agentFilter !== "all" && agents.length > 0
-              ? ` · ${agents.find((a) => a.id === agentFilter)?.name ?? ""}`
-              : ` · ${t(agents.length === 1 ? "schedule.proOne" : "schedule.proMany", { n: agents.length })}`}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setEditing({ mode: "create" })}
-          className="btn-primary"
-        >
-          <Plus size={14} />
-          {t("schedule.newAppointment")}
-        </button>
-      </div>
-
-      <div className="flex items-end justify-between" style={{ gap: 12, flexWrap: "wrap" }}>
-        <ViewTabs view={view} onChange={setView} />
-        <div className="relative inline-flex items-center" style={{ paddingBottom: 6 }}>
-          <select
-            value={agentFilter}
-            onChange={(e) => setAgentFilter(e.target.value)}
-            aria-label={t("schedule.filterPro")}
-            style={{
-              height: 32,
-              padding: "0 28px 0 10px",
-              borderRadius: "var(--radius-control)",
-              border: "1px solid var(--border)",
-              background: "transparent",
-              color: "var(--text-primary)",
-              fontSize: 13,
-              fontWeight: 500,
-              cursor: "pointer",
-            }}
+        <div className="flex flex-wrap items-center justify-between" style={{ gap: 12 }}>
+          <div>
+            <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
+              {t("schedule.title")}
+            </h1>
+            <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
+              {t(visibleCount === 1 ? "schedule.countOne" : "schedule.countMany", {
+                n: visibleCount,
+              })}
+              {agentFilter !== "all" && agents.length > 0
+                ? ` · ${agents.find((a) => a.id === agentFilter)?.name ?? ""}`
+                : ` · ${t(agents.length === 1 ? "schedule.proOne" : "schedule.proMany", { n: agents.length })}`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditing({ mode: "create" })}
+            className="btn-primary"
           >
-            <option value="all">{t("schedule.allPros")}</option>
-            <option value="unassigned">{t("schedule.unassigned")}</option>
-            {agents.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+            <Plus size={14} />
+            {t("schedule.newAppointment")}
+          </button>
         </div>
-      </div>
+
+        <div className="flex items-end justify-between" style={{ gap: 12, flexWrap: "wrap" }}>
+          <ViewTabs view={view} onChange={setView} />
+          <div className="relative inline-flex items-center" style={{ paddingBottom: 6 }}>
+            <select
+              value={agentFilter}
+              onChange={(e) => setAgentFilter(e.target.value)}
+              aria-label={t("schedule.filterPro")}
+              style={{
+                height: 32,
+                padding: "0 28px 0 10px",
+                borderRadius: "var(--radius-control)",
+                border: "1px solid var(--border)",
+                background: "transparent",
+                color: "var(--text-primary)",
+                fontSize: 13,
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+            >
+              <option value="all">{t("schedule.allPros")}</option>
+              <option value="unassigned">{t("schedule.unassigned")}</option>
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       </div>
 
       {/* Toolbar */}
@@ -1390,7 +1394,7 @@ function DetailPanel({
   onEdit: () => void;
   onDelete: () => void;
 }) {
-  const { t, locale, timezone } = useLocale();
+  const { t, locale, timezone, formatMoney } = useLocale();
   const { contact, service, agent, color } = lookup(ctx, appt);
   const past = isPast(appt.ends_at);
   return (
@@ -1507,14 +1511,7 @@ function DetailPanel({
           <DataRow label={t("common.phone")} value={contact?.phone ?? "—"} mono />
           <DataRow label={t("schedule.service")} value={service ? service.name : "—"} />
           {service && (
-            <DataRow
-              label={t("schedule.value")}
-              value={(service.price_cents / 100).toLocaleString(localeToBcp47(locale), {
-                style: "currency",
-                currency: "BRL",
-              })}
-              mono
-            />
+            <DataRow label={t("schedule.value")} value={formatMoney(service.price_cents)} mono />
           )}
           <DataRow
             label={t("schedule.professional")}
@@ -1548,7 +1545,9 @@ function DetailPanel({
             label={t("schedule.whatsapp")}
             value={appt.notify_whatsapp ? t("schedule.notifyOn") : t("schedule.notifyOff")}
           />
-          {appt.notes && <DataRow label={t("schedule.observations")} value={appt.notes} multiline />}
+          {appt.notes && (
+            <DataRow label={t("schedule.observations")} value={appt.notes} multiline />
+          )}
         </div>
 
         {/* Footer actions */}
@@ -1574,22 +1573,26 @@ function DetailPanel({
               {t("common.start")}
             </ActionBtn>
           )}
-          {appt.status !== "completed" && appt.status !== "cancelled" && appt.status !== "no_show" && (
-            <ActionBtn
-              icon={<CheckCheck size={13} />}
-              onClick={() => onStatus(appt.id, "completed")}
-            >
-              {t("schedule.statusCompleted")}
-            </ActionBtn>
-          )}
-          {appt.status !== "completed" && appt.status !== "cancelled" && appt.status !== "no_show" && (
-            <ActionBtn
-              icon={<AlertTriangle size={13} />}
-              onClick={() => onStatus(appt.id, "no_show")}
-            >
-              {t("schedule.statusNoShow")}
-            </ActionBtn>
-          )}
+          {appt.status !== "completed" &&
+            appt.status !== "cancelled" &&
+            appt.status !== "no_show" && (
+              <ActionBtn
+                icon={<CheckCheck size={13} />}
+                onClick={() => onStatus(appt.id, "completed")}
+              >
+                {t("schedule.statusCompleted")}
+              </ActionBtn>
+            )}
+          {appt.status !== "completed" &&
+            appt.status !== "cancelled" &&
+            appt.status !== "no_show" && (
+              <ActionBtn
+                icon={<AlertTriangle size={13} />}
+                onClick={() => onStatus(appt.id, "no_show")}
+              >
+                {t("schedule.statusNoShow")}
+              </ActionBtn>
+            )}
           {!past && (
             <ActionBtn icon={<CalendarClock size={13} />} onClick={onEdit}>
               {t("schedule.reschedule")}

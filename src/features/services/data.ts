@@ -154,16 +154,9 @@ export const SEED_SERVICES: Service[] = [
   },
 ];
 
-export function formatCurrencyBRL(cents: number) {
-  return (cents / 100).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
-}
-
-export function formatServicePrice(cents: number, kind: ServiceKind = "service") {
-  if (kind === "consultation" && (!cents || cents <= 0)) return "Gratuita";
-  return formatCurrencyBRL(cents);
+/** Consulta sem custo não mostra "R$ 0,00" — mostra que é gratuita. */
+export function isFreeConsultation(cents: number, kind: ServiceKind = "service"): boolean {
+  return kind === "consultation" && (!cents || cents <= 0);
 }
 
 export const KIND_LABEL: Record<ServiceKind, string> = {
@@ -174,20 +167,6 @@ export const KIND_LABEL: Record<ServiceKind, string> = {
 export function compareServicesForList(a: Service, b: Service) {
   if (a.kind !== b.kind) return a.kind === "consultation" ? -1 : 1;
   return a.name.localeCompare(b.name, "pt-BR");
-}
-
-export function parseCurrencyToCents(input: string): number {
-  const digits = input.replace(/\D/g, "");
-  if (!digits) return 0;
-  return parseInt(digits, 10);
-}
-
-export function formatCurrencyInput(cents: number): string {
-  const reais = cents / 100;
-  return reais.toLocaleString("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
 }
 
 export function formatDuration(minutes: number) {

@@ -12,6 +12,7 @@ import { captureException } from "@/lib/sentry.server";
 import { isWorkspaceAiEnabled, pickAgentForWaiting } from "@/lib/rotation.server";
 import { patchOnReopenFromTerminal } from "@/lib/assignment-policy";
 import { parseCsatRating } from "@/lib/csat";
+import { phoneFromJid } from "@/lib/phone";
 import { checkAwayReply } from "@/lib/away-message.server";
 import { onInboundFollowup } from "@/lib/lead-followup.server";
 import { enqueueQrHistoryImport } from "@/lib/evolution-history.server";
@@ -273,7 +274,8 @@ export const Route = createFileRoute("/api/public/evolution/$instanceId")({
               if (fromMe) continue; // só inbound aqui
               const remote = m?.key?.remoteJid ?? "";
               if (!remote || remote.endsWith("@g.us")) continue; // ignora grupos
-              const phone = remote.split("@")[0];
+              // E.164, não os dígitos crus do JID: é a forma que guardamos.
+              const phone = phoneFromJid(remote) ?? remote.split("@")[0];
               const pushName = m?.pushName ?? null;
 
               // ---- detectar mídia

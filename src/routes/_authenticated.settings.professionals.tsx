@@ -35,6 +35,7 @@ import {
 } from "@/features/settings/working-hours-editor";
 import { normalizeHours, describeHours, type NormalizedHours } from "@/lib/working-hours";
 import { useLocale } from "@/i18n/locale-provider";
+import { formatPhoneAsYouType, phonePlaceholder } from "@/lib/phone";
 
 const PROFESSIONAL_STATUS_VARIANT: Record<"active" | "inactive", "success" | "neutral"> = {
   active: "success",
@@ -344,7 +345,7 @@ function ProfessionalModal({
     working_hours: NormalizedHours | null;
   }) => void;
 }) {
-  const { t } = useLocale();
+  const { t, country } = useLocale();
   const [name, setName] = React.useState(initial?.name ?? "");
   const [role, setRole] = React.useState(initial?.role ?? "");
   const [phone, setPhone] = React.useState(initial?.phone ?? "");
@@ -419,10 +420,10 @@ function ProfessionalModal({
           <Field label={t("common.phone")}>
             <input
               style={inputStyle}
-              value={phone}
-              onChange={(e) => setPhone(maskPhoneBR(e.target.value))}
-              placeholder={t("professionals.phonePh")}
-              inputMode="numeric"
+              value={formatPhoneAsYouType(phone, country)}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={phonePlaceholder(country)}
+              inputMode="tel"
             />
           </Field>
           <Field label={t("common.email")}>
@@ -555,10 +556,3 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
   );
 }
 
-function maskPhoneBR(v: string): string {
-  const d = v.replace(/\D/g, "").slice(0, 11);
-  if (d.length <= 2) return d;
-  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-}

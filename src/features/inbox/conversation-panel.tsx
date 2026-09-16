@@ -35,7 +35,15 @@ import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { useProfile } from "@/hooks/use-profile";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { sendWhatsAppMessage, refreshContactAvatar, sendWhatsAppMedia, sendWhatsAppAudio, reactToMessage, deleteMessageForEveryone, editMessage } from "@/lib/evolution.functions";
+import {
+  sendWhatsAppMessage,
+  refreshContactAvatar,
+  sendWhatsAppMedia,
+  sendWhatsAppAudio,
+  reactToMessage,
+  deleteMessageForEveryone,
+  editMessage,
+} from "@/lib/evolution.functions";
 import { ScheduleModal } from "./schedule-modal";
 import { MessageActions } from "./message-actions";
 import { ForwardModal, type ForwardSource } from "./forward-modal";
@@ -49,13 +57,8 @@ import { AudioPlayerWithMe } from "@/components/chat/AudioPlayer";
 import { DateSeparator } from "@/components/chat/DateSeparator";
 import { uploadChatMedia } from "@/lib/chat-media";
 import { blobToWav } from "@/lib/audio-wav";
-import {
-  formatCurrencyBRL,
-  formatServicePrice,
-  formatDuration,
-  mapServiceRow,
-  type Service,
-} from "@/features/services/data";
+import { formatDuration, mapServiceRow, type Service } from "@/features/services/data";
+import { useServicePrice } from "@/features/services/use-service-price";
 import { toCsv, downloadCsv, csvTimestamp, type CsvColumn } from "@/lib/csv-export";
 import { useContactActions } from "@/hooks/use-contact-actions";
 import { useQuery } from "@tanstack/react-query";
@@ -69,10 +72,13 @@ import { AppointmentOutcomeBar } from "./appointment-outcome-bar";
 import { useLocale } from "@/i18n/locale-provider";
 import { localeToBcp47, parseUiLocale, t as tMsg, type MessageKey } from "@/i18n";
 
-
 type Tab = "conversation" | "contact" | "services" | "history";
 
-const TABS: Array<{ id: Tab; labelKey: "inbox.tabConversation" | "inbox.tabContact" | "inbox.tabServices" | "inbox.tabHistory"; Icon: LucideIcon }> = [
+const TABS: Array<{
+  id: Tab;
+  labelKey: "inbox.tabConversation" | "inbox.tabContact" | "inbox.tabServices" | "inbox.tabHistory";
+  Icon: LucideIcon;
+}> = [
   { id: "conversation", labelKey: "inbox.tabConversation", Icon: MessageCircle },
   { id: "contact", labelKey: "inbox.tabContact", Icon: User },
   { id: "services", labelKey: "inbox.tabServices", Icon: Tag },
@@ -373,7 +379,7 @@ export function ConversationPanel({
   variant?: "drawer" | "inline";
   headerExtra?: React.ReactNode;
 }) {
-  const { t, locale } = useLocale();
+  const { t, locale, country } = useLocale();
   const { user } = useAuth();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const sendViaEvolution = useServerFn(sendWhatsAppMessage);
@@ -492,7 +498,7 @@ export function ConversationPanel({
       setReleasingAi(false);
     }
   }, [assignFn, contact, onContactUpdate, releasingAi]);
-  
+
   const open = !!contact;
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
   const taRef = React.useRef<HTMLTextAreaElement | null>(null);
@@ -716,7 +722,10 @@ export function ConversationPanel({
     // duas cópias do mesmo id quebram a reconciliação do React.
     setMessages((prev) => {
       const known = new Set(prev.map((m) => m.id));
-      const older = rows.slice().reverse().filter((m) => !known.has(m.id));
+      const older = rows
+        .slice()
+        .reverse()
+        .filter((m) => !known.has(m.id));
       return older.length > 0 ? [...older, ...prev] : prev;
     });
     requestAnimationFrame(() => {
@@ -916,12 +925,22 @@ export function ConversationPanel({
               }}
             >
               <div style={{ position: "relative", width: 36, height: 36, flexShrink: 0 }}>
-                <ContactAvatar name={contact.name} avatarUrl={contact.avatar} size={36} channel={contact.channel} />
+                <ContactAvatar
+                  name={contact.name}
+                  avatarUrl={contact.avatar}
+                  size={36}
+                  channel={contact.channel}
+                />
               </div>
               <div className="flex-1 min-w-0">
                 <div
                   className="truncate"
-                  style={{ fontSize: 15, fontWeight: 600, letterSpacing: "-0.01em", lineHeight: 1.2 }}
+                  style={{
+                    fontSize: 15,
+                    fontWeight: 600,
+                    letterSpacing: "-0.01em",
+                    lineHeight: 1.2,
+                  }}
                 >
                   {contact.name}
                 </div>
@@ -936,7 +955,7 @@ export function ConversationPanel({
                       {t("inbox.typing", { name: presence.typingPeer.name })}
                     </span>
                   ) : (
-                    <span className="font-mono">{formatPhone(contact.phone)}</span>
+                    <span className="font-mono">{formatPhone(contact.phone, country)}</span>
                   )}
                 </div>
               </div>
@@ -959,7 +978,9 @@ export function ConversationPanel({
                         marginLeft: i === 0 ? 0 : -6,
                         borderRadius: "50%",
                         border: "2px solid var(--bg-surface)",
-                        background: peer.avatar ? `url(${peer.avatar}) center/cover` : "var(--brand-400)",
+                        background: peer.avatar
+                          ? `url(${peer.avatar}) center/cover`
+                          : "var(--brand-400)",
                         color: "#fff",
                         fontSize: 10,
                         fontWeight: 600,
@@ -1022,9 +1043,7 @@ export function ConversationPanel({
                       background: "transparent",
                       color: tab === tabDef.id ? "var(--brand-400)" : "var(--text-muted)",
                       borderBottom:
-                        tab === tabDef.id
-                          ? "2px solid var(--brand-400)"
-                          : "2px solid transparent",
+                        tab === tabDef.id ? "2px solid var(--brand-400)" : "2px solid transparent",
                       marginBottom: -1,
                       display: "inline-flex",
                       alignItems: "center",
@@ -1085,19 +1104,40 @@ export function ConversationPanel({
                   {contact.assignedAgent && (
                     <MenuItem
                       icon={<Bot size={14} />}
-                      onClick={() => { setMenuOpen(false); void releaseToAi(); }}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void releaseToAi();
+                      }}
                       disabled={releasingAi}
                     >
                       {t("inbox.releaseToAi")}
                     </MenuItem>
                   )}
                   <MenuItem
-                    icon={<AlertOctagon size={14} style={{ color: contact.priority === "urgent" ? "var(--text-muted)" : "#EF4444" }} />}
-                    onClick={() => { setMenuOpen(false); void actions.toggleUrgent(contact.id, contact.priority); }}
+                    icon={
+                      <AlertOctagon
+                        size={14}
+                        style={{
+                          color: contact.priority === "urgent" ? "var(--text-muted)" : "#EF4444",
+                        }}
+                      />
+                    }
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void actions.toggleUrgent(contact.id, contact.priority);
+                    }}
                   >
-                    {contact.priority === "urgent" ? t("inbox.removeUrgent") : t("inbox.markUrgent")}
+                    {contact.priority === "urgent"
+                      ? t("inbox.removeUrgent")
+                      : t("inbox.markUrgent")}
                   </MenuItem>
-                  <MenuItem icon={<Tag size={14} />} onClick={() => { setMenuOpen(false); setTab("contact"); }}>
+                  <MenuItem
+                    icon={<Tag size={14} />}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setTab("contact");
+                    }}
+                  >
                     {t("inbox.addTag")}
                   </MenuItem>
                   <MenuItem
@@ -1105,14 +1145,27 @@ export function ConversationPanel({
                     onClick={() => {
                       setMenuOpen(false);
                       const blocked = !!contact.is_blocked;
-                      if (confirm(t("inbox.blockConfirm", { action: blocked ? t("inbox.unblock") : t("inbox.block"), name: contact.name }))) {
+                      if (
+                        confirm(
+                          t("inbox.blockConfirm", {
+                            action: blocked ? t("inbox.unblock") : t("inbox.block"),
+                            name: contact.name,
+                          }),
+                        )
+                      ) {
                         void actions.toggleBlock(contact.id, blocked);
                       }
                     }}
                   >
                     {contact.is_blocked ? t("inbox.unblockContact") : t("inbox.blockContact")}
                   </MenuItem>
-                  <MenuItem icon={<ExternalLink size={14} />} onClick={() => { setMenuOpen(false); setTab("contact"); }}>
+                  <MenuItem
+                    icon={<ExternalLink size={14} />}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setTab("contact");
+                    }}
+                  >
                     {t("inbox.viewProfile")}
                   </MenuItem>
                   <MenuItem
@@ -1163,98 +1216,108 @@ export function ConversationPanel({
                           {showSep && <DateSeparator date={m.created_at} />}
                           <MessageBubble
                             m={m}
-                        displayStatus={getVisualMessageStatus(m)}
-                        contactName={contact.name}
-                        contactAvatar={contact.avatar}
-                        channel={contact.channel}
-                        onReply={(msg) => {
-                          setReplyingTo(msg);
-                          setTimeout(() => taRef.current?.focus(), 0);
-                        }}
-                        onReact={async (msg, emoji) => {
-                          // optimistic update
-                          setMessages((prev) =>
-                            prev.map((x) =>
-                              x.id === msg.id
-                                ? {
-                                    ...x,
-                                    reactions: [
-                                      ...((x.reactions ?? []).filter((r) => r.from !== "me")),
-                                      { emoji, from: "me" },
-                                    ],
-                                  }
-                                : x,
-                            ),
-                          );
-                          try {
-                            await reactFn({ data: { messageId: msg.id, reaction: emoji } });
-                          } catch (e: any) {
-                            toast.error(e?.message ?? t("inbox.reactFail"));
-                          }
-                        }}
-                        editing={editingId === m.id}
-                        onStartEdit={() => setEditingId(m.id)}
-                        onCancelEdit={() => setEditingId(null)}
-                        onSaveEdit={async (text) => {
-                          const trimmed = text.trim();
-                          if (!trimmed) return;
-                          const prevContent = m.content;
-                          setMessages((prev) =>
-                            prev.map((x) =>
-                              x.id === m.id ? { ...x, content: trimmed, edited_at: new Date().toISOString() } : x,
-                            ),
-                          );
-                          setEditingId(null);
-                          try {
-                            await editFn({ data: { messageId: m.id, text: trimmed } });
-                          } catch (e: any) {
-                            toast.error(e?.message ?? t("inbox.editFail"));
-                            setMessages((prev) =>
-                              prev.map((x) => (x.id === m.id ? { ...x, content: prevContent } : x)),
-                            );
-                          }
-                        }}
-                        onDelete={async () => {
-                          // Nota interna nunca foi ao WhatsApp: apagar é DELETE
-                          // no banco (policy "messages internal note delete"),
-                          // não "apagar para todos" via Evolution — que nem
-                          // aceitaria, por não haver whatsapp_message_id.
-                          if (m.is_internal) {
-                            if (!confirm(t("inbox.deleteNoteConfirm"))) return;
-                            const { error } = await supabase
-                              .from("messages")
-                              .delete()
-                              .eq("id", m.id);
-                            if (error) {
-                              toast.error(error.message ?? t("inbox.deleteNoteFail"));
-                              return;
+                            displayStatus={getVisualMessageStatus(m)}
+                            contactName={contact.name}
+                            contactAvatar={contact.avatar}
+                            channel={contact.channel}
+                            onReply={(msg) => {
+                              setReplyingTo(msg);
+                              setTimeout(() => taRef.current?.focus(), 0);
+                            }}
+                            onReact={async (msg, emoji) => {
+                              // optimistic update
+                              setMessages((prev) =>
+                                prev.map((x) =>
+                                  x.id === msg.id
+                                    ? {
+                                        ...x,
+                                        reactions: [
+                                          ...(x.reactions ?? []).filter((r) => r.from !== "me"),
+                                          { emoji, from: "me" },
+                                        ],
+                                      }
+                                    : x,
+                                ),
+                              );
+                              try {
+                                await reactFn({ data: { messageId: msg.id, reaction: emoji } });
+                              } catch (e: any) {
+                                toast.error(e?.message ?? t("inbox.reactFail"));
+                              }
+                            }}
+                            editing={editingId === m.id}
+                            onStartEdit={() => setEditingId(m.id)}
+                            onCancelEdit={() => setEditingId(null)}
+                            onSaveEdit={async (text) => {
+                              const trimmed = text.trim();
+                              if (!trimmed) return;
+                              const prevContent = m.content;
+                              setMessages((prev) =>
+                                prev.map((x) =>
+                                  x.id === m.id
+                                    ? {
+                                        ...x,
+                                        content: trimmed,
+                                        edited_at: new Date().toISOString(),
+                                      }
+                                    : x,
+                                ),
+                              );
+                              setEditingId(null);
+                              try {
+                                await editFn({ data: { messageId: m.id, text: trimmed } });
+                              } catch (e: any) {
+                                toast.error(e?.message ?? t("inbox.editFail"));
+                                setMessages((prev) =>
+                                  prev.map((x) =>
+                                    x.id === m.id ? { ...x, content: prevContent } : x,
+                                  ),
+                                );
+                              }
+                            }}
+                            onDelete={async () => {
+                              // Nota interna nunca foi ao WhatsApp: apagar é DELETE
+                              // no banco (policy "messages internal note delete"),
+                              // não "apagar para todos" via Evolution — que nem
+                              // aceitaria, por não haver whatsapp_message_id.
+                              if (m.is_internal) {
+                                if (!confirm(t("inbox.deleteNoteConfirm"))) return;
+                                const { error } = await supabase
+                                  .from("messages")
+                                  .delete()
+                                  .eq("id", m.id);
+                                if (error) {
+                                  toast.error(error.message ?? t("inbox.deleteNoteFail"));
+                                  return;
+                                }
+                                setMessages((prev) => prev.filter((x) => x.id !== m.id));
+                                return;
+                              }
+                              if (!confirm(t("inbox.deleteForEveryoneConfirm"))) return;
+                              try {
+                                await deleteFn({ data: { messageId: m.id } });
+                                setMessages((prev) =>
+                                  prev.map((x) =>
+                                    x.id === m.id
+                                      ? { ...x, deleted_at: new Date().toISOString() }
+                                      : x,
+                                  ),
+                                );
+                              } catch (e: any) {
+                                toast.error(e?.message ?? t("inbox.deleteFail"));
+                              }
+                            }}
+                            onForward={(msg) =>
+                              setForwardSource({
+                                id: msg.id,
+                                content: msg.content ?? "",
+                                message_type: msg.message_type,
+                                media_url: msg.media_url ?? null,
+                                media_mime: msg.media_mime ?? null,
+                                media_name: msg.media_name ?? null,
+                                is_internal: !!msg.is_internal,
+                              })
                             }
-                            setMessages((prev) => prev.filter((x) => x.id !== m.id));
-                            return;
-                          }
-                          if (!confirm(t("inbox.deleteForEveryoneConfirm"))) return;
-                          try {
-                            await deleteFn({ data: { messageId: m.id } });
-                            setMessages((prev) =>
-                              prev.map((x) =>
-                                x.id === m.id ? { ...x, deleted_at: new Date().toISOString() } : x,
-                              ),
-                            );
-                          } catch (e: any) {
-                            toast.error(e?.message ?? t("inbox.deleteFail"));
-                          }
-                        }}
-                        onForward={(msg) =>
-                          setForwardSource({
-                            id: msg.id,
-                            content: msg.content ?? "",
-                            message_type: msg.message_type,
-                            media_url: msg.media_url ?? null,
-                            media_mime: msg.media_mime ?? null,
-                            media_name: msg.media_name ?? null,
-                            is_internal: !!msg.is_internal,
-                          })
-                        }
                           />
                         </React.Fragment>
                       );
@@ -1287,9 +1350,7 @@ export function ConversationPanel({
                   onSchedule={
                     composerMode === "reply" ? () => setScheduleSendOpen(true) : undefined
                   }
-                  onOpenCatalog={
-                    composerMode === "reply" ? () => setCatalogOpen(true) : undefined
-                  }
+                  onOpenCatalog={composerMode === "reply" ? () => setCatalogOpen(true) : undefined}
                   taRef={taRef}
                   onSend={send}
                   onClosePanel={onClose}
@@ -1298,7 +1359,8 @@ export function ConversationPanel({
                   replyingTo={
                     replyingTo
                       ? {
-                          author: replyingTo.direction === "outbound" ? t("inbox.you") : contact.name,
+                          author:
+                            replyingTo.direction === "outbound" ? t("inbox.you") : contact.name,
                           content: replyingTo.content || replyingTo.media_name || t("inbox.media"),
                           isMe: replyingTo.direction === "outbound",
                         }
@@ -1310,9 +1372,7 @@ export function ConversationPanel({
             ) : (
               <div className="flex-1 overflow-y-auto" style={{ padding: 16 }}>
                 {tab === "contact" && <ContactForm contact={contact} compact />}
-                {tab === "services" && (
-                  <ServicesTab onSchedule={(ids) => openSchedule(ids)} />
-                )}
+                {tab === "services" && <ServicesTab onSchedule={(ids) => openSchedule(ids)} />}
                 {tab === "history" && <HistoryTab contactId={contact.id} />}
               </div>
             )}
@@ -1485,7 +1545,14 @@ function MessageBubble({
             · {fmtClock(m.created_at, locale)}
           </span>
         </div>
-        <div style={{ fontSize: 13.5, color: "var(--text-primary)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+        <div
+          style={{
+            fontSize: 13.5,
+            color: "var(--text-primary)",
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-word",
+          }}
+        >
           {m.content}
         </div>
       </div>
@@ -1565,10 +1632,33 @@ function MessageBubble({
           animation: "fadeSlideIn 200ms ease-out",
         }}
       >
-        <MessageChevron isMe={isMe} bubbleBg={audioBg} message={m} channel={channel} onReply={onReply} onReact={onReact} onDelete={onDelete} onForward={onForward} />
+        <MessageChevron
+          isMe={isMe}
+          bubbleBg={audioBg}
+          message={m}
+          channel={channel}
+          onReply={onReply}
+          onReact={onReact}
+          onDelete={onDelete}
+          onForward={onForward}
+        />
         {m.quoted_preview && <QuotedPreview preview={m.quoted_preview} isMe={isMe} />}
         {m.is_ai && isMe && (
-          <div className="inline-flex items-center" style={{ gap: 4, fontSize: 10, fontWeight: 600, background: "color-mix(in oklab, var(--brand-400) 20%, transparent)", color: "var(--brand-400)", padding: "1px 6px", borderRadius: "var(--radius-pill)", marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+          <div
+            className="inline-flex items-center"
+            style={{
+              gap: 4,
+              fontSize: 10,
+              fontWeight: 600,
+              background: "color-mix(in oklab, var(--brand-400) 20%, transparent)",
+              color: "var(--brand-400)",
+              padding: "1px 6px",
+              borderRadius: "var(--radius-pill)",
+              marginBottom: 4,
+              textTransform: "uppercase",
+              letterSpacing: "0.04em",
+            }}
+          >
             <Bot size={10} /> {t("inbox.exportAuthorAi")}
           </div>
         )}
@@ -1621,19 +1711,55 @@ function MessageBubble({
         wordBreak: "break-word",
       }}
     >
-      <MessageChevron isMe={isMe} bubbleBg={bubbleBg} message={m} channel={channel} onReply={onReply} onReact={onReact} onEdit={onStartEdit} onDelete={onDelete} onForward={onForward} />
+      <MessageChevron
+        isMe={isMe}
+        bubbleBg={bubbleBg}
+        message={m}
+        channel={channel}
+        onReply={onReply}
+        onReact={onReact}
+        onEdit={onStartEdit}
+        onDelete={onDelete}
+        onForward={onForward}
+      />
       {m.quoted_preview && <QuotedPreview preview={m.quoted_preview} isMe={isMe} />}
       {m.is_ai && isMe && (
-        <div className="inline-flex items-center" style={{ gap: 4, fontSize: 10, fontWeight: 600, background: "color-mix(in oklab, var(--brand-400) 20%, transparent)", color: "var(--brand-400)", padding: "1px 6px", borderRadius: "var(--radius-pill)", marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+        <div
+          className="inline-flex items-center"
+          style={{
+            gap: 4,
+            fontSize: 10,
+            fontWeight: 600,
+            background: "color-mix(in oklab, var(--brand-400) 20%, transparent)",
+            color: "var(--brand-400)",
+            padding: "1px 6px",
+            borderRadius: "var(--radius-pill)",
+            marginBottom: 4,
+            textTransform: "uppercase",
+            letterSpacing: "0.04em",
+          }}
+        >
           <Bot size={10} /> {t("inbox.exportAuthorAi")}
         </div>
       )}
       {m.media_url && m.message_type === "image" && (
-        <a href={m.media_url} target="_blank" rel="noreferrer" style={{ display: "block", marginBottom: m.content ? 6 : 0 }}>
+        <a
+          href={m.media_url}
+          target="_blank"
+          rel="noreferrer"
+          style={{ display: "block", marginBottom: m.content ? 6 : 0 }}
+        >
           <img
             src={m.media_url}
             alt={m.media_name ?? t("inbox.mediaImage")}
-            style={{ display: "block", maxWidth: 260, maxHeight: 320, width: "100%", borderRadius: "var(--radius-card)", objectFit: "cover" }}
+            style={{
+              display: "block",
+              maxWidth: 260,
+              maxHeight: 320,
+              width: "100%",
+              borderRadius: "var(--radius-card)",
+              objectFit: "cover",
+            }}
           />
         </a>
       )}
@@ -1641,7 +1767,13 @@ function MessageBubble({
         <video
           controls
           src={m.media_url}
-          style={{ display: "block", maxWidth: 260, width: "100%", borderRadius: "var(--radius-card)", marginBottom: m.content ? 6 : 0 }}
+          style={{
+            display: "block",
+            maxWidth: 260,
+            width: "100%",
+            borderRadius: "var(--radius-card)",
+            marginBottom: m.content ? 6 : 0,
+          }}
         />
       )}
       {/* Registros antigos de "vídeo" que na verdade eram compartilhamento de
@@ -1653,11 +1785,18 @@ function MessageBubble({
           target="_blank"
           rel="noreferrer"
           style={{
-            display: "inline-flex", alignItems: "center", gap: 8,
-            padding: "8px 10px", borderRadius: "var(--radius-card)",
-            background: "var(--bg-surface)", border: "1px solid var(--border)",
-            color: "var(--brand-400)", textDecoration: "none",
-            marginBottom: m.content ? 6 : 0, maxWidth: 240, fontSize: 13,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "8px 10px",
+            borderRadius: "var(--radius-card)",
+            background: "var(--bg-surface)",
+            border: "1px solid var(--border)",
+            color: "var(--brand-400)",
+            textDecoration: "none",
+            marginBottom: m.content ? 6 : 0,
+            maxWidth: 240,
+            fontSize: 13,
           }}
         >
           <ExternalLink size={16} style={{ flexShrink: 0 }} />
@@ -1671,16 +1810,30 @@ function MessageBubble({
           rel="noreferrer"
           download={m.media_name ?? undefined}
           style={{
-            display: "inline-flex", alignItems: "center", gap: 8,
-            padding: "8px 10px", borderRadius: "var(--radius-card)",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "8px 10px",
+            borderRadius: "var(--radius-card)",
             background: "var(--bg-surface)",
             border: "1px solid var(--border)",
-            color: "var(--text-primary)", textDecoration: "none",
-            marginBottom: m.content ? 6 : 0, maxWidth: 240,
+            color: "var(--text-primary)",
+            textDecoration: "none",
+            marginBottom: m.content ? 6 : 0,
+            maxWidth: 240,
           }}
         >
           <FileText size={18} style={{ flexShrink: 0, color: "var(--brand-400)" }} />
-          <span style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span
+            style={{
+              flex: 1,
+              minWidth: 0,
+              fontSize: 13,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
             {m.media_name ?? t("inbox.mediaDocument")}
           </span>
           <Download size={14} style={{ flexShrink: 0, color: "var(--text-muted)" }} />
@@ -1715,16 +1868,23 @@ function MessageBubble({
               {/* Overlay de "play" — sinaliza que é reel/vídeo publicado. */}
               <div
                 style={{
-                  position: "absolute", inset: 0, display: "flex",
-                  alignItems: "center", justifyContent: "center",
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
                   background: "rgba(0,0,0,0.15)",
                 }}
               >
                 <div
                   style={{
-                    width: 44, height: 44, borderRadius: "50%",
-                    background: "rgba(0,0,0,0.55)", display: "flex",
-                    alignItems: "center", justifyContent: "center",
+                    width: 44,
+                    height: 44,
+                    borderRadius: "50%",
+                    background: "rgba(0,0,0,0.55)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
                   <Play size={20} fill="#fff" stroke="#fff" style={{ marginLeft: 2 }} />
@@ -1736,8 +1896,13 @@ function MessageBubble({
             <Instagram size={14} style={{ color: "#E1306C", flexShrink: 0 }} />
             <span
               style={{
-                flex: 1, minWidth: 0, fontSize: 12.5, color: "var(--text-primary)",
-                overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                flex: 1,
+                minWidth: 0,
+                fontSize: 12.5,
+                color: "var(--text-primary)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
               }}
             >
               {m.link_preview.title?.trim() || t("inbox.viewOnInstagram")}
@@ -1757,7 +1922,10 @@ function MessageBubble({
         // ao link). Se havia texto além do link, ele continua aparecendo.
         (() => {
           const shown = m.link_preview?.url
-            ? m.content.replace(m.link_preview.url, "").replace(/^Conteúdo compartilhado:\s*$/i, "").trim()
+            ? m.content
+                .replace(m.link_preview.url, "")
+                .replace(/^Conteúdo compartilhado:\s*$/i, "")
+                .trim()
             : m.content;
           return shown ? (
             <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{linkify(shown)}</div>
@@ -2035,7 +2203,6 @@ function StatusTicks({ status }: { status: Message["status"] }) {
 
 // AudioPlayer extracted to @/components/chat/AudioPlayer for reuse in chat mode.
 
-
 function HeaderButton({
   children,
   onClick,
@@ -2066,9 +2233,7 @@ function HeaderButton({
         cursor: disabled ? "wait" : "pointer",
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.background = primary
-          ? "var(--brand-600)"
-          : "var(--bg-overlay)";
+        e.currentTarget.style.background = primary ? "var(--brand-600)" : "var(--bg-overlay)";
       }}
       onMouseLeave={(e) =>
         (e.currentTarget.style.background = primary ? "var(--brand-400)" : "transparent")
@@ -2146,6 +2311,7 @@ function MenuItem({
 
 function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => void }) {
   const { t } = useLocale();
+  const { format: formatPrice } = useServicePrice();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const [catalog, setCatalog] = React.useState<Service[]>([]);
   const [loaded, setLoaded] = React.useState(false);
@@ -2192,9 +2358,7 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
         {t("inbox.servicesHint")}
       </p>
       {loaded && catalog.length === 0 && (
-        <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-          {t("inbox.noServices")}
-        </p>
+        <p style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("inbox.noServices")}</p>
       )}
       {catalog.map((s) => {
         const on = selected.has(s.id);
@@ -2248,7 +2412,7 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
               </div>
             </div>
             <div className="font-mono" style={{ fontSize: 13, color: "var(--text-primary)" }}>
-              {formatServicePrice(s.price_cents, s.kind)}
+              {formatPrice(s.price_cents, s.kind)}
             </div>
           </button>
         );
@@ -2277,8 +2441,11 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
               duration: formatDuration(totalMin),
             })}
           </div>
-          <div className="font-mono" style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
-            {formatCurrencyBRL(totalCents)}
+          <div
+            className="font-mono"
+            style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}
+          >
+            {formatPrice(totalCents)}
           </div>
         </div>
         <button
@@ -2376,7 +2543,11 @@ function HistoryTab({ contactId }: { contactId: string }) {
   }, [contactId]);
 
   if (loading) {
-    return <div style={{ fontSize: 12, color: "var(--text-muted)", padding: 12 }}>{t("common.loading")}</div>;
+    return (
+      <div style={{ fontSize: 12, color: "var(--text-muted)", padding: 12 }}>
+        {t("common.loading")}
+      </div>
+    );
   }
 
   if (items.length === 0) {
@@ -2400,9 +2571,7 @@ function HistoryTab({ contactId }: { contactId: string }) {
     <div className="flex flex-col" style={{ gap: 10 }}>
       {items.map((it) => {
         const color = EVENT_COLOR[it.kind] ?? "#6B7280";
-        const label = EVENT_KIND_KEY[it.kind]
-          ? t(EVENT_KIND_KEY[it.kind])
-          : it.kind;
+        const label = EVENT_KIND_KEY[it.kind] ? t(EVENT_KIND_KEY[it.kind]) : it.kind;
         return (
           <div
             key={it.id}

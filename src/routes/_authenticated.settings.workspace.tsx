@@ -33,6 +33,22 @@ import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { uploadChatMedia } from "@/lib/chat-media";
 import { parseUiLocale, UI_LOCALES, type MessageKey, type UiLocale } from "@/i18n";
 import { BUSINESS_TIMEZONES } from "@/i18n/timezones";
+import {
+  businessCountryOptions,
+  currencyForCountry,
+  DEFAULT_BUSINESS_COUNTRY,
+  isBrazil,
+  parseBusinessCountry,
+  timezoneForCountry,
+} from "@/lib/business-country";
+import { formatPhoneAsYouType, phonePlaceholder } from "@/lib/phone";
+import {
+  DEFAULT_SERVICE_CURRENCY,
+  parseServiceCurrency,
+  SERVICE_CURRENCIES,
+  serviceCurrencySymbol,
+  type ServiceCurrency,
+} from "@/lib/service-currency";
 import { useLocale } from "@/i18n/locale-provider";
 import { setWorkspaceChatLocale, setWorkspaceUiLocale } from "@/i18n/i18n.functions";
 
@@ -101,22 +117,23 @@ function WorkspacePage() {
   const [customFacts, setCustomFacts] = React.useState<CustomFact[]>([]);
   const [newCustomFactLabel, setNewCustomFactLabel] = React.useState("");
   const [tz, setTz] = React.useState("America/Sao_Paulo");
+  const [country, setCountry] = React.useState(DEFAULT_BUSINESS_COUNTRY);
+  const brazil = isBrazil(country);
+  const [serviceCurrency, setServiceCurrency] =
+    React.useState<ServiceCurrency>(DEFAULT_SERVICE_CURRENCY);
   const [welcomeEnabled, setWelcomeEnabled] = React.useState(false);
   const [welcome, setWelcome] = React.useState(
     "Olá! Bem-vindo(a). Em instantes um atendente irá responder.",
   );
   const [hours, setHours] = React.useState<Hours>(() =>
     Object.fromEntries(
-      DAYS.map((d) => [
-        d.key,
-        { active: d.key !== "sun", start: "08:00", end: "18:00" },
-      ]),
+      DAYS.map((d) => [d.key, { active: d.key !== "sun", start: "08:00", end: "18:00" }]),
     ),
   );
   const [logoUrl, setLogoUrl] = React.useState("");
   const [uiLocale, setUiLocale] = React.useState<UiLocale>("pt");
   const [chatLocale, setChatLocale] = React.useState<UiLocale>("pt");
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const setUiLocaleFn = useServerFn(setWorkspaceUiLocale);
   const setChatLocaleFn = useServerFn(setWorkspaceChatLocale);
   const [uploadingLogo, setUploadingLogo] = React.useState(false);
@@ -158,6 +175,8 @@ function WorkspacePage() {
           segment_general_info_defaults?: string[];
           ui_locale?: string;
           chat_locale?: string;
+          business_country?: string;
+          service_currency?: string;
         }
       | undefined;
     if (!p) return;
@@ -178,6 +197,12 @@ function WorkspacePage() {
       setHours((prev) => ({ ...prev, ...migrated }));
     }
     if (p.business_timezone) setTz(p.business_timezone);
+    setCountry(parseBusinessCountry(p.business_country));
+    setServiceCurrency(
+      p.service_currency
+        ? parseServiceCurrency(p.service_currency)
+        : currencyForCountry(p.business_country),
+    );
     if (typeof p.welcome_message === "string" && p.welcome_message.length > 0) {
       setWelcome(p.welcome_message);
     }
@@ -208,7 +233,9 @@ function WorkspacePage() {
     setGeneralInfoIncludedOverride(
       Array.isArray(p.business_general_info_included) ? p.business_general_info_included : null,
     );
-    setCustomFacts(Array.isArray(p.business_general_info_custom) ? p.business_general_info_custom : []);
+    setCustomFacts(
+      Array.isArray(p.business_general_info_custom) ? p.business_general_info_custom : [],
+    );
     setGeneralInfoNotes(
       p.business_general_info_notes && typeof p.business_general_info_notes === "object"
         ? p.business_general_info_notes
@@ -217,34 +244,37 @@ function WorkspacePage() {
   }, [profileQ.data]);
 
   // ViaCEP lookup quando CEP completa 8 dígitos
-  const lookupCep = React.useCallback(async (raw: string) => {
-    const clean = raw.replace(/\D/g, "");
-    if (clean.length !== 8) return;
-    setCepLoading(true);
-    setCepError(null);
-    try {
-      const res = await fetch(`https://viacep.com.br/ws/${clean}/json/`);
-      const json = (await res.json()) as {
-        erro?: boolean;
-        logradouro?: string;
-        bairro?: string;
-        localidade?: string;
-        uf?: string;
-      };
-      if (json.erro) {
-        setCepError("CEP não encontrado");
-        return;
+  const lookupCep = React.useCallback(
+    async (raw: string) => {
+      const clean = raw.replace(/\D/g, "");
+      if (clean.length !== 8) return;
+      setCepLoading(true);
+      setCepError(null);
+      try {
+        const res = await fetch(`https://viacep.com.br/ws/${clean}/json/`);
+        const json = (await res.json()) as {
+          erro?: boolean;
+          logradouro?: string;
+          bairro?: string;
+          localidade?: string;
+          uf?: string;
+        };
+        if (json.erro) {
+          setCepError(t("workspace.cepNotFound"));
+          return;
+        }
+        if (json.logradouro) setStreet(json.logradouro);
+        if (json.bairro) setNeighborhood(json.bairro);
+        if (json.localidade) setCity(json.localidade);
+        if (json.uf) setStateUf(json.uf);
+      } catch {
+        setCepError(t("workspace.cepFailed"));
+      } finally {
+        setCepLoading(false);
       }
-      if (json.logradouro) setStreet(json.logradouro);
-      if (json.bairro) setNeighborhood(json.bairro);
-      if (json.localidade) setCity(json.localidade);
-      if (json.uf) setStateUf(json.uf);
-    } catch {
-      setCepError("Falha ao buscar CEP");
-    } finally {
-      setCepLoading(false);
-    }
-  }, []);
+    },
+    [t],
+  );
 
   const handleCepChange = (v: string) => {
     const digits = v.replace(/\D/g, "").slice(0, 8);
@@ -270,8 +300,8 @@ function WorkspacePage() {
   const documentError =
     documentType && documentDigits.length > 0 && !isValidDocument(documentNumber, documentType)
       ? documentType === "pessoa_juridica"
-        ? "CNPJ inválido"
-        : "CPF inválido"
+        ? t("inbox.formCnpjInvalid")
+        : t("inbox.formCpfInvalid")
       : null;
 
   const generalInfoIncludedKeys = generalInfoIncludedOverride ?? segmentGeneralInfoDefaults;
@@ -361,6 +391,8 @@ function WorkspacePage() {
           segment_id: segmentId,
           business_hours: hours,
           business_timezone: tz,
+          business_country: country,
+          service_currency: serviceCurrency,
           welcome_message: welcome,
           welcome_message_enabled: welcomeEnabled,
           business_cep: cep.trim(),
@@ -473,11 +505,14 @@ function WorkspacePage() {
 
   const applyUiLocale = async (next: UiLocale) => {
     setUiLocale(next);
-    qc.setQueryData(["workspace-ui-locale"], (prev: { locale?: UiLocale; timezone?: string; chatLocale?: UiLocale } | undefined) => ({
-      locale: next,
-      timezone: prev?.timezone ?? "America/Sao_Paulo",
-      chatLocale: prev?.chatLocale ?? chatLocale,
-    }));
+    qc.setQueryData(
+      ["workspace-ui-locale"],
+      (prev: { locale?: UiLocale; timezone?: string; chatLocale?: UiLocale } | undefined) => ({
+        locale: next,
+        timezone: prev?.timezone ?? "America/Sao_Paulo",
+        chatLocale: prev?.chatLocale ?? chatLocale,
+      }),
+    );
     try {
       await setUiLocaleFn({ data: { locale: next } });
       await qc.invalidateQueries({ queryKey: ["workspace-ui-locale"] });
@@ -589,7 +624,12 @@ function WorkspacePage() {
             disabled={uploadingLogo}
             onClick={() => logoInputRef.current?.click()}
           >
-            <Upload size={14} /> {uploadingLogo ? t("common.sending") : logoUrl ? t("workspace.changeLogo") : t("workspace.uploadLogo")}
+            <Upload size={14} />{" "}
+            {uploadingLogo
+              ? t("common.sending")
+              : logoUrl
+                ? t("workspace.changeLogo")
+                : t("workspace.uploadLogo")}
           </button>
         </div>
         <Field label={t("workspace.name")}>
@@ -616,7 +656,9 @@ function WorkspacePage() {
             {segments.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
-                {(s as { is_active?: boolean }).is_active === false ? ` ${t("workspace.segmentInternal")}` : ""}
+                {(s as { is_active?: boolean }).is_active === false
+                  ? ` ${t("workspace.segmentInternal")}`
+                  : ""}
               </option>
             ))}
           </select>
@@ -629,20 +671,33 @@ function WorkspacePage() {
       </FieldGroup>
 
       <FieldGroup label={t("workspace.contact")}>
-        <HintCallout>
-          {t("workspace.contactHint")}
-        </HintCallout>
+        <HintCallout>{t("workspace.contactHint")}</HintCallout>
 
-        <Field label={t("workspace.cep")} hint={cepError ?? (cepLoading ? t("workspace.lookingUpCep") : undefined)}>
-          <input
-            style={inputStyle}
-            value={cep}
-            onChange={(e) => handleCepChange(e.target.value)}
-            placeholder="00000-000"
-            inputMode="numeric"
-            maxLength={9}
-          />
-        </Field>
+        {/* CEP e ViaCEP só existem no Brasil; fora daqui é campo livre. */}
+        {brazil ? (
+          <Field
+            label={t("workspace.cep")}
+            hint={cepError ?? (cepLoading ? t("workspace.lookingUpCep") : undefined)}
+          >
+            <input
+              style={inputStyle}
+              value={cep}
+              onChange={(e) => handleCepChange(e.target.value)}
+              placeholder="00000-000"
+              inputMode="numeric"
+              maxLength={9}
+            />
+          </Field>
+        ) : (
+          <Field label={t("workspace.postalCode")}>
+            <input
+              style={inputStyle}
+              value={cep}
+              onChange={(e) => setCep(e.target.value)}
+              maxLength={16}
+            />
+          </Field>
+        )}
         <Field label={t("workspace.street")}>
           <input
             style={inputStyle}
@@ -678,24 +733,29 @@ function WorkspacePage() {
             />
           </Field>
           <Field label={t("workspace.city")}>
-            <input
-              style={inputStyle}
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-            />
+            <input style={inputStyle} value={city} onChange={(e) => setCity(e.target.value)} />
           </Field>
-          <Field label={t("workspace.state")}>
+          <Field label={brazil ? t("workspace.state") : t("workspace.region")}>
             <input
               style={inputStyle}
               value={stateUf}
-              onChange={(e) => setStateUf(e.target.value.toUpperCase().slice(0, 2))}
-              maxLength={2}
-              placeholder="SP"
+              // Só o Brasil cabe em duas letras; "Andalucía" não.
+              onChange={(e) =>
+                setStateUf(brazil ? e.target.value.toUpperCase().slice(0, 2) : e.target.value)
+              }
+              maxLength={brazil ? 2 : 60}
+              placeholder={brazil ? "SP" : ""}
             />
           </Field>
         </div>
         <Field label={t("workspace.phone")}>
-          <input style={inputStyle} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <input
+            style={inputStyle}
+            value={formatPhoneAsYouType(phone, country)}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder={phonePlaceholder(country)}
+            inputMode="tel"
+          />
         </Field>
         <Field label={t("workspace.website")}>
           <input
@@ -709,72 +769,86 @@ function WorkspacePage() {
 
       <FieldGroup
         label={t("workspace.tax")}
-        hint={t("workspace.taxHint")}
+        hint={brazil ? t("workspace.taxHint") : t("workspace.taxIdHint")}
       >
-        <Field label={t("workspace.documentType")}>
-          <div className="flex items-center gap-1">
-            {(
-              [
-                { key: "pessoa_fisica" as const, label: t("workspace.cpf") },
-                { key: "pessoa_juridica" as const, label: t("workspace.cnpj") },
-              ]
-            ).map((opt) => {
-              const selected = documentType === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => handleDocumentTypeChange(opt.key)}
-                  style={{
-                    height: 28,
-                    padding: "0 14px",
-                    borderRadius: "var(--radius-pill)",
-                    fontSize: 12,
-                    fontWeight: 500,
-                    border: "1px solid",
-                    borderColor: selected ? "var(--brand-400)" : "var(--border)",
-                    background: selected
-                      ? "color-mix(in oklab, var(--brand-400) 15%, transparent)"
-                      : "transparent",
-                    color: selected ? "var(--brand-400)" : "var(--text-muted)",
-                    cursor: "pointer",
-                  }}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </Field>
-        <Field label={documentType === "pessoa_juridica" ? "CNPJ" : "CPF"}>
-          <input
-            style={inputStyle}
-            value={documentNumber}
-            onChange={(e) => handleDocumentNumberChange(e.target.value)}
-            placeholder={
-              !documentType
-                ? t("workspace.pickDocumentType")
-                : documentType === "pessoa_juridica"
-                  ? "00.000.000/0000-00"
-                  : "000.000.000-00"
-            }
-            disabled={!documentType}
-            inputMode="numeric"
-            maxLength={documentType === "pessoa_juridica" ? 18 : 14}
-          />
-          {documentError && (
-            <span style={{ fontSize: 11, color: "var(--danger)" }}>{documentError}</span>
-          )}
-        </Field>
-        {documentType === "pessoa_juridica" && (
-          <Field label={t("workspace.legalName")}>
+        {/* CPF e CNPJ são documentos brasileiros. Fora do Brasil não faz
+            sentido escolher entre os dois: é um campo só, sem validação de
+            dígito verificador que não se aplica. */}
+        {!brazil ? (
+          <Field label={t("workspace.taxId")}>
             <input
               style={inputStyle}
-              value={legalName}
-              onChange={(e) => setLegalName(e.target.value)}
-              placeholder="Ex.: Zap Serviços LTDA"
+              value={documentNumber}
+              onChange={(e) => setDocumentNumber(e.target.value)}
+              maxLength={40}
             />
           </Field>
+        ) : (
+          <>
+            <Field label={t("workspace.documentType")}>
+              <div className="flex items-center gap-1">
+                {[
+                  { key: "pessoa_fisica" as const, label: t("workspace.cpf") },
+                  { key: "pessoa_juridica" as const, label: t("workspace.cnpj") },
+                ].map((opt) => {
+                  const selected = documentType === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => handleDocumentTypeChange(opt.key)}
+                      style={{
+                        height: 28,
+                        padding: "0 14px",
+                        borderRadius: "var(--radius-pill)",
+                        fontSize: 12,
+                        fontWeight: 500,
+                        border: "1px solid",
+                        borderColor: selected ? "var(--brand-400)" : "var(--border)",
+                        background: selected
+                          ? "color-mix(in oklab, var(--brand-400) 15%, transparent)"
+                          : "transparent",
+                        color: selected ? "var(--brand-400)" : "var(--text-muted)",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
+            <Field label={documentType === "pessoa_juridica" ? "CNPJ" : "CPF"}>
+              <input
+                style={inputStyle}
+                value={documentNumber}
+                onChange={(e) => handleDocumentNumberChange(e.target.value)}
+                placeholder={
+                  !documentType
+                    ? t("workspace.pickDocumentType")
+                    : documentType === "pessoa_juridica"
+                      ? "00.000.000/0000-00"
+                      : "000.000.000-00"
+                }
+                disabled={!documentType}
+                inputMode="numeric"
+                maxLength={documentType === "pessoa_juridica" ? 18 : 14}
+              />
+              {documentError && (
+                <span style={{ fontSize: 11, color: "var(--danger)" }}>{documentError}</span>
+              )}
+            </Field>
+            {documentType === "pessoa_juridica" && (
+              <Field label={t("workspace.legalName")}>
+                <input
+                  style={inputStyle}
+                  value={legalName}
+                  onChange={(e) => setLegalName(e.target.value)}
+                  placeholder="Ex.: Zap Serviços LTDA"
+                />
+              </Field>
+            )}
+          </>
         )}
       </FieldGroup>
 
@@ -908,7 +982,9 @@ function WorkspacePage() {
                   onChange={(v) => setHours({ ...hours, [d.key]: { ...h, start: v } })}
                   style={{ ...inputStyle, width: 110, height: 32 }}
                 />
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("common.until")}</span>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  {t("common.until")}
+                </span>
                 <TimeSelect
                   value={h.end}
                   disabled={!h.active}
@@ -924,6 +1000,39 @@ function WorkspacePage() {
             );
           })}
         </Card>
+        <Field label={t("workspace.country")} hint={t("workspace.countryHint")}>
+          <select
+            style={inputStyle}
+            value={country}
+            onChange={(e) => {
+              const next = e.target.value;
+              setCountry(next);
+              // Trocar de país reposiciona moeda e fuso; o lojista pode
+              // ajustar depois (turismo na Argentina cobra em dólar).
+              setServiceCurrency(currencyForCountry(next));
+              setTz(timezoneForCountry(next));
+            }}
+          >
+            {businessCountryOptions(locale).map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("workspace.serviceCurrency")} hint={t("workspace.serviceCurrencyHint")}>
+          <select
+            style={inputStyle}
+            value={serviceCurrency}
+            onChange={(e) => setServiceCurrency(parseServiceCurrency(e.target.value))}
+          >
+            {SERVICE_CURRENCIES.map((c) => (
+              <option key={c} value={c}>
+                {`${serviceCurrencySymbol(c, locale)} ${c.toUpperCase()}`}
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field label={t("workspace.timezone")}>
           <select style={inputStyle} value={tz} onChange={(e) => setTz(e.target.value)}>
             {BUSINESS_TIMEZONES.map((z) => (

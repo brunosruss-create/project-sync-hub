@@ -19,8 +19,8 @@ describe("isPersonalChatJid", () => {
 });
 
 describe("phoneFromJid", () => {
-  it("tira o DDI só se sobrar dígito suficiente", () => {
-    expect(phoneFromJid("5511999999999@s.whatsapp.net")).toBe("5511999999999");
+  it("devolve E.164 e recusa o que não é telefone", () => {
+    expect(phoneFromJid("5511999999999@s.whatsapp.net")).toBe("+5511999999999");
     expect(phoneFromJid("55:1@s.whatsapp.net")).toBeNull();
   });
 });
@@ -54,7 +54,7 @@ describe("parseFindChatsPayload", () => {
     ];
     const parsed = parseFindChatsPayload({ chats });
     expect(parsed).toHaveLength(2);
-    expect(parsed[0]?.phone).toBe("5511999999999");
+    expect(parsed[0]?.phone).toBe("+5511999999999");
     expect(parsed[0]?.lastPreview).toBe("oi");
     expect(parsed[0]?.lastFromMe).toBe(false);
     expect(parsed[1]?.name).toBe("Bia");

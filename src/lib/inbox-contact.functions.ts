@@ -4,6 +4,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { CONTACT_COLUMNS, CONTACT_COLUMNS_LEGACY, isMissingColumnError } from "@/features/inbox/contact-row";
 import { findReusableContact } from "@/lib/find-open-contact.server";
+import { toE164 } from "@/lib/phone";
+import { loadOwnerI18n } from "@/lib/workspace-i18n.server";
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 
 async function loadContactRow(id: string) {
@@ -58,11 +60,14 @@ export const createInboxContact = createServerFn({ method: "POST" })
       return { existing: true as const, contact: row };
     }
 
-    const phoneDigits = data.phone.replace(/\D/g, "");
+    // Guardamos E.164. Antes gravava só os dígitos, e o mesmo cliente podia
+    // existir em três formas diferentes dependendo de por onde entrou.
+    const { country } = await loadOwnerI18n(ownerId);
+    const e164 = toE164(data.phone, country) ?? data.phone.trim();
     const insertPayload: Record<string, unknown> = {
       owner_user_id: ownerId,
       name: data.name,
-      phone: phoneDigits || data.phone,
+      phone: e164,
       channel: "whatsapp_evolution",
       kanban_column: data.column,
       is_unread: false,

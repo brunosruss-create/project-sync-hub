@@ -4,13 +4,61 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { parseUiLocale, type UiLocale } from "@/i18n";
 import { DEFAULT_BUSINESS_TIMEZONE, parseBusinessTimezone } from "@/i18n/timezones";
+import {
+  currencyForCountry,
+  DEFAULT_BUSINESS_COUNTRY,
+  parseBusinessCountry,
+} from "@/lib/business-country";
+import {
+  DEFAULT_SERVICE_CURRENCY,
+  parseServiceCurrency,
+  type ServiceCurrency,
+} from "@/lib/service-currency";
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 
 export type WorkspaceI18n = {
   locale: UiLocale;
   chatLocale: UiLocale;
   timezone: string;
+  /** País do negócio (ISO alpha-2). Decide moeda, DDI e campos fiscais. */
+  country: string;
+  /** Moeda em que o lojista cobra os clientes dele. */
+  serviceCurrency: ServiceCurrency;
 };
+
+const FALLBACK: WorkspaceI18n = {
+  locale: "pt",
+  chatLocale: "pt",
+  timezone: DEFAULT_BUSINESS_TIMEZONE,
+  country: DEFAULT_BUSINESS_COUNTRY,
+  serviceCurrency: DEFAULT_SERVICE_CURRENCY,
+};
+
+/**
+ * Query separada e tolerante: enquanto a migration de país/moeda não rodou,
+ * o painel inteiro não pode quebrar por coluna inexistente.
+ */
+async function loadOwnerMoney(
+  ownerId: string,
+): Promise<{ country: string; serviceCurrency: ServiceCurrency }> {
+  const { data, error } = await supabaseAdmin
+    .from("profiles")
+    .select("business_country, service_currency")
+    .eq("id", ownerId)
+    .maybeSingle();
+  if (error || !data) {
+    return { country: DEFAULT_BUSINESS_COUNTRY, serviceCurrency: DEFAULT_SERVICE_CURRENCY };
+  }
+  const row = data as { business_country?: unknown; service_currency?: unknown };
+  const country = parseBusinessCountry(row.business_country);
+  return {
+    country,
+    // Sem moeda gravada ainda, a do país é melhor palpite que real.
+    serviceCurrency: row.service_currency
+      ? parseServiceCurrency(row.service_currency)
+      : currencyForCountry(country),
+  };
+}
 
 async function loadOwnerI18n(ownerId: string): Promise<WorkspaceI18n> {
   const { data, error } = await supabaseAdmin
@@ -18,20 +66,18 @@ async function loadOwnerI18n(ownerId: string): Promise<WorkspaceI18n> {
     .select("ui_locale, chat_locale, business_timezone")
     .eq("id", ownerId)
     .maybeSingle();
-  if (error || !data) {
-    return { locale: "pt", chatLocale: "pt", timezone: DEFAULT_BUSINESS_TIMEZONE };
-  }
+  if (error || !data) return FALLBACK;
   const row = data as {
     ui_locale?: unknown;
     chat_locale?: unknown;
     business_timezone?: unknown;
   };
-  const locale = parseUiLocale(row.ui_locale);
-  const chatLocale = parseUiLocale(row.chat_locale ?? row.ui_locale);
+  const money = await loadOwnerMoney(ownerId);
   return {
-    locale,
-    chatLocale,
+    locale: parseUiLocale(row.ui_locale),
+    chatLocale: parseUiLocale(row.chat_locale ?? row.ui_locale),
     timezone: parseBusinessTimezone(row.business_timezone),
+    ...money,
   };
 }
 

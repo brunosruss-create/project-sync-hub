@@ -1,17 +1,21 @@
 import * as React from "react";
-import { X, Check, CalendarDays, Clock, User, MessageCircle, Trash2, AlertTriangle } from "lucide-react";
+import {
+  X,
+  Check,
+  CalendarDays,
+  Clock,
+  User,
+  MessageCircle,
+  Trash2,
+  AlertTriangle,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { textIncludes, type ContactCard } from "./data";
-import {
-  formatCurrencyBRL,
-  formatDuration,
-  formatServicePrice,
-  mapServiceRow,
-  type Service,
-} from "@/features/services/data";
+import { formatDuration, mapServiceRow, type Service } from "@/features/services/data";
+import { useServicePrice } from "@/features/services/use-service-price";
 import {
   toDateInput,
   fromDateTimeInput,
@@ -81,6 +85,7 @@ export function ScheduleModal({
   onSubmitted,
 }: Props) {
   const { t } = useLocale();
+  const { format: formatPrice } = useServicePrice();
   const { user } = useAuth();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const profileQ = useProfile();
@@ -491,7 +496,9 @@ export function ScheduleModal({
       if (apptErr || !appt) {
         console.error("[schedule-modal] erro ao criar appointment:", apptErr);
         toast.error(
-          t("inbox.scheduleCreateFailDetail", { error: apptErr?.message ?? t("inbox.unknownError") }),
+          t("inbox.scheduleCreateFailDetail", {
+            error: apptErr?.message ?? t("inbox.unknownError"),
+          }),
         );
         setSubmitting(false);
         return;
@@ -817,7 +824,7 @@ export function ScheduleModal({
             hint={t("inbox.selectedHint", {
               n: selectedServices.length,
               duration: formatDuration(totalMin),
-              price: formatCurrencyBRL(totalCents),
+              price: formatPrice(totalCents),
             })}
           >
             {services.length === 0 ? (
@@ -889,7 +896,9 @@ export function ScheduleModal({
                             {s.name}
                           </div>
                           {s.kind === "consultation" && (
-                            <span style={{ fontSize: 10, fontWeight: 600, color: "var(--brand-400)" }}>
+                            <span
+                              style={{ fontSize: 10, fontWeight: 600, color: "var(--brand-400)" }}
+                            >
                               {t("inbox.consultation")}
                             </span>
                           )}
@@ -902,7 +911,7 @@ export function ScheduleModal({
                         className="font-mono"
                         style={{ fontSize: 12, color: "var(--text-primary)" }}
                       >
-                        {formatServicePrice(s.price_cents, s.kind)}
+                        {formatPrice(s.price_cents, s.kind)}
                       </div>
                     </button>
                   );
@@ -1126,7 +1135,8 @@ export function ScheduleModal({
             />
             {t("inbox.outsideHours")}{" "}
             <strong>
-              {professionals.find((p) => p.id === professionalId)?.name ?? t("inbox.professionalFallback")}
+              {professionals.find((p) => p.id === professionalId)?.name ??
+                t("inbox.professionalFallback")}
             </strong>
             {t("inbox.outsideHoursNote", {
               hours: describeHours(proHours)

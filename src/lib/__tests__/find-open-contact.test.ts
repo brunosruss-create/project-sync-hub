@@ -25,16 +25,25 @@ function row(partial: Partial<ContactIdentityRow> & { id: string }): ContactIden
 }
 
 describe("whatsappPhoneKey / phonesMatch", () => {
-  it("5511993597968 casa 11993597968", () => {
-    expect(whatsappPhoneKey("5511993597968")).toBe("11993597968");
-    expect(whatsappPhoneKey("+55 11 99359-7968")).toBe("11993597968");
-    expect(whatsappPhoneKey("11993597968")).toBe("11993597968");
+  it("toda forma do mesmo número cai na mesma chave E.164", () => {
+    expect(whatsappPhoneKey("5511993597968")).toBe("+5511993597968");
+    expect(whatsappPhoneKey("+55 11 99359-7968")).toBe("+5511993597968");
+    expect(whatsappPhoneKey("11993597968")).toBe("+5511993597968");
     expect(phonesMatch("5511993597968", "11993597968")).toBe(true);
   });
 
-  it("não casa 9 dígitos", () => {
-    expect(whatsappPhoneKey("993597968")).toBeNull();
+  it("celular antigo sem o nono dígito é a mesma pessoa", () => {
+    expect(whatsappPhoneKey("551193597968")).toBe("+5511993597968");
+    expect(phonesMatch("551193597968", "5511993597968")).toBe(true);
+  });
+
+  it("não casa 9 dígitos soltos", () => {
     expect(phonesMatch("993597968", "11993597968")).toBe(false);
+  });
+
+  it("final parecido de outro país não vira a mesma pessoa", () => {
+    // Era o que o `phone.like %chave` fazia: juntava os dois num card.
+    expect(phonesMatch("+551155512345", "+5211155512345")).toBe(false);
   });
 });
 
@@ -166,7 +175,7 @@ describe("identityReusePatch / isOpenKanban", () => {
     ).toMatchObject({
       external_conversation_id: "z1",
       channel: "whatsapp_cloud",
-      phone: "5511993597968",
+      phone: "+5511993597968",
     });
   });
 
@@ -191,9 +200,7 @@ describe("planArchiveOpenDuplicates", () => {
       last_message_at: "2026-09-08T00:00:00.000Z",
     });
     const plan = planArchiveOpenDuplicates([older, newer]);
-    expect(plan).toEqual([
-      { key: "wa:11993597968", keepId: "new", archivedIds: ["old"] },
-    ]);
+    expect(plan).toEqual([{ key: "wa:+5511993597968", keepId: "new", archivedIds: ["old"] }]);
   });
 
   it("não agrupa resolvido nem Instagram com WhatsApp", () => {

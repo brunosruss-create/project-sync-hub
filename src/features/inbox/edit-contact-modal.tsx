@@ -16,7 +16,7 @@ interface Props {
 }
 
 export function EditContactModal({ open, contact, onClose, onSaved }: Props) {
-  const { t } = useLocale();
+  const { t, country } = useLocale();
   const listMembersFn = useServerFn(listAssignableMembers);
   const assignFn = useServerFn(assignContact);
   const [name, setName] = React.useState("");
@@ -184,7 +184,7 @@ export function EditContactModal({ open, contact, onClose, onSaved }: Props) {
               <div>
                 <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>{t("inbox.editContact")}</div>
                 <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 1 }} className="font-mono">
-                  {formatPhone(contact.phone)}
+                  {formatPhone(contact.phone, country)}
                 </div>
               </div>
             </div>

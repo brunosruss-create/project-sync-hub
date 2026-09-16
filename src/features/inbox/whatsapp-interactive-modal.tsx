@@ -2,8 +2,12 @@ import * as React from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { sendWhatsAppCloudInteractive, listWhatsAppCloudFlows } from "@/lib/whatsapp-cloud.functions";
+import {
+  sendWhatsAppCloudInteractive,
+  listWhatsAppCloudFlows,
+} from "@/lib/whatsapp-cloud.functions";
 import { useLocale } from "@/i18n/locale-provider";
+import { phonePlaceholder } from "@/lib/phone";
 
 type Kind =
   | "buttons"
@@ -28,7 +32,7 @@ export function WhatsAppInteractiveModal({
   onClose: () => void;
   onSent?: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, country } = useLocale();
   const sendFn = useServerFn(sendWhatsAppCloudInteractive);
   const flowsFn = useServerFn(listWhatsAppCloudFlows);
   const [kind, setKind] = React.useState<Kind>("buttons");
@@ -64,7 +68,10 @@ export function WhatsAppInteractiveModal({
           kind,
           body,
           buttons: [b1, b2, b3].filter((x) => x.trim()),
-          listRows: rows.split("\n").map((r) => r.trim()).filter(Boolean),
+          listRows: rows
+            .split("\n")
+            .map((r) => r.trim())
+            .filter(Boolean),
           ctaTitle,
           ctaUrl: kind === "cta" ? ctaUrl : undefined,
           latitude: kind === "location" ? Number(lat) : undefined,
@@ -77,7 +84,10 @@ export function WhatsAppInteractiveModal({
           productRetailerId: kind === "product" ? productId : undefined,
           productRetailerIds:
             kind === "product_list" || kind === "carousel"
-              ? productIds.split("\n").map((x) => x.trim()).filter(Boolean)
+              ? productIds
+                  .split("\n")
+                  .map((x) => x.trim())
+                  .filter(Boolean)
               : undefined,
         },
       });
@@ -149,15 +159,35 @@ export function WhatsAppInteractiveModal({
         </label>
         {kind === "buttons" && (
           <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-            <input value={b1} onChange={(e) => setB1(e.target.value)} placeholder={t("inbox.waBtn1Ph")} style={field} />
-            <input value={b2} onChange={(e) => setB2(e.target.value)} placeholder={t("inbox.waBtn2Ph")} style={field} />
-            <input value={b3} onChange={(e) => setB3(e.target.value)} placeholder={t("inbox.waBtn3Ph")} style={field} />
+            <input
+              value={b1}
+              onChange={(e) => setB1(e.target.value)}
+              placeholder={t("inbox.waBtn1Ph")}
+              style={field}
+            />
+            <input
+              value={b2}
+              onChange={(e) => setB2(e.target.value)}
+              placeholder={t("inbox.waBtn2Ph")}
+              style={field}
+            />
+            <input
+              value={b3}
+              onChange={(e) => setB3(e.target.value)}
+              placeholder={t("inbox.waBtn3Ph")}
+              style={field}
+            />
           </div>
         )}
         {kind === "list" && (
           <label style={{ fontSize: 12, display: "block", marginTop: 8 }}>
             {t("inbox.waListItems")}
-            <textarea value={rows} onChange={(e) => setRows(e.target.value)} rows={4} style={field} />
+            <textarea
+              value={rows}
+              onChange={(e) => setRows(e.target.value)}
+              rows={4}
+              style={field}
+            />
           </label>
         )}
         {kind === "cta" && (
@@ -168,15 +198,40 @@ export function WhatsAppInteractiveModal({
         )}
         {kind === "location" && (
           <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-            <input value={lat} onChange={(e) => setLat(e.target.value)} placeholder={t("inbox.waLat")} style={field} />
-            <input value={lng} onChange={(e) => setLng(e.target.value)} placeholder={t("inbox.waLng")} style={field} />
-            <input value={locName} onChange={(e) => setLocName(e.target.value)} placeholder={t("inbox.waPlaceName")} style={field} />
+            <input
+              value={lat}
+              onChange={(e) => setLat(e.target.value)}
+              placeholder={t("inbox.waLat")}
+              style={field}
+            />
+            <input
+              value={lng}
+              onChange={(e) => setLng(e.target.value)}
+              placeholder={t("inbox.waLng")}
+              style={field}
+            />
+            <input
+              value={locName}
+              onChange={(e) => setLocName(e.target.value)}
+              placeholder={t("inbox.waPlaceName")}
+              style={field}
+            />
           </div>
         )}
         {kind === "contact" && (
           <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-            <input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder={t("inbox.formName")} style={field} />
-            <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="+5511999999999" style={field} />
+            <input
+              value={contactName}
+              onChange={(e) => setContactName(e.target.value)}
+              placeholder={t("inbox.formName")}
+              style={field}
+            />
+            <input
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+              placeholder={phonePlaceholder(country)}
+              style={field}
+            />
           </div>
         )}
         {kind === "catalog" && (
@@ -186,9 +241,19 @@ export function WhatsAppInteractiveModal({
         )}
         {(kind === "product" || kind === "product_list" || kind === "carousel") && (
           <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-            <input value={catalogId} onChange={(e) => setCatalogId(e.target.value)} placeholder="catalog_id" style={field} />
+            <input
+              value={catalogId}
+              onChange={(e) => setCatalogId(e.target.value)}
+              placeholder="catalog_id"
+              style={field}
+            />
             {kind === "product" ? (
-              <input value={productId} onChange={(e) => setProductId(e.target.value)} placeholder="product_retailer_id" style={field} />
+              <input
+                value={productId}
+                onChange={(e) => setProductId(e.target.value)}
+                placeholder="product_retailer_id"
+                style={field}
+              />
             ) : (
               <textarea
                 value={productIds}
@@ -201,7 +266,11 @@ export function WhatsAppInteractiveModal({
           </div>
         )}
         {kind === "flow" && (
-          <select value={flowId} onChange={(e) => setFlowId(e.target.value)} style={{ ...field, marginTop: 8 }}>
+          <select
+            value={flowId}
+            onChange={(e) => setFlowId(e.target.value)}
+            style={{ ...field, marginTop: 8 }}
+          >
             <option value="">{t("inbox.waPickFlow")}</option>
             {(flowsQ.data?.flows ?? []).map((f: any) => {
               const id = String(f.id ?? f._id ?? "");
@@ -217,7 +286,12 @@ export function WhatsAppInteractiveModal({
           <button type="button" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button type="button" className="btn-primary" disabled={send.isPending} onClick={() => send.mutate()}>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={send.isPending}
+            onClick={() => send.mutate()}
+          >
             {t("inbox.send")}
           </button>
         </div>

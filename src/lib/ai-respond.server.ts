@@ -12,15 +12,14 @@ import {
   stripProtocolBlocks,
 } from "@/lib/appointment-json";
 import { defaultMessageText } from "@/lib/message-defaults-i18n";
-import { chatIntroExample, chatLanguageInstruction, loadOwnerI18n } from "@/lib/workspace-i18n.server";
+import {
+  chatIntroExample,
+  chatLanguageInstruction,
+  loadOwnerI18n,
+} from "@/lib/workspace-i18n.server";
 import { localeToBcp47, type UiLocale } from "@/i18n";
 
-import {
-  describeHours,
-  effectiveHours,
-  formatGmtOffset,
-  type RawHours,
-} from "@/lib/working-hours";
+import { describeHours, effectiveHours, formatGmtOffset, type RawHours } from "@/lib/working-hours";
 import {
   nextOpenSlots,
   formatOpenSlotsForPrompt,
@@ -328,8 +327,7 @@ function buildWorkspaceLayer(
     : [];
   const generalInfoNotes = (p as any).business_general_info_notes as Record<string, string> | null;
   const customFacts = (p as any).business_general_info_custom as
-    | { id: string; label: string; value: boolean | null; note?: string }[]
-    | null;
+    { id: string; label: string; value: boolean | null; note?: string }[] | null;
   const customFactEntries = Array.isArray(customFacts)
     ? customFacts.filter((f) => typeof f?.value === "boolean" && typeof f?.label === "string")
     : [];
@@ -456,7 +454,8 @@ function buildWorkspaceLayer(
   const segmentFields: string[] = Array.isArray(p.segment_default_required_fields)
     ? (p.segment_default_required_fields as string[])
     : [];
-  const requiredFields: string[] = p.ai_required_fields == null ? segmentFields : p.ai_required_fields;
+  const requiredFields: string[] =
+    p.ai_required_fields == null ? segmentFields : p.ai_required_fields;
 
   const customQuestions: string[] = Array.isArray(p.ai_custom_questions)
     ? (p.ai_custom_questions as string[]).filter((q) => typeof q === "string" && q.trim())
@@ -527,9 +526,7 @@ function buildServicePhotosLayer(
       ...s,
       effectivePolicy: s.photo_send_policy ?? "never",
     }))
-    .filter(
-      (s) => s.effectivePolicy !== "never" && Array.isArray(s.photos) && s.photos.length > 0,
-    );
+    .filter((s) => s.effectivePolicy !== "never" && Array.isArray(s.photos) && s.photos.length > 0);
   if (withPhotos.length === 0) return "";
 
   const lines: string[] = [];
@@ -706,7 +703,9 @@ function buildProfessionalsLayer(
       maxSlots: 4,
       now: opts?.now,
     });
-    lines.push(`  Horários livres (próx. 7 dias): ${formatOpenSlotsForPrompt(open, tz, opts?.locale ?? "pt")}`);
+    lines.push(
+      `  Horários livres (próx. 7 dias): ${formatOpenSlotsForPrompt(open, tz, opts?.locale ?? "pt")}`,
+    );
     const appts = (byPro.get(p.id) ?? []).slice(0, 12);
     if (appts.length === 0) {
       lines.push(`  Próximos 7 dias: sem compromissos cadastrados.`);
@@ -899,7 +898,13 @@ function buildContactAppointmentsLayer(
   for (const r of rows) {
     const d = new Date(r.starts_at);
     const status =
-      r.status === "cancelled" ? " (CANCELADO)" : r.status === "completed" ? " (COMPARECEU)" : r.status === "no_show" ? " (FALTOU)" : "";
+      r.status === "cancelled"
+        ? " (CANCELADO)"
+        : r.status === "completed"
+          ? " (COMPARECEU)"
+          : r.status === "no_show"
+            ? " (FALTOU)"
+            : "";
     const svc = r.service_name ?? "atendimento";
     const pro = r.professional_name ? ` com ${r.professional_name}` : "";
     const titular = r.client_name ? ` (para ${r.client_name})` : "";
@@ -1041,7 +1046,11 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
   const ownerI18n = await loadOwnerI18n(data.workspace_owner_id);
   const langInstr = chatLanguageInstruction(ownerI18n.chatLocale);
 
-  const servicesLayer = buildServicesLayer(activeServices ?? []);
+  const servicesLayer = buildServicesLayer(
+    activeServices ?? [],
+    ownerI18n.serviceCurrency,
+    ownerI18n.chatLocale,
+  );
   const photoEligible = (activeServices ?? []).filter((s: any) => isCatalogPhotoEligible(s.kind));
   const servicePhotosLayer = buildServicePhotosLayer(photoEligible);
   const anyPhotoPolicyActive = photoEligible.some((s: any) => {
@@ -1378,8 +1387,12 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       const bare = reason?.includes(":") ? reason.split(":").slice(1).join(":") : reason;
       switch (bare) {
         case "outside_working_hours": {
-          const quem = ctx?.professional_name ? `${ctx.professional_name} não atende` : "Não atendemos";
-          const quando = ctx?.working_hours_hint ? ` Os horários são: ${ctx.working_hours_hint}.` : "";
+          const quem = ctx?.professional_name
+            ? `${ctx.professional_name} não atende`
+            : "Não atendemos";
+          const quando = ctx?.working_hours_hint
+            ? ` Os horários são: ${ctx.working_hours_hint}.`
+            : "";
           return `${quem} nesse horário.${quando} Qual outro horário fica bom pra você?`;
         }
         case "slot_taken":
@@ -1586,7 +1599,8 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
               r.reason === "photo_not_found" ||
               r.reason === "unsupported_format"
             ) {
-              text = "No momento não tenho uma foto desse serviço aqui, mas posso te explicar melhor!";
+              text =
+                "No momento não tenho uma foto desse serviço aqui, mas posso te explicar melhor!";
             } else if (r.reason === "send_failed") {
               text =
                 "Tive um problema técnico ao enviar a foto agora. Posso te explicar em texto, ou prefere falar com um atendente?";

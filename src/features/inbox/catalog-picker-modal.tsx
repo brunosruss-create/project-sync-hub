@@ -4,16 +4,20 @@
 // serviço como anexo. Menos ctrl+c-ctrl+v de página em página.
 
 import * as React from "react";
-import { X, Search, ImageIcon, Send, DollarSign, Clock, PackageSearch, Loader2 } from "lucide-react";
+import {
+  X,
+  Search,
+  ImageIcon,
+  Send,
+  DollarSign,
+  Clock,
+  PackageSearch,
+  Loader2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  formatCurrencyBRL,
-  formatDuration,
-  formatServicePrice,
-  parseServiceKind,
-  type Service,
-} from "@/features/services/data";
+import { formatDuration, parseServiceKind, type Service } from "@/features/services/data";
+import { useServicePrice } from "@/features/services/use-service-price";
 import { useLocale } from "@/i18n/locale-provider";
 
 type Props = {
@@ -22,7 +26,10 @@ type Props = {
   /** Inserir o bloco de texto no rascunho atual (não envia). */
   onInsertText: (text: string) => void;
   /** Enviar a foto principal com legenda pronta. */
-  onSendPhoto?: (photo: { url: string; mime: string; name: string }, caption: string) => Promise<void>;
+  onSendPhoto?: (
+    photo: { url: string; mime: string; name: string },
+    caption: string,
+  ) => Promise<void>;
 };
 
 type CatalogService = Pick<
@@ -42,14 +49,10 @@ type CatalogService = Pick<
  * (asteriscos negrito, quebras de linha). Se a política do serviço for
  * `never` esconde o preço — mesmo respeito que a IA aplica.
  */
-function formatServiceText(s: CatalogService): string {
+function formatServiceText(s: CatalogService, priceLine: string | null): string {
   const lines: string[] = [];
   lines.push(`*${s.name}*`);
-  if (s.kind === "consultation" && s.price_cents <= 0) {
-    lines.push("Consulta gratuita");
-  } else if (s.price_disclosure_policy !== "never" && s.price_cents > 0) {
-    lines.push(`💰 ${formatCurrencyBRL(s.price_cents / 100)}`);
-  }
+  if (priceLine) lines.push(priceLine);
   if (s.duration_minutes > 0) {
     lines.push(`⏱ ${formatDuration(s.duration_minutes)}`);
   }
@@ -62,6 +65,17 @@ function formatServiceText(s: CatalogService): string {
 
 export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }: Props) {
   const { t } = useLocale();
+  const { format: formatPrice } = useServicePrice();
+
+  /** Linha de preço que vai ao cliente, ou null quando o serviço esconde valor. */
+  const priceLineFor = (s: CatalogService): string | null => {
+    if (s.kind === "consultation" && s.price_cents <= 0) return t("inbox.catalogFreeConsult");
+    if (s.price_disclosure_policy !== "never" && s.price_cents > 0) {
+      return `💰 ${formatPrice(s.price_cents, s.kind)}`;
+    }
+    return null;
+  };
+
   const [loading, setLoading] = React.useState(false);
   const [services, setServices] = React.useState<CatalogService[]>([]);
   const [query, setQuery] = React.useState("");
@@ -112,16 +126,14 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
     const q = query.trim().toLowerCase();
     if (!q) return services;
     return services.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.description.toLowerCase().includes(q),
+      (s) => s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q),
     );
   }, [services, query]);
 
   if (!open) return null;
 
   const handleInsert = (s: CatalogService) => {
-    onInsertText(formatServiceText(s));
+    onInsertText(formatServiceText(s, priceLineFor(s)));
     onClose();
   };
 
@@ -140,7 +152,7 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
           mime: photo.mime || "image/jpeg",
           name: `${s.name}.jpg`,
         },
-        formatServiceText(s),
+        formatServiceText(s, priceLineFor(s)),
       );
       toast.success(t("inbox.photoSent"));
       onClose();
@@ -260,9 +272,7 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
                 color: "var(--text-muted)",
               }}
             >
-              {services.length === 0
-                ? t("inbox.noActiveServices")
-                : t("inbox.noServiceFound")}
+              {services.length === 0 ? t("inbox.noActiveServices") : t("inbox.noServiceFound")}
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -332,7 +342,7 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
                         {canShowPrice && (
                           <span className="inline-flex items-center" style={{ gap: 2 }}>
                             <DollarSign size={11} />
-                            {formatServicePrice(s.price_cents, s.kind)}
+                            {formatPrice(s.price_cents, s.kind)}
                           </span>
                         )}
                         {s.duration_minutes > 0 && (

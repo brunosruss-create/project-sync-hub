@@ -6,12 +6,31 @@ import { isValidDocument } from "@/lib/cpf-cnpj";
 import { resolveOnboardingGate } from "@/lib/onboarding-gate";
 import { isSuperAdminUser } from "@/lib/workspace-capabilities.server";
 import { parseUiLocale, type UiLocale } from "@/i18n";
+import {
+  currencyForCountry,
+  DEFAULT_BUSINESS_COUNTRY,
+  parseBusinessCountry,
+} from "@/lib/business-country";
+import {
+  DEFAULT_SERVICE_CURRENCY,
+  parseServiceCurrency,
+  type ServiceCurrency,
+} from "@/lib/service-currency";
+import { defaultTransferKeywords } from "@/lib/transfer-keywords";
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 
-export type BusinessHours = Record<
-  string,
-  { active: boolean; start: string; end: string }
->;
+export type BusinessHours = Record<string, { active: boolean; start: string; end: string }>;
+
+/** Idioma da secretária, para nascer com palavras-chave que o cliente usa. */
+async function chatLocaleOf(userId: string): Promise<UiLocale> {
+  const { data } = await supabaseAdmin
+    .from("profiles")
+    .select("chat_locale, ui_locale")
+    .eq("id", userId)
+    .maybeSingle();
+  const row = (data ?? {}) as { chat_locale?: unknown; ui_locale?: unknown };
+  return parseUiLocale(row.chat_locale ?? row.ui_locale);
+}
 
 function readOutOfHoursEnabled(row: any, direct?: boolean | null): boolean {
   if (typeof direct === "boolean") return direct;
@@ -144,9 +163,8 @@ export const completeOnboarding = createServerFn({ method: "POST" })
       profileUpdate.ai_assistant_name = segment.default_assistant_name ?? "Sofia";
       profileUpdate.ai_tone = segment.default_tone ?? "Amigável";
       profileUpdate.ai_transfer_keywords =
-        segment.default_transfer_keywords ?? ["humano", "atendente", "reclamação"];
-      profileUpdate.ai_transfer_after_messages =
-        segment.default_transfer_after_messages ?? 5;
+        segment.default_transfer_keywords ?? defaultTransferKeywords(await chatLocaleOf(userId));
+      profileUpdate.ai_transfer_after_messages = segment.default_transfer_after_messages ?? 5;
     }
 
     const { error: pErr } = await supabaseAdmin
@@ -203,8 +221,10 @@ export const getWorkspaceAiConfig = createServerFn({ method: "POST" })
         ? {
             ...data,
             ...(followupRow ?? {}),
-            ai_out_of_hours_enabled:
-              readOutOfHoursEnabled(data, outOfHoursToggle?.ai_out_of_hours_enabled),
+            ai_out_of_hours_enabled: readOutOfHoursEnabled(
+              data,
+              outOfHoursToggle?.ai_out_of_hours_enabled,
+            ),
           }
         : data,
       segment,
@@ -267,10 +287,7 @@ export const updateWorkspaceAiConfig = createServerFn({ method: "POST" })
         data.ai_out_of_hours_enabled,
       );
     }
-    const { error } = await supabaseAdmin
-      .from("profiles")
-      .update(payload)
-      .eq("id", context.userId);
+    const { error } = await supabaseAdmin.from("profiles").update(payload).eq("id", context.userId);
     if (error && "ai_out_of_hours_enabled" in payload) {
       // Coluna nao existe no banco -> grava apenas no JSON.
       const { ai_out_of_hours_enabled: _omit, ...fallbackData } = payload;
@@ -321,10 +338,31 @@ export const getWorkspaceProfile = createServerFn({ method: "POST" })
         segmentGeneralInfoDefaults = (seg as any).default_general_info_fields as string[];
       }
     }
+    // País e moeda vivem no dono do workspace, como os locales. Select
+    // separado e tolerante: a migration pode ainda não ter rodado.
+    let money = {
+      country: DEFAULT_BUSINESS_COUNTRY,
+      serviceCurrency: DEFAULT_SERVICE_CURRENCY as ServiceCurrency,
+    };
     let uiLocale: UiLocale = "pt";
     let chatLocale: UiLocale = "pt";
     {
       const ownerId = await resolveWorkspaceOwnerId(context.userId);
+      const { data: moneyRow, error: moneyErr } = await supabaseAdmin
+        .from("profiles")
+        .select("business_country, service_currency")
+        .eq("id", ownerId)
+        .maybeSingle();
+      if (!moneyErr && moneyRow) {
+        const row = moneyRow as { business_country?: unknown; service_currency?: unknown };
+        const country = parseBusinessCountry(row.business_country);
+        money = {
+          country,
+          serviceCurrency: row.service_currency
+            ? parseServiceCurrency(row.service_currency)
+            : currencyForCountry(country),
+        };
+      }
       const { data: locRow, error: locErr } = await supabaseAdmin
         .from("profiles")
         .select("ui_locale")
@@ -368,7 +406,8 @@ export const getWorkspaceProfile = createServerFn({ method: "POST" })
       business_document_number: (data as any)?.business_document_number ?? "",
       business_legal_name: (data as any)?.business_legal_name ?? "",
       business_general_info:
-        (data as any)?.business_general_info && typeof (data as any).business_general_info === "object"
+        (data as any)?.business_general_info &&
+        typeof (data as any).business_general_info === "object"
           ? ((data as any).business_general_info as Record<string, boolean>)
           : {},
       business_general_info_included: Array.isArray((data as any)?.business_general_info_included)
@@ -390,6 +429,8 @@ export const getWorkspaceProfile = createServerFn({ method: "POST" })
       segment_general_info_defaults: segmentGeneralInfoDefaults,
       ui_locale: uiLocale,
       chat_locale: chatLocale,
+      business_country: money.country,
+      service_currency: money.serviceCurrency,
     };
   });
 
@@ -417,6 +458,8 @@ export const updateWorkspaceProfile = createServerFn({ method: "POST" })
         segment_id: z.string().uuid(),
         business_hours: HoursSchema,
         business_timezone: z.string().min(1).max(64).optional(),
+        business_country: z.string().length(2).optional(),
+        service_currency: z.string().max(3).optional(),
         welcome_message: z.string().max(2000).optional(),
         welcome_message_enabled: z.boolean().optional(),
         business_address: z.string().max(500).optional(),
@@ -500,9 +543,12 @@ export const updateWorkspaceProfile = createServerFn({ method: "POST" })
     if (data.business_logo_url !== undefined) update.business_logo_url = data.business_logo_url;
     if (data.business_cep !== undefined) update.business_cep = data.business_cep;
     if (data.business_street !== undefined) update.business_street = data.business_street;
-    if (data.business_address_number !== undefined) update.business_address_number = data.business_address_number;
-    if (data.business_address_complement !== undefined) update.business_address_complement = data.business_address_complement;
-    if (data.business_neighborhood !== undefined) update.business_neighborhood = data.business_neighborhood;
+    if (data.business_address_number !== undefined)
+      update.business_address_number = data.business_address_number;
+    if (data.business_address_complement !== undefined)
+      update.business_address_complement = data.business_address_complement;
+    if (data.business_neighborhood !== undefined)
+      update.business_neighborhood = data.business_neighborhood;
     if (data.business_city !== undefined) update.business_city = data.business_city;
     if (data.business_state !== undefined) update.business_state = data.business_state;
     if (data.business_document_type !== undefined) {
@@ -511,11 +557,9 @@ export const updateWorkspaceProfile = createServerFn({ method: "POST" })
     if (data.business_document_number !== undefined) {
       update.business_document_number = data.business_document_number;
     }
-    if (data.business_legal_name !== undefined) update.business_legal_name = data.business_legal_name;
-    const { error } = await supabaseAdmin
-      .from("profiles")
-      .update(update)
-      .eq("id", context.userId);
+    if (data.business_legal_name !== undefined)
+      update.business_legal_name = data.business_legal_name;
+    const { error } = await supabaseAdmin.from("profiles").update(update).eq("id", context.userId);
     if (error && "welcome_message_enabled" in update) {
       // Coluna ainda nao existe -> remove e tenta de novo sem ela.
       const { welcome_message_enabled: _omit, ...fallbackUpdate } = update;
@@ -535,6 +579,29 @@ export const updateWorkspaceProfile = createServerFn({ method: "POST" })
         .update({ ui_locale: data.ui_locale })
         .eq("id", ownerId);
       if (locErr && !locErr.message.includes("ui_locale")) throw new Error(locErr.message);
+    }
+    // País e moeda são do workspace, não de quem clicou Salvar — um agente
+    // editando o negócio não pode gravar isso no próprio perfil.
+    if (data.business_country !== undefined || data.service_currency !== undefined) {
+      const ownerId = await resolveWorkspaceOwnerId(context.userId);
+      const moneyUpdate: Record<string, string> = {};
+      if (data.business_country !== undefined) {
+        moneyUpdate.business_country = parseBusinessCountry(data.business_country);
+      }
+      if (data.service_currency !== undefined) {
+        moneyUpdate.service_currency = parseServiceCurrency(data.service_currency);
+      }
+      const { error: moneyErr } = await supabaseAdmin
+        .from("profiles")
+        .update(moneyUpdate)
+        .eq("id", ownerId);
+      if (
+        moneyErr &&
+        !moneyErr.message.includes("business_country") &&
+        !moneyErr.message.includes("service_currency")
+      ) {
+        throw new Error(moneyErr.message);
+      }
     }
     return { ok: true };
   });
@@ -575,7 +642,8 @@ export const updateWorkspaceSegmentWithDefaults = createServerFn({ method: "POST
         ai_assistant_name: segment.default_assistant_name ?? "Sofia",
         ai_tone: segment.default_tone ?? "Amigável",
         ai_transfer_keywords:
-          segment.default_transfer_keywords ?? ["humano", "atendente", "reclamação"],
+          segment.default_transfer_keywords ??
+          defaultTransferKeywords(await chatLocaleOf(context.userId)),
         ai_transfer_after_messages: segment.default_transfer_after_messages ?? 5,
       })
       .eq("id", context.userId);
@@ -590,27 +658,26 @@ export const getWorkspaceAiStats = createServerFn({ method: "POST" })
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const since = today.toISOString();
-    const [{ count: messages }, { count: transfers }, { count: errors }] =
-      await Promise.all([
-        supabaseAdmin
-          .from("ai_usage_logs")
-          .select("id", { count: "exact", head: true })
-          .eq("workspace_owner_id", context.userId)
-          .eq("action", "send_message")
-          .gte("created_at", since),
-        supabaseAdmin
-          .from("ai_usage_logs")
-          .select("id", { count: "exact", head: true })
-          .eq("workspace_owner_id", context.userId)
-          .eq("action", "transfer_to_human")
-          .gte("created_at", since),
-        supabaseAdmin
-          .from("ai_usage_logs")
-          .select("id", { count: "exact", head: true })
-          .eq("workspace_owner_id", context.userId)
-          .eq("action", "error")
-          .gte("created_at", since),
-      ]);
+    const [{ count: messages }, { count: transfers }, { count: errors }] = await Promise.all([
+      supabaseAdmin
+        .from("ai_usage_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_owner_id", context.userId)
+        .eq("action", "send_message")
+        .gte("created_at", since),
+      supabaseAdmin
+        .from("ai_usage_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_owner_id", context.userId)
+        .eq("action", "transfer_to_human")
+        .gte("created_at", since),
+      supabaseAdmin
+        .from("ai_usage_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_owner_id", context.userId)
+        .eq("action", "error")
+        .gte("created_at", since),
+    ]);
     return {
       messages_today: messages ?? 0,
       transfers_today: transfers ?? 0,

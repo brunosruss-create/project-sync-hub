@@ -448,6 +448,7 @@ export async function ensureZernioProfile(workspaceLabel: string): Promise<strin
 // Server-only (supabaseAdmin + zernio HTTP). NÃO importar em código de cliente.
 // ============================================================
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { phoneLookupValues } from "@/lib/phone";
 
 export function isRehostedChatMediaUrl(url: string | null | undefined): boolean {
   return !!url && /\/storage\/v1\/object\/public\/chat-media\//.test(url);
@@ -562,15 +563,16 @@ export async function avatarFromSamePhoneContact(
   ownerUserId: string,
   phone: string | null | undefined,
 ): Promise<string | null> {
-  const digits = (phone ?? "").replace(/\D/g, "");
-  if (digits.length < 10) return null;
-  const tail = digits.slice(-10);
+  // Casava pelos últimos 10 dígitos, o que dava a foto de um mexicano para um
+  // brasileiro de final parecido. Agora é igualdade nas formas do mesmo número.
+  const values = phoneLookupValues(phone);
+  if (values.length === 0) return null;
   const { data } = await supabaseAdmin
     .from("contacts")
     .select("avatar_url")
     .eq("owner_user_id", ownerUserId)
     .not("avatar_url", "is", null)
-    .like("phone", `%${tail}`)
+    .in("phone", values)
     .limit(1);
   const url = (data?.[0] as { avatar_url?: string | null } | undefined)?.avatar_url;
   return url && url.length > 8 ? url : null;

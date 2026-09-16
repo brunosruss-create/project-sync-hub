@@ -244,17 +244,38 @@ const RESULTS_ES = [
 ] as const;
 
 const ASSURANCES_EN = [
-  { title: "7-day guarantee", text: "Try it with real customers. If it does not fit, the first month comes back." },
-  { title: "Monthly subscription", text: "Billed month to month, with the features of the plan you pick." },
-  { title: "Guided setup", text: "The setup guide walks through services, staff, hours and how to serve." },
-  { title: "You run the AI", text: "You define what she can say, when she replies and when she calls the team." },
+  {
+    title: "7-day guarantee",
+    text: "Try it with real customers. If it does not fit, the first month comes back.",
+  },
+  {
+    title: "Monthly subscription",
+    text: "Billed month to month, with the features of the plan you pick.",
+  },
+  {
+    title: "Guided setup",
+    text: "The setup guide walks through services, staff, hours and how to serve.",
+  },
+  {
+    title: "You run the AI",
+    text: "You define what she can say, when she replies and when she calls the team.",
+  },
 ] as const;
 
 const ASSURANCES_ES = [
-  { title: "7 días de garantía", text: "Prueba con clientes reales. Si no encaja, la primera mensualidad vuelve." },
+  {
+    title: "7 días de garantía",
+    text: "Prueba con clientes reales. Si no encaja, la primera mensualidad vuelve.",
+  },
   { title: "Suscripción mensual", text: "Cobro mes a mes, con los recursos del plan que elijas." },
-  { title: "Configuración guiada", text: "La guía inicial lleva servicios, profesionales, horarios y el modo de atender." },
-  { title: "Tú mandas en la IA", text: "Defines lo que puede decir, cuándo responde y cuándo llama al equipo." },
+  {
+    title: "Configuración guiada",
+    text: "La guía inicial lleva servicios, profesionales, horarios y el modo de atender.",
+  },
+  {
+    title: "Tú mandas en la IA",
+    text: "Defines lo que puede decir, cuándo responde y cuándo llama al equipo.",
+  },
 ] as const;
 
 const SEAL_EN = {
@@ -565,4 +586,27 @@ export function landingConversationExplain(locale: UiLocale) {
   if (locale === "en") return EXPLAIN_EN;
   if (locale === "es") return EXPLAIN_ES;
   return CONVERSATION_EXPLAIN;
+}
+
+/** Título e descrição do buscador. Sem isto, /en e /es indexam em português. */
+export function landingSeo(locale: UiLocale): { title: string; description: string } {
+  if (locale === "en") {
+    return {
+      title: "chatzen — the operating system for your WhatsApp",
+      description:
+        "chatzen brings chats, calendar and team into one smart inbox for your business WhatsApp, Instagram and Facebook.",
+    };
+  }
+  if (locale === "es") {
+    return {
+      title: "chatzen — el sistema operativo de tu WhatsApp",
+      description:
+        "chatzen reúne conversaciones, agenda y equipo en un solo panel inteligente para tu WhatsApp, Instagram y Facebook de empresa.",
+    };
+  }
+  return {
+    title: "chatzen — Sistema operacional do seu WhatsApp",
+    description:
+      "chatzen centraliza conversas, agenda e equipe num único painel inteligente para o seu WhatsApp comercial.",
+  };
 }

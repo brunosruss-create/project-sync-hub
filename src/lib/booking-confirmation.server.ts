@@ -22,6 +22,7 @@ import { WHATSAPP_IMAGE_MIMES } from "@/features/services/data";
 import { isCatalogPhotoEligible } from "@/lib/service-catalog";
 import { sendZernioToContact, sendZernioTemplateToContact } from "@/lib/zernio.server";
 import { parseContactChannel } from "@/lib/contact-channel";
+import { phoneToWhatsapp } from "@/lib/phone";
 import {
   bodyParamsFromVars,
   isNativeMetaMessageKey,
@@ -209,11 +210,15 @@ function formatTimeBR(iso: string, tz: string): string {
   }
 }
 
-export function normalizePhone(raw: string): string {
-  const digits = String(raw ?? "").replace(/\D/g, "");
-  if (!digits) return "";
-  if (digits.startsWith("55")) return digits;
-  return `55${digits}`;
+/**
+ * Telefone no formato que a Evolution espera (dígitos com DDI, sem `+`).
+ *
+ * Antes isto colava `55` na frente de qualquer coisa sem DDI, então número
+ * português virava `55351…` e a mensagem não chegava em ninguém. O DDI certo
+ * agora vem do país do negócio.
+ */
+export function normalizePhone(raw: string, country?: string | null): string {
+  return phoneToWhatsapp(raw, country);
 }
 
 export type DeliverCustomerOutcome = "sent" | "skipped" | "unavailable";
@@ -384,6 +389,7 @@ export async function deliverCustomerMessage(args: {
     });
   }
 
+  // `contacts.phone` é E.164, então aqui só cai o `+` — sem adivinhar DDI.
   const number = normalizePhone(args.phone);
   if (!number) return "unavailable";
   const r: any = await evo.sendText(pipe.instanceName, { number, text: args.text });

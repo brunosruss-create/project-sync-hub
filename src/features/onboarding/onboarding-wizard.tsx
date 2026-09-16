@@ -38,7 +38,25 @@ import {
 import { createTeamMember } from "@/lib/team.functions";
 import { getInstance } from "@/lib/evolution.functions";
 import { listZernioAccounts } from "@/lib/zernio.functions";
-import { PRESET_COLORS, formatCurrencyBRL } from "@/features/services/data";
+import { PRESET_COLORS } from "@/features/services/data";
+import { useServicePrice } from "@/features/services/use-service-price";
+import { getDetectedCountry } from "@/lib/billing-currency.functions";
+import {
+  businessCountryOptions,
+  currencyForCountry,
+  DEFAULT_BUSINESS_COUNTRY,
+  isBrazil,
+  parseBusinessCountry,
+  timezoneForCountry,
+} from "@/lib/business-country";
+import { formatPhoneAsYouType, phonePlaceholder } from "@/lib/phone";
+import {
+  DEFAULT_SERVICE_CURRENCY,
+  parseServiceCurrency,
+  SERVICE_CURRENCIES,
+  serviceCurrencySymbol,
+  type ServiceCurrency,
+} from "@/lib/service-currency";
 import {
   ONBOARDING_STEPS,
   ONBOARDING_STEP_IDS,
@@ -77,14 +95,9 @@ import {
 import { useLocale } from "@/i18n/locale-provider";
 import type { MessageKey, UiLocale } from "@/i18n";
 import { defaultMessageText } from "@/lib/message-defaults-i18n";
+import { defaultTransferKeywords } from "@/lib/transfer-keywords";
 
 const TONES = ["Formal", "Amigável", "Casual"] as const;
-
-function defaultTransferKeywords(locale: UiLocale): string[] {
-  if (locale === "en") return ["human", "agent", "complaint"];
-  if (locale === "es") return ["humano", "agente", "reclamo"];
-  return ["humano", "atendente", "reclamação"];
-}
 
 type SegmentRow = {
   id: string;
@@ -96,6 +109,7 @@ type ServiceRow = { id: string; name: string; duration_minutes: number; price_ce
 
 export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const { t, locale } = useLocale();
+  const { format: formatPrice } = useServicePrice();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
@@ -110,6 +124,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const inviteFn = useServerFn(createTeamMember);
   const fetchZernio = useServerFn(listZernioAccounts);
   const fetchInstance = useServerFn(getInstance);
+  const detectCountryFn = useServerFn(getDetectedCountry);
 
   const [step, setStep] = React.useState(0);
   const [stepReady, setStepReady] = React.useState(false);
@@ -123,6 +138,34 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
 
   const [hours, setHours] = React.useState<BusinessHours>(() => defaultBusinessHours());
   const [timezone, setTimezone] = React.useState("America/Sao_Paulo");
+  const [country, setCountry] = React.useState(DEFAULT_BUSINESS_COUNTRY);
+  const [serviceCurrency, setServiceCurrency] =
+    React.useState<ServiceCurrency>(DEFAULT_SERVICE_CURRENCY);
+  /** O lojista ainda não confirmou país — o IP pode sobrescrever. */
+  const [countryTouched, setCountryTouched] = React.useState(false);
+
+  const applyCountry = (next: string) => {
+    const code = parseBusinessCountry(next);
+    setCountryTouched(true);
+    setCountry(code);
+    setServiceCurrency(currencyForCountry(code));
+    setTimezone(timezoneForCountry(code));
+  };
+
+  // Detecção pela borda só pré-seleciona: se o perfil já tem país gravado ou
+  // o lojista mexeu no select, o palpite do IP não vale mais.
+  const detectedCountryQ = useQuery({
+    queryKey: ["detected-country"],
+    queryFn: () => detectCountryFn(),
+    staleTime: Infinity,
+  });
+  React.useEffect(() => {
+    const detected = detectedCountryQ.data?.country;
+    if (!detected || countryTouched) return;
+    setCountry(detected);
+    setServiceCurrency(currencyForCountry(detected));
+    setTimezone(timezoneForCountry(detected));
+  }, [detectedCountryQ.data?.country, countryTouched]);
 
   const viaCep = useViaCep();
   const [cep, setCep] = React.useState("");
@@ -236,6 +279,15 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       setAppliedSegmentId(p.segment_id ?? null);
       setHours(mergeBusinessHours(p.business_hours, defaultBusinessHours()));
       setTimezone(p.business_timezone || "America/Sao_Paulo");
+      if (p.business_country) {
+        setCountryTouched(true);
+        setCountry(parseBusinessCountry(p.business_country));
+        setServiceCurrency(
+          p.service_currency
+            ? parseServiceCurrency(p.service_currency)
+            : currencyForCountry(p.business_country),
+        );
+      }
       setCep(viaCep.formatCep(p.business_cep ?? ""));
       setStreet(p.business_street || p.business_address || "");
       setNumber(p.business_address_number ?? "");
@@ -295,7 +347,10 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const currentId = ONBOARDING_STEP_IDS[step];
   const current = ONBOARDING_STEPS[step];
   const visibleSteps = ONBOARDING_STEPS.filter((s) => stepVisible(s.id, stepCtx));
-  const visibleIndex = Math.max(0, visibleSteps.findIndex((s) => s.id === currentId));
+  const visibleIndex = Math.max(
+    0,
+    visibleSteps.findIndex((s) => s.id === currentId),
+  );
 
   React.useEffect(() => {
     if (zernioQ.isLoading || instanceQ.isLoading || planLoading) return;
@@ -368,6 +423,8 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
         segment_id: segmentId,
         business_hours: hours,
         business_timezone: timezone,
+        business_country: country,
+        service_currency: serviceCurrency,
         welcome_message: welcome,
         welcome_message_enabled: welcomeEnabled,
         business_cep: cep.trim(),
@@ -376,7 +433,13 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
         business_neighborhood: neighborhood.trim(),
         business_city: city.trim(),
         business_state: stateUf.trim().toUpperCase(),
-        business_address: [street.trim(), number.trim(), neighborhood.trim(), city.trim(), stateUf.trim()]
+        business_address: [
+          street.trim(),
+          number.trim(),
+          neighborhood.trim(),
+          city.trim(),
+          stateUf.trim(),
+        ]
           .filter(Boolean)
           .join(", "),
         business_phone: phone.trim(),
@@ -532,7 +595,8 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       setInviteEmail("");
       setInvitePassword("");
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("onboarding.inviteFail")),
+    onError: (e: unknown) =>
+      toast.error(e instanceof Error ? e.message : t("onboarding.inviteFail")),
   });
 
   const addKeyword = () => {
@@ -559,8 +623,8 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       >
         <BrandLockup markSize={22} wordHeight={14} />
         <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-          {reviewMode ? t("onboarding.reviewTitle") : t("onboarding.setupTitle")} · {visibleIndex + 1}{" "}
-          {t("onboarding.of")} {visibleSteps.length}
+          {reviewMode ? t("onboarding.reviewTitle") : t("onboarding.setupTitle")} ·{" "}
+          {visibleIndex + 1} {t("onboarding.of")} {visibleSteps.length}
         </div>
         {reviewMode && (
           <button type="button" style={buttonGhost} onClick={() => navigate({ to: "/dashboard" })}>
@@ -609,7 +673,9 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                   padding: "7px 8px",
                   borderRadius: "var(--radius-control)",
                   border: 0,
-                  background: active ? "color-mix(in oklab, var(--brand-400) 12%, transparent)" : "transparent",
+                  background: active
+                    ? "color-mix(in oklab, var(--brand-400) 12%, transparent)"
+                    : "transparent",
                   color: active ? "var(--text-primary)" : "var(--text-muted)",
                   cursor: clickable ? "pointer" : "default",
                   fontSize: 12,
@@ -653,10 +719,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       placeholder={t("onboarding.namePh")}
                     />
                   </Field>
-                  <Field
-                    label={t("workspace.segment")}
-                    hint={t("onboarding.segmentHint")}
-                  >
+                  <Field label={t("workspace.segment")} hint={t("onboarding.segmentHint")}>
                     <select
                       style={inputStyle}
                       value={segmentId}
@@ -686,6 +749,35 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       placeholder={t("onboarding.shortDescPh")}
                     />
                   </Field>
+                  <Field label={t("workspace.country")} hint={t("workspace.countryHint")}>
+                    <select
+                      style={inputStyle}
+                      value={country}
+                      onChange={(e) => applyCountry(e.target.value)}
+                    >
+                      {businessCountryOptions(locale).map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field
+                    label={t("workspace.serviceCurrency")}
+                    hint={t("workspace.serviceCurrencyHint")}
+                  >
+                    <select
+                      style={inputStyle}
+                      value={serviceCurrency}
+                      onChange={(e) => setServiceCurrency(parseServiceCurrency(e.target.value))}
+                    >
+                      {SERVICE_CURRENCIES.map((c) => (
+                        <option key={c} value={c}>
+                          {`${serviceCurrencySymbol(c, locale)} ${c.toUpperCase()}`}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
                 </div>
               )}
               {currentId === "business_hours" && (
@@ -698,42 +790,60 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               )}
               {currentId === "contact" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
-                  <HintCallout>
-                    {t("onboarding.contactDataHint")}
-                  </HintCallout>
+                  <HintCallout>{t("onboarding.contactDataHint")}</HintCallout>
                   <div className="grid gap-3 md:grid-cols-2">
-                    <Field
-                      label={t("workspace.cep")}
-                      hint={
-                        viaCep.error ??
-                        (viaCep.loading
-                          ? t("workspace.lookingUpCep")
-                          : t("onboarding.cepHint"))
-                      }
-                    >
-                      <input
-                        style={inputStyle}
-                        value={cep}
-                        onChange={(e) => handleCepChange(e.target.value)}
-                        placeholder="00000-000"
-                        inputMode="numeric"
-                        maxLength={9}
-                      />
-                    </Field>
+                    {/* Autocompletar por CEP é serviço brasileiro (ViaCEP). */}
+                    {isBrazil(country) ? (
+                      <Field
+                        label={t("workspace.cep")}
+                        hint={
+                          viaCep.error ??
+                          (viaCep.loading ? t("workspace.lookingUpCep") : t("onboarding.cepHint"))
+                        }
+                      >
+                        <input
+                          style={inputStyle}
+                          value={cep}
+                          onChange={(e) => handleCepChange(e.target.value)}
+                          placeholder="00000-000"
+                          inputMode="numeric"
+                          maxLength={9}
+                        />
+                      </Field>
+                    ) : (
+                      <Field label={t("workspace.postalCode")}>
+                        <input
+                          style={inputStyle}
+                          value={cep}
+                          onChange={(e) => setCep(e.target.value)}
+                          maxLength={16}
+                        />
+                      </Field>
+                    )}
                     <Field label={t("workspace.phone")}>
                       <input
                         style={inputStyle}
-                        value={phone}
+                        value={formatPhoneAsYouType(phone, country)}
                         onChange={(e) => setPhone(e.target.value)}
+                        placeholder={phonePlaceholder(country)}
+                        inputMode="tel"
                       />
                     </Field>
                   </div>
                   <Field label={t("onboarding.street")}>
-                    <input style={inputStyle} value={street} onChange={(e) => setStreet(e.target.value)} />
+                    <input
+                      style={inputStyle}
+                      value={street}
+                      onChange={(e) => setStreet(e.target.value)}
+                    />
                   </Field>
                   <div className="grid gap-3 md:grid-cols-2">
                     <Field label={t("onboarding.number")}>
-                      <input style={inputStyle} value={number} onChange={(e) => setNumber(e.target.value)} />
+                      <input
+                        style={inputStyle}
+                        value={number}
+                        onChange={(e) => setNumber(e.target.value)}
+                      />
                     </Field>
                     <Field label={t("workspace.neighborhood")}>
                       <input
@@ -745,14 +855,24 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                   </div>
                   <div className="grid gap-3 md:grid-cols-3">
                     <Field label={t("workspace.city")}>
-                      <input style={inputStyle} value={city} onChange={(e) => setCity(e.target.value)} />
+                      <input
+                        style={inputStyle}
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                      />
                     </Field>
-                    <Field label={t("workspace.state")}>
+                    <Field
+                      label={isBrazil(country) ? t("workspace.state") : t("workspace.region")}
+                    >
                       <input
                         style={inputStyle}
                         value={stateUf}
-                        maxLength={2}
-                        onChange={(e) => setStateUf(e.target.value.toUpperCase())}
+                        maxLength={isBrazil(country) ? 2 : 60}
+                        onChange={(e) =>
+                          setStateUf(
+                            isBrazil(country) ? e.target.value.toUpperCase() : e.target.value,
+                          )
+                        }
                       />
                     </Field>
                   </div>
@@ -792,7 +912,11 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                   />
                   <div className="grid gap-3 md:grid-cols-2">
                     <Field label={t("aiAgent.assistantName")}>
-                      <input style={inputStyle} value={aiName} onChange={(e) => setAiName(e.target.value)} />
+                      <input
+                        style={inputStyle}
+                        value={aiName}
+                        onChange={(e) => setAiName(e.target.value)}
+                      />
                     </Field>
                     <Field label={t("aiAgent.tone")}>
                       <select
@@ -824,10 +948,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                     value={mentionBusiness}
                     onChange={setMentionBusiness}
                   />
-                  <Field
-                    label={t("onboarding.extraInstructions")}
-                    hint={t("onboarding.extraHint")}
-                  >
+                  <Field label={t("onboarding.extraInstructions")} hint={t("onboarding.extraHint")}>
                     <textarea
                       style={textareaStyle}
                       value={aiPrompt}
@@ -886,7 +1007,14 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               )}
               {currentId === "ai_transfer" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
-                  <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.55, margin: 0 }}>
+                  <p
+                    style={{
+                      fontSize: 13,
+                      color: "var(--text-muted)",
+                      lineHeight: 1.55,
+                      margin: 0,
+                    }}
+                  >
                     {t("onboarding.transferFlow")}
                   </p>
                   <Field label={t("aiAgent.transferAfter")}>
@@ -965,7 +1093,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                             fontSize: 13,
                           }}
                         >
-                          {s.name} · {s.duration_minutes} min · {formatCurrencyBRL(s.price_cents)}
+                          {s.name} · {s.duration_minutes} min · {formatPrice(s.price_cents)}
                         </li>
                       ))}
                     </ul>
@@ -987,7 +1115,11 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                         }
                       }}
                     />
-                    <button type="button" style={buttonSecondary} onClick={() => void addCustomService()}>
+                    <button
+                      type="button"
+                      style={buttonSecondary}
+                      onClick={() => void addCustomService()}
+                    >
                       {t("common.add")}
                     </button>
                   </div>
@@ -1071,9 +1203,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               {currentId === "ai_followup" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
                   {!aiEnabled && (
-                    <HintCallout variant="warning">
-                      {t("onboarding.followupOff")}
-                    </HintCallout>
+                    <HintCallout variant="warning">{t("onboarding.followupOff")}</HintCallout>
                   )}
                   <ToggleRow
                     label={t("onboarding.followupEnable")}
@@ -1143,7 +1273,14 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                         value={followupRespectAiHours}
                         onChange={setFollowupRespectAiHours}
                       />
-                      <p style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.5, margin: 0 }}>
+                      <p
+                        style={{
+                          fontSize: 12,
+                          color: "var(--text-muted)",
+                          lineHeight: 1.5,
+                          margin: 0,
+                        }}
+                      >
                         {t("onboarding.followupKanban")}
                       </p>
                     </>
@@ -1152,10 +1289,21 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               )}
               {currentId === "team" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
-                  <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.55, margin: 0 }}>
-                    <strong style={{ color: "var(--text-primary)" }}>{t("onboarding.teamIntroManager")}</strong>
+                  <p
+                    style={{
+                      fontSize: 13,
+                      color: "var(--text-muted)",
+                      lineHeight: 1.55,
+                      margin: 0,
+                    }}
+                  >
+                    <strong style={{ color: "var(--text-primary)" }}>
+                      {t("onboarding.teamIntroManager")}
+                    </strong>
                     {t("onboarding.teamIntroA")}
-                    <strong style={{ color: "var(--text-primary)" }}>{t("onboarding.teamIntroAgent")}</strong>
+                    <strong style={{ color: "var(--text-primary)" }}>
+                      {t("onboarding.teamIntroAgent")}
+                    </strong>
                     {t("onboarding.teamIntroB")}
                   </p>
                   <Field label={t("common.name")}>
@@ -1179,7 +1327,10 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       onChange={(e) => setInviteEmail(e.target.value)}
                     />
                   </Field>
-                  <Field label={t("onboarding.initialPassword")} hint={t("onboarding.initialPasswordHint")}>
+                  <Field
+                    label={t("onboarding.initialPassword")}
+                    hint={t("onboarding.initialPasswordHint")}
+                  >
                     <input
                       style={inputStyle}
                       type="password"
@@ -1202,7 +1353,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                   <button
                     type="button"
                     style={{ ...buttonSecondary, alignSelf: "flex-start" }}
-                    disabled={invite.isPending || !inviteName.trim() || !inviteEmail.trim() || invitePassword.length < 6}
+                    disabled={
+                      invite.isPending ||
+                      !inviteName.trim() ||
+                      !inviteEmail.trim() ||
+                      invitePassword.length < 6
+                    }
                     onClick={() => invite.mutate()}
                   >
                     {invite.isPending ? t("onboarding.inviting") : t("onboarding.inviteNow")}
@@ -1249,7 +1405,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
             </span>
           ) : null}
           {current.optional && currentId !== "finish" && (
-            <button type="button" style={buttonGhost} disabled={busy} onClick={() => void handleSkip()}>
+            <button
+              type="button"
+              style={buttonGhost}
+              disabled={busy}
+              onClick={() => void handleSkip()}
+            >
               {t("onboarding.skipForNow")}
             </button>
           )}
@@ -1260,7 +1421,11 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               disabled={finish.isPending || !businessName.trim() || !segmentId}
               onClick={() => finish.mutate()}
             >
-              {finish.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+              {finish.isPending ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Check size={14} />
+              )}
               {reviewMode ? t("onboarding.saveToInbox") : t("onboarding.finishToInbox")}
             </button>
           ) : (
@@ -1403,11 +1568,27 @@ function AiHoursEditor({
 function WelcomeBody({ reviewMode }: { reviewMode: boolean }) {
   const { t } = useLocale();
   const items = [
-    { icon: MessageSquare, title: t("onboarding.tourInboxTitle"), text: t("onboarding.tourInboxText") },
-    { icon: Columns3, title: t("onboarding.tourKanbanWelcomeTitle"), text: t("onboarding.tourKanbanWelcomeText") },
-    { icon: Calendar, title: t("onboarding.tourAgendaTitle"), text: t("onboarding.tourAgendaText") },
+    {
+      icon: MessageSquare,
+      title: t("onboarding.tourInboxTitle"),
+      text: t("onboarding.tourInboxText"),
+    },
+    {
+      icon: Columns3,
+      title: t("onboarding.tourKanbanWelcomeTitle"),
+      text: t("onboarding.tourKanbanWelcomeText"),
+    },
+    {
+      icon: Calendar,
+      title: t("onboarding.tourAgendaTitle"),
+      text: t("onboarding.tourAgendaText"),
+    },
     { icon: Bot, title: t("onboarding.tourAiTitle"), text: t("onboarding.tourAiText") },
-    { icon: Plug, title: t("onboarding.tourChannelsTitle"), text: t("onboarding.tourChannelsText") },
+    {
+      icon: Plug,
+      title: t("onboarding.tourChannelsTitle"),
+      text: t("onboarding.tourChannelsText"),
+    },
     { icon: Users, title: t("onboarding.tourAgentsTitle"), text: t("onboarding.tourAgentsText") },
   ];
   return (
@@ -1422,7 +1603,14 @@ function WelcomeBody({ reviewMode }: { reviewMode: boolean }) {
               <Icon size={15} style={{ color: "var(--brand-400)" }} />
               {title}
             </div>
-            <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0", lineHeight: 1.45 }}>
+            <p
+              style={{
+                fontSize: 12,
+                color: "var(--text-muted)",
+                margin: "6px 0 0",
+                lineHeight: 1.45,
+              }}
+            >
               {text}
             </p>
           </Card>
@@ -1435,12 +1623,42 @@ function WelcomeBody({ reviewMode }: { reviewMode: boolean }) {
 function TourBody() {
   const { t } = useLocale();
   const rest = [
-    { icon: Users, title: t("onboarding.extraProTitle"), where: t("onboarding.extraProWhere"), text: t("onboarding.extraProText") },
-    { icon: Building2, title: t("onboarding.extraDeptTitle"), where: t("onboarding.extraDeptWhere"), text: t("onboarding.extraDeptText") },
-    { icon: MessageSquare, title: t("onboarding.extraMsgTitle"), where: t("onboarding.extraMsgWhere"), text: t("onboarding.extraMsgText") },
-    { icon: Share2, title: t("onboarding.extraSocialTitle"), where: t("onboarding.extraSocialWhere"), text: t("onboarding.extraSocialText") },
-    { icon: Columns3, title: t("onboarding.extraKanbanTitle"), where: t("onboarding.extraKanbanWhere"), text: t("onboarding.extraKanbanText") },
-    { icon: Bot, title: t("onboarding.extraAiFineTitle"), where: t("onboarding.extraAiFineWhere"), text: t("onboarding.extraAiFineText") },
+    {
+      icon: Users,
+      title: t("onboarding.extraProTitle"),
+      where: t("onboarding.extraProWhere"),
+      text: t("onboarding.extraProText"),
+    },
+    {
+      icon: Building2,
+      title: t("onboarding.extraDeptTitle"),
+      where: t("onboarding.extraDeptWhere"),
+      text: t("onboarding.extraDeptText"),
+    },
+    {
+      icon: MessageSquare,
+      title: t("onboarding.extraMsgTitle"),
+      where: t("onboarding.extraMsgWhere"),
+      text: t("onboarding.extraMsgText"),
+    },
+    {
+      icon: Share2,
+      title: t("onboarding.extraSocialTitle"),
+      where: t("onboarding.extraSocialWhere"),
+      text: t("onboarding.extraSocialText"),
+    },
+    {
+      icon: Columns3,
+      title: t("onboarding.extraKanbanTitle"),
+      where: t("onboarding.extraKanbanWhere"),
+      text: t("onboarding.extraKanbanText"),
+    },
+    {
+      icon: Bot,
+      title: t("onboarding.extraAiFineTitle"),
+      where: t("onboarding.extraAiFineWhere"),
+      text: t("onboarding.extraAiFineText"),
+    },
   ];
   return (
     <div className="grid gap-2">
@@ -1451,7 +1669,14 @@ function TourBody() {
             {title}
           </div>
           <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>{where}</div>
-          <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0", lineHeight: 1.45 }}>
+          <p
+            style={{
+              fontSize: 12,
+              color: "var(--text-muted)",
+              margin: "6px 0 0",
+              lineHeight: 1.45,
+            }}
+          >
             {text}
           </p>
         </Card>
@@ -1479,10 +1704,24 @@ function FinishBody({
 }) {
   const { t } = useLocale();
   const rows = [
-    { ok: !!businessName, label: t("onboarding.finishBusiness", { name: businessName || t("onboarding.finishBusinessEmpty") }) },
-    { ok: !!segmentName, label: t("onboarding.segmentPicked", { name: segmentName || t("onboarding.segmentMissing") }) },
-    { ok: true, label: aiEnabled ? t("onboarding.finishAiOn", { name: aiName }) : t("onboarding.finishAiOff") },
-    { ok: true, label: followupEnabled ? t("onboarding.finishFollowupOn") : t("onboarding.finishFollowupOff") },
+    {
+      ok: !!businessName,
+      label: t("onboarding.finishBusiness", {
+        name: businessName || t("onboarding.finishBusinessEmpty"),
+      }),
+    },
+    {
+      ok: !!segmentName,
+      label: t("onboarding.segmentPicked", { name: segmentName || t("onboarding.segmentMissing") }),
+    },
+    {
+      ok: true,
+      label: aiEnabled ? t("onboarding.finishAiOn", { name: aiName }) : t("onboarding.finishAiOff"),
+    },
+    {
+      ok: true,
+      label: followupEnabled ? t("onboarding.finishFollowupOn") : t("onboarding.finishFollowupOff"),
+    },
     { ok: serviceCount > 0, label: t("onboarding.finishServices", { n: String(serviceCount) }) },
   ];
   return (

@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkAwayReply } from "@/lib/away-message.server";
 import { onInboundFollowup } from "@/lib/lead-followup.server";
+import { phoneFromJid } from "@/lib/phone";
 import { captureException } from "@/lib/sentry.server";
 import { downloadZernioMedia, persistZernioContactAvatar, sendZernioToContact } from "@/lib/zernio.server";
 import { isWorkspaceAiEnabled, pickAgentForWaiting } from "@/lib/rotation.server";
@@ -437,7 +438,7 @@ export const Route = createFileRoute("/api/public/zernio")({
             // WhatsApp: participantId costuma ser o telefone. Instagram: não tem telefone.
             const phone =
               channel === "whatsapp_cloud"
-                ? firstString(conv?.participantPhone, participantId)?.replace(/\D/g, "") ?? null
+                ? phoneFromJid(firstString(conv?.participantPhone, participantId))
                 : null;
 
             const preview = text || (first ? `[${messageType}]` : "");

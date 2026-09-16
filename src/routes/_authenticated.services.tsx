@@ -1,6 +1,18 @@
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Search, Pencil, Archive, X, Check, MoreVertical, Trash2, Tag, AlertTriangle, Lightbulb } from "lucide-react";
+import {
+  Plus,
+  Search,
+  Pencil,
+  Archive,
+  X,
+  Check,
+  MoreVertical,
+  Trash2,
+  Tag,
+  AlertTriangle,
+  Lightbulb,
+} from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -22,12 +34,11 @@ import {
   WHATSAPP_IMAGE_MIMES,
   STATUS_COLOR,
   compareServicesForList,
-  formatServicePrice,
-  formatCurrencyInput,
   formatDuration,
   mapServiceRow,
-  parseCurrencyToCents,
 } from "@/features/services/data";
+import { useServicePrice } from "@/features/services/use-service-price";
+import { serviceMoneyToMinor } from "@/lib/service-currency";
 
 import { ManagerOnly } from "@/components/manager-only";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
@@ -161,8 +172,7 @@ function ServicesPage() {
       return;
     }
     const exists = services.some((s) => s.id === draft.id) && isUuid(draft.id);
-    const color =
-      draft.color || PRESET_COLORS[services.length % PRESET_COLORS.length];
+    const color = draft.color || PRESET_COLORS[services.length % PRESET_COLORS.length];
 
     const payload: Record<string, unknown> = {
       owner_user_id: workspaceOwnerId,
@@ -234,11 +244,15 @@ function ServicesPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between" style={{ gap: 12 }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>{t("services.title")}</h1>
+          <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
+            {t("services.title")}
+          </h1>
           <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
             {consultationCount > 0
               ? `${t(consultationCount === 1 ? "services.countConsultOne" : "services.countConsultMany", { n: consultationCount })} · ${t(procedureCount === 1 ? "services.countSvcOne" : "services.countSvcMany", { n: procedureCount })}`
-              : t(services.length === 1 ? "services.countSvcOne" : "services.countSvcMany", { n: services.length })}
+              : t(services.length === 1 ? "services.countSvcOne" : "services.countSvcMany", {
+                  n: services.length,
+                })}
           </p>
         </div>
 
@@ -297,7 +311,10 @@ function ServicesPage() {
             icon={<Tag size={40} style={{ color: "var(--brand-400)" }} aria-hidden />}
             title={t("services.empty")}
             description={t("services.emptyBody")}
-            action={{ label: t("services.newServiceCta"), onClick: () => setEditing({ mode: "create" }) }}
+            action={{
+              label: t("services.newServiceCta"),
+              onClick: () => setEditing({ mode: "create" }),
+            }}
           />
         )
       ) : (
@@ -341,12 +358,7 @@ function ServicesPage() {
             );
           })}
           {showPager && (
-            <ListPagination
-              page={page}
-              totalPages={totalPages}
-              total={total}
-              onPage={setPage}
-            />
+            <ListPagination page={page} totalPages={totalPages} total={total} onPage={setPage} />
           )}
         </Card>
       )}
@@ -412,6 +424,7 @@ function ServiceRow({
   onDelete: () => void;
 }) {
   const { t } = useLocale();
+  const { format: formatPrice } = useServicePrice();
   const [menuOpen, setMenuOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement>(null);
 
@@ -466,7 +479,10 @@ function ServiceRow({
       }}
     >
       <div className="min-w-0 flex items-center" style={{ gap: 8 }}>
-        <div className="truncate" style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
+        <div
+          className="truncate"
+          style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}
+        >
           {service.name}
         </div>
         {service.kind === "consultation" && (
@@ -509,7 +525,7 @@ function ServiceRow({
           color: "var(--text-primary)",
         }}
       >
-        {formatServicePrice(service.price_cents, service.kind)}
+        {formatPrice(service.price_cents, service.kind)}
       </span>
       <div className="flex items-center" style={{ height: 22 }}>
         <Badge
@@ -540,14 +556,17 @@ function ServiceRow({
             height: 26,
             borderRadius: "var(--radius-pill)",
             border: "1px solid var(--border)",
-            background: menuOpen ? "color-mix(in oklab, var(--brand-400) 12%, transparent)" : "transparent",
+            background: menuOpen
+              ? "color-mix(in oklab, var(--brand-400) 12%, transparent)"
+              : "transparent",
             color: menuOpen ? "var(--brand-400)" : "var(--text-muted)",
             cursor: "pointer",
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.color = "var(--brand-400)";
             e.currentTarget.style.borderColor = "var(--brand-400)";
-            e.currentTarget.style.background = "color-mix(in oklab, var(--brand-400) 12%, transparent)";
+            e.currentTarget.style.background =
+              "color-mix(in oklab, var(--brand-400) 12%, transparent)";
           }}
           onMouseLeave={(e) => {
             if (menuOpen) return;
@@ -663,15 +682,14 @@ function ServiceModal({
   onSubmit: (s: Service) => void;
 }) {
   const { t } = useLocale();
+  const { symbol: currencySymbol, toInput: priceToInput } = useServicePrice();
   const [kind, setKind] = React.useState<ServiceKind>(initial?.kind ?? "service");
   const [hasCost, setHasCost] = React.useState(
     initial?.kind === "consultation" ? (initial.price_cents ?? 0) > 0 : true,
   );
   const [name, setName] = React.useState(initial?.name ?? "");
   const [description, setDescription] = React.useState(initial?.description ?? "");
-  const [priceText, setPriceText] = React.useState(
-    initial ? formatCurrencyInput(initial.price_cents) : "0,00",
-  );
+  const [priceText, setPriceText] = React.useState(() => priceToInput(initial?.price_cents ?? 0));
   // Serviço antigo sem política definida cai no padrão conservador — mesmo
   // default que o servidor aplica ao montar o prompt.
   const [priceDisclosurePolicy, setPriceDisclosurePolicy] = React.useState<PriceDisclosurePolicy>(
@@ -705,8 +723,7 @@ function ServiceModal({
   }, []);
 
   const onPriceChange = (v: string) => {
-    const cents = parseCurrencyToCents(v);
-    setPriceText(formatCurrencyInput(cents));
+    setPriceText(priceToInput(serviceMoneyToMinor(v)));
   };
 
   const handleAddPhoto = async (file: File | undefined) => {
@@ -759,7 +776,7 @@ function ServiceModal({
       notify.error(t("services.nameRequired"));
       return;
     }
-    const cents = kind === "consultation" && !hasCost ? 0 : parseCurrencyToCents(priceText);
+    const cents = kind === "consultation" && !hasCost ? 0 : serviceMoneyToMinor(priceText);
     const dur = Math.max(1, parseInt(durationValue, 10) || 0);
     const minutes = durationUnit === "h" ? dur * 60 : dur;
     const buffer = Math.max(0, parseInt(bufferMinutes, 10) || 0);
@@ -799,9 +816,7 @@ function ServiceModal({
             ? t("services.newConsult")
             : t("services.newService")
       }
-      description={
-        kind === "consultation" ? t("services.consultHint") : t("services.serviceHint")
-      }
+      description={kind === "consultation" ? t("services.consultHint") : t("services.serviceHint")}
       size="md"
       footer={
         <>
@@ -810,7 +825,11 @@ function ServiceModal({
           </Button>
           <Button type="submit" form="service-form">
             <Check size={14} />
-            {initial ? t("common.save") : kind === "consultation" ? t("services.createConsult") : t("services.createService")}
+            {initial
+              ? t("common.save")
+              : kind === "consultation"
+                ? t("services.createConsult")
+                : t("services.createService")}
           </Button>
         </>
       }
@@ -829,17 +848,17 @@ function ServiceModal({
                 width: "fit-content",
               }}
             >
-              {([
+              {[
                 { id: "consultation" as const, hint: t("services.consultKindHint") },
                 { id: "service" as const, hint: t("services.procedureKindHint") },
-              ]).map((opt) => (
+              ].map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => {
                     setKind(opt.id);
                     if (opt.id === "consultation") {
-                      setHasCost(parseCurrencyToCents(priceText) > 0);
+                      setHasCost(serviceMoneyToMinor(priceText) > 0);
                     } else {
                       setHasCost(true);
                     }
@@ -855,7 +874,9 @@ function ServiceModal({
                     border: kind === opt.id ? "1px solid var(--border)" : "1px solid transparent",
                   }}
                 >
-                  {opt.id === "consultation" ? t("services.kindConsultation") : t("services.kindService")}
+                  {opt.id === "consultation"
+                    ? t("services.kindConsultation")
+                    : t("services.kindService")}
                 </button>
               ))}
             </div>
@@ -866,72 +887,73 @@ function ServiceModal({
             </div>
           </ModalField>
 
-          <ModalField label={kind === "consultation" ? t("services.consultName") : t("services.serviceName")} required>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value.slice(0, 100))}
-                placeholder={
-                  kind === "consultation" ? t("services.consultNamePh") : t("services.serviceNamePh")
-                }
-                style={inputStyle}
-                autoFocus
-              />
-            </ModalField>
+          <ModalField
+            label={kind === "consultation" ? t("services.consultName") : t("services.serviceName")}
+            required
+          >
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value.slice(0, 100))}
+              placeholder={
+                kind === "consultation" ? t("services.consultNamePh") : t("services.serviceNamePh")
+              }
+              style={inputStyle}
+              autoFocus
+            />
+          </ModalField>
 
-            <ModalField label={t("services.description")}>
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value.slice(0, 500))}
-                placeholder={t("services.descriptionHint")}
-                rows={3}
-                style={{
-                  ...inputStyle,
-                  height: "auto",
-                  resize: "vertical",
-                  padding: "8px 10px",
-                  lineHeight: 1.4,
-                }}
-              />
-              <div
-                style={{
-                  marginTop: 6,
-                  fontSize: 11,
-                  color: "var(--text-muted)",
-                  lineHeight: 1.4,
-                  display: "flex",
-                  gap: 6,
-                  alignItems: "flex-start",
-                }}
-              >
-                <Lightbulb size={13} aria-hidden style={{ flexShrink: 0, marginTop: 1 }} />
-                <span>
-                  {t("services.descriptionAiHint")}
-                </span>
-              </div>
-            </ModalField>
-
-            {kind === "consultation" && (
-              <label
-                className="flex items-center"
-                style={{ gap: 8, fontSize: 13, color: "var(--text-secondary)" }}
-              >
-                <input
-                  type="checkbox"
-                  checked={hasCost}
-                  onChange={(e) => setHasCost(e.target.checked)}
-                />
-                {t("services.hasCost")}
-              </label>
-            )}
-
+          <ModalField label={t("services.description")}>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value.slice(0, 500))}
+              placeholder={t("services.descriptionHint")}
+              rows={3}
+              style={{
+                ...inputStyle,
+                height: "auto",
+                resize: "vertical",
+                padding: "8px 10px",
+                lineHeight: 1.4,
+              }}
+            />
             <div
               style={{
-                display: "grid",
-                gridTemplateColumns: kind === "consultation" && !hasCost ? "1fr" : "1fr 1fr",
-                gap: 12,
+                marginTop: 6,
+                fontSize: 11,
+                color: "var(--text-muted)",
+                lineHeight: 1.4,
+                display: "flex",
+                gap: 6,
+                alignItems: "flex-start",
               }}
             >
-              {(kind === "service" || hasCost) && (
+              <Lightbulb size={13} aria-hidden style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>{t("services.descriptionAiHint")}</span>
+            </div>
+          </ModalField>
+
+          {kind === "consultation" && (
+            <label
+              className="flex items-center"
+              style={{ gap: 8, fontSize: 13, color: "var(--text-secondary)" }}
+            >
+              <input
+                type="checkbox"
+                checked={hasCost}
+                onChange={(e) => setHasCost(e.target.checked)}
+              />
+              {t("services.hasCost")}
+            </label>
+          )}
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: kind === "consultation" && !hasCost ? "1fr" : "1fr 1fr",
+              gap: 12,
+            }}
+          >
+            {(kind === "service" || hasCost) && (
               <ModalField label={t("services.price")}>
                 <div className="flex items-center" style={{ ...inputStyle, padding: 0, gap: 0 }}>
                   <span
@@ -941,7 +963,7 @@ function ServiceModal({
                       color: "var(--text-muted)",
                     }}
                   >
-                    R$
+                    {currencySymbol}
                   </span>
                   <input
                     value={priceText}
@@ -962,37 +984,39 @@ function ServiceModal({
                   />
                 </div>
               </ModalField>
-              )}
+            )}
 
-              <ModalField label={t("services.estimatedTime")}>
-                <div className="flex items-center" style={{ gap: 6 }}>
-                  <input
-                    value={durationValue}
-                    onChange={(e) =>
-                      setDurationValue(e.target.value.replace(/\D/g, "").slice(0, 4))
-                    }
-                    inputMode="numeric"
-                    style={{ ...inputStyle, flex: 1, textAlign: "right" }}
-                  />
-                  <select
-                    value={durationUnit}
-                    onChange={(e) => setDurationUnit(e.target.value as "min" | "h")}
-                    style={{ ...inputStyle, width: 90 }}
-                  >
-                    <option value="min">{t("services.minutes")}</option>
-                    <option value="h">{t("services.hours")}</option>
-                  </select>
-                </div>
-              </ModalField>
-            </div>
+            <ModalField label={t("services.estimatedTime")}>
+              <div className="flex items-center" style={{ gap: 6 }}>
+                <input
+                  value={durationValue}
+                  onChange={(e) => setDurationValue(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  inputMode="numeric"
+                  style={{ ...inputStyle, flex: 1, textAlign: "right" }}
+                />
+                <select
+                  value={durationUnit}
+                  onChange={(e) => setDurationUnit(e.target.value as "min" | "h")}
+                  style={{ ...inputStyle, width: 90 }}
+                >
+                  <option value="min">{t("services.minutes")}</option>
+                  <option value="h">{t("services.hours")}</option>
+                </select>
+              </div>
+            </ModalField>
+          </div>
 
-            {(kind === "service" || hasCost) && (
-            <ModalField label={kind === "consultation" ? t("services.priceWhenConsult") : t("services.priceWhenService")}>
+          {(kind === "service" || hasCost) && (
+            <ModalField
+              label={
+                kind === "consultation"
+                  ? t("services.priceWhenConsult")
+                  : t("services.priceWhenService")
+              }
+            >
               <select
                 value={priceDisclosurePolicy}
-                onChange={(e) =>
-                  setPriceDisclosurePolicy(e.target.value as PriceDisclosurePolicy)
-                }
+                onChange={(e) => setPriceDisclosurePolicy(e.target.value as PriceDisclosurePolicy)}
                 style={inputStyle}
               >
                 <option value="always">{t("services.priceAlways")}</option>
@@ -1000,22 +1024,22 @@ function ServiceModal({
                 <option value="never">{t("services.priceNever")}</option>
               </select>
             </ModalField>
-            )}
+          )}
 
-            <ModalField label={t("services.buffer")}>
-              <input
-                value={bufferMinutes}
-                onChange={(e) => setBufferMinutes(e.target.value.replace(/\D/g, "").slice(0, 3))}
-                inputMode="numeric"
-                placeholder="0"
-                style={{ ...inputStyle, width: 120, textAlign: "right" }}
-              />
-              <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-                {t("services.bufferHint")}
-              </div>
-            </ModalField>
+          <ModalField label={t("services.buffer")}>
+            <input
+              value={bufferMinutes}
+              onChange={(e) => setBufferMinutes(e.target.value.replace(/\D/g, "").slice(0, 3))}
+              inputMode="numeric"
+              placeholder="0"
+              style={{ ...inputStyle, width: 120, textAlign: "right" }}
+            />
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
+              {t("services.bufferHint")}
+            </div>
+          </ModalField>
 
-            {kind === "service" && (
+          {kind === "service" && (
             <ModalField label={t("services.photosOptional")}>
               <div
                 style={{
@@ -1126,62 +1150,62 @@ function ServiceModal({
                 </select>
               </div>
             </ModalField>
-            )}
+          )}
 
-            <ModalField label={t("services.reminder")}>
-              <label
-                className="flex items-center"
-                style={{ gap: 8, fontSize: 13, color: "var(--text-secondary)" }}
-              >
-                <input
-                  type="checkbox"
-                  checked={reminderEnabled}
-                  onChange={(e) => setReminderEnabled(e.target.checked)}
-                />
-                {t("services.sendReminder")}
-              </label>
-              <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-                {t("services.reminderHint")}
-              </div>
-            </ModalField>
+          <ModalField label={t("services.reminder")}>
+            <label
+              className="flex items-center"
+              style={{ gap: 8, fontSize: 13, color: "var(--text-secondary)" }}
+            >
+              <input
+                type="checkbox"
+                checked={reminderEnabled}
+                onChange={(e) => setReminderEnabled(e.target.checked)}
+              />
+              {t("services.sendReminder")}
+            </label>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
+              {t("services.reminderHint")}
+            </div>
+          </ModalField>
 
-            <ModalField label={t("services.status")}>
-              <div
-                className="inline-flex items-center"
-                style={{
-                  gap: 2,
-                  padding: 2,
-                  background: "var(--bg-overlay)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "var(--radius-pill)",
-                  width: "fit-content",
-                }}
-              >
-                {(["active", "inactive", "draft"] as ServiceStatus[]).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setStatus(s)}
-                    style={{
-                      height: 26,
-                      padding: "0 12px",
-                      borderRadius: "var(--radius-pill)",
-                      fontSize: 12,
-                      fontWeight: 500,
-                      background: status === s ? "var(--bg-surface)" : "transparent",
-                      color: status === s ? STATUS_COLOR[s] : "var(--text-muted)",
-                      border: status === s ? "1px solid var(--border)" : "1px solid transparent",
-                    }}
-                  >
-                    {s === "active"
-                      ? t("common.active")
-                      : s === "inactive"
-                        ? t("common.inactive")
-                        : t("services.statusDraft")}
-                  </button>
-                ))}
-              </div>
-            </ModalField>
+          <ModalField label={t("services.status")}>
+            <div
+              className="inline-flex items-center"
+              style={{
+                gap: 2,
+                padding: 2,
+                background: "var(--bg-overlay)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-pill)",
+                width: "fit-content",
+              }}
+            >
+              {(["active", "inactive", "draft"] as ServiceStatus[]).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStatus(s)}
+                  style={{
+                    height: 26,
+                    padding: "0 12px",
+                    borderRadius: "var(--radius-pill)",
+                    fontSize: 12,
+                    fontWeight: 500,
+                    background: status === s ? "var(--bg-surface)" : "transparent",
+                    color: status === s ? STATUS_COLOR[s] : "var(--text-muted)",
+                    border: status === s ? "1px solid var(--border)" : "1px solid transparent",
+                  }}
+                >
+                  {s === "active"
+                    ? t("common.active")
+                    : s === "inactive"
+                      ? t("common.inactive")
+                      : t("services.statusDraft")}
+                </button>
+              ))}
+            </div>
+          </ModalField>
         </div>
       </form>
     </Modal>

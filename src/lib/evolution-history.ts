@@ -1,5 +1,7 @@
 /** Parse puro do findChats / findMessages da Evolution — sem I/O. */
 
+import { phoneFromJid } from "@/lib/phone";
+
 export const QR_HISTORY_LIMIT = 20;
 
 export type ParsedHistoryChat = {
@@ -43,11 +45,7 @@ export function isPersonalChatJid(jid: string): boolean {
   return true;
 }
 
-export function phoneFromJid(jid: string): string | null {
-  const raw = jid.split("@")[0]?.split(":")[0] ?? "";
-  const digits = raw.replace(/\D/g, "");
-  return digits.length >= 8 ? digits : null;
-}
+export { phoneFromJid };
 
 export function coerceEpochMs(raw: unknown): number | null {
   if (raw instanceof Date && !Number.isNaN(raw.getTime())) return raw.getTime();

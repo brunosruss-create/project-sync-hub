@@ -10,7 +10,13 @@ import { ConversationHint } from "@/features/marketing/conversation-hint";
 import { ManagerOnly } from "@/components/manager-only";
 import { CheckoutMetaConversion } from "@/features/settings/checkout-meta-conversion";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { SettingsLayout, buttonDanger, buttonPrimary, buttonSecondary, card } from "@/features/settings/settings-layout";
+import {
+  SettingsLayout,
+  buttonDanger,
+  buttonPrimary,
+  buttonSecondary,
+  card,
+} from "@/features/settings/settings-layout";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { cancelOwnSubscription, createPortalSession } from "@/lib/stripe.functions";
 import {
@@ -20,6 +26,12 @@ import {
   META_FEE_NOTE,
   type MarketingPlanId,
 } from "@/features/marketing/plans";
+import { landingMetaNote, landingPlans } from "@/features/marketing/landing-i18n";
+import {
+  formatPlanPrice,
+  readPersistedBillingCurrency,
+  type BillingCurrency,
+} from "@/lib/billing-pricing";
 import {
   isPlanAbove,
   nextPlan,
@@ -60,10 +72,7 @@ function marketingToProduct(id: MarketingPlanId): ProductPlanId {
   return id === "clinica" ? "operacao" : id;
 }
 
-function formatDateBr(
-  iso: string | null | undefined,
-  locale: string,
-): string | null {
+function formatDateBr(iso: string | null | undefined, locale: string): string | null {
   if (!iso) return null;
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return null;
@@ -129,7 +138,9 @@ function ConversationUsageCard({
           }}
         />
       </div>
-      <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>{CONVERSATION_QUOTA_NOTE}</p>
+      <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>
+        {CONVERSATION_QUOTA_NOTE}
+      </p>
       {canUpgrade ? (
         <Link
           to="/settings/plano"
@@ -158,6 +169,14 @@ function PlanoPage() {
   const [portalBusy, setPortalBusy] = React.useState(false);
   const [cancelBusy, setCancelBusy] = React.useState(false);
   const [confirmCancel, setConfirmCancel] = React.useState(false);
+  // Mesma moeda que ele viu na landing: ver R$ aqui depois de pagar em euro
+  // parece cobrança errada. O cookie só existe no browser, então entra depois
+  // da hidratação — ler direto no render faria o SSR e o cliente divergirem.
+  const [currency, setCurrency] = React.useState<BillingCurrency>("brl");
+  React.useEffect(() => {
+    const saved = readPersistedBillingCurrency();
+    if (saved) setCurrency(saved);
+  }, []);
 
   React.useEffect(() => {
     if (ok) toast.success(t("plans.updated"));
@@ -217,11 +236,7 @@ function PlanoPage() {
   return (
     <SettingsLayout
       title={t("plans.title")}
-      description={
-        unpaid
-          ? t("plans.unpaidDesc")
-          : t("plans.paidDesc", { plan: planLabel })
-      }
+      description={unpaid ? t("plans.unpaidDesc") : t("plans.paidDesc", { plan: planLabel })}
     >
       {ok ? <CheckoutMetaConversion sid={sid} plan={current} /> : null}
       {data?.hasStripeCustomer && !unpaid ? (
@@ -282,15 +297,9 @@ function PlanoPage() {
         confirmLabel={confirmCancelCopy.confirmLabel}
       />
       {conv ? (
-        <ConversationUsageCard
-          used={conv.used}
-          limit={conv.limit}
-          canUpgrade={canUpgrade}
-        />
+        <ConversationUsageCard used={conv.used} limit={conv.limit} canUpgrade={canUpgrade} />
       ) : null}
-      {reason ? (
-        <p style={{ fontSize: 14, marginBottom: 20, maxWidth: 640 }}>{reason}</p>
-      ) : null}
+      {reason ? <p style={{ fontSize: 14, marginBottom: 20, maxWidth: 640 }}>{reason}</p> : null}
 
       <div
         className="grid"
@@ -299,7 +308,7 @@ function PlanoPage() {
           gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
         }}
       >
-        {MARKETING_PLANS.map((plan) => {
+        {landingPlans(locale).map((plan) => {
           const productId = marketingToProduct(plan.id);
           const isCurrent = !unpaid && productId === current;
           const canBuy = unpaid || isPlanAbove(productId, current);
@@ -339,7 +348,7 @@ function PlanoPage() {
                       color: "var(--brand-400)",
                     }}
                   >
-                    Plano atual
+                    {t("plans.currentBadge")}
                   </span>
                 ) : isSuggested ? (
                   <span
@@ -352,13 +361,13 @@ function PlanoPage() {
                       color: "var(--brand-400)",
                     }}
                   >
-                    Libera este recurso
+                    {t("plans.unlocksThis")}
                   </span>
                 ) : null}
               </div>
               <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>{plan.blurb}</p>
               <div style={{ fontSize: 22, fontWeight: 600 }}>
-                {formatBrl(plan.price)}
+                {formatPlanPrice(productId, currency, locale)}
                 <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-muted)" }}>
                   {plan.period}
                 </span>
@@ -394,14 +403,18 @@ function PlanoPage() {
                           style={{
                             gap: 6,
                             fontSize: 13,
-                            color: item.included === false ? "var(--text-muted)" : "var(--text-primary)",
+                            color:
+                              item.included === false ? "var(--text-muted)" : "var(--text-primary)",
                             opacity: item.included === false ? 0.7 : 1,
                           }}
                         >
                           {item.included === false ? (
                             <Minus size={14} style={{ marginTop: 3, flexShrink: 0 }} />
                           ) : (
-                            <Check size={14} style={{ marginTop: 3, flexShrink: 0, color: "var(--brand-400)" }} />
+                            <Check
+                              size={14}
+                              style={{ marginTop: 3, flexShrink: 0, color: "var(--brand-400)" }}
+                            />
                           )}
                           <span>
                             {item.text}
@@ -432,14 +445,18 @@ function PlanoPage() {
                     marginTop: 4,
                   }}
                 >
-                  {isCurrent ? `Seu plano · ${PRODUCT_PLAN_LABELS[current]}` : plan.name}
+                  {isCurrent
+                    ? t("plans.yourPlan", { plan: PRODUCT_PLAN_LABELS[current] })
+                    : plan.name}
                 </div>
               )}
             </article>
           );
         })}
       </div>
-      <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 16 }}>{META_FEE_NOTE}</p>
+      <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 16 }}>
+        {landingMetaNote(locale)}
+      </p>
     </SettingsLayout>
   );
 }

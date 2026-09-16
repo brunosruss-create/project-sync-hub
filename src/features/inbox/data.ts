@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import { t, type MessageKey } from "@/i18n";
 import { localeToBcp47, parseUiLocale } from "@/i18n/locales";
 import { detectMediaKind, mediaTypeIcon, mediaKindLabel } from "@/lib/media-type-icon";
+import { formatPhoneForWorkspace } from "@/lib/phone";
 
 const COLUMN_LABEL_KEY: Record<string, MessageKey> = {
   waiting: "inbox.colWaiting",
@@ -152,17 +153,14 @@ export function formatRelative(date: Date, locale?: string | null) {
   return date.toLocaleDateString(bcp, { day: "2-digit", month: "2-digit" });
 }
 
-export function formatPhone(phone: string): string {
+/**
+ * Exibição do telefone. `country` é o país do negócio: contato de dentro sai
+ * no formato local, contato de fora sai com DDI — é o que o atendente precisa
+ * saber de relance. Antes assumia sempre a máscara brasileira.
+ */
+export function formatPhone(phone: string, country?: string | null): string {
   if (!phone) return "";
-  const digits = phone.replace(/\D/g, "");
-  const local = digits.startsWith("55") ? digits.slice(2) : digits;
-  if (local.length === 11) {
-    return `(${local.slice(0, 2)}) ${local.slice(2, 7)}-${local.slice(7)}`;
-  }
-  if (local.length === 10) {
-    return `(${local.slice(0, 2)}) ${local.slice(2, 6)}-${local.slice(6)}`;
-  }
-  return digits ? `+${digits}` : phone;
+  return formatPhoneForWorkspace(phone, country);
 }
 
 export type MessagePreview = { icon: LucideIcon | null; label: string };

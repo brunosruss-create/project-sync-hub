@@ -232,11 +232,11 @@ export function MarketingHeader({
   return (
     <header className={`mkt-header ${mobileOpen ? "is-menu-open" : ""}`}>
       <div className="mkt-container mkt-header-inner">
-        <Link to="/" className="mkt-logo" aria-label="chatzen — início" onClick={closeAll}>
+        <Link to="/" className="mkt-logo" aria-label={t("marketing.homeAria")} onClick={closeAll}>
           <BrandLockup markSize={25} wordHeight={16} brand={brand} forceTheme="dark" />
         </Link>
         {showNav && (
-          <nav className="mkt-nav" aria-label="Navegação da página">
+          <nav className="mkt-nav" aria-label={t("marketing.navAria")}>
             {navGroups.map((group) => (
               <div
                 className={`mkt-nav-item ${active === group.id ? "is-active" : ""}`}
@@ -310,7 +310,7 @@ export function MarketingFooter({ brand }: { brand?: PlatformBrand }) {
     <footer className="mkt-footer">
       <div className="mkt-container">
         <div className="mkt-footer-top">
-          <Link to="/" className="mkt-logo" aria-label="chatzen — início">
+          <Link to="/" className="mkt-logo" aria-label={t("marketing.homeAria")}>
             <BrandLockup markSize={23} wordHeight={15} brand={brand} forceTheme="dark" />
           </Link>
           <div className="mkt-footer-links">

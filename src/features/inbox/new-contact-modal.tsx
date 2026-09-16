@@ -24,6 +24,7 @@ import { SYSTEM_COLUMN_ICON } from "./kanban-column";
 import { useServerFn } from "@tanstack/react-start";
 import { createInboxContact, lookupInboxContactByPhone } from "@/lib/inbox-contact.functions";
 import { useLocale } from "@/i18n/locale-provider";
+import { formatPhoneAsYouType, phonePlaceholder, toE164 } from "@/lib/phone";
 
 interface Props {
   open: boolean;
@@ -46,47 +47,6 @@ const QUICK_TEMPLATES: Array<{
   { labelKey: "inbox.tplAskNeed", Icon: MessageCircle, text: (n) => `Olá ${n}! Como posso te ajudar hoje?` },
 ];
 
-function onlyDigits(v: string) {
-  return v.replace(/\D+/g, "");
-}
-
-function digitsBody(raw: string): string {
-  const trimmed = raw.trim();
-  let d = onlyDigits(raw);
-  if (d.startsWith("00")) d = d.slice(2);
-  // Remove o DDI quando ele veio explicitamente da máscara (+55...) ou de um número completo.
-  // Sem isso, ao apagar de "+55 (55) ..." o prefixo vira parte do DDD e reinserimos um "5".
-  if ((trimmed.startsWith("+") || trimmed.startsWith("0055") || d.length >= 12) && d.startsWith("55")) {
-    d = d.slice(2);
-  }
-  return d.slice(0, 11);
-}
-
-export function normalizePhone(raw: string, defaultDDI = "55"): string {
-  const body = digitsBody(raw);
-  if (!body) return "";
-  return "+" + defaultDDI + body;
-}
-
-function formatBR(raw: string): string {
-  const body = digitsBody(raw);
-  if (!body) return "";
-  const ddd = body.slice(0, 2);
-  const part1 = body.slice(2, 7);
-  const part2 = body.slice(7, 11);
-  let out = "";
-  if (ddd) out += `(${ddd}`;
-  if (ddd.length === 2) out += `)`;
-  if (part1) out += ` ${part1}`;
-  if (part2) out += `-${part2}`;
-  return out;
-}
-
-function isValidBR(normalized: string) {
-  // +55 + DDD(2) + 8 ou 9 dígitos
-  return /^\+55\d{10,11}$/.test(normalized);
-}
-
 function capitalizeName(s: string) {
   return s
     .trim()
@@ -97,12 +57,18 @@ function capitalizeName(s: string) {
 }
 
 export function NewContactModal({ open, onClose, onCreated }: Props) {
-  const { t, locale } = useLocale();
+  const { t, locale, country } = useLocale();
   const { user } = useAuth();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const { data: profile } = useProfile();
 
   const [phoneInput, setPhoneInput] = React.useState("");
+  // Formata enquanto digita, no padrão do país — e respeita DDI explícito,
+  // porque cliente de fora do país do negócio é normal.
+  const phoneDisplay = React.useMemo(
+    () => formatPhoneAsYouType(phoneInput, country),
+    [phoneInput, country],
+  );
   const [name, setName] = React.useState("");
   const [column, setColumn] = React.useState<KanbanColumnId>("in_progress");
   const [tags, setTags] = React.useState<string[]>([]);
@@ -170,8 +136,8 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
       setPhoneStatus("idle");
       return;
     }
-    const normalized = normalizePhone(phoneInput);
-    if (!isValidBR(normalized)) {
+    const normalized = toE164(phoneInput, country);
+    if (!normalized) {
       setPhoneStatus("invalid");
       setPhoneError(t("inbox.invalidPhoneDdd"));
       return;
@@ -248,12 +214,12 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
       // tratado no painel especial; ignorar submit
       return;
     }
-    const normalized = normalizePhone(phoneInput);
+    const normalized = toE164(phoneInput, country);
     const finalName = capitalizeName(name);
-    if (!isValidBR(normalized) || !finalName) {
+    if (!normalized || !finalName) {
       setShake(true);
       setTimeout(() => setShake(false), 350);
-      if (!isValidBR(normalized)) {
+      if (!normalized) {
         setPhoneStatus("invalid");
         setPhoneError(t("inbox.invalidPhone"));
       }
@@ -453,11 +419,10 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                   aria-hidden
                 >
                   <Phone size={13} aria-hidden />
-                  <span>+55</span>
                 </span>
                 <input
                   ref={phoneRef}
-                  value={formatBR(phoneInput)}
+                  value={phoneDisplay}
                   onChange={(e) => setPhoneInput(e.target.value)}
                   onPaste={(e) => {
                     const txt = e.clipboardData.getData("text");
@@ -466,12 +431,12 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                       setPhoneInput(txt);
                     }
                   }}
-                  placeholder="(11) 99999-9999"
+                  placeholder={phonePlaceholder(country)}
                   inputMode="tel"
                   style={{
                     width: "100%",
                     height: 38,
-                    padding: "0 36px 0 64px",
+                    padding: "0 36px 0 34px",
                     fontSize: 14,
                     color: "var(--text-primary)",
                     background: "var(--bg-base)",

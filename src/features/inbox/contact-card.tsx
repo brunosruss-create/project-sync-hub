@@ -149,7 +149,7 @@ export function ContactCard({
   followup,
   attendance,
 }: Props) {
-  const { t, locale } = useLocale();
+  const { t, locale, country } = useLocale();
   useTick(60_000); // recalcula tempo relativo a cada 60s sem refetch
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: contact.id,
@@ -313,7 +313,7 @@ export function ContactCard({
         className="font-mono"
         style={{ marginTop: 6, fontSize: 12, fontWeight: 400, color: "var(--text-muted)", opacity: 0.65 }}
       >
-        {formatPhone(contact.phone)}
+        {formatPhone(contact.phone, country)}
       </div>
 
       {/* Linha 3: preview da última mensagem */}

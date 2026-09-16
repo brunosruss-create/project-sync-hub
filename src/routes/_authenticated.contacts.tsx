@@ -48,7 +48,7 @@ export const Route = createFileRoute("/_authenticated/contacts")({
 });
 
 function ContactsPage() {
-  const { t } = useLocale();
+  const { t, country } = useLocale();
   const navigate = useNavigate();
   const [contacts, setContacts] = React.useState<ContactCard[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -257,7 +257,7 @@ function ContactsPage() {
               }
               const cols: CsvColumn<ContactCard>[] = [
                 { header: t("contacts.colName"), value: (c) => c.name },
-                { header: t("contacts.colPhone"), value: (c) => formatPhone(c.phone) },
+                { header: t("contacts.colPhone"), value: (c) => formatPhone(c.phone, country) },
                 { header: t("contacts.colEmail"), value: (c) => c.email ?? "" },
                 {
                   header: t("contacts.colDocument"),
@@ -506,7 +506,7 @@ function ContactTable({
   onOpen: (c: ContactCard) => void;
   footer?: React.ReactNode;
 }) {
-  const { t } = useLocale();
+  const { t, country } = useLocale();
   return (
     <Card style={{ overflow: "hidden" }}>
       <div style={{ overflowX: "auto" }}>
@@ -543,7 +543,7 @@ function ContactTable({
                     </div>
                   </div>
                 </Td>
-                <Td muted>{formatPhone(c.phone)}</Td>
+                <Td muted>{formatPhone(c.phone, country)}</Td>
                 <Td muted>
                   <span className="truncate inline-block" style={{ maxWidth: 200, verticalAlign: "middle" }}>
                     {c.email || "—"}

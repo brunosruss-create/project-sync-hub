@@ -58,6 +58,8 @@ export function formatPlanPrice(
   return new Intl.NumberFormat(bcp47, {
     style: "currency",
     currency: currency.toUpperCase(),
+    // Sem isto o es-419 imprime "USD 39" / "BRL 197" em vez do símbolo.
+    currencyDisplay: "narrowSymbol",
     maximumFractionDigits: 0,
   }).format(PLAN_PRICE_MINOR[plan][currency] / 100);
 }
