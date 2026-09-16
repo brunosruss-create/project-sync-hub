@@ -1,10 +1,7 @@
 import { PRODUCT_PLAN_LABELS, type ProductPlanId } from "@/lib/workspace-plan";
+import { PLAN_PRICE_MINOR, type BillingCurrency } from "@/lib/billing-pricing";
 
-export const META_PIXEL_PUBLIC_EVENTS = [
-  "PageView",
-  "ViewContent",
-  "InitiateCheckout",
-] as const;
+export const META_PIXEL_PUBLIC_EVENTS = ["PageView", "ViewContent", "InitiateCheckout"] as const;
 
 export const META_CONVERSION_EVENTS = ["Purchase", "Subscribe"] as const;
 
@@ -13,9 +10,9 @@ export type MetaConversionEvent = (typeof META_CONVERSION_EVENTS)[number];
 export type MetaStandardEvent = MetaPublicEvent | MetaConversionEvent;
 
 export const PLAN_PRICE_BRL: Record<ProductPlanId, number> = {
-  comecar: 197,
-  recepcao: 297,
-  operacao: 497,
+  comecar: PLAN_PRICE_MINOR.comecar.brl / 100,
+  recepcao: PLAN_PRICE_MINOR.recepcao.brl / 100,
+  operacao: PLAN_PRICE_MINOR.operacao.brl / 100,
 };
 
 /** Card "Operação" na landing ainda usa o id antigo `clinica`. */
@@ -33,30 +30,31 @@ export function conversionEventId(base: string, event: MetaConversionEvent): str
   return `${base}.${event}`;
 }
 
-export function conversionCustomData(plan: ProductPlanId): {
+export function conversionCustomData(
+  plan: ProductPlanId,
+  currency: BillingCurrency = "brl",
+): {
   value: number;
-  currency: "BRL";
+  currency: string;
   content_ids: string[];
   content_type: "product";
   content_name: string;
 } {
   return {
-    value: PLAN_PRICE_BRL[plan],
-    currency: "BRL",
+    value: PLAN_PRICE_MINOR[plan][currency] / 100,
+    currency: currency.toUpperCase(),
     content_ids: [plan],
     content_type: "product",
     content_name: PRODUCT_PLAN_LABELS[plan],
   };
 }
 
-export function viewContentCustomData(plan: ProductPlanId) {
-  return conversionCustomData(plan);
+export function viewContentCustomData(plan: ProductPlanId, currency: BillingCurrency = "brl") {
+  return conversionCustomData(plan, currency);
 }
 
 /** Primeira fatura do Checkout já vai em checkout.session.completed — evita Purchase duplicado. */
-export function shouldSendInvoicePaidConversion(
-  billingReason: string | null | undefined,
-): boolean {
+export function shouldSendInvoicePaidConversion(billingReason: string | null | undefined): boolean {
   return billingReason === "subscription_cycle";
 }
 
@@ -83,7 +81,10 @@ export function parseMetaCookies(cookieHeader: string | null | undefined): {
   return { fbp, fbc };
 }
 
-export function fbcFromFbclid(fbclid: string | null | undefined, now = Date.now()): string | undefined {
+export function fbcFromFbclid(
+  fbclid: string | null | undefined,
+  now = Date.now(),
+): string | undefined {
   const id = fbclid?.trim() ?? "";
   if (!id) return undefined;
   return `fb.1.${now}.${id}`;

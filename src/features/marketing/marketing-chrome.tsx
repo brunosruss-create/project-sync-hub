@@ -3,12 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { BrandLockup } from "@/components/brand-mark";
 import type { PlatformBrand } from "@/lib/platform-brand.functions";
-import { formatBrl } from "@/features/marketing/plans";
-import {
-  landingBenefits,
-  landingFaq,
-  landingPlans,
-} from "@/features/marketing/landing-i18n";
+import { formatPlanPrice, type BillingCurrency } from "@/lib/billing-pricing";
+import { marketingPlanToProductId } from "@/lib/meta-ads";
+import { landingBenefits, landingFaq, landingPlans } from "@/features/marketing/landing-i18n";
 import { useLocale } from "@/i18n/locale-provider";
 import { persistPublicLocale, publicHomePath } from "@/i18n/public-locale";
 import { UI_LOCALES, type UiLocale } from "@/i18n";
@@ -25,7 +22,7 @@ type NavGroup = {
 
 const SECTION_IDS = ["produto", "como-funciona", "planos", "faq"];
 
-function useNavGroups(): NavGroup[] {
+function useNavGroups(currency: BillingCurrency): NavGroup[] {
   const { t, locale } = useLocale();
   const benefits = landingBenefits(locale);
   const plans = landingPlans(locale);
@@ -38,7 +35,11 @@ function useNavGroups(): NavGroup[] {
       items: [
         { href: "#produto", label: t("marketing.demoLive"), hint: t("marketing.demoLiveHint") },
         { href: "#como-funciona", label: t("marketing.journey"), hint: t("marketing.journeyHint") },
-        { href: "#planos", label: t("marketing.plansGuarantee"), hint: t("marketing.plansGuaranteeHint") },
+        {
+          href: "#planos",
+          label: t("marketing.plansGuarantee"),
+          hint: t("marketing.plansGuaranteeHint"),
+        },
       ],
     },
     {
@@ -58,7 +59,7 @@ function useNavGroups(): NavGroup[] {
       items: plans.map((plan) => ({
         href: `#plano-${plan.id}`,
         label: plan.name,
-        hint: `${formatBrl(plan.price)}${plan.period} · ${plan.audience}`,
+        hint: `${formatPlanPrice(marketingPlanToProductId(plan.id), currency, locale)}${plan.period} · ${plan.audience}`,
       })),
     },
     {
@@ -92,7 +93,8 @@ export function scrollMarketingTo(id: string, instant = false) {
 
   const header = document.querySelector<HTMLElement>(".mkt-header");
   const offset = (header?.offsetHeight ?? 68) + 12;
-  const top = target.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - offset;
+  const top =
+    target.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - offset;
   page.scrollTo({ top: Math.max(0, top), behavior: instant ? "auto" : "smooth" });
   history.replaceState(null, "", `#${id}`);
   (document.activeElement as HTMLElement | null)?.blur();
@@ -100,7 +102,13 @@ export function scrollMarketingTo(id: string, instant = false) {
 
 export function bindMarketingAnchors() {
   const onClick = (event: MouseEvent) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    if (
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
       return;
     }
     const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a[href]");
@@ -156,7 +164,16 @@ function LanguageSwitcher() {
   const { t, locale } = useLocale();
   const navigate = useNavigate();
   return (
-    <label className="mkt-lang" style={{ fontSize: 12, color: "var(--mkt-muted)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+    <label
+      className="mkt-lang"
+      style={{
+        fontSize: 12,
+        color: "var(--mkt-muted)",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+      }}
+    >
       <span className="sr-only">{t("marketing.langLabel")}</span>
       <select
         value={locale}
@@ -188,12 +205,14 @@ function LanguageSwitcher() {
 export function MarketingHeader({
   brand,
   showNav = true,
+  currency = "brl",
 }: {
   brand?: PlatformBrand;
   showNav?: boolean;
+  currency?: BillingCurrency;
 }) {
   const { t } = useLocale();
-  const navGroups = useNavGroups();
+  const navGroups = useNavGroups(currency);
   const active = useActiveSection();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
@@ -219,14 +238,22 @@ export function MarketingHeader({
         {showNav && (
           <nav className="mkt-nav" aria-label="Navegação da página">
             {navGroups.map((group) => (
-              <div className={`mkt-nav-item ${active === group.id ? "is-active" : ""}`} key={group.id}>
+              <div
+                className={`mkt-nav-item ${active === group.id ? "is-active" : ""}`}
+                key={group.id}
+              >
                 <a className="mkt-nav-trigger" href={group.href} aria-haspopup="true">
                   {group.label}
                   <ChevronDown size={14} />
                 </a>
                 <div className="mkt-dropdown" role="menu">
                   {group.items.map((item) => (
-                    <a href={item.href} key={item.href + item.label} role="menuitem" onClick={closeAll}>
+                    <a
+                      href={item.href}
+                      key={item.href + item.label}
+                      role="menuitem"
+                      onClick={closeAll}
+                    >
                       <strong>{item.label}</strong>
                       {item.hint && <span>{item.hint}</span>}
                     </a>

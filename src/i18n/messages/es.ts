@@ -269,7 +269,8 @@ export const es: Messages = {
     title: "Negocio",
     description: "Identidad, horarios y mensajes automáticos de tu workspace.",
     localeLabel: "Idioma del panel",
-    localeHint: "Vale para todo el workspace. Cambia al instante — no hace falta guardar el resto del formulario.",
+    localeHint:
+      "Vale para todo el workspace. Cambia al instante — no hace falta guardar el resto del formulario.",
     chatLocaleLabel: "Idioma de la asistente en WhatsApp",
     chatLocaleHint: "Textos automáticos, CSAT y recordatorios. Puede ser distinto al del panel.",
     identity: "Identidad",
@@ -431,8 +432,10 @@ export const es: Messages = {
     emptyLoadingBody: "Confirmando si WhatsApp ya está conectado.",
     emptyNoneTitle: "Ningún canal conectado",
     emptyNoneBody: "Conecta WhatsApp (QR u Oficial) para recibir chats.",
-    emptyQrBody: "Los chats recientes del celular deberían aparecer aquí en instantes. Los mensajes nuevos entran al momento.",
-    emptyCloudBody: "Los chats viejos de Meta no entran a chatzen. A partir de ahora, cada mensaje nuevo aparece aquí.",
+    emptyQrBody:
+      "Los chats recientes del celular deberían aparecer aquí en instantes. Los mensajes nuevos entran al momento.",
+    emptyCloudBody:
+      "Los chats viejos de Meta no entran a chatzen. A partir de ahora, cada mensaje nuevo aparece aquí.",
     emptyReadyTitle: "Canal conectado",
     emptyReadyBody: "Esperando el primer mensaje. Los chats nuevos aparecen aquí.",
     connectedAs: "{who} conectado",
@@ -573,7 +576,7 @@ export const es: Messages = {
     sectionActions: "Acciones",
     bookSlot: "Agendar horario",
     openChat: "Abrir chat",
-    archiveConfirm: "¿Archivar a \"{name}\"? Sale del tablero.",
+    archiveConfirm: '¿Archivar a "{name}"? Sale del tablero.',
     archiveContact: "Archivar contacto",
     contactOptions: "Opciones del contacto",
     contactBlocked: "Contacto bloqueado",
@@ -936,7 +939,8 @@ export const es: Messages = {
     nameRequired: "El nombre del servicio es obligatorio.",
     editConsult: "Editar consulta",
     editService: "Editar servicio",
-    consultHint: "Evaluación o retorno — entra en la agenda, pero la asistente no lo trata como procedimiento.",
+    consultHint:
+      "Evaluación o retorno — entra en la agenda, pero la asistente no lo trata como procedimiento.",
     serviceHint: "Configura los detalles que aparecerán en el catálogo.",
     createConsult: "Crear consulta",
     createService: "Crear servicio",
@@ -956,8 +960,7 @@ export const es: Messages = {
     buffer: "Intervalo después de la atención (min)",
     photoAlt: "Foto del servicio",
     reminder: "Recordatorio de horario",
-    imageReadFail:
-      "No pude leer esa imagen. Guárdala como JPG o PNG antes de enviar.",
+    imageReadFail: "No pude leer esa imagen. Guárdala como JPG o PNG antes de enviar.",
     statusDraft: "Borrador",
     loadFail: "No se pudieron cargar los servicios: {error}",
     saveFail: "No se pudo guardar: {error}",
@@ -966,7 +969,7 @@ export const es: Messages = {
     maxPhotos: "Máximo de {n} fotos por servicio.",
     processFail: "No se pudo procesar la imagen.",
     convertFail: "No se pudo convertir la imagen.",
-    deleteConfirm: "¿Eliminar \"{name}\"? Esta acción no se puede deshacer.",
+    deleteConfirm: '¿Eliminar "{name}"? Esta acción no se puede deshacer.',
     colService: "Servicio",
     colTime: "Tiempo",
     colValue: "Precio",
@@ -985,7 +988,8 @@ export const es: Messages = {
     bufferHint:
       "Tiempo libre antes del siguiente turno del mismo profesional (limpieza, preparación, etc).",
     photosOptional: "Fotos (opcional)",
-    photosHint: "Fotos que la asistente puede enviar en la conversación, según la política de abajo.",
+    photosHint:
+      "Fotos que la asistente puede enviar en la conversación, según la política de abajo.",
     captionPh: "Leyenda (ej.: Antes, Después)",
     removePhoto: "Quitar foto",
     addPhoto: "Agregar foto",
@@ -1053,7 +1057,8 @@ export const es: Messages = {
     newOne: "Nuevo profesional",
     editOne: "Editar profesional",
     deleteTitle: "¿Eliminar a {name}?",
-    description: "Quién aparece en la agenda al marcar un horario. No es la misma lista que Agentes (inicio de sesión y transferencia).",
+    description:
+      "Quién aparece en la agenda al marcar un horario. No es la misma lista que Agentes (inicio de sesión y transferencia).",
     emptyBody: "Agrega a las personas que atienden en persona.",
     addFirst: "Agregar el primer profesional",
     countOne: "{n} profesional",
@@ -1169,8 +1174,7 @@ export const es: Messages = {
     officialExists: "Ya hay WhatsApp Oficial. Solo vale 1 número.",
     inbox: "Chats",
     officialSubtitle: "API de Meta, sin QR",
-    needMetaReview:
-      "Falta pedir análisis de Meta para el recordatorio — abre Gestionar → Modelos.",
+    needMetaReview: "Falta pedir análisis de Meta para el recordatorio — abre Gestionar → Modelos.",
     qrExists: "Ya hay WhatsApp por QR. Solo vale 1 número.",
     messages: "Mensajes",
     inboxAndPublish: "inbox y publicaciones",
@@ -1192,8 +1196,7 @@ export const es: Messages = {
       "Tu suscripción está activa, pero el WhatsApp Oficial, Instagram o Facebook se desconectó. Haz clic en Conectar en el canal para reconectar — hay que iniciar sesión con Meta de nuevo.",
     paidButOffLead:
       "Tu suscripción está activa, pero el WhatsApp Oficial, Instagram o Facebook se desconectó. Haz clic en",
-    paidButOffTail:
-      "en el canal para reconectar — hay que iniciar sesión con Meta de nuevo.",
+    paidButOffTail: "en el canal para reconectar — hay que iniciar sesión con Meta de nuevo.",
     sectionInbox: "Atención",
     sectionPublish: "Publicar",
     qrPhotoDesc: "Foto de perfil y reconectar el teléfono.",
@@ -1257,8 +1260,7 @@ export const es: Messages = {
     askReminderReview: "Pedir análisis del recordatorio",
     qrDisclaimerLead: "Conexión por QR Code (no oficial). chatzen ",
     qrDisclaimerStrong: "no se responsabiliza",
-    qrDisclaimerTail:
-      " por bloqueos o baneos. Para una conexión estable, usa WhatsApp Oficial.",
+    qrDisclaimerTail: " por bloqueos o baneos. Para una conexión estable, usa WhatsApp Oficial.",
     upsellInbox: "Instagram y Facebook en el inbox entran a partir del plan Recepción.",
     upsellPublish: "Publicación y comentarios en las redes entran en el plan Operación.",
     upsellTeam: "Departamentos, rotación y plantillas de Meta entran a partir del plan Recepción.",
@@ -1403,8 +1405,7 @@ export const es: Messages = {
     commentOnPost: "comentario en el post",
     schedulePosts: "Agendar publicaciones",
     permissionsUpdated: "Permisos actualizados.",
-    commentDmIgFb:
-      "Comentario → DM automática solo en Instagram y Facebook, no en {channel}.",
+    commentDmIgFb: "Comentario → DM automática solo en Instagram y Facebook, no en {channel}.",
     posts: "Posts",
     composeNew: "Nuevo",
     editPost: "Editar post",
@@ -1585,8 +1586,7 @@ export const es: Messages = {
     postSignature: "Firma en los posts",
     nameOnPosts: "Nombre que aparece en los posts",
     brandNamePh: "Nombre de tu marca",
-    signatureHint:
-      "Traído del nombre del negocio en Configuración. Edita aquí si quieres otro.",
+    signatureHint: "Traído del nombre del negocio en Configuración. Edita aquí si quieres otro.",
     generating: "Tu post se está creando. Tarda unos segundos.",
     generateFail: "No se pudo generar el post",
     aboutPost: "¿De qué es el post?",
@@ -1599,7 +1599,7 @@ export const es: Messages = {
     noNetworks: "Ninguna red conectada. ",
     connectInChannels: "Conecta en Canales →",
     pickOtherFormat: "Elige otro formato o desmarca esa red.",
-    formatUnsupported: "El formato \"{format}\" no es compatible con {network}",
+    formatUnsupported: 'El formato "{format}" no es compatible con {network}',
     messageTone: "Tono del mensaje",
     creativeStyle: "Estilo del creativo",
     standardFast: "Estándar (rápido y gratuito)",
@@ -1644,8 +1644,7 @@ export const es: Messages = {
     exported: "Reporte exportado.",
     tryOtherPeriod: "Prueba otro período.",
     loadFail: "No se pudo cargar.",
-    hint:
-      "Tip: el Inicio muestra la vista en tiempo real. Usa los Reportes para análisis consolidados y exportaciones.",
+    hint: "Tip: el Inicio muestra la vista en tiempo real. Usa los Reportes para análisis consolidados y exportaciones.",
     syncNow: "Sincronizado ahora",
     syncAgo: "Sincronizado hace {n} min",
     noSocial: "Sin datos de redes",
@@ -1779,7 +1778,8 @@ export const es: Messages = {
     needMetaForReminder:
       "Sin el análisis de Meta, el recordatorio solo sale si el cliente acaba de hablar.",
     inChatTitle: "En el chat",
-    inChatBody: "Ausencia, fuera de horario y transferencia. Entran en medio de un chat ya abierto.",
+    inChatBody:
+      "Ausencia, fuera de horario y transferencia. Entran en medio de un chat ya abierto.",
     assistantGreets:
       "La asistente saluda. El texto de bienvenida solo vale con la IA apagada — en Agente de IA.",
     firstSend: "1.er envío (horas antes)",
@@ -1818,7 +1818,7 @@ export const es: Messages = {
     bodyStar: "Texto *",
     activeInComposer: "Activa (aparece en el composer)",
     varContact: "Nombre del contacto",
-    deleteTitle: "¿Eliminar \"{title}\"?",
+    deleteTitle: '¿Eliminar "{title}"?',
   },
   team: {
     title: "Agentes",
@@ -1949,7 +1949,8 @@ export const es: Messages = {
     onlyAiHoursHint:
       "Si la hora calculada cae fuera del horario, el envío va al próximo horario abierto.",
     initialPassword: "Contraseña inicial",
-    initialPasswordHint: "La persona entra con este e-mail y contraseña. No hay invitación por enlace.",
+    initialPasswordHint:
+      "La persona entra con este e-mail y contraseña. No hay invitación por enlace.",
     welcomeReview:
       "Ya concluiste la guía. Puedes revisar cualquier paso — nada aquí borra lo que ya está al aire si no guardas.",
     welcomeFresh:
@@ -1965,11 +1966,9 @@ export const es: Messages = {
     extraInstructions: "Instrucciones específicas (opcional)",
     number: "Número",
     tourAgendaTitle: "Agenda y Servicios",
-    tourAgendaText:
-      "Horarios y lo que venden. La IA solo agenda lo que esté dado de alta.",
+    tourAgendaText: "Horarios y lo que venden. La IA solo agenda lo que esté dado de alta.",
     tourAiTitle: "Agente de IA",
-    tourAiText:
-      "Robot con reglas: horario propio, transferencia, rescate de leads y personalidad.",
+    tourAiText: "Robot con reglas: horario propio, transferencia, rescate de leads y personalidad.",
     tourChannelsTitle: "Canales",
     tourChannelsText:
       "Enciende y apaga canales (oficial, QR, redes). No es la pantalla de atender.",
@@ -1982,12 +1981,10 @@ export const es: Messages = {
       "Quién aparece en la Agenda (puede ser el mismo de Agentes o solo quien realiza la atención).",
     extraDeptTitle: "Departamentos",
     extraDeptWhere: "Configuración → Agentes",
-    extraDeptText:
-      "Agrupa agentes (ventas, soporte). Útil en la rotación y en la transferencia.",
+    extraDeptText: "Agrupa agentes (ventas, soporte). Útil en la rotación y en la transferencia.",
     extraMsgTitle: "Mensajes listos",
     extraMsgWhere: "Configuración → Mensajes",
-    extraMsgText:
-      "Confirmación de horario, recordatorio, encuesta de satisfacción, ausencia.",
+    extraMsgText: "Confirmación de horario, recordatorio, encuesta de satisfacción, ausencia.",
     extraSocialTitle: "Redes",
     extraSocialWhere: "Redes en el menú",
     extraSocialText:
@@ -1998,14 +1995,11 @@ export const es: Messages = {
       "Mueve la tarjeta conforme avanza la atención. Un lead en rescate automático va solo a la columna Follow-up.",
     extraAiFineTitle: "Ajustes finos de la IA",
     extraAiFineWhere: "Agente de IA",
-    extraAiFineText:
-      "Preguntas antes de agendar, fotos/precio por servicio, probar el agente.",
+    extraAiFineText: "Preguntas antes de agendar, fotos/precio por servicio, probar el agente.",
     tourInboxTitle: "Chats",
-    tourInboxText:
-      "La atención del día. WhatsApp, Instagram y Messenger caen aquí.",
+    tourInboxText: "La atención del día. WhatsApp, Instagram y Messenger caen aquí.",
     tourKanbanWelcomeTitle: "Kanban",
-    tourKanbanWelcomeText:
-      "Los mismos chats en columnas (nuevo, en curso, agendado…).",
+    tourKanbanWelcomeText: "Los mismos chats en columnas (nuevo, en curso, agendado…).",
     namePh: "Nombre de tu empresa",
     select: "Selecciona",
     selectSegment: "Selecciona el segmento",
@@ -2088,30 +2082,39 @@ export const es: Messages = {
     teamIntroB: " solo atiende Chats, Kanban y Agenda. El dueño (tú) ya es manager.",
     copy: {
       welcomeWhat: "Un mapa de chatzen: qué hace cada área y qué vas a configurar ahora.",
-      welcomeWhy: "Sin ese mapa, las pantallas parecen sueltas. Con él, cada paso siguiente tiene sentido.",
+      welcomeWhy:
+        "Sin ese mapa, las pantallas parecen sueltas. Con él, cada paso siguiente tiene sentido.",
       welcomeHow: "Lee los bloques. Nada se guarda aquí — es solo orientación.",
-      identityWhat: "Nombre del negocio y el segmento (tipo de empresa). Eso elige tono y preguntas de la IA.",
+      identityWhat:
+        "Nombre del negocio y el segmento (tipo de empresa). Eso elige tono y preguntas de la IA.",
       identityWhy:
         "La IA usa el nombre en los chats. Ella agenda el horario — quien atiende es el profesional. En salud y jurídico no da consejo clínico ni parecer.",
-      identityHow: "Completa el nombre, elige el segmento más cercano y avanza. Después: Configuración → Negocio.",
-      businessHoursWhat: "Cuándo la empresa está abierta para atender y agendar — el horario de funcionamiento.",
+      identityHow:
+        "Completa el nombre, elige el segmento más cercano y avanza. Después: Configuración → Negocio.",
+      businessHoursWhat:
+        "Cuándo la empresa está abierta para atender y agendar — el horario de funcionamiento.",
       businessHoursWhy:
         "Agenda, profesionales y lo que la IA dice sobre “¿están abiertos?” usan ESTE horario. No es el horario de la IA.",
-      businessHoursHow: "Marca los días y los intervalos. El huso vale para todo Brasil — elige el de tu ciudad.",
+      businessHoursHow:
+        "Marca los días y los intervalos. El huso vale para todo Brasil — elige el de tu ciudad.",
       contactWhat: "Dirección, teléfono, sitio y el mensaje automático del primer contacto.",
       contactWhy:
         "La IA puede informar esos datos cuando el cliente pregunte. La bienvenida solo entra si la IA está apagada.",
-      contactHow: "Completa lo que quieras. Salta lo que aún no tengas — se puede completar después.",
+      contactHow:
+        "Completa lo que quieras. Salta lo que aún no tengas — se puede completar después.",
       whatsappWhat: "Conectar el número que va a recibir y enviar mensajes en chatzen.",
       whatsappWhy: "Sin un canal conectado, Chats queda vacío. Un número por workspace.",
       whatsappHow:
         "Conecta el WhatsApp oficial de Meta (recomendado) o el QR del celular. Necesitas uno de los dos para continuar.",
-      whatsappAvisosWhat: "Pedir a Meta que analice los textos de confirmación, recordatorio y encuesta.",
+      whatsappAvisosWhat:
+        "Pedir a Meta que analice los textos de confirmación, recordatorio y encuesta.",
       whatsappAvisosWhy:
         "Sin eso, esos avisos solo salen si el cliente acaba de hablar. El análisis suele tardar algunas horas.",
-      whatsappAvisosHow: "Revisa los textos (ya vienen listos) y pide el análisis. Puedes saltar y hacerlo después en Mensajes.",
+      whatsappAvisosHow:
+        "Revisa los textos (ya vienen listos) y pide el análisis. Puedes saltar y hacerlo después en Mensajes.",
       instagramWhat: "Conectar Direct al mismo inbox de Chats.",
-      instagramWhy: "Quien manda mensaje en Instagram aparece junto con WhatsApp, en la misma cola.",
+      instagramWhy:
+        "Quien manda mensaje en Instagram aparece junto con WhatsApp, en la misma cola.",
       instagramHow: "Conecta la cuenta. Puedes saltar y hacerlo después en Canales.",
       messengerWhat: "Conectar la Página de Facebook al mismo inbox de Chats.",
       messengerWhy: "Los mensajes de la Página entran a la misma cola de atención.",
@@ -2132,13 +2135,16 @@ export const es: Messages = {
       aiTransferHow:
         "Ajusta las palabras clave y después de cuántos mensajes transferir. El equipo lo ve en Chats.",
       servicesWhat: "Lo que venden o realizan — los servicios que ofrecen.",
-      servicesWhy: "La agenda y la IA solo marcan lo que esté cargado aquí. Precio y fotos son por servicio.",
+      servicesWhy:
+        "La agenda y la IA solo marcan lo que esté cargado aquí. Precio y fotos son por servicio.",
       servicesHow: "Carga los tuyos. Después edítalos en Servicios.",
       schedulingWhat: "Si la IA puede marcar, remarcar o cancelar horarios sola.",
-      schedulingWhy: "Sin eso, la IA solo conversa. Con eso, consulta la Agenda y confirma con el cliente.",
+      schedulingWhy:
+        "Sin eso, la IA solo conversa. Con eso, consulta la Agenda y confirma con el cliente.",
       schedulingHow:
         "Enciéndelo si quieres automatización. Elige qué servicios puede agendar y la antelación mínima.",
-      aiFollowupWhat: "La IA vuelve a tirar de quien tenía interés real y desapareció, o quien faltó al horario.",
+      aiFollowupWhat:
+        "La IA vuelve a tirar de quien tenía interés real y desapareció, o quien faltó al horario.",
       aiFollowupWhy:
         "Sin eso, el lead frío sale del Kanban y nadie cobra. Solo persigue a quien demostró interés.",
       aiFollowupHow: "Enciéndelo si quieres; ajusta intentos y horas. Después: Agente de IA.",
@@ -2146,22 +2152,26 @@ export const es: Messages = {
       teamWhy:
         "Los chats pueden ir a la persona correcta (rodízio, departamento). Solo, eres el único agente.",
       teamHow: "Invita si ya tienes equipo. Si no, salta — Configuración → Agentes después.",
-      tourWhat: "Profesionales de la agenda, departamentos, mensajes listos, redes sociales y el Kanban.",
+      tourWhat:
+        "Profesionales de la agenda, departamentos, mensajes listos, redes sociales y el Kanban.",
       tourWhy: "Nada de esto es obligatorio para empezar, pero ahí el sistema queda completo.",
       tourHow: "Lee dónde vive cada cosa. Después de la guía, el menú lateral lleva a todas.",
       finishWhat: "Confirmar que lo esencial está hecho y abrir Chats.",
-      finishWhy: "Eso marca la guía como concluida. Puedes volver desde Inicio, en Rehacer guía inicial.",
+      finishWhy:
+        "Eso marca la guía como concluida. Puedes volver desde Inicio, en Rehacer guía inicial.",
       finishHow: "Revisa el resumen y entra al sistema. Los ajustes finos quedan en Configuración.",
     },
   },
   support: {
     title: "Soporte",
-    description: "Habla con el equipo ChatZen. La asistente lee y responde en este ticket. Escribe si necesitas a una persona.",
+    description:
+      "Habla con el equipo ChatZen. La asistente lee y responde en este ticket. Escribe si necesitas a una persona.",
     newTicket: "Nuevo ticket",
     openTicket: "Abrir ticket",
     opening: "Abriendo…",
     emptyTitle: "Aún no hay tickets",
-    emptyBody: "Abre un ticket con la duda o el problema. La asistente de ChatZen responde aquí. Escribe si necesitas a una persona.",
+    emptyBody:
+      "Abre un ticket con la duda o el problema. La asistente de ChatZen responde aquí. Escribe si necesitas a una persona.",
     loadError: "No se pudieron cargar los tickets.",
     opened: "Ticket abierto",
     openFail: "No se pudo abrir el ticket",
@@ -2202,7 +2212,8 @@ export const es: Messages = {
       system: "Sistema",
     },
     notFound: "Ticket no encontrado.",
-    composerHint: "La asistente de ChatZen lee y responde en este ticket. Si necesitas a una persona, escribe.",
+    composerHint:
+      "La asistente de ChatZen lee y responde en este ticket. Si necesitas a una persona, escribe.",
     placeholderReopen: "Escribe para reabrir el ticket…",
     placeholderAsk: "Escribe tu duda…",
     send: "Enviar",
@@ -2217,8 +2228,7 @@ export const es: Messages = {
     csatFail: "No se pudo evaluar",
     emptyThread: "Aún no hay mensajes.",
     internalNote: "Nota interna",
-    handoffHuman:
-      "Reenvié tu ticket al equipo humano de ChatZen. Alguien lo toma en breve.",
+    handoffHuman: "Reenvié tu ticket al equipo humano de ChatZen. Alguien lo toma en breve.",
     notifyEscalated: "Ticket escalado a una persona",
     notifyIaReply: "La asistente respondió en tu ticket",
     notifyResolved: "Tu ticket fue resuelto",
@@ -2305,6 +2315,7 @@ export const es: Messages = {
     plansKicker: "Elige por los canales que atiendes",
     plansTitle: "Solo WhatsApp, los tres canales, o los tres canales con las redes.",
     plansLead: "El plan limita personas que te escribieron en el mes — no cada mensaje.",
+    currencyLabel: "Moneda",
     faqKicker: "Dudas frecuentes",
     faqTitle: "Todo lo que necesitas saber para empezar.",
     finalTitle: "Pon a la asistente a atender hoy mismo.",

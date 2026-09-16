@@ -1,20 +1,20 @@
 import { getRequestHeader } from "@tanstack/react-start/server";
-import {
-  conversionCustomData,
-  conversionEventId,
-  parseMetaCookies,
-} from "@/lib/meta-ads";
+import { conversionCustomData, conversionEventId, parseMetaCookies } from "@/lib/meta-ads";
+import { parseBillingCurrency, type BillingCurrency } from "@/lib/billing-pricing";
 import { clientIpFromHeaders, sendMetaCapiEvents } from "@/lib/meta-capi.server";
 import { normalizeProductPlan, type ProductPlanId } from "@/lib/workspace-plan";
 
-async function planFromCheckoutSession(sid: string): Promise<ProductPlanId | null> {
+async function checkoutData(
+  sid: string,
+): Promise<{ plan: ProductPlanId; currency: BillingCurrency } | null> {
   if (!sid.startsWith("cs_")) return null;
   try {
     const { getStripe } = await import("@/lib/stripe.server");
     const stripe = await getStripe();
     const session = await stripe.checkout.sessions.retrieve(sid);
     const metaPlan = session.metadata?.plan;
-    return metaPlan ? normalizeProductPlan(metaPlan) : null;
+    const currency = parseBillingCurrency(session.currency);
+    return metaPlan && currency ? { plan: normalizeProductPlan(metaPlan), currency } : null;
   } catch {
     return null;
   }
@@ -28,9 +28,9 @@ export async function reportCheckoutConversionServer(opts: {
   fbc?: string;
   sourceUrl?: string;
 }): Promise<{ plan: ProductPlanId; value: number; eventId: string }> {
-  const fromStripe = await planFromCheckoutSession(opts.eventId);
-  const plan = fromStripe ?? opts.plan;
-  const custom = conversionCustomData(plan);
+  const fromStripe = await checkoutData(opts.eventId);
+  const plan = fromStripe?.plan ?? opts.plan;
+  const custom = conversionCustomData(plan, fromStripe?.currency);
   const headerBag = new Headers();
   const cookie = getRequestHeader("cookie");
   const userAgent = getRequestHeader("user-agent");

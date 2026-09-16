@@ -269,7 +269,8 @@ export const en: Messages = {
     title: "Business",
     description: "Identity, hours and automatic messages for your workspace.",
     localeLabel: "Panel language",
-    localeHint: "Applies to the whole workspace. Changes immediately — you don't need to save the rest of the form.",
+    localeHint:
+      "Applies to the whole workspace. Changes immediately — you don't need to save the rest of the form.",
     chatLocaleLabel: "Assistant language on WhatsApp",
     chatLocaleHint: "Automatic texts, CSAT and reminders. Can differ from the panel language.",
     identity: "Identity",
@@ -431,8 +432,10 @@ export const en: Messages = {
     emptyLoadingBody: "Checking whether WhatsApp is connected.",
     emptyNoneTitle: "No channel connected",
     emptyNoneBody: "Connect WhatsApp (QR or Official) to start receiving conversations.",
-    emptyQrBody: "Recent chats from your phone should show up here shortly. New messages arrive live.",
-    emptyCloudBody: "Past Meta chats don't import into chatzen. From now on, every new message appears here.",
+    emptyQrBody:
+      "Recent chats from your phone should show up here shortly. New messages arrive live.",
+    emptyCloudBody:
+      "Past Meta chats don't import into chatzen. From now on, every new message appears here.",
     emptyReadyTitle: "Channel connected",
     emptyReadyBody: "Waiting for the first message. New conversations show up here.",
     connectedAs: "{who} connected",
@@ -554,7 +557,8 @@ export const en: Messages = {
     sharedPreviewAlt: "Preview of the shared post",
     viewOnInstagram: "View on Instagram",
     edited: "edited",
-    servicesHint: "Check the services this customer is interested in. They'll be pre-selected when you book.",
+    servicesHint:
+      "Check the services this customer is interested in. They'll be pre-selected when you book.",
     consultation: "Consultation",
     selectedCountOne: "{n} selected · {duration}",
     selectedCountMany: "{n} selected · {duration}",
@@ -573,7 +577,7 @@ export const en: Messages = {
     sectionActions: "Actions",
     bookSlot: "Book a time",
     openChat: "Open chat",
-    archiveConfirm: "Archive \"{name}\"? They'll leave the board.",
+    archiveConfirm: 'Archive "{name}"? They\'ll leave the board.',
     archiveContact: "Archive contact",
     contactOptions: "Contact options",
     contactBlocked: "Contact blocked",
@@ -698,8 +702,7 @@ export const en: Messages = {
     tagsLabel: "Tags",
     assignedAgentLabel: "Assigned agent",
     internalNotesPh: "Internal notes about this contact (the customer doesn't see them).",
-    phoneKanbanLocked:
-      "Phone and board column can't be edited here. To move the card, drag it.",
+    phoneKanbanLocked: "Phone and board column can't be edited here. To move the card, drag it.",
     sendOpening: "Send an opening message?",
     openingPlaceholder: "Hi! This is {name}. How can I help?",
     yourNameFallback: "[your name]",
@@ -936,7 +939,8 @@ export const en: Messages = {
     nameRequired: "Service name is required.",
     editConsult: "Edit consultation",
     editService: "Edit service",
-    consultHint: "Evaluation or follow-up — it goes on the calendar, but the assistant doesn't treat it as a procedure.",
+    consultHint:
+      "Evaluation or follow-up — it goes on the calendar, but the assistant doesn't treat it as a procedure.",
     serviceHint: "Set the details that will show in the catalog.",
     createConsult: "Create consultation",
     createService: "Create service",
@@ -956,8 +960,7 @@ export const en: Messages = {
     buffer: "Gap after the appointment (min)",
     photoAlt: "Service photo",
     reminder: "Appointment reminder",
-    imageReadFail:
-      "Couldn't read that image. Save it as JPG or PNG before uploading.",
+    imageReadFail: "Couldn't read that image. Save it as JPG or PNG before uploading.",
     statusDraft: "Draft",
     loadFail: "Couldn't load services: {error}",
     saveFail: "Couldn't save: {error}",
@@ -966,7 +969,7 @@ export const en: Messages = {
     maxPhotos: "Maximum of {n} photos per service.",
     processFail: "Couldn't process the image.",
     convertFail: "Couldn't convert the image.",
-    deleteConfirm: "Delete \"{name}\"? This can't be undone.",
+    deleteConfirm: 'Delete "{name}"? This can\'t be undone.',
     colService: "Service",
     colTime: "Time",
     colValue: "Price",
@@ -982,8 +985,7 @@ export const en: Messages = {
     priceAlways: "Always, proactively",
     priceOnRequest: "Only when the customer asks",
     priceNever: "Never — hand off to an agent",
-    bufferHint:
-      "Buffer before the same professional's next appointment (cleanup, prep, etc).",
+    bufferHint: "Buffer before the same professional's next appointment (cleanup, prep, etc).",
     photosOptional: "Photos (optional)",
     photosHint: "Photos the assistant can send in the chat, according to the policy below.",
     captionPh: "Caption (e.g. Before, After)",
@@ -1053,7 +1055,8 @@ export const en: Messages = {
     newOne: "New staff member",
     editOne: "Edit staff member",
     deleteTitle: "Delete {name}?",
-    description: "Who shows up on the calendar when a slot is booked. Not the same list as Agents (login and chat handoff).",
+    description:
+      "Who shows up on the calendar when a slot is booked. Not the same list as Agents (login and chat handoff).",
     emptyBody: "Add the people who deliver in-person appointments.",
     addFirst: "Add the first staff member",
     countOne: "{n} staff member",
@@ -1065,8 +1068,7 @@ export const en: Messages = {
     removed: "Staff member removed",
     removeFail: "Couldn't remove",
     noRole: "No role",
-    deleteBody:
-      "This can't be undone. Existing appointments will have no staff assigned.",
+    deleteBody: "This can't be undone. Existing appointments will have no staff assigned.",
     deactivate: "Deactivate",
     reactivate: "Reactivate",
     fullNamePh: "Full name",
@@ -1169,8 +1171,7 @@ export const en: Messages = {
     officialExists: "Official WhatsApp is already connected. Only 1 number.",
     inbox: "Inbox",
     officialSubtitle: "Meta API, no QR",
-    needMetaReview:
-      "Reminder still needs Meta review — open Manage → Templates.",
+    needMetaReview: "Reminder still needs Meta review — open Manage → Templates.",
     qrExists: "WhatsApp via QR is already connected. Only 1 number.",
     messages: "Messages",
     inboxAndPublish: "inbox and publishing",
@@ -1192,8 +1193,7 @@ export const en: Messages = {
       "Your subscription is active, but Official WhatsApp, Instagram or Facebook was disconnected. Click Connect on the channel to reconnect — you need to sign in with Meta again.",
     paidButOffLead:
       "Your subscription is active, but Official WhatsApp, Instagram or Facebook was disconnected. Click",
-    paidButOffTail:
-      "on the channel to reconnect — you need to sign in with Meta again.",
+    paidButOffTail: "on the channel to reconnect — you need to sign in with Meta again.",
     sectionInbox: "Inbox",
     sectionPublish: "Publish",
     qrPhotoDesc: "Profile photo and reconnect the phone.",
@@ -1206,8 +1206,7 @@ export const en: Messages = {
     dcOfficialBody: "Official WhatsApp conversations will pause until you reconnect.",
     dcNetworkBody: "Inbox and publishing for this network stop until you reconnect.",
     dcAccountTitle: "Disconnect this account?",
-    dcAccountBody:
-      "Published posts stay in history. New posts won't be able to use this account.",
+    dcAccountBody: "Published posts stay in history. New posts won't be able to use this account.",
     avatarSynced: "WhatsApp photo synced",
     connectFirst: "Connect WhatsApp first",
     noPhoto: "No photo found on WhatsApp",
@@ -1257,8 +1256,7 @@ export const en: Messages = {
     askReminderReview: "Request reminder review",
     qrDisclaimerLead: "QR Code connection (unofficial). chatzen ",
     qrDisclaimerStrong: "is not responsible",
-    qrDisclaimerTail:
-      " for blocks or bans. For a stable connection, use Official WhatsApp.",
+    qrDisclaimerTail: " for blocks or bans. For a stable connection, use Official WhatsApp.",
     upsellInbox: "Instagram and Facebook in the inbox start on the Reception plan.",
     upsellPublish: "Publishing and comments on networks are on the Operations plan.",
     upsellTeam: "Departments, rotation and Meta templates start on the Reception plan.",
@@ -1286,8 +1284,7 @@ export const en: Messages = {
     extraBodyLabel: "Body (use {{1}} {{2}} for variables)",
     extraBodyHint:
       "Don't start or end with a variable. After {{2}} you need a word — a period alone Meta refuses. System reminder and confirmation aren't created here.",
-    extraBodyPh:
-      "Hi {{1}}, we have news for you. Reply to this message if you want to know more.",
+    extraBodyPh: "Hi {{1}}, we have news for you. Reply to this message if you want to know more.",
     extraNamePh: "template_name",
     importFromLib: "Or import from the Meta library (exact name)",
     importBtn: "Import",
@@ -1379,7 +1376,8 @@ export const en: Messages = {
     tiktokNoComments: "TikTok doesn't open comments here. Reply in the TikTok app.",
     commentDmPlan: "Comment automations on your plan.",
     yourPosts: "Your posts. Open one to edit or see comments.",
-    pickNetworks: "Pick the networks. Each one publishes in its format, with the same media and caption.",
+    pickNetworks:
+      "Pick the networks. Each one publishes in its format, with the same media and caption.",
     igCommentHint:
       "Public reply on the comment, or Direct (up to 7 days). Live chat stays in Inbox.",
     ytCommentHint: "Comments on this video. Approve or reject on YouTube. No Direct.",
@@ -1397,14 +1395,12 @@ export const en: Messages = {
     pendingPublish: "Waiting for the post",
     commentToDmOnly:
       "Comment → automatic DM only exists on Instagram and Facebook. Switch the channel above.",
-    commentToDmDefine:
-      "Set the word in the comment and the DM text. The system fires on its own.",
+    commentToDmDefine: "Set the word in the comment and the DM text. The system fires on its own.",
     storyReply: "story reply",
     commentOnPost: "comment on the post",
     schedulePosts: "Schedule posts",
     permissionsUpdated: "Permissions updated.",
-    commentDmIgFb:
-      "Comment → automatic DM only on Instagram and Facebook, not on {channel}.",
+    commentDmIgFb: "Comment → automatic DM only on Instagram and Facebook, not on {channel}.",
     posts: "Posts",
     composeNew: "New",
     editPost: "Edit post",
@@ -1474,7 +1470,8 @@ export const en: Messages = {
     noAccountConnected: "No account connected.",
     connectInIntegrations: "Connect under Channels",
     media: "Media",
-    mediaShared: "One media file for every network. Each network publishes in the format it accepts.",
+    mediaShared:
+      "One media file for every network. Each network publishes in the format it accepts.",
     sendMediaFirst: "Upload media above to pick networks and formats.",
     caption: "Text",
     replyCommentDm: "Reply to a comment with a DM",
@@ -1486,7 +1483,8 @@ export const en: Messages = {
     pause: "Pause",
     resume: "Turn back on",
     dmOnKeyword: "Whoever comments that word gets the DM.",
-    draftDmHint: "Optional. It doesn't delay publishing. It turns on on Instagram when the post goes out.",
+    draftDmHint:
+      "Optional. It doesn't delay publishing. It turns on on Instagram when the post goes out.",
     markIg: " Check Instagram in the networks.",
     connectIgLead: "Connect Instagram under ",
     connectIgTail: " to reply to comments with a DM.",
@@ -1548,7 +1546,8 @@ export const en: Messages = {
     triggerStory: "Story reply",
     anyPostOfAccount: "Any post from this account",
     alsoIfSameWordDm: "Also if the same word arrives in the private chat",
-    alsoIfSameWordHint: "This doesn't reply to the comment on the Feed. It only sends an automatic DM.",
+    alsoIfSameWordHint:
+      "This doesn't reply to the comment on the Feed. It only sends an automatic DM.",
     fromThisApp: "From this app",
     alreadyOnChannel: "Already on {channel}",
     pasteIgUrl: "Paste instagram.com/p/… or a reel",
@@ -1585,8 +1584,7 @@ export const en: Messages = {
     postSignature: "Signature on posts",
     nameOnPosts: "Name that appears on posts",
     brandNamePh: "Your brand name",
-    signatureHint:
-      "Pulled from the business name in Settings. Edit here if you want it different.",
+    signatureHint: "Pulled from the business name in Settings. Edit here if you want it different.",
     generating: "Your post is being created. This takes a few seconds.",
     generateFail: "Couldn't generate the post",
     aboutPost: "What's the post about?",
@@ -1599,7 +1597,7 @@ export const en: Messages = {
     noNetworks: "No network connected. ",
     connectInChannels: "Connect in Channels →",
     pickOtherFormat: "Pick another format or uncheck that network.",
-    formatUnsupported: "Format \"{format}\" is not supported on {network}",
+    formatUnsupported: 'Format "{format}" is not supported on {network}',
     messageTone: "Message tone",
     creativeStyle: "Creative style",
     standardFast: "Standard (fast and free)",
@@ -1644,8 +1642,7 @@ export const en: Messages = {
     exported: "Report exported.",
     tryOtherPeriod: "Try another period.",
     loadFail: "Couldn't load.",
-    hint:
-      "Tip: the Dashboard shows the live view. Use Reports for consolidated analysis and exports.",
+    hint: "Tip: the Dashboard shows the live view. Use Reports for consolidated analysis and exports.",
     syncNow: "Synced just now",
     syncAgo: "Synced {n} min ago",
     noSocial: "No social data",
@@ -1731,7 +1728,8 @@ export const en: Messages = {
     title: "Plans",
     checkout: "Checkout",
     billingTitle: "Plans & billing",
-    unpaidDesc: "Subscribe to a plan to set up the workspace. Without payment you don't enter the product.",
+    unpaidDesc:
+      "Subscribe to a plan to set up the workspace. Without payment you don't enter the product.",
     paidDesc: "You're on {plan}. Pick a plan above to unlock more channels, people or networks.",
     usedThisMonth: "Conversations used this month",
     portalFail: "Couldn't open the portal.",
@@ -1818,7 +1816,7 @@ export const en: Messages = {
     bodyStar: "Text *",
     activeInComposer: "On (shows in the composer)",
     varContact: "Contact first name",
-    deleteTitle: "Delete \"{title}\"?",
+    deleteTitle: 'Delete "{title}"?',
   },
   team: {
     title: "Agents",
@@ -1946,9 +1944,11 @@ export const en: Messages = {
       "When a lead with real interest goes quiet or doesn't show, the AI pulls the conversation back. It only follows people who showed interest. Starts off.",
     rescueNoShow: "Rescue people who missed a booked slot",
     onlyAiHours: "Only send inside the AI's working hours",
-    onlyAiHoursHint: "If the calculated time falls outside the hours, the send goes to the next open slot.",
+    onlyAiHoursHint:
+      "If the calculated time falls outside the hours, the send goes to the next open slot.",
     initialPassword: "Initial password",
-    initialPasswordHint: "The person signs in with this email and password. There's no invite link.",
+    initialPasswordHint:
+      "The person signs in with this email and password. There's no invite link.",
     welcomeReview:
       "You already finished the guide. You can review any step — nothing here deletes what's live unless you save.",
     welcomeFresh:
@@ -1964,29 +1964,24 @@ export const en: Messages = {
     extraInstructions: "Specific instructions (optional)",
     number: "Number",
     tourAgendaTitle: "Calendar and Services",
-    tourAgendaText:
-      "Slots and what you sell. The AI only books what's on file.",
+    tourAgendaText: "Slots and what you sell. The AI only books what's on file.",
     tourAiTitle: "AI agent",
-    tourAiText:
-      "A bot with rules: its own hours, handoff, lead rescue and personality.",
+    tourAiText: "A bot with rules: its own hours, handoff, lead rescue and personality.",
     tourChannelsTitle: "Channels",
     tourChannelsText:
       "Turns channels on and off (Official, QR, networks). It's not the inbox screen.",
     tourAgentsTitle: "Agents",
-    tourAgentsText:
-      "Managers configure; agents take chats. Departments and rotation are extras.",
+    tourAgentsText: "Managers configure; agents take chats. Departments and rotation are extras.",
     extraProTitle: "Staff",
     extraProWhere: "Settings → Staff",
     extraProText:
       "Who shows on the calendar (can be the same as Agents, or only who delivers the appointment).",
     extraDeptTitle: "Departments",
     extraDeptWhere: "Settings → Agents",
-    extraDeptText:
-      "Groups agents (sales, support). Useful for rotation and handoff.",
+    extraDeptText: "Groups agents (sales, support). Useful for rotation and handoff.",
     extraMsgTitle: "Ready-made messages",
     extraMsgWhere: "Settings → Messages",
-    extraMsgText:
-      "Appointment confirmation, reminder, satisfaction survey, away.",
+    extraMsgText: "Appointment confirmation, reminder, satisfaction survey, away.",
     extraSocialTitle: "Social",
     extraSocialWhere: "Social in the menu",
     extraSocialText:
@@ -1997,14 +1992,11 @@ export const en: Messages = {
       "Move the card as the conversation progresses. A lead in automatic rescue goes to the Follow-up column on its own.",
     extraAiFineTitle: "Fine-tune the AI",
     extraAiFineWhere: "AI agent",
-    extraAiFineText:
-      "Questions before booking, photos/price per service, test the agent.",
+    extraAiFineText: "Questions before booking, photos/price per service, test the agent.",
     tourInboxTitle: "Inbox",
-    tourInboxText:
-      "Today's conversations. WhatsApp, Instagram and Messenger land here.",
+    tourInboxText: "Today's conversations. WhatsApp, Instagram and Messenger land here.",
     tourKanbanWelcomeTitle: "Kanban",
-    tourKanbanWelcomeText:
-      "The same chats in columns (new, in progress, booked…).",
+    tourKanbanWelcomeText: "The same chats in columns (new, in progress, booked…).",
     namePh: "Your company name",
     select: "Select",
     selectSegment: "Select a segment",
@@ -2035,15 +2027,13 @@ export const en: Messages = {
     followupKanban:
       "The card moves to the Follow-up column on the Kanban. The AI stops as soon as the lead replies.",
     waOneNumberLead: "One number.",
-    waOneNumberOfficial:
-      "Official WhatsApp is Meta’s — stable, no “linked device” ban risk.",
+    waOneNumberOfficial: "Official WhatsApp is Meta’s — stable, no “linked device” ban risk.",
     waOneNumberQr:
       " QR links the phone like WhatsApp Web: fine for testing, but chatzen isn’t responsible for blocks. Pick one.",
     waOfficialTitle: "Official WhatsApp",
     waOfficialBlurb: "Recommended. You authorize the number with Meta and come back here.",
     waConnectOfficial: "Connect Official WhatsApp",
-    waCloudHistory:
-      "Older Meta chats don’t come in. New ones show up in the inbox from now on.",
+    waCloudHistory: "Older Meta chats don’t come in. New ones show up in the inbox from now on.",
     waQrTitle: "WhatsApp via QR",
     waQrBlurb: "On the phone: WhatsApp → Linked devices → Link a device.",
     waQrConnectedHint: "We’ll pull recent chats from the phone. It can take a minute.",
@@ -2069,8 +2059,7 @@ export const en: Messages = {
     street: "Street",
     addKeyword: "add…",
     noServicesYet: "No services yet. Add at least the main ones.",
-    registerPrev:
-      "Add services in the previous step (or skip and do it later under Services).",
+    registerPrev: "Add services in the previous step (or skip and do it later under Services).",
     followupOff:
       "The AI is off. Rescue only fires with the agent on — go back to AI personality if you want this step for real.",
     alwaysOpen: "AI answers 24 hours, 7 days",
@@ -2087,16 +2076,20 @@ export const en: Messages = {
     teamIntroB: " only takes Inbox, Kanban and Calendar. The owner (you) is already a manager.",
     copy: {
       welcomeWhat: "A map of chatzen: what each area does and what you'll set up now.",
-      welcomeWhy: "Without this map, the screens feel disconnected. With it, each next step makes sense.",
+      welcomeWhy:
+        "Without this map, the screens feel disconnected. With it, each next step makes sense.",
       welcomeHow: "Read the blocks. Nothing is saved here — it's just orientation.",
-      identityWhat: "Business name and segment (type of company). That picks the AI's tone and questions.",
+      identityWhat:
+        "Business name and segment (type of company). That picks the AI's tone and questions.",
       identityWhy:
         "The AI uses the name in chats. She books the slot — staff delivers it. In health and legal she doesn't give clinical advice or a legal opinion.",
-      identityHow: "Fill in the name, pick the closest segment and continue. Later: Settings → Business.",
+      identityHow:
+        "Fill in the name, pick the closest segment and continue. Later: Settings → Business.",
       businessHoursWhat: "When the business is open to serve and book — shop hours.",
       businessHoursWhy:
         "Calendar, staff and what the AI says about “are you open?” use THIS schedule. It's not the AI's hours.",
-      businessHoursHow: "Mark the days and intervals. The timezone is for all of Brazil — pick your city.",
+      businessHoursHow:
+        "Mark the days and intervals. The timezone is for all of Brazil — pick your city.",
       contactWhat: "Address, phone, site and the automatic first-contact message.",
       contactWhy:
         "The AI can share these when the customer asks. The welcome only goes out if the AI is off.",
@@ -2108,15 +2101,18 @@ export const en: Messages = {
       whatsappAvisosWhat: "Ask Meta to review confirmation, reminder and survey copy.",
       whatsappAvisosWhy:
         "Without this, those notices only go out if the customer just spoke. Review usually takes a few hours.",
-      whatsappAvisosHow: "Review the copy (it comes ready) and request review. You can skip and do it later in Messages.",
+      whatsappAvisosHow:
+        "Review the copy (it comes ready) and request review. You can skip and do it later in Messages.",
       instagramWhat: "Connect Direct to the same Inbox as chats.",
       instagramWhy: "People who message on Instagram show up with WhatsApp, in the same queue.",
       instagramHow: "Connect the account. You can skip and do it later under Channels.",
       messengerWhat: "Connect the Facebook Page to the same Inbox as chats.",
       messengerWhy: "Page messages enter the same inbox queue.",
       messengerHow: "Connect the Page. You can skip and do it later under Channels.",
-      aiPersonalityWhat: "Name, tone of voice and whether the AI introduces itself with the business name.",
-      aiPersonalityWhy: "It's the customer's first impression. The segment already suggested a default — tweak if you want.",
+      aiPersonalityWhat:
+        "Name, tone of voice and whether the AI introduces itself with the business name.",
+      aiPersonalityWhy:
+        "It's the customer's first impression. The segment already suggested a default — tweak if you want.",
       aiPersonalityHow:
         "Turn the agent on, pick name and tone. Extra instructions are optional (rules specific to your line of work).",
       aiHoursWhat: "When the bot answers on its own. INDEPENDENT from shop hours.",
@@ -2130,13 +2126,16 @@ export const en: Messages = {
       aiTransferHow:
         "Adjust the keywords and after how many messages to hand off. The team sees that in Inbox.",
       servicesWhat: "What you sell or deliver — the services you offer.",
-      servicesWhy: "The calendar and the AI only book what's on file here. Price and photos are per service.",
+      servicesWhy:
+        "The calendar and the AI only book what's on file here. Price and photos are per service.",
       servicesHow: "Add yours. Edit them later under Services.",
       schedulingWhat: "Whether the AI can book, reschedule or cancel slots on her own.",
-      schedulingWhy: "Without this, the AI only chats. With it, she checks the Calendar and confirms with the customer.",
+      schedulingWhy:
+        "Without this, the AI only chats. With it, she checks the Calendar and confirms with the customer.",
       schedulingHow:
         "Turn on if you want automation. Pick which services she can book and the minimum lead time.",
-      aiFollowupWhat: "The AI pulls back people who had real interest and went quiet, or who missed a slot.",
+      aiFollowupWhat:
+        "The AI pulls back people who had real interest and went quiet, or who missed a slot.",
       aiFollowupWhy:
         "Without this, a cold lead leaves the Board and nobody follows up. It only pursues people who showed interest.",
       aiFollowupHow: "Turn on if you want; adjust attempts and hours. Later: AI agent.",
@@ -2146,20 +2145,24 @@ export const en: Messages = {
       teamHow: "Invite if you already have a team. Otherwise skip — Settings → Agents later.",
       tourWhat: "Calendar staff, departments, ready-made messages, social and the Board.",
       tourWhy: "None of this is required to start, but that's where the product becomes complete.",
-      tourHow: "Read where each thing lives. After the guide, the side menu takes you to all of them.",
+      tourHow:
+        "Read where each thing lives. After the guide, the side menu takes you to all of them.",
       finishWhat: "Confirm the essentials are done and open Inbox.",
-      finishWhy: "That marks the guide as completed. You can come back from the Dashboard, under Redo initial guide.",
+      finishWhy:
+        "That marks the guide as completed. You can come back from the Dashboard, under Redo initial guide.",
       finishHow: "Review the summary and enter the product. Fine-tuning lives in Settings.",
     },
   },
   support: {
     title: "Support",
-    description: "Talk to the ChatZen team. The assistant reads and replies in this ticket. Write if you need a person.",
+    description:
+      "Talk to the ChatZen team. The assistant reads and replies in this ticket. Write if you need a person.",
     newTicket: "New ticket",
     openTicket: "Open ticket",
     opening: "Opening…",
     emptyTitle: "No tickets yet",
-    emptyBody: "Open a ticket describing the question or problem. The ChatZen assistant replies here. Write if you need a person.",
+    emptyBody:
+      "Open a ticket describing the question or problem. The ChatZen assistant replies here. Write if you need a person.",
     loadError: "Couldn't load tickets.",
     opened: "Ticket opened",
     openFail: "Couldn't open ticket",
@@ -2200,7 +2203,8 @@ export const en: Messages = {
       system: "System",
     },
     notFound: "Ticket not found.",
-    composerHint: "The ChatZen assistant reads and replies on this ticket. Write if you need a person.",
+    composerHint:
+      "The ChatZen assistant reads and replies on this ticket. Write if you need a person.",
     placeholderReopen: "Write to reopen the ticket…",
     placeholderAsk: "Write your question…",
     send: "Send",
@@ -2303,6 +2307,7 @@ export const en: Messages = {
     plansKicker: "Choose by the channels you serve",
     plansTitle: "WhatsApp only, the three channels, or the three channels plus social.",
     plansLead: "The plan limits people who wrote to you this month — not every message.",
+    currencyLabel: "Currency",
     faqKicker: "FAQ",
     faqTitle: "Everything you need to know to get started.",
     finalTitle: "Put the assistant to work today.",

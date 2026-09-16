@@ -10,13 +10,14 @@ import { createClient } from "@supabase/supabase-js";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PLAN_PRICE_MINOR } from "../src/lib/billing-pricing";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const PLANS = [
-  { id: "comecar", name: "Começar", amount: 19700 },
-  { id: "recepcao", name: "Recepção", amount: 29700 },
-  { id: "operacao", name: "Operação", amount: 49700 },
+  { id: "comecar", name: "Começar" },
+  { id: "recepcao", name: "Recepção" },
+  { id: "operacao", name: "Operação" },
 ] as const;
 
 const SETTING_KEYS = {
@@ -48,8 +49,7 @@ function loadEnvFiles(): void {
 
 function adminClient() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key =
-    process.env.APP_SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.APP_SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
     throw new Error("Falta SUPABASE_URL e a service role no .env.");
   }
@@ -84,8 +84,9 @@ async function main() {
   });
 
   for (const plan of PLANS) {
+    const amounts = PLAN_PRICE_MINOR[plan.id];
     let price = existing.data.find(
-      (p) => p.metadata?.plan === plan.id && p.currency === "brl" && p.unit_amount === plan.amount,
+      (p) => p.metadata?.plan === plan.id && p.currency === "brl" && p.unit_amount === amounts.brl,
     );
     if (!price) {
       const product = await stripe.products.create({
@@ -95,14 +96,34 @@ async function main() {
       price = await stripe.prices.create({
         product: product.id,
         currency: "brl",
-        unit_amount: plan.amount,
+        unit_amount: amounts.brl,
+        currency_options: {
+          usd: { unit_amount: amounts.usd },
+          eur: { unit_amount: amounts.eur },
+        },
         recurring: { interval: "month" },
         metadata: { plan: plan.id },
       });
-      console.log(`criado ${plan.name}: ${price.id}`);
     } else {
-      console.log(`já existia ${plan.name}: ${price.id}`);
+      price = await stripe.prices.update(price.id, {
+        currency_options: {
+          usd: { unit_amount: amounts.usd },
+          eur: { unit_amount: amounts.eur },
+        },
+      });
     }
+    price = await stripe.prices.retrieve(price.id, {
+      expand: ["currency_options"],
+    });
+    if (
+      price.currency_options?.usd?.unit_amount !== amounts.usd ||
+      price.currency_options?.eur?.unit_amount !== amounts.eur
+    ) {
+      throw new Error(`Stripe não confirmou USD/EUR no plano ${plan.name}.`);
+    }
+    console.log(
+      `${plan.name}: ${price.id} · BRL ${amounts.brl} · USD ${amounts.usd} · EUR ${amounts.eur}`,
+    );
     prices[plan.id] = price.id;
   }
 

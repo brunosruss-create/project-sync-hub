@@ -25,11 +25,20 @@ describe("meta-ads", () => {
       content_type: "product",
       content_name: "Recepção",
     });
+    expect(conversionCustomData("recepcao", "usd")).toMatchObject({
+      value: 69,
+      currency: "USD",
+    });
   });
 
   it("mapeia o card Operação da landing para o id do produto", () => {
     expect(marketingPlanToProductId("clinica")).toBe("operacao");
     expect(marketingPlanToProductId("comecar")).toBe("comecar");
+  });
+
+  it("leva a moeda selecionada da landing para o cadastro", () => {
+    expect(landingCheckoutHref("comecar", "usd")).toBe("/signup?plan=comecar&currency=usd");
+    expect(landingCheckoutHref("clinica", "eur")).toBe("/signup?plan=operacao&currency=eur");
   });
 
   it("só aceita eventos públicos do funil da landing", () => {

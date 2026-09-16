@@ -270,8 +270,7 @@ export const pt = {
     localeHint:
       "Vale para todo o workspace. Muda na hora — não precisa salvar o resto do formulário.",
     chatLocaleLabel: "Idioma da secretária no WhatsApp",
-    chatLocaleHint:
-      "Textos automáticos, CSAT e lembretes. Pode ser diferente do idioma do painel.",
+    chatLocaleHint: "Textos automáticos, CSAT e lembretes. Pode ser diferente do idioma do painel.",
     identity: "Identidade",
     name: "Nome do negócio",
     descriptionField: "Descrição do negócio",
@@ -557,7 +556,8 @@ export const pt = {
     sharedPreviewAlt: "Prévia do conteúdo compartilhado",
     viewOnInstagram: "Ver no Instagram",
     edited: "editada",
-    servicesHint: "Marque os serviços de interesse do cliente. Eles serão pré-selecionados ao agendar.",
+    servicesHint:
+      "Marque os serviços de interesse do cliente. Eles serão pré-selecionados ao agendar.",
     consultation: "Consulta",
     selectedCountOne: "{n} selecionado · {duration}",
     selectedCountMany: "{n} selecionados · {duration}",
@@ -576,7 +576,7 @@ export const pt = {
     sectionActions: "Ações",
     bookSlot: "Agendar horário",
     openChat: "Abrir conversa",
-    archiveConfirm: "Arquivar o contato \"{name}\"? Ele sairá do Kanban.",
+    archiveConfirm: 'Arquivar o contato "{name}"? Ele sairá do Kanban.',
     archiveContact: "Arquivar contato",
     contactOptions: "Opções do contato",
     contactBlocked: "Contato bloqueado",
@@ -916,7 +916,7 @@ export const pt = {
   services: {
     title: "Serviços",
     empty: "Nenhum serviço cadastrado ainda",
-    emptySearch: "Nenhum serviço encontrado para \"{query}\"",
+    emptySearch: 'Nenhum serviço encontrado para "{query}"',
     newService: "Novo serviço",
     consultations: "Consultas",
     searchPlaceholder: "Buscar serviço…",
@@ -959,8 +959,7 @@ export const pt = {
     buffer: "Intervalo após o atendimento (min)",
     photoAlt: "Foto do serviço",
     reminder: "Lembrete de horário",
-    imageReadFail:
-      "Não consegui ler essa imagem. Tente salvar como JPG ou PNG antes de enviar.",
+    imageReadFail: "Não consegui ler essa imagem. Tente salvar como JPG ou PNG antes de enviar.",
     statusDraft: "Rascunho",
     loadFail: "Falha ao carregar serviços: {error}",
     saveFail: "Não foi possível salvar: {error}",
@@ -969,7 +968,7 @@ export const pt = {
     maxPhotos: "Máximo de {n} fotos por serviço.",
     processFail: "Falha ao processar a imagem.",
     convertFail: "Falha ao converter a imagem.",
-    deleteConfirm: "Tem certeza que deseja excluir \"{name}\"? Esta ação não pode ser desfeita.",
+    deleteConfirm: 'Tem certeza que deseja excluir "{name}"? Esta ação não pode ser desfeita.',
     colService: "Serviço",
     colTime: "Tempo",
     colValue: "Valor",
@@ -1173,8 +1172,7 @@ export const pt = {
     officialExists: "Já existe WhatsApp Oficial. Só vale 1 número.",
     inbox: "Conversas",
     officialSubtitle: "API da Meta, sem QR",
-    needMetaReview:
-      "Falta pedir análise da Meta para o lembrete — abra Gerenciar → Modelos.",
+    needMetaReview: "Falta pedir análise da Meta para o lembrete — abra Gerenciar → Modelos.",
     qrExists: "Já existe WhatsApp por QR. Só vale 1 número.",
     messages: "Mensagens",
     inboxAndPublish: "inbox e publicações",
@@ -1196,8 +1194,7 @@ export const pt = {
       "Sua assinatura está ativa, mas o WhatsApp Oficial, Instagram ou Facebook foi desligado. Clique em Conectar no canal desejado para reconectar — é preciso refazer o login com a Meta.",
     paidButOffLead:
       "Sua assinatura está ativa, mas o WhatsApp Oficial, Instagram ou Facebook foi desligado. Clique em",
-    paidButOffTail:
-      "no canal desejado para reconectar — é preciso refazer o login com a Meta.",
+    paidButOffTail: "no canal desejado para reconectar — é preciso refazer o login com a Meta.",
     sectionInbox: "Atendimento",
     sectionPublish: "Publicar",
     qrPhotoDesc: "Foto do perfil e reconectar o aparelho.",
@@ -1261,8 +1258,7 @@ export const pt = {
     askReminderReview: "Pedir análise do lembrete",
     qrDisclaimerLead: "Conexão via QR Code (não-oficial). O chatzen ",
     qrDisclaimerStrong: "não se responsabiliza",
-    qrDisclaimerTail:
-      " por bloqueios ou banimentos. Para conexão estável, use o WhatsApp Oficial.",
+    qrDisclaimerTail: " por bloqueios ou banimentos. Para conexão estável, use o WhatsApp Oficial.",
     upsellInbox: "Instagram e Facebook no inbox entram a partir do plano Recepção.",
     upsellPublish: "Publicação e comentários nas redes entram no plano Operação.",
     upsellTeam: "Departamentos, rodízio e templates da Meta entram a partir do plano Recepção.",
@@ -1401,14 +1397,12 @@ export const pt = {
     pendingPublish: "Aguardando publicação",
     commentToDmOnly:
       "Comentário → DM automática só existe no Instagram e no Facebook. Troque o canal acima.",
-    commentToDmDefine:
-      "Defina a palavra no comentário e o texto da DM. O sistema dispara sozinho.",
+    commentToDmDefine: "Defina a palavra no comentário e o texto da DM. O sistema dispara sozinho.",
     storyReply: "resposta ao story",
     commentOnPost: "comentário no post",
     schedulePosts: "Agendar publicações",
     permissionsUpdated: "Permissões atualizadas.",
-    commentDmIgFb:
-      "Comentário → DM automática só no Instagram e no Facebook, não no {channel}.",
+    commentDmIgFb: "Comentário → DM automática só no Instagram e no Facebook, não no {channel}.",
     posts: "Posts",
     composeNew: "Novo",
     editPost: "Editar post",
@@ -1570,8 +1564,7 @@ export const pt = {
     colorsFromSite: "Cores extraídas do site",
     extractSiteFail: "Falha ao extrair do site",
     connected: "conectado",
-    igColorsHint:
-      "Cores e logo detectados automaticamente do seu perfil. Ajuste abaixo se quiser.",
+    igColorsHint: "Cores e logo detectados automaticamente do seu perfil. Ajuste abaixo se quiser.",
     reanalyze: "Reanalisar",
     detectAuto: "Detectar identidade automaticamente",
     siteHint: "Informe o site da sua empresa que extraímos cores e logo pra você.",
@@ -1589,8 +1582,7 @@ export const pt = {
     postSignature: "Assinatura nos posts",
     nameOnPosts: "Nome que aparece nos posts",
     brandNamePh: "Nome da sua marca",
-    signatureHint:
-      "Puxado do nome do negócio nas Configurações. Edite aqui se quiser diferente.",
+    signatureHint: "Puxado do nome do negócio nas Configurações. Edite aqui se quiser diferente.",
     generating: "Seu post está sendo criado. Isso leva alguns segundos.",
     generateFail: "Falha ao gerar post",
     aboutPost: "Sobre o que é o post?",
@@ -1600,11 +1592,10 @@ export const pt = {
     format: "Formato",
     slides: "Slides",
     publishOn: "Publicar em",
-    noNetworks:
-      "Nenhuma rede conectada. ",
+    noNetworks: "Nenhuma rede conectada. ",
     connectInChannels: "Conecte em Integrações →",
     pickOtherFormat: "Escolha outro formato ou desmarque essa rede.",
-    formatUnsupported: "Formato \"{format}\" não é suportado em {network}",
+    formatUnsupported: 'Formato "{format}" não é suportado em {network}',
     messageTone: "Tom da mensagem",
     creativeStyle: "Estilo do criativo",
     standardFast: "Padrão (rápido e gratuito)",
@@ -1649,8 +1640,7 @@ export const pt = {
     exported: "Relatório exportado.",
     tryOtherPeriod: "Tente outro período.",
     loadFail: "Falha ao carregar.",
-    hint:
-      "Dica: o Dashboard mostra a visão em tempo real. Use os Relatórios para análises consolidadas e exportações.",
+    hint: "Dica: o Dashboard mostra a visão em tempo real. Use os Relatórios para análises consolidadas e exportações.",
     syncNow: "Sincronizado agora",
     syncAgo: "Sincronizado há {n} min",
     noSocial: "Sem dados de redes",
@@ -1736,8 +1726,10 @@ export const pt = {
     title: "Planos",
     checkout: "Checkout",
     billingTitle: "Planos & Cobrança",
-    unpaidDesc: "Assine um plano para configurar o workspace. Sem pagamento você não entra no sistema.",
-    paidDesc: "Você está no {plan}. Escolha um plano acima para liberar mais canais, pessoas ou redes.",
+    unpaidDesc:
+      "Assine um plano para configurar o workspace. Sem pagamento você não entra no sistema.",
+    paidDesc:
+      "Você está no {plan}. Escolha um plano acima para liberar mais canais, pessoas ou redes.",
     usedThisMonth: "Conversas usadas neste mês",
     portalFail: "Não foi possível abrir o portal.",
     cancelRefundTitle: "Cancelar e devolver a primeira mensalidade?",
@@ -1781,8 +1773,7 @@ export const pt = {
     noticesTitle: "Avisos que o chatzen manda sozinho",
     noticesBody:
       "Confirmação na conversa sai como texto livre. O lembrete (horas antes) precisa da Meta — o texto é este da tela.",
-    needMetaForReminder:
-      "Sem a análise da Meta, o lembrete só sai se o cliente acabou de falar.",
+    needMetaForReminder: "Sem a análise da Meta, o lembrete só sai se o cliente acabou de falar.",
     inChatTitle: "Na conversa",
     inChatBody: "Ausência, fora do horário e transferência. Entram no meio de um papo já aberto.",
     assistantGreets:
@@ -1800,8 +1791,7 @@ export const pt = {
     deleted: "Resposta rápida excluída",
     emptyBody:
       "Crie textos que a equipe usa toda hora — saudação, horário de funcionamento, formas de pagamento. Na conversa, o atendente insere com um clique ou digitando /atalho.",
-    deleteBody:
-      "A resposta some do composer para toda a equipe. Não afeta mensagens já enviadas.",
+    deleteBody: "A resposta some do composer para toda a equipe. Não afeta mensagens já enviadas.",
     editOne: "Editar resposta rápida",
     newOne: "Nova resposta rápida",
     titlePh: "Ex: Horário de funcionamento",
@@ -1823,7 +1813,7 @@ export const pt = {
     bodyStar: "Texto *",
     activeInComposer: "Ativa (aparece no composer)",
     varContact: "Primeiro nome do contato",
-    deleteTitle: "Excluir \"{title}\"?",
+    deleteTitle: 'Excluir "{title}"?',
   },
   team: {
     title: "Atendentes",
@@ -1941,8 +1931,7 @@ export const pt = {
     extraHint: "Regras só do seu negócio. O prompt do segmento já vem do chatzen.",
     extraPh: "Ex.: nunca oferecer desconto sem autorização.",
     awayEnable: "Enviar mensagem automaticamente fora do horário da IA",
-    awayHint:
-      "Desligado (padrão), o cliente não recebe texto automático à noite — evita spam.",
+    awayHint: "Desligado (padrão), o cliente não recebe texto automático à noite — evita spam.",
     serviceNamePh: "Digite o nome do serviço",
     aiCanBook: "A IA pode agendar horários automaticamente",
     aiCanBookHint: "Consulta a Agenda e confirma com o cliente. Precisa de serviços cadastrados.",
@@ -1971,29 +1960,24 @@ export const pt = {
     extraInstructions: "Instruções específicas (opcional)",
     number: "Número",
     tourAgendaTitle: "Agenda e Serviços",
-    tourAgendaText:
-      "Horários e o que vocês vendem. A IA só agenda o que estiver cadastrado.",
+    tourAgendaText: "Horários e o que vocês vendem. A IA só agenda o que estiver cadastrado.",
     tourAiTitle: "Agente IA",
     tourAiText:
       "Robô com regras: horário próprio, transferência, resgate de leads e personalidade.",
     tourChannelsTitle: "Integrações",
-    tourChannelsText:
-      "Liga e desliga canais (oficial, QR, redes). Não é a tela de atender.",
+    tourChannelsText: "Liga e desliga canais (oficial, QR, redes). Não é a tela de atender.",
     tourAgentsTitle: "Atendentes",
-    tourAgentsText:
-      "Managers configuram; agentes atendem. Departamentos e rodízio são extras.",
+    tourAgentsText: "Managers configuram; agentes atendem. Departamentos e rodízio são extras.",
     extraProTitle: "Profissionais",
     extraProWhere: "Configurações → Profissionais",
     extraProText:
       "Quem aparece na Agenda (pode ser o mesmo dos Atendentes ou só quem realiza o atendimento).",
     extraDeptTitle: "Departamentos",
     extraDeptWhere: "Configurações → Atendentes",
-    extraDeptText:
-      "Agrupa atendentes (vendas, suporte). Útil no rodízio e na transferência.",
+    extraDeptText: "Agrupa atendentes (vendas, suporte). Útil no rodízio e na transferência.",
     extraMsgTitle: "Mensagens prontas",
     extraMsgWhere: "Configurações → Mensagens",
-    extraMsgText:
-      "Confirmação de horário, lembrete, pesquisa de satisfação, ausência.",
+    extraMsgText: "Confirmação de horário, lembrete, pesquisa de satisfação, ausência.",
     extraSocialTitle: "Redes",
     extraSocialWhere: "Redes no menu",
     extraSocialText:
@@ -2004,14 +1988,11 @@ export const pt = {
       "Mova o card conforme o atendimento anda. Lead em resgate automático vai sozinho para a coluna Follow-up.",
     extraAiFineTitle: "Ajustes finos da IA",
     extraAiFineWhere: "Agente IA",
-    extraAiFineText:
-      "Perguntas antes de agendar, fotos/preço por serviço, testar o agente.",
+    extraAiFineText: "Perguntas antes de agendar, fotos/preço por serviço, testar o agente.",
     tourInboxTitle: "Conversas",
-    tourInboxText:
-      "O atendimento do dia. WhatsApp, Instagram e Messenger caem aqui.",
+    tourInboxText: "O atendimento do dia. WhatsApp, Instagram e Messenger caem aqui.",
     tourKanbanWelcomeTitle: "Kanban",
-    tourKanbanWelcomeText:
-      "As mesmas conversas em colunas (novo, em andamento, agendado…).",
+    tourKanbanWelcomeText: "As mesmas conversas em colunas (novo, em andamento, agendado…).",
     namePh: "Nome da sua empresa",
     select: "Selecione",
     selectSegment: "Selecione o segmento",
@@ -2076,8 +2057,7 @@ export const pt = {
     street: "Rua",
     addKeyword: "adicionar…",
     noServicesYet: "Nenhum serviço ainda. Cadastre pelo menos os principais.",
-    registerPrev:
-      "Cadastre serviços no passo anterior (ou pule e faça depois em Serviços).",
+    registerPrev: "Cadastre serviços no passo anterior (ou pule e faça depois em Serviços).",
     followupOff:
       "A IA está desligada. O resgate só dispara com o agente ligado — volte em Personalidade da IA se quiser usar este passo de verdade.",
     alwaysOpen: "IA atende 24 horas, 7 dias",
@@ -2094,17 +2074,21 @@ export const pt = {
     teamIntroB: " só atende Conversas, Kanban e Agenda. O dono (você) já é manager.",
     copy: {
       welcomeWhat: "Um mapa do chatzen: o que cada área faz e o que você vai configurar agora.",
-      welcomeWhy: "Sem esse mapa, as telas parecem soltas. Com ele, cada passo seguinte faz sentido.",
+      welcomeWhy:
+        "Sem esse mapa, as telas parecem soltas. Com ele, cada passo seguinte faz sentido.",
       welcomeHow: "Leia os blocos. Nada é salvo aqui — é só orientação.",
-      identityWhat: "Nome do negócio e o segmento (tipo de empresa). Isso escolhe tom e perguntas da IA.",
+      identityWhat:
+        "Nome do negócio e o segmento (tipo de empresa). Isso escolhe tom e perguntas da IA.",
       identityWhy:
         "A IA usa o nome nas conversas. Ela marca horário — quem atende é o profissional. Em saúde e jurídico ela não dá conselho clínico nem parecer.",
-      identityHow: "Preencha o nome, escolha o segmento mais próximo e avance. Depois: Configurações → Negócio.",
+      identityHow:
+        "Preencha o nome, escolha o segmento mais próximo e avance. Depois: Configurações → Negócio.",
       businessHoursWhat:
         "Quando a empresa está aberta para atender e agendar — o horário de funcionamento.",
       businessHoursWhy:
         "Agenda, profissionais e o que a IA diz sobre “estamos abertos?” usam ESTE horário. Não é o horário da IA.",
-      businessHoursHow: "Marque os dias e os intervalos. O fuso vale para o Brasil todo — escolha o da sua cidade.",
+      businessHoursHow:
+        "Marque os dias e os intervalos. O fuso vale para o Brasil todo — escolha o da sua cidade.",
       contactWhat: "Endereço, telefone, site e a mensagem automática do primeiro contato.",
       contactWhy:
         "A IA pode informar esses dados quando o cliente perguntar. A boas-vindas só entra se a IA estiver desligada.",
@@ -2113,10 +2097,12 @@ export const pt = {
       whatsappWhy: "Sem um canal conectado, Conversas fica vazio. Um número por workspace.",
       whatsappHow:
         "Conecte o WhatsApp oficial da Meta (recomendado) ou o QR do celular. Precisa de um dos dois para continuar.",
-      whatsappAvisosWhat: "Pedir à Meta para analisar os textos de confirmação, lembrete e pesquisa.",
+      whatsappAvisosWhat:
+        "Pedir à Meta para analisar os textos de confirmação, lembrete e pesquisa.",
       whatsappAvisosWhy:
         "Sem isso, esses avisos só saem se o cliente acabou de falar. A análise costuma levar algumas horas.",
-      whatsappAvisosHow: "Revise os textos (já vêm prontos) e peça a análise. Pode pular e fazer depois em Mensagens.",
+      whatsappAvisosHow:
+        "Revise os textos (já vêm prontos) e peça a análise. Pode pular e fazer depois em Mensagens.",
       instagramWhat: "Ligar o Direct no mesmo inbox das Conversas.",
       instagramWhy: "Quem manda mensagem no Instagram aparece junto com o WhatsApp, na mesma fila.",
       instagramHow: "Conecte a conta. Pode pular e fazer depois em Integrações.",
@@ -2139,13 +2125,16 @@ export const pt = {
       aiTransferHow:
         "Ajuste as palavras-chave e depois de quantas mensagens transferir. A equipe vê isso em Conversas.",
       servicesWhat: "O que vocês vendem ou realizam — os serviços que vocês oferecem.",
-      servicesWhy: "A agenda e a IA só marcam o que estiver cadastrado aqui. Preço e fotos são por serviço.",
+      servicesWhy:
+        "A agenda e a IA só marcam o que estiver cadastrado aqui. Preço e fotos são por serviço.",
       servicesHow: "Cadastre os seus. Depois edite em Serviços.",
       schedulingWhat: "Se a IA pode marcar, remarcar ou cancelar horários sozinha.",
-      schedulingWhy: "Sem isso, a IA só conversa. Com isso, ela consulta a Agenda e confirma com o cliente.",
+      schedulingWhy:
+        "Sem isso, a IA só conversa. Com isso, ela consulta a Agenda e confirma com o cliente.",
       schedulingHow:
         "Ligue se quiser automação. Escolha quais serviços ela pode agendar e a antecedência mínima.",
-      aiFollowupWhat: "A IA volta a puxar quem tinha interesse real e sumiu, ou quem faltou ao horário.",
+      aiFollowupWhat:
+        "A IA volta a puxar quem tinha interesse real e sumiu, ou quem faltou ao horário.",
       aiFollowupWhy:
         "Sem isso, lead frio some do Kanban e ninguém cobra. Só persegue quem demonstrou interesse.",
       aiFollowupHow: "Ligue se quiser; ajuste tentativas e horas. Depois: Agente IA.",
@@ -2153,12 +2142,15 @@ export const pt = {
       teamWhy:
         "Conversas podem ir para a pessoa certa (rodízio, departamento). Sozinho, você é o único atendente.",
       teamHow: "Convide se já tiver time. Senão pule — Configurações → Atendentes depois.",
-      tourWhat: "Profissionais da agenda, departamentos, mensagens prontas, redes sociais e o Kanban.",
+      tourWhat:
+        "Profissionais da agenda, departamentos, mensagens prontas, redes sociais e o Kanban.",
       tourWhy: "Nada disso é obrigatório para começar, mas é aí que o sistema fica completo.",
       tourHow: "Leia onde cada coisa mora. Depois do guia, o menu lateral leva a todas elas.",
       finishWhat: "Confirmar que o essencial está feito e abrir Conversas.",
-      finishWhy: "Isso marca o guia como concluído. Você pode voltar pelo Dashboard, em Refazer guia inicial.",
-      finishHow: "Revise o resumo e entre no sistema. Ajustes finos ficam nas telas de Configurações.",
+      finishWhy:
+        "Isso marca o guia como concluído. Você pode voltar pelo Dashboard, em Refazer guia inicial.",
+      finishHow:
+        "Revise o resumo e entre no sistema. Ajustes finos ficam nas telas de Configurações.",
     },
   },
   support: {
@@ -2227,8 +2219,7 @@ export const pt = {
     csatFail: "Falha ao avaliar",
     emptyThread: "Nenhuma mensagem ainda.",
     internalNote: "Nota interna",
-    handoffHuman:
-      "Encaminhei seu ticket para o time humano do ChatZen. Alguém assume em breve.",
+    handoffHuman: "Encaminhei seu ticket para o time humano do ChatZen. Alguém assume em breve.",
     notifyEscalated: "Ticket escalado para um humano",
     notifyIaReply: "A IA respondeu no seu ticket",
     notifyResolved: "Seu ticket foi resolvido",
@@ -2316,6 +2307,7 @@ export const pt = {
     plansKicker: "Escolha pelos canais que você atende",
     plansTitle: "Só WhatsApp, os três canais, ou os três canais com as redes.",
     plansLead: "O plano limita pessoas que te escreveram no mês — não cada mensagem.",
+    currencyLabel: "Moeda",
     faqKicker: "Dúvidas frequentes",
     faqTitle: "Tudo o que você precisa saber para começar.",
     finalTitle: "Coloque a secretária para atender ainda hoje.",

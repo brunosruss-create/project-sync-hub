@@ -20,6 +20,9 @@ describe("auth-redirect", () => {
     expect(isProductPlanId("recepcao")).toBe(true);
     expect(isProductPlanId("clinica")).toBe(false);
     expect(checkoutPathForPlan("operacao")).toBe("/settings/plano/checkout?plan=operacao");
+    expect(checkoutPathForPlan("operacao", "eur")).toBe(
+      "/settings/plano/checkout?plan=operacao&currency=eur",
+    );
   });
 
   it("next do convite de afiliado", () => {
@@ -31,9 +34,17 @@ describe("auth-redirect", () => {
   });
 
   it("prioridade redirect > plan", () => {
-    const search = new URLSearchParams("plan=comecar&redirect=/settings/plano/checkout?plan=recepcao");
+    const search = new URLSearchParams(
+      "plan=comecar&redirect=/settings/plano/checkout?plan=recepcao",
+    );
     expect(resolveAuthContinuePath(search)).toBe("/settings/plano/checkout?plan=recepcao");
     expect(resolveAuthContinuePath(new URLSearchParams("plan=comecar"))).toBe(
+      "/settings/plano/checkout?plan=comecar",
+    );
+    expect(resolveAuthContinuePath(new URLSearchParams("plan=comecar&currency=usd"))).toBe(
+      "/settings/plano/checkout?plan=comecar&currency=usd",
+    );
+    expect(resolveAuthContinuePath(new URLSearchParams("plan=comecar&currency=invalid"))).toBe(
       "/settings/plano/checkout?plan=comecar",
     );
   });
@@ -48,9 +59,9 @@ describe("auth-redirect", () => {
         { login: true },
       ),
     ).toBeNull();
-    expect(
-      resolveAuthContinuePath(new URLSearchParams("redirect=/inbox"), { login: true }),
-    ).toBe("/inbox");
+    expect(resolveAuthContinuePath(new URLSearchParams("redirect=/inbox"), { login: true })).toBe(
+      "/inbox",
+    );
   });
 
   it("super admin e assinante não seguem para o checkout depois do login", () => {

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { parseBillingCurrency } from "@/lib/billing-pricing";
 import { captureException } from "@/lib/sentry.server";
 
 export const Route = createFileRoute("/api/public/stripe")({
@@ -35,19 +36,20 @@ export const Route = createFileRoute("/api/public/stripe")({
               const { normalizeProductPlan } = await import("@/lib/workspace-plan");
               const planRaw = session.metadata?.plan;
               if (planRaw && session.id) {
-                const email =
-                  session.customer_details?.email ||
-                  session.customer_email ||
-                  null;
+                const email = session.customer_details?.email || session.customer_email || null;
                 await sendMetaPurchaseFromStripe({
                   eventBase: session.id,
                   plan: normalizeProductPlan(planRaw),
+                  currency: parseBillingCurrency(session.currency) ?? undefined,
                   email,
                   sourceUrl: conversionUrl,
                 });
               }
             } catch (capiErr) {
-              console.warn("[meta capi] checkout", capiErr instanceof Error ? capiErr.message : capiErr);
+              console.warn(
+                "[meta capi] checkout",
+                capiErr instanceof Error ? capiErr.message : capiErr,
+              );
             }
           } else if (
             event.type === "customer.subscription.updated" ||
@@ -57,14 +59,14 @@ export const Route = createFileRoute("/api/public/stripe")({
             await honorGuaranteeOnSubscriptionChange(event.data.object);
           } else if (event.type === "customer.subscription.deleted") {
             const sub = event.data.object;
-            const customerId =
-              typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+            const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
             await honorGuaranteeOnSubscriptionChange(sub);
             await applyCanceledSubscription(customerId, sub.id);
           } else if (event.type === "invoice.paid") {
             const invoice = event.data.object as {
               id: string;
               amount_paid?: number | null;
+              currency?: string | null;
               billing_reason?: string | null;
               customer?: string | { id?: string } | null;
               customer_email?: string | null;
@@ -72,8 +74,9 @@ export const Route = createFileRoute("/api/public/stripe")({
               parent?: { subscription_details?: { subscription?: string } };
             };
             const subId =
-              (typeof invoice.subscription === "string" ? invoice.subscription : invoice.subscription?.id) ||
-              invoice.parent?.subscription_details?.subscription;
+              (typeof invoice.subscription === "string"
+                ? invoice.subscription
+                : invoice.subscription?.id) || invoice.parent?.subscription_details?.subscription;
             const sub = subId ? await stripe.subscriptions.retrieve(subId) : null;
             if (sub) await applySubscriptionToProfile(sub);
             try {
@@ -96,6 +99,7 @@ export const Route = createFileRoute("/api/public/stripe")({
                     await sendMetaPurchaseFromStripe({
                       eventBase: invoice.id,
                       plan: normalizeProductPlan(planRaw),
+                      currency: parseBillingCurrency(invoice.currency) ?? undefined,
                       email: invoice.customer_email,
                       sourceUrl: conversionUrl,
                       events: ["Purchase"],
@@ -103,7 +107,10 @@ export const Route = createFileRoute("/api/public/stripe")({
                   }
                 }
               } catch (capiErr) {
-                console.warn("[meta capi] invoice", capiErr instanceof Error ? capiErr.message : capiErr);
+                console.warn(
+                  "[meta capi] invoice",
+                  capiErr instanceof Error ? capiErr.message : capiErr,
+                );
               }
             }
           } else if (event.type === "charge.refunded" || event.type === "charge.dispute.created") {
@@ -128,8 +135,7 @@ export const Route = createFileRoute("/api/public/stripe")({
           const message = e instanceof Error ? e.message : "stripe webhook";
           console.warn("[stripe webhook]", message);
           captureException(e);
-          const unauthorized =
-            /assinatura|webhook|signature|STRIPE_WEBHOOK/i.test(message);
+          const unauthorized = /assinatura|webhook|signature|STRIPE_WEBHOOK/i.test(message);
           return new Response(message, { status: unauthorized ? 400 : 500 });
         }
       },

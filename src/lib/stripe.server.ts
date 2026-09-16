@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { PLAN_PRICE_MINOR, type BillingCurrency } from "@/lib/billing-pricing";
 import { capabilitiesForPlan } from "@/lib/workspace-plan";
 import {
   hasPaidEntitlement,
@@ -20,9 +21,9 @@ import {
 } from "@/lib/stripe-settings.server";
 
 const CATALOG_PLANS = [
-  { id: "comecar" as const, name: "Começar", amount: 19700 },
-  { id: "recepcao" as const, name: "Recepção", amount: 29700 },
-  { id: "operacao" as const, name: "Operação", amount: 49700 },
+  { id: "comecar" as const, name: "Começar" },
+  { id: "recepcao" as const, name: "Recepção" },
+  { id: "operacao" as const, name: "Operação" },
 ];
 
 let stripeSingleton: Stripe | null = null;
@@ -93,9 +94,7 @@ export async function applySubscriptionToProfile(sub: Stripe.Subscription): Prom
     .select("first_paid_at")
     .eq("id", ownerId)
     .maybeSingle();
-  const alreadyPaid = Boolean(
-    (current as { first_paid_at?: string | null } | null)?.first_paid_at,
-  );
+  const alreadyPaid = Boolean((current as { first_paid_at?: string | null } | null)?.first_paid_at);
 
   const patch: Record<string, unknown> = {
     stripe_customer_id: customerId,
@@ -123,14 +122,10 @@ export async function enforceZernioForBillingState(
   status: string | null | undefined,
 ): Promise<void> {
   try {
-    const { zernioActionForStatus, ZERNIO_GRACE_MS } = await import(
-      "@/lib/billing-enforcement"
-    );
+    const { zernioActionForStatus, ZERNIO_GRACE_MS } = await import("@/lib/billing-enforcement");
     const action = zernioActionForStatus(status);
     if (action === "disconnect_now") {
-      const { disconnectAllZernioForWorkspace } = await import(
-        "@/lib/zernio-account-sync.server"
-      );
+      const { disconnectAllZernioForWorkspace } = await import("@/lib/zernio-account-sync.server");
       await disconnectAllZernioForWorkspace(ownerId);
       await cancelPendingZernioDisconnectJob(ownerId);
     } else if (action === "schedule_grace") {
@@ -139,18 +134,12 @@ export async function enforceZernioForBillingState(
       await cancelPendingZernioDisconnectJob(ownerId);
     }
   } catch (e) {
-    console.warn(
-      "[stripe] enforce zernio falhou:",
-      e instanceof Error ? e.message : e,
-    );
+    console.warn("[stripe] enforce zernio falhou:", e instanceof Error ? e.message : e);
   }
 }
 
 /** Agenda a desconexão da Zernio para daqui a N ms (dedup por workspace). */
-async function scheduleZernioDisconnectJob(
-  ownerId: string,
-  runAtMs: number,
-): Promise<void> {
+async function scheduleZernioDisconnectJob(ownerId: string, runAtMs: number): Promise<void> {
   const { data: existing } = await supabaseAdmin
     .from("message_jobs")
     .select("id")
@@ -264,6 +253,7 @@ export async function startCheckoutOrUpgrade(opts: {
   ownerId: string;
   email: string | null;
   plan: ProductPlanId;
+  currency?: BillingCurrency;
 }): Promise<{ url: string } | { updated: true }> {
   const cfg = await loadStripeConfig();
   if (!stripeCatalogReady(cfg)) {
@@ -279,8 +269,7 @@ export async function startCheckoutOrUpgrade(opts: {
     .eq("id", opts.ownerId)
     .maybeSingle();
   const currentPlan = normalizeProductPlan((row as { plan?: unknown } | null)?.plan);
-  const subId = (row as { stripe_subscription_id?: string | null } | null)
-    ?.stripe_subscription_id;
+  const subId = (row as { stripe_subscription_id?: string | null } | null)?.stripe_subscription_id;
   const status = (row as { subscription_status?: string | null } | null)?.subscription_status;
   const live = status === "active" || status === "trialing" || status === "past_due";
 
@@ -289,7 +278,9 @@ export async function startCheckoutOrUpgrade(opts: {
       throw new Error("Você já está neste plano.");
     }
     if (RANK[opts.plan] < RANK[currentPlan]) {
-      throw new Error("Para reduzir o plano, use Gerenciar assinatura. A mudança entra no próximo ciclo.");
+      throw new Error(
+        "Para reduzir o plano, use Gerenciar assinatura. A mudança entra no próximo ciclo.",
+      );
     }
     const sub = await stripe.subscriptions.retrieve(subId);
     const itemId = itemIdOf(sub);
@@ -323,6 +314,7 @@ export async function startCheckoutOrUpgrade(opts: {
     customer: customerId,
     client_reference_id: opts.ownerId,
     locale: stripeCheckoutLocale(ownerI18n.uiLocale),
+    currency: opts.currency,
     line_items: [{ price: priceId, quantity: 1 }],
     success_url: `${base}/settings/plano?ok=1&sid={CHECKOUT_SESSION_ID}`,
     cancel_url: `${base}/settings/plano`,
@@ -345,8 +337,7 @@ export async function startPortalSession(ownerId: string): Promise<{ url: string
     .select("stripe_customer_id")
     .eq("id", ownerId)
     .maybeSingle();
-  const customerId = (data as { stripe_customer_id?: string | null } | null)
-    ?.stripe_customer_id;
+  const customerId = (data as { stripe_customer_id?: string | null } | null)?.stripe_customer_id;
   if (!customerId) throw new Error("Nenhuma assinatura para gerenciar ainda.");
 
   const stripe = await getStripe();
@@ -384,8 +375,9 @@ export async function ensureStripeCatalog(): Promise<{
   });
 
   for (const plan of CATALOG_PLANS) {
+    const amounts = PLAN_PRICE_MINOR[plan.id];
     let price = existing.data.find(
-      (p) => p.metadata?.plan === plan.id && p.currency === "brl" && p.unit_amount === plan.amount,
+      (p) => p.metadata?.plan === plan.id && p.currency === "brl" && p.unit_amount === amounts.brl,
     );
     if (!price) {
       const product = await stripe.products.create({
@@ -395,9 +387,20 @@ export async function ensureStripeCatalog(): Promise<{
       price = await stripe.prices.create({
         product: product.id,
         currency: "brl",
-        unit_amount: plan.amount,
+        unit_amount: amounts.brl,
+        currency_options: {
+          usd: { unit_amount: amounts.usd },
+          eur: { unit_amount: amounts.eur },
+        },
         recurring: { interval: "month" },
         metadata: { plan: plan.id },
+      });
+    } else {
+      price = await stripe.prices.update(price.id, {
+        currency_options: {
+          usd: { unit_amount: amounts.usd },
+          eur: { unit_amount: amounts.eur },
+        },
       });
     }
     prices[plan.id] = price.id;
@@ -465,12 +468,10 @@ function periodEndIso(sub: Stripe.Subscription): string | null {
 function invoiceRefundTarget(inv: Stripe.Invoice): { paymentIntent?: string; charge?: string } {
   const raw = inv as unknown as Record<string, unknown>;
   const payments = raw.payments as
-    | { data?: Array<{ payment?: { payment_intent?: unknown; charge?: unknown } }> }
-    | undefined;
+    { data?: Array<{ payment?: { payment_intent?: unknown; charge?: unknown } }> } | undefined;
   const pay = payments?.data?.[0]?.payment;
   return {
-    paymentIntent:
-      asStripeId(raw.payment_intent) ?? asStripeId(pay?.payment_intent) ?? undefined,
+    paymentIntent: asStripeId(raw.payment_intent) ?? asStripeId(pay?.payment_intent) ?? undefined,
     charge:
       asStripeId(raw.charge) ??
       asStripeId(raw.latest_charge) ??

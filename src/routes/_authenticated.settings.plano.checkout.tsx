@@ -6,12 +6,8 @@ import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { ManagerOnly } from "@/components/manager-only";
 import { SettingsLayout, buttonSecondary, card } from "@/features/settings/settings-layout";
-import {
-  formatBrl,
-  MARKETING_PLANS,
-  type MarketingPlanId,
-} from "@/features/marketing/plans";
-import { PRODUCT_PLAN_IDS, PRODUCT_PLAN_LABELS, type ProductPlanId } from "@/lib/workspace-plan";
+import { BILLING_CURRENCIES, formatPlanPrice } from "@/lib/billing-pricing";
+import { PRODUCT_PLAN_IDS, PRODUCT_PLAN_LABELS } from "@/lib/workspace-plan";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { createCheckoutSession } from "@/lib/stripe.functions";
@@ -19,6 +15,7 @@ import { useLocale } from "@/i18n/locale-provider";
 
 const SearchSchema = z.object({
   plan: z.enum(PRODUCT_PLAN_IDS).catch("recepcao"),
+  currency: z.enum(BILLING_CURRENCIES).optional(),
 });
 
 export const Route = createFileRoute("/_authenticated/settings/plano/checkout")({
@@ -30,19 +27,14 @@ export const Route = createFileRoute("/_authenticated/settings/plano/checkout")(
   ),
 });
 
-function marketingIdFor(plan: ProductPlanId): MarketingPlanId {
-  return plan === "operacao" ? "clinica" : plan;
-}
-
 function CheckoutPage() {
-  const { t } = useLocale();
-  const { plan } = Route.useSearch();
+  const { t, locale } = useLocale();
+  const { plan, currency } = Route.useSearch();
   const navigate = useNavigate();
   const { planLabel, data } = useWorkspacePlan();
   const { isSuperAdmin, loading: superAdminLoading } = useIsSuperAdmin();
   const startCheckout = useServerFn(createCheckoutSession);
   const [error, setError] = React.useState<string | null>(null);
-  const marketing = MARKETING_PLANS.find((p) => p.id === marketingIdFor(plan));
 
   React.useEffect(() => {
     if (superAdminLoading) return;
@@ -51,7 +43,7 @@ function CheckoutPage() {
       return;
     }
     let cancelled = false;
-    void startCheckout({ data: { plan } })
+    void startCheckout({ data: { plan, currency } })
       .then((result) => {
         if (cancelled) return;
         if ("url" in result && result.url) {
@@ -61,12 +53,13 @@ function CheckoutPage() {
         void navigate({ to: "/settings/plano", search: { ok: true } });
       })
       .catch((e: unknown) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Não foi possível abrir o pagamento.");
+        if (!cancelled)
+          setError(e instanceof Error ? e.message : "Não foi possível abrir o pagamento.");
       });
     return () => {
       cancelled = true;
     };
-  }, [plan, startCheckout, navigate, isSuperAdmin, superAdminLoading]);
+  }, [plan, currency, startCheckout, navigate, isSuperAdmin, superAdminLoading]);
 
   return (
     <SettingsLayout
@@ -82,20 +75,19 @@ function CheckoutPage() {
         <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>
           {PRODUCT_PLAN_LABELS[plan]}
         </div>
-        {marketing ? (
+        {currency ? (
           <p style={{ fontSize: 14, color: "var(--text-muted)", margin: "8px 0 0" }}>
-            {formatBrl(marketing.price)}
-            {marketing.period}
-            {data?.paid === false ? " · assine para entrar no sistema." : ` · hoje você está no ${planLabel}.`}
+            {formatPlanPrice(plan, currency, locale)}
+            {locale === "en" ? "/mo" : locale === "es" ? "/mes" : "/mês"}
+            {data?.paid === false
+              ? " · assine para entrar no sistema."
+              : ` · hoje você está no ${planLabel}.`}
           </p>
         ) : null}
         {error ? (
           <p style={{ fontSize: 14, margin: "16px 0 0", color: "#B91C1C" }}>{error}</p>
         ) : (
-          <p
-            className="flex items-center"
-            style={{ fontSize: 14, margin: "16px 0 0", gap: 8 }}
-          >
+          <p className="flex items-center" style={{ fontSize: 14, margin: "16px 0 0", gap: 8 }}>
             <Loader2 size={14} className="animate-spin" />
             Abrindo o pagamento…
           </p>
@@ -103,7 +95,12 @@ function CheckoutPage() {
         <Link
           to="/settings/plano"
           search={{}}
-          style={{ ...buttonSecondary, textDecoration: "none", marginTop: 16, display: "inline-flex" }}
+          style={{
+            ...buttonSecondary,
+            textDecoration: "none",
+            marginTop: 16,
+            display: "inline-flex",
+          }}
         >
           Escolher outro plano
         </Link>

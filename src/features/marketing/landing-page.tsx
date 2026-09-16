@@ -18,23 +18,32 @@ import {
   MarketingFooter,
   MarketingHeader,
 } from "@/features/marketing/marketing-chrome";
-import { formatBrl } from "@/features/marketing/plans";
 import {
   landingCheckoutHref,
   onLandingCheckoutClick,
   useLandingMeta,
 } from "@/features/marketing/landing-meta";
+import {
+  BILLING_CURRENCIES,
+  formatPlanPrice,
+  persistBillingCurrency,
+  type BillingCurrency,
+} from "@/lib/billing-pricing";
+import { marketingPlanToProductId } from "@/lib/meta-ads";
 import "@/features/marketing/marketing.css";
 import { useLocale } from "@/i18n/locale-provider";
 
 export function LandingPage({
   brand,
   pixelId,
+  suggestedCurrency = "brl",
 }: {
   brand?: PlatformBrand;
   pixelId?: string | null;
+  suggestedCurrency?: BillingCurrency;
 }) {
   const { t, locale } = useLocale();
+  const [currency, setCurrency] = React.useState<BillingCurrency>(suggestedCurrency);
   const benefits = landingBenefits(locale);
   const results = landingResults(locale);
   const assurances = landingAssurances(locale);
@@ -44,21 +53,22 @@ export function LandingPage({
   const quotaNote = landingQuotaNote(locale);
   const metaNote = landingMetaNote(locale);
   React.useEffect(() => bindMarketingAnchors(), []);
-  useLandingMeta(pixelId);
+  useLandingMeta(pixelId, currency);
+
+  const changeCurrency = (next: BillingCurrency) => {
+    setCurrency(next);
+    persistBillingCurrency(next);
+  };
 
   return (
     <div className="mkt-page">
-      <MarketingHeader brand={brand} />
+      <MarketingHeader brand={brand} currency={currency} />
 
       <main>
         <section className="mkt-hero mkt-container">
           <span className="mkt-kicker">{t("marketing.kicker")}</span>
-          <h1 className="mkt-display">
-            {t("marketing.heroTitle")}
-          </h1>
-          <p className="mkt-lead">
-            {t("marketing.heroLead")}
-          </p>
+          <h1 className="mkt-display">{t("marketing.heroTitle")}</h1>
+          <p className="mkt-lead">{t("marketing.heroLead")}</p>
           <div className="mkt-hero-actions">
             <a className="mkt-primary" href="#produto">
               {t("marketing.seeWorking")} <ArrowDown size={15} />
@@ -67,9 +77,7 @@ export function LandingPage({
               {t("marketing.seePlans")}
             </a>
           </div>
-          <p className="mkt-hero-note">
-            {t("marketing.heroNote")}
-          </p>
+          <p className="mkt-hero-note">{t("marketing.heroNote")}</p>
           <div className="mkt-proofline" aria-label={t("marketing.proofAria")}>
             <span>
               <i /> {t("marketing.proof1")}
@@ -88,26 +96,24 @@ export function LandingPage({
 
         <section id="produto" className="mkt-product-wrap">
           <LiveProductDemo brand={brand} />
-          <p className="mkt-demo-caption">
-            {t("marketing.demoCaption")}
-          </p>
+          <p className="mkt-demo-caption">{t("marketing.demoCaption")}</p>
         </section>
 
         <section id="como-funciona" className="mkt-section">
           <div className="mkt-container">
             <div className="mkt-story-intro">
               <span className="mkt-kicker">{t("marketing.storyKicker")}</span>
-              <h2 className="mkt-section-title">
-                {t("marketing.storyTitle")}
-              </h2>
-              <p className="mkt-lead">
-                {t("marketing.storyLead")}
-              </p>
+              <h2 className="mkt-section-title">{t("marketing.storyTitle")}</h2>
+              <p className="mkt-lead">{t("marketing.storyLead")}</p>
             </div>
 
             <div className="mkt-story">
               {benefits.map((benefit) => (
-                <article className="mkt-story-row" id={`beneficio-${benefit.scene}`} key={benefit.title}>
+                <article
+                  className="mkt-story-row"
+                  id={`beneficio-${benefit.scene}`}
+                  key={benefit.title}
+                >
                   <div className="mkt-story-copy">
                     <span className="mkt-kicker">{benefit.eyebrow}</span>
                     <h3>{benefit.title}</h3>
@@ -151,13 +157,23 @@ export function LandingPage({
             <div className="mkt-plans-head">
               <div>
                 <span className="mkt-kicker">{t("marketing.plansKicker")}</span>
-                <h2 className="mkt-section-title">
-                  {t("marketing.plansTitle")}
-                </h2>
-                <p className="mkt-plan-quota-lead">
-                  {t("marketing.plansLead")}
-                </p>
+                <h2 className="mkt-section-title">{t("marketing.plansTitle")}</h2>
+                <p className="mkt-plan-quota-lead">{t("marketing.plansLead")}</p>
               </div>
+              <label className="mkt-currency-picker">
+                <span>{t("marketing.currencyLabel")}</span>
+                <select
+                  aria-label={t("marketing.currencyLabel")}
+                  value={currency}
+                  onChange={(event) => changeCurrency(event.target.value as BillingCurrency)}
+                >
+                  {BILLING_CURRENCIES.map((item) => (
+                    <option value={item} key={item}>
+                      {item === "brl" ? "R$ BRL" : item === "usd" ? "$ USD" : "€ EUR"}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
 
             <div className="mkt-plan-grid">
@@ -173,7 +189,9 @@ export function LandingPage({
                   <h3>{plan.name}</h3>
                   <p className="mkt-plan-blurb">{plan.blurb}</p>
                   <div className="mkt-plan-price">
-                    <strong>{formatBrl(plan.price)}</strong>
+                    <strong>
+                      {formatPlanPrice(marketingPlanToProductId(plan.id), currency, locale)}
+                    </strong>
                     <span>{plan.period}</span>
                   </div>
                   <div className="mkt-plan-groups">
@@ -204,8 +222,8 @@ export function LandingPage({
                   </div>
                   <a
                     className="mkt-plan-cta"
-                    href={landingCheckoutHref(plan.id)}
-                    onClick={(event) => onLandingCheckoutClick(event, plan.id, pixelId)}
+                    href={landingCheckoutHref(plan.id, currency)}
+                    onClick={(event) => onLandingCheckoutClick(event, plan.id, pixelId, currency)}
                   >
                     {plan.cta}
                   </a>
@@ -238,9 +256,7 @@ export function LandingPage({
 
         <section className="mkt-final-cta">
           <h2>{t("marketing.finalTitle")}</h2>
-          <p>
-            {t("marketing.finalLead")}
-          </p>
+          <p>{t("marketing.finalLead")}</p>
           <a className="mkt-primary" href="#planos">
             {t("marketing.finalCta")}
           </a>

@@ -1,9 +1,6 @@
 import { hashEmailForMeta } from "@/lib/meta-ads-hash";
-import {
-  conversionCustomData,
-  conversionEventId,
-  type MetaStandardEvent,
-} from "@/lib/meta-ads";
+import { conversionCustomData, conversionEventId, type MetaStandardEvent } from "@/lib/meta-ads";
+import type { BillingCurrency } from "@/lib/billing-pricing";
 import { loadMetaAdsConfig } from "@/lib/meta-ads-settings.server";
 import type { ProductPlanId } from "@/lib/workspace-plan";
 
@@ -106,11 +103,12 @@ export async function sendMetaCapiEvents(opts: {
 export async function sendMetaPurchaseFromStripe(opts: {
   eventBase: string;
   plan: ProductPlanId;
+  currency?: BillingCurrency;
   email?: string | null;
   sourceUrl: string;
   events?: Array<"Purchase" | "Subscribe">;
 }): Promise<void> {
-  const custom = conversionCustomData(opts.plan);
+  const custom = conversionCustomData(opts.plan, opts.currency);
   const names = opts.events ?? ["Purchase", "Subscribe"];
   await sendMetaCapiEvents({
     events: names.map((name) => ({

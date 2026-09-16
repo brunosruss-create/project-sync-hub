@@ -4,6 +4,7 @@ import { conversionCustomData, conversionEventId } from "@/lib/meta-ads";
 import { reportCheckoutConversion } from "@/lib/meta-ads.functions";
 import { getPublicMetaPixel } from "@/lib/meta-ads-public.functions";
 import { ensureMetaPixel, newMetaEventId, readMetaCookies, trackMetaPixel } from "@/lib/meta-pixel";
+import { readPersistedBillingCurrency } from "@/lib/billing-pricing";
 import type { ProductPlanId } from "@/lib/workspace-plan";
 
 const fired = new Set<string>();
@@ -12,13 +13,7 @@ function storageKey(sid: string | undefined) {
   return `meta-purchase:${sid || "ok"}`;
 }
 
-export function CheckoutMetaConversion({
-  sid,
-  plan,
-}: {
-  sid?: string;
-  plan: ProductPlanId;
-}) {
+export function CheckoutMetaConversion({ sid, plan }: { sid?: string; plan: ProductPlanId }) {
   const getPixel = useServerFn(getPublicMetaPixel);
   const report = useServerFn(reportCheckoutConversion);
 
@@ -38,7 +33,7 @@ export function CheckoutMetaConversion({
       const eventBase = sid?.trim() || newMetaEventId();
       const cookies = readMetaCookies();
       ensureMetaPixel(pixelId);
-      const params = conversionCustomData(plan);
+      const params = conversionCustomData(plan, readPersistedBillingCurrency() ?? "brl");
       trackMetaPixel("Purchase", params, conversionEventId(eventBase, "Purchase"));
       trackMetaPixel("Subscribe", params, conversionEventId(eventBase, "Subscribe"));
       try {
