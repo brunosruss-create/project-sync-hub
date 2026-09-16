@@ -20,6 +20,7 @@ import { hasPaidEntitlement } from "@/lib/stripe-plan";
 import { CheckoutMetaConversion } from "@/features/settings/checkout-meta-conversion";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
+import { LocaleProvider, useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/_authenticated")({
   // Sessão vive no localStorage: no servidor não há cookie. beforeLoad só
@@ -37,6 +38,15 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedLayout() {
+  return (
+    <LocaleProvider>
+      <AuthenticatedLayoutInner />
+    </LocaleProvider>
+  );
+}
+
+function AuthenticatedLayoutInner() {
+  const { t } = useLocale();
   const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -146,7 +156,7 @@ function AuthenticatedLayout() {
           className="flex min-h-screen items-center justify-center"
           style={{ background: "var(--bg-base)" }}
         >
-          <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando…</p>
+          <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("common.loading")}</p>
         </div>
       </>
     );
@@ -185,7 +195,7 @@ function AuthenticatedLayout() {
               cursor: "pointer",
             }}
           >
-            Sair
+            {t("common.logout")}
           </button>
         </header>
         <main className="flex-1" style={{ padding: 24 }}>

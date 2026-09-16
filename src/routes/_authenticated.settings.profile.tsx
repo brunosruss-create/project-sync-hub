@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Camera } from "lucide-react";
+import { ContactAvatar } from "@/features/inbox/contact-avatar";
 import {
   SettingsLayout,
   FieldGroup,
@@ -15,12 +15,15 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { getMyProfile, updateMyProfile } from "@/lib/profile.functions";
 import { uploadChatMedia } from "@/lib/chat-media";
+import { BUSINESS_TIMEZONES } from "@/i18n/timezones";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/_authenticated/settings/profile")({
   component: ProfilePage,
 });
 
 function ProfilePage() {
+  const { t } = useLocale();
   const { user, updatePassword } = useAuth();
   const qc = useQueryClient();
   const isOAuth = !!user?.app_metadata?.provider && user.app_metadata.provider !== "email";
@@ -35,7 +38,6 @@ function ProfilePage() {
 
   const [name, setName] = React.useState("");
   const [phone, setPhone] = React.useState("");
-  const [language, setLanguage] = React.useState("pt-BR");
   const [tz, setTz] = React.useState("America/Sao_Paulo");
   const [notifyEmail, setNotifyEmail] = React.useState(true);
   const [notifyPush, setNotifyPush] = React.useState(true);
@@ -70,11 +72,11 @@ function ProfilePage() {
     setNotifySound(p.notify_sound_enabled ?? true);
   }, [profileQ.data]);
 
-  const avatarUrl = profileQ.data?.profile?.avatar_url ?? null;
+  const avatarUrl = (profileQ.data?.profile?.avatar_url ?? "").trim() || null;
 
   const handleSave = async () => {
     if (!name.trim()) {
-      toast.error("Informe seu nome");
+      toast.error(t("profile.nameRequired"));
       return;
     }
     setSaving(true);
@@ -91,9 +93,9 @@ function ProfilePage() {
       });
       await qc.invalidateQueries({ queryKey: ["my-profile"] });
       await qc.invalidateQueries({ queryKey: ["profile"] });
-      toast.success("Perfil atualizado");
+      toast.success(t("profile.profileUpdated"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao salvar");
+      toast.error(e instanceof Error ? e.message : t("common.saveError"));
     } finally {
       setSaving(false);
     }
@@ -101,11 +103,11 @@ function ProfilePage() {
 
   const handlePasswordUpdate = async () => {
     if (pwd1.length < 6) {
-      toast.error("A senha deve ter ao menos 6 caracteres");
+      toast.error(t("profile.passwordMin"));
       return;
     }
     if (pwd1 !== pwd2) {
-      toast.error("As senhas não coincidem");
+      toast.error(t("profile.passwordMismatch"));
       return;
     }
     setPwdSaving(true);
@@ -118,20 +120,20 @@ function ProfilePage() {
     setPwd1("");
     setPwd2("");
     setShowPwd(false);
-    toast.success("Senha atualizada");
+    toast.success(t("profile.passwordUpdated"));
   };
 
   const handlePhoto = async (file: File) => {
     if (!user?.id) {
-      toast.error("Sessão expirada.");
+      toast.error(t("common.sessionExpired"));
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      toast.error("Imagem deve ter até 2 MB");
+      toast.error(t("common.imageMax2mb"));
       return;
     }
     if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
-      toast.error("Use JPG, PNG ou WEBP");
+      toast.error(t("common.imageTypes"));
       return;
     }
     setUploadingPhoto(true);
@@ -142,68 +144,38 @@ function ProfilePage() {
         qc.invalidateQueries({ queryKey: ["my-profile"] }),
         qc.invalidateQueries({ queryKey: ["profile"] }),
       ]);
-      toast.success("Foto atualizada");
+      toast.success(t("profile.photoUpdated"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falha no upload");
+      toast.error(e instanceof Error ? e.message : t("common.uploadFail"));
     } finally {
       setUploadingPhoto(false);
     }
   };
 
-  const initials = (name || user?.email || "U").charAt(0).toUpperCase();
-
   return (
     <SettingsLayout
-      title="Perfil"
-      description="Gerencie suas informações pessoais e preferências."
+      title={t("profile.title")}
+      description={t("profile.description")}
       footer={
         <>
           <button
             style={buttonSecondary}
             onClick={() => {
               profileQ.refetch();
-              toast("Alterações descartadas");
+              toast(t("common.discarded"));
             }}
           >
-            Cancelar
+            {t("common.cancel")}
           </button>
           <button style={buttonPrimary} onClick={handleSave} disabled={saving}>
-            {saving ? "Salvando…" : "Salvar alterações"}
+            {saving ? t("common.saving") : t("common.save")}
           </button>
         </>
       }
     >
-      <FieldGroup label="Foto">
+      <FieldGroup label={t("profile.photo")}>
         <div className="flex items-center gap-4">
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={name}
-              style={{
-                width: 80,
-                height: 80,
-                borderRadius: "var(--radius-pill)",
-                objectFit: "cover",
-                border: "1px solid var(--border)",
-              }}
-            />
-          ) : (
-            <div
-              style={{
-                width: 80,
-                height: 80,
-                borderRadius: "var(--radius-pill)",
-                background: "var(--bg-overlay)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 28,
-                fontWeight: 600,
-              }}
-            >
-              {initials}
-            </div>
-          )}
+          <ContactAvatar name={name || user?.email || "?"} avatarUrl={avatarUrl} size={80} />
           <input
             ref={photoInputRef}
             type="file"
@@ -222,23 +194,23 @@ function ProfilePage() {
             disabled={uploadingPhoto}
             className="flex items-center gap-2"
           >
-            <Camera size={14} /> {uploadingPhoto ? "Enviando…" : "Trocar foto"}
+            {uploadingPhoto ? t("common.sending") : t("profile.changePhoto")}
           </button>
         </div>
       </FieldGroup>
 
-      <FieldGroup label="Informações pessoais">
-        <Field label="Nome completo">
+      <FieldGroup label={t("profile.personal")}>
+        <Field label={t("profile.fullName")}>
           <input style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Email" hint={isOAuth ? "Email gerenciado pelo provedor OAuth" : undefined}>
+        <Field label={t("profile.email")} hint={isOAuth ? t("profile.emailOauthHint") : undefined}>
           <input
             style={{ ...inputStyle, opacity: isOAuth ? 0.6 : 1 }}
             value={user?.email ?? ""}
             readOnly
           />
         </Field>
-        <Field label="Telefone">
+        <Field label={t("profile.phone")}>
           <input
             style={inputStyle}
             value={phone}
@@ -248,17 +220,17 @@ function ProfilePage() {
         </Field>
       </FieldGroup>
 
-      <FieldGroup label="Segurança">
+      <FieldGroup label={t("profile.security")}>
         <button
           type="button"
           style={buttonSecondary}
           onClick={() => setShowPwd((v) => !v)}
         >
-          {showPwd ? "Ocultar troca de senha" : "Trocar senha"}
+          {showPwd ? t("profile.hidePassword") : t("profile.showPassword")}
         </button>
         {showPwd && (
           <div className="flex flex-col" style={{ gap: 12, marginTop: 8 }}>
-            <Field label="Nova senha">
+            <Field label={t("profile.newPassword")}>
               <input
                 style={inputStyle}
                 type="password"
@@ -266,7 +238,7 @@ function ProfilePage() {
                 onChange={(e) => setPwd1(e.target.value)}
               />
             </Field>
-            <Field label="Confirmar nova senha">
+            <Field label={t("profile.confirmPassword")}>
               <input
                 style={inputStyle}
                 type="password"
@@ -279,29 +251,23 @@ function ProfilePage() {
               onClick={handlePasswordUpdate}
               disabled={pwdSaving}
             >
-              {pwdSaving ? "Atualizando…" : "Atualizar senha"}
+              {pwdSaving ? t("profile.updating") : t("profile.updatePassword")}
             </button>
           </div>
         )}
       </FieldGroup>
 
-      <FieldGroup label="Preferências">
-        <Field label="Idioma" hint="Em breve — interface ainda só em PT-BR.">
-          <select style={inputStyle} value={language} onChange={(e) => setLanguage(e.target.value)}>
-            <option value="pt-BR">Português (Brasil)</option>
-            <option value="en">English</option>
-            <option value="es">Español</option>
-          </select>
-        </Field>
-        <Field label="Fuso horário">
+      <FieldGroup label={t("profile.prefs")}>
+        <Field label={t("profile.timezone")} hint={t("profile.timezoneHint")}>
           <select style={inputStyle} value={tz} onChange={(e) => setTz(e.target.value)}>
-            <option value="America/Sao_Paulo">America/Sao_Paulo (GMT-3)</option>
-            <option value="America/Manaus">America/Manaus (GMT-4)</option>
-            <option value="America/Belem">America/Belem (GMT-3)</option>
-            <option value="Europe/Lisbon">Europe/Lisbon</option>
+            {BUSINESS_TIMEZONES.map((z) => (
+              <option key={z.id} value={z.id}>
+                {t(z.labelKey)}
+              </option>
+            ))}
           </select>
         </Field>
-        <Field label="Notificações">
+        <Field label={t("profile.notifications")}>
           <div className="flex flex-col" style={{ gap: 8 }}>
             <label className="flex items-center gap-2" style={{ fontSize: 13 }}>
               <input
@@ -309,7 +275,7 @@ function ProfilePage() {
                 checked={notifyEmail}
                 onChange={(e) => setNotifyEmail(e.target.checked)}
               />
-              Email
+              {t("profile.notifyEmail")}
             </label>
             <label className="flex items-center gap-2" style={{ fontSize: 13 }}>
               <input
@@ -317,7 +283,7 @@ function ProfilePage() {
                 checked={notifyPush}
                 onChange={(e) => setNotifyPush(e.target.checked)}
               />
-              Push (navegador)
+              {t("profile.notifyPush")}
             </label>
             <label className="flex items-center gap-2" style={{ fontSize: 13 }}>
               <input
@@ -325,7 +291,7 @@ function ProfilePage() {
                 checked={notifySound}
                 onChange={(e) => setNotifySound(e.target.checked)}
               />
-              Som ao receber mensagem
+              {t("profile.notifySound")}
             </label>
           </div>
         </Field>

@@ -2,11 +2,12 @@ import * as React from "react";
 import { Plus, X } from "lucide-react";
 import {
   DAY_ORDER,
-  DAY_LABEL,
   type NormalizedHours,
   type TimeRange,
   type DayKey,
 } from "@/lib/working-hours";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 // Editor de jornada semanal, com suporte a mais de um bloco por dia
 // (ex.: 09:00–12:00 e 14:00–18:00, para quem para pro almoço).
@@ -32,6 +33,7 @@ export function WorkingHoursEditor({
   onChange: (next: NormalizedHours) => void;
   disabled?: boolean;
 }) {
+  const { t } = useLocale();
   const patchDay = (day: DayKey, patch: Partial<{ active: boolean; ranges: TimeRange[] }>) => {
     const current = value[day] ?? { active: false, ranges: [] };
     onChange({ ...value, [day]: { ...current, ...patch } });
@@ -70,11 +72,11 @@ export function WorkingHoursEditor({
                     })
                   }
                 />
-                <span style={{ fontSize: 13, fontWeight: 500 }}>{DAY_LABEL[day]}</span>
+                <span style={{ fontSize: 13, fontWeight: 500 }}>{t(`days.${day}Short` as MessageKey)}</span>
               </label>
 
               {!cfg.active ? (
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Folga</span>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("common.offDay")}</span>
               ) : (
                 <div className="flex flex-col flex-1" style={{ gap: 6 }}>
                   {ranges.map((r, i) => (
@@ -88,7 +90,7 @@ export function WorkingHoursEditor({
                           patchDay(day, { ranges: next });
                         }}
                       />
-                      <span style={{ fontSize: 12, color: "var(--text-muted)" }}>até</span>
+                      <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("common.until")}</span>
                       <TimeInput
                         value={r.end}
                         disabled={disabled}
@@ -105,7 +107,7 @@ export function WorkingHoursEditor({
                           onClick={() =>
                             patchDay(day, { ranges: ranges.filter((_, idx) => idx !== i) })
                           }
-                          aria-label="Remover intervalo"
+                          aria-label={t("common.removeInterval")}
                           style={iconBtn}
                         >
                           <X size={13} />
@@ -133,7 +135,7 @@ export function WorkingHoursEditor({
                       cursor: disabled ? "not-allowed" : "pointer",
                     }}
                   >
-                    <Plus size={11} /> intervalo
+                    <Plus size={11} /> {t("common.interval")}
                   </button>
                 </div>
               )}

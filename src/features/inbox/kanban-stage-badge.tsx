@@ -1,8 +1,9 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { useContactActions } from "@/hooks/use-contact-actions";
-import { BOARD_COLUMNS, systemColumnDef, type ContactCard as Contact } from "./data";
+import { BOARD_COLUMNS, kanbanColumnLabel, systemColumnDef, type ContactCard as Contact } from "./data";
 import { SYSTEM_COLUMN_ICON } from "./kanban-column";
+import { useLocale } from "@/i18n/locale-provider";
 
 export function KanbanStageBadge({
   contact,
@@ -12,10 +13,12 @@ export function KanbanStageBadge({
   onMoved?: (column: string) => void;
 }) {
   const actions = useContactActions();
+  const { t, locale } = useLocale();
   const [open, setOpen] = React.useState(false);
   const wrapRef = React.useRef<HTMLDivElement | null>(null);
 
   const current = systemColumnDef(contact.kanban_column) ?? systemColumnDef("waiting")!;
+  const currentLabel = kanbanColumnLabel(current.slug, locale, current.label);
 
   React.useEffect(() => {
     if (!open) return;
@@ -48,7 +51,7 @@ export function KanbanStageBadge({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        title={`Etapa no Kanban: ${current.label}. Clique para mover.`}
+        title={t("inbox.kanbanStage", { label: currentLabel })}
         aria-haspopup="listbox"
         aria-expanded={open}
         className="inline-flex items-center"
@@ -76,14 +79,14 @@ export function KanbanStageBadge({
             flexShrink: 0,
           }}
         />
-        <span className="truncate">{current.label}</span>
+        <span className="truncate">{currentLabel}</span>
         <ChevronDown size={11} style={{ flexShrink: 0, color: "var(--text-muted)" }} />
       </button>
 
       {open ? (
         <div
           role="listbox"
-          aria-label="Mover para coluna"
+          aria-label={t("inbox.moveColumn")}
           style={{
             position: "absolute",
             top: "calc(100% + 4px)",
@@ -132,7 +135,7 @@ export function KanbanStageBadge({
                   <SystemIcon size={13} aria-hidden style={{ color: col.color, flexShrink: 0 }} />
                 ) : null}
                 <span className="truncate" style={{ flex: 1 }}>
-                  {col.label}
+                  {kanbanColumnLabel(col.slug, locale, col.label)}
                 </span>
               </button>
             );

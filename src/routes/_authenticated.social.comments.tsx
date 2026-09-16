@@ -17,12 +17,14 @@ import {
   syncSocialCommentsInbox,
 } from "@/lib/social-comments.functions";
 import { formatCommentAge, snippet } from "@/lib/social-comment-inbox";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/_authenticated/social/comments")({
   component: SocialCommentsPage,
 });
 
 function SocialCommentsPage() {
+  const { t } = useLocale();
   const search = useRouterState({ select: (s) => s.location.search }) as {
     channel?: string;
     postId?: string;
@@ -103,7 +105,7 @@ function SocialCommentsPage() {
   if (!cap.comments) {
     return (
       <p style={{ fontSize: 14, color: "var(--text-muted)", maxWidth: 520 }}>
-        O TikTok não tem API de comentários. Use o app do TikTok, ou troque o canal acima.
+        {t("social.tiktokNoComments")}
       </p>
     );
   }
@@ -127,10 +129,10 @@ function SocialCommentsPage() {
     <div className="flex flex-col" style={{ gap: 14, maxWidth: 1100 }}>
       <div className="flex" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <button type="button" style={chip(!unreadOnly)} onClick={() => setUnreadOnly(false)}>
-          Todos
+          {t("social.all")}
         </button>
         <button type="button" style={chip(unreadOnly)} onClick={() => setUnreadOnly(true)}>
-          Não lidos
+          {t("social.unread")}
           {(inboxQ.data?.unreadTotal ?? 0) > 0 ? ` · ${inboxQ.data!.unreadTotal}` : ""}
         </button>
         {syncM.data?.warning && (
@@ -198,7 +200,7 @@ function SocialCommentsPage() {
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 12, color: "var(--text-primary)" }}>
-                    {snippet(p.baseText || "Sem texto", 42)}
+                    {snippet(p.baseText || t("social.noTextSnippet"), 42)}
                   </div>
                   {p.unreadCount > 0 && (
                     <div style={{ fontSize: 11, color: "var(--brand-400)" }}>
@@ -232,18 +234,18 @@ function SocialCommentsPage() {
           }}
         >
           {inboxQ.isLoading && !inboxQ.data ? (
-            <p style={{ fontSize: 13, color: "var(--text-muted)", padding: 14 }}>Carregando comentários…</p>
+            <p style={{ fontSize: 13, color: "var(--text-muted)", padding: 14 }}>{t("social.loadingComments")}</p>
           ) : inboxQ.error ? (
             <p style={{ fontSize: 13, color: "var(--text-muted)", padding: 14 }}>
-              Comentários indisponíveis no momento.
+              {t("common.loadError")}
             </p>
           ) : comments.length === 0 ? (
             <p style={{ fontSize: 13, color: "var(--text-muted)", padding: 14 }}>
               {unreadOnly
-                ? "Nada novo neste filtro."
+                ? t("social.nothingNew")
                 : syncM.data?.warning
-                  ? "Ainda não há comentários gravados. A atualização da rede não rodou — no ar, comentários novos entram sozinhos."
-                  : "Nenhum comentário neste canal ainda. Publique e aguarde, ou volte em alguns segundos."}
+                  ? t("social.noCommentsRecorded")
+                  : t("social.noCommentsChannel")}
             </p>
           ) : (
             <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -291,7 +293,7 @@ function SocialCommentsPage() {
                         {snippet(c.message || "—", 90)}
                       </div>
                       <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>
-                        {snippet(c.postText || "Post", 48)}
+                        {snippet(c.postText || t("social.post"), 48)}
                       </div>
                     </button>
                   </li>

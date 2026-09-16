@@ -9,6 +9,7 @@ import {
   uploadSocialMedia,
 } from "@/lib/social-media-upload";
 import { mediaTypeFromMimeOrUrl } from "@/lib/social-post-validation";
+import { useLocale } from "@/i18n/locale-provider";
 
 type Props = {
   items: StoredMediaItem[];
@@ -19,6 +20,7 @@ type Props = {
 };
 
 export function MediaDropzone({ items, onChange, ownerUserId, accept, helper }: Props) {
+  const { t } = useLocale();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
@@ -28,7 +30,7 @@ export function MediaDropzone({ items, onChange, ownerUserId, accept, helper }: 
 
   const addFiles = async (files: FileList | File[]) => {
     if (!ownerUserId) {
-      toast.error("Sessão expirada. Entre de novo.");
+      toast.error(t("social.sessionExpired"));
       return;
     }
     const list = Array.from(files);
@@ -39,7 +41,7 @@ export function MediaDropzone({ items, onChange, ownerUserId, accept, helper }: 
       for (const file of list) {
         const check = classifyFile(file);
         if (!check.ok) {
-          toast.error(check.reason ?? "Arquivo inválido.");
+          toast.error(check.reason ?? t("social.invalidFile"));
           continue;
         }
         const uploaded = await uploadSocialMedia(file, ownerUserId);
@@ -67,7 +69,7 @@ export function MediaDropzone({ items, onChange, ownerUserId, accept, helper }: 
       }
       onChange(next);
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha no upload.");
+      toast.error(e?.message ?? t("social.uploadFailDot"));
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -80,7 +82,7 @@ export function MediaDropzone({ items, onChange, ownerUserId, accept, helper }: 
     try {
       new URL(raw);
     } catch {
-      toast.error("URL inválida.");
+      toast.error(t("social.invalidUrl"));
       return;
     }
     const type = mediaTypeFromMimeOrUrl(undefined, raw);
@@ -156,10 +158,10 @@ export function MediaDropzone({ items, onChange, ownerUserId, accept, helper }: 
         ) : (
           <>
             <div style={{ fontSize: 14, fontWeight: 600 }}>
-              {helper ? `Arraste aqui` : "Arraste foto ou vídeo"}
+              {helper ? t("social.dropHere") : t("social.dropMedia")}
             </div>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-              {helper ?? "ou clique para escolher. JPEG, PNG, WebP, GIF · MP4, MOV, WebM"}
+              {helper ?? t("social.orChoose")}
             </div>
             <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>
               Foto até 15 MB · vídeo até 500 MB
@@ -220,7 +222,7 @@ export function MediaDropzone({ items, onChange, ownerUserId, accept, helper }: 
                     <ImageIcon size={14} style={{ color: "var(--brand-400)" }} />
                   )}
                   <span style={{ fontSize: 13, fontWeight: 600 }}>
-                    {it.type === "video" ? "Vídeo" : "Foto"}
+                    {it.type === "video" ? t("social.video") : t("social.photo")}
                   </span>
                 </div>
                 <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
@@ -232,7 +234,7 @@ export function MediaDropzone({ items, onChange, ownerUserId, accept, helper }: 
               <button
                 type="button"
                 onClick={() => onChange(items.filter((_, i) => i !== idx))}
-                aria-label="Remover"
+                aria-label={t("common.remove")}
                 style={{
                   background: "transparent",
                   border: "none",
@@ -264,7 +266,7 @@ export function MediaDropzone({ items, onChange, ownerUserId, accept, helper }: 
         }}
       >
         <Link2 size={13} />
-        {showUrl ? "Ocultar link público" : "Já tenho um link público"}
+        {showUrl ? t("social.hidePublicLink") : t("social.havePublicLink")}
       </button>
       {showUrl && (
         <div className="flex" style={{ gap: 8 }}>

@@ -10,6 +10,7 @@ import {
 } from "@/lib/assignment.functions";
 import { listDepartments } from "@/lib/departments.functions";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { useLocale } from "@/i18n/locale-provider";
 
 interface Props {
   open: boolean;
@@ -28,6 +29,7 @@ export function TransferConversationModal({
   onClose,
   onAssigned,
 }: Props) {
+  const { t } = useLocale();
   const { caps } = useWorkspacePlan();
   const fetchMembers = useServerFn(listAssignableMembers);
   const fetchDepartments = useServerFn(listDepartments);
@@ -104,14 +106,16 @@ export function TransferConversationModal({
       const nomeDept = departments.find((d) => d.id === deptId)?.name;
       toast.success(
         res.agentUserId
-          ? `Atendimento transferido para ${escolhido?.full_name || escolhido?.email || "membro"}`
+          ? t("inbox.transferredTo", {
+              name: escolhido?.full_name || escolhido?.email || t("inbox.transferredToMember"),
+            })
           : nomeDept
-            ? `Conversa enviada para ${nomeDept} — ninguém no rodízio ainda`
-            : "Conversa devolvida para a IA",
+            ? t("inbox.sentToDeptEmpty", { dept: nomeDept })
+            : t("inbox.releasedToAi"),
       );
       onClose();
     } catch (e: any) {
-      toast.error("Falha ao transferir", { description: e?.message ?? String(e) });
+      toast.error(t("inbox.transferFail"), { description: e?.message ?? String(e) });
     } finally {
       setSubmitting(null);
     }
@@ -123,10 +127,10 @@ export function TransferConversationModal({
     try {
       const res = await assignFn({ data: { contactId, agentUserId: null } });
       onAssigned(res.agentUserId, null);
-      toast.success("Conversa devolvida para a IA");
+      toast.success(t("inbox.releasedToAi"));
       onClose();
     } catch (e: any) {
-      toast.error("Falha ao devolver para a IA", { description: e?.message ?? String(e) });
+      toast.error(t("inbox.releaseToAiFailShort"), { description: e?.message ?? String(e) });
     } finally {
       setSubmitting(null);
     }
@@ -134,13 +138,16 @@ export function TransferConversationModal({
 
   if (!open || !contactId) return null;
 
-  const ROLE_LABEL: Record<string, string> = { manager: "Manager", agent: "Agente" };
+  const ROLE_LABEL: Record<string, string> = {
+    manager: t("inbox.roleManager"),
+    agent: t("inbox.roleAgent"),
+  };
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Transferir atendimento"
+      aria-label={t("inbox.transferAria")}
       onClick={() => !submitting && onClose()}
       style={{
         position: "fixed",
@@ -180,12 +187,12 @@ export function TransferConversationModal({
         >
           <UserPlus size={18} />
           <div style={{ fontWeight: 600, fontSize: 15, flex: 1 }}>
-            Transferir atendimento
+            {t("inbox.transferTitle")}
           </div>
           <button
             onClick={onClose}
             disabled={!!submitting}
-            aria-label="Fechar"
+            aria-label={t("common.close")}
             style={{
               background: "transparent",
               border: "none",
@@ -209,7 +216,7 @@ export function TransferConversationModal({
               color: "var(--text-secondary)",
             }}
           >
-            Conversa com{" "}
+            {t("inbox.chatWith")}{" "}
             <span style={{ color: "var(--text-primary)", fontWeight: 500 }}>
               {contactName}
             </span>
@@ -228,10 +235,10 @@ export function TransferConversationModal({
                 marginBottom: 6,
               }}
             >
-              Departamento
+              {t("inbox.department")}
             </div>
             <div className="flex flex-wrap items-center" style={{ gap: 6 }}>
-              {[{ id: null as string | null, name: "Todos" }, ...departments].map((d) => {
+              {[{ id: null as string | null, name: t("inbox.deptAll") }, ...departments].map((d) => {
                 const ativo = deptId === d.id;
                 return (
                   <button
@@ -282,7 +289,7 @@ export function TransferConversationModal({
                 ) : (
                   <UserPlus size={14} />
                 )}
-                Enviar ao departamento — o rodízio escolhe
+                {t("inbox.sendToDept")}
               </button>
             )}
           </div>
@@ -306,7 +313,7 @@ export function TransferConversationModal({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar membro"
+              placeholder={t("inbox.searchMember")}
               style={{
                 flex: 1,
                 background: "transparent",
@@ -327,7 +334,7 @@ export function TransferConversationModal({
             </div>
           ) : membersQ.isError ? (
             <div style={{ padding: 24, textAlign: "center", color: "#EF4444", fontSize: 13 }}>
-              Falha ao carregar membros
+              {t("inbox.membersLoadFail")}
             </div>
           ) : filtered.length === 0 ? (
             <div
@@ -338,13 +345,13 @@ export function TransferConversationModal({
                 fontSize: 13,
               }}
             >
-              Nenhum membro encontrado
+              {t("inbox.noMembers")}
             </div>
           ) : (
             filtered.map((m) => {
               const isCurrent = m.user_id === currentAssignedAgentId;
               const busy = submitting === m.user_id;
-              const displayName = m.full_name || m.email || "Sem nome";
+              const displayName = m.full_name || m.email || t("inbox.unnamed");
               return (
                 <button
                   key={m.user_id}
@@ -404,7 +411,7 @@ export function TransferConversationModal({
                             color: "var(--text-secondary)",
                           }}
                         >
-                          Você
+                          {t("inbox.you")}
                         </span>
                       )}
                     </div>
@@ -425,7 +432,7 @@ export function TransferConversationModal({
                         fontWeight: 600,
                       }}
                     >
-                      <Check size={14} /> Atual
+                      <Check size={14} /> {t("inbox.current")}
                     </span>
                   ) : null}
                 </button>
@@ -467,7 +474,7 @@ export function TransferConversationModal({
               ) : (
                 <UserMinus size={14} />
               )}
-              Devolver para a IA
+              {t("inbox.releaseToAi")}
             </button>
           ) : (
             <span />
@@ -485,7 +492,7 @@ export function TransferConversationModal({
               fontSize: 13,
             }}
           >
-            Cancelar
+            {t("common.cancel")}
           </button>
         </div>
       </div>

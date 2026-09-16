@@ -25,6 +25,7 @@ import { Card } from "@/components/ui/card";
 import { ListPagination } from "@/components/list-pagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { NewContactModal } from "@/features/inbox/new-contact-modal";
+import { useLocale } from "@/i18n/locale-provider";
 
 /**
  * Tela de CLIENTES — o CRM, não uma terceira caixa de entrada.
@@ -47,6 +48,7 @@ export const Route = createFileRoute("/_authenticated/contacts")({
 });
 
 function ContactsPage() {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const [contacts, setContacts] = React.useState<ContactCard[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -202,14 +204,14 @@ function ContactsPage() {
       <div className="flex flex-wrap items-center justify-between" style={{ gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
-            Clientes
+            {t("contacts.title")}
           </h1>
           <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
             {loading
-              ? "Carregando…"
+              ? t("common.loading")
               : isFiltering
-                ? `${filtered.length} de ${clients.length} cliente${clients.length === 1 ? "" : "s"}`
-                : `${clients.length} cliente${clients.length === 1 ? "" : "s"}`}
+                ? t("contacts.ofTotal", { filtered: filtered.length, total: clients.length })
+                : t(clients.length === 1 ? "contacts.countOne" : "contacts.countMany", { n: clients.length })}
           </p>
         </div>
 
@@ -230,8 +232,8 @@ function ContactsPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar por nome, telefone, e-mail ou cidade…"
-              aria-label="Buscar clientes"
+              placeholder={t("contacts.searchPlaceholder")}
+              aria-label={t("contacts.searchAria")}
               style={{
                 flex: 1,
                 background: "transparent",
@@ -250,23 +252,23 @@ function ContactsPage() {
               // filtrou por tag ou busca, o CSV segue esse recorte. Menos
               // "por que apareceu esse contato aqui?" depois.
               if (filtered.length === 0) {
-                notify.info("Nada para exportar com este filtro.");
+                notify.info(t("contacts.exportNone"));
                 return;
               }
               const cols: CsvColumn<ContactCard>[] = [
-                { header: "Nome", value: (c) => c.name },
-                { header: "Telefone", value: (c) => formatPhone(c.phone) },
-                { header: "E-mail", value: (c) => c.email ?? "" },
+                { header: t("contacts.colName"), value: (c) => c.name },
+                { header: t("contacts.colPhone"), value: (c) => formatPhone(c.phone) },
+                { header: t("contacts.colEmail"), value: (c) => c.email ?? "" },
                 {
-                  header: "Documento",
+                  header: t("contacts.colDocument"),
                   value: (c) => c.document_number ?? "",
                 },
                 {
-                  header: "Nascimento",
+                  header: t("contacts.colBirth"),
                   value: (c) => c.birth_date ?? "",
                 },
                 {
-                  header: "Endereço",
+                  header: t("contacts.colAddress"),
                   value: (c) =>
                     [
                       c.street,
@@ -280,18 +282,20 @@ function ContactsPage() {
                       .filter(Boolean)
                       .join(", "),
                 },
-                { header: "Tags", value: (c) => (c.tags ?? []).join("; ") },
-                { header: "Notas", value: (c) => c.notes ?? "" },
+                { header: t("contacts.colTags"), value: (c) => (c.tags ?? []).join("; ") },
+                { header: t("contacts.colNotes"), value: (c) => c.notes ?? "" },
               ];
               const csv = toCsv(filtered, cols);
               downloadCsv(`clientes-${csvTimestamp()}`, csv);
               notify.success(
-                `Exportados ${filtered.length} cliente${filtered.length === 1 ? "" : "s"}.`,
+                t(filtered.length === 1 ? "contacts.exportedOne" : "contacts.exportedMany", {
+                  n: filtered.length,
+                }),
               );
             }}
             className="inline-flex items-center"
-            title="Exportar clientes filtrados em CSV"
-            aria-label="Exportar CSV"
+            title={t("contacts.exportTitle")}
+            aria-label={t("contacts.exportAria")}
             style={{
               gap: 6,
               height: 32,
@@ -306,7 +310,7 @@ function ContactsPage() {
             }}
           >
             <Download size={14} />
-            Exportar
+            {t("common.export")}
           </button>
 
           <button
@@ -315,7 +319,7 @@ function ContactsPage() {
             className="btn-primary"
           >
             <Plus size={14} />
-            Novo Cliente
+            {t("contacts.newClient")}
           </button>
         </div>
       </div>
@@ -352,40 +356,43 @@ function ContactsPage() {
       ) : loadError ? (
         <SharedEmptyState
           icon={<AlertTriangle size={48} style={{ color: "#EF4444" }} aria-hidden="true" />}
-          title="Não foi possível carregar os clientes"
-          description={`Supabase retornou: ${loadError}`}
+          title={t("contacts.loadFail")}
+          description={t("contacts.supabaseError", { error: loadError })}
         />
       ) : legacySchema ? (
         <SharedEmptyState
           icon={<Database size={48} style={{ color: "#F59E0B" }} aria-hidden="true" />}
-          title="Cadastro de clientes indisponível neste banco"
-          description="As colunas de CRM ainda não foram aplicadas. Rode supabase/manual/20260802000000_contact_crm_fields.sql no SQL Editor do Supabase."
+          title={t("contacts.crmUnavailable")}
+          description={t("contacts.crmUnavailableBody")}
         />
       ) : contacts.length === 0 ? (
         <SharedEmptyState
           icon={<Users size={48} style={{ color: "var(--brand-400)" }} aria-hidden="true" />}
-          title="Você ainda não tem contatos"
-          description="Conecte seu WhatsApp para começar a receber conversas — depois preencha a ficha de quem virar cliente."
+          title={t("contacts.noContactsYet")}
+          description={t("contacts.noContactsBody")}
           action={{
-            label: "Conectar WhatsApp",
+            label: t("contacts.connectWhatsapp"),
             onClick: () => (window.location.href = "/connections"),
           }}
         />
       ) : clients.length === 0 ? (
         <SharedEmptyState
           icon={<MessageSquare size={48} style={{ color: "var(--brand-400)" }} aria-hidden="true" />}
-          title="Nenhum cliente cadastrado ainda"
-          description={`Você tem ${contacts.length} contato${contacts.length === 1 ? "" : "s"} no WhatsApp. Abra uma conversa e preencha a ficha na aba Contato — e-mail, documento ou endereço — para o contato aparecer aqui como cliente.`}
+          title={t("contacts.empty")}
+          description={t(
+            contacts.length === 1 ? "contacts.whatsappOnlyOne" : "contacts.whatsappOnlyMany",
+            { n: contacts.length },
+          )}
           action={{
-            label: "Ir para Conversas",
+            label: t("contacts.goInbox"),
             onClick: () => navigate({ to: "/inbox" }),
           }}
         />
       ) : filtered.length === 0 ? (
         <SharedEmptyState
           icon={<Search size={48} style={{ color: "var(--text-muted)" }} aria-hidden="true" />}
-          title="Nenhum cliente encontrado"
-          description="Tente ajustar a busca ou a etiqueta selecionada."
+          title={t("contacts.emptySearch")}
+          description={t("contacts.emptySearchBody")}
         />
       ) : (
         <ContactTable
@@ -499,19 +506,20 @@ function ContactTable({
   onOpen: (c: ContactCard) => void;
   footer?: React.ReactNode;
 }) {
+  const { t } = useLocale();
   return (
     <Card style={{ overflow: "hidden" }}>
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 720 }}>
           <thead>
             <tr style={{ background: "var(--bg-overlay)" }}>
-              <Th sticky>Cliente</Th>
-              <Th>Telefone</Th>
-              <Th>E-mail</Th>
-              <Th>Documento</Th>
-              <Th>Cidade</Th>
-              <Th>Etiquetas</Th>
-              <Th align="right">Última interação</Th>
+              <Th sticky>{t("contacts.colClient")}</Th>
+              <Th>{t("contacts.colPhone")}</Th>
+              <Th>{t("contacts.colEmail")}</Th>
+              <Th>{t("contacts.colDocument")}</Th>
+              <Th>{t("contacts.colCity")}</Th>
+              <Th>{t("contacts.colTagsTable")}</Th>
+              <Th align="right">{t("contacts.lastInteraction")}</Th>
             </tr>
           </thead>
           <tbody>

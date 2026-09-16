@@ -3,9 +3,16 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { BrandLockup } from "@/components/brand-mark";
 import type { PlatformBrand } from "@/lib/platform-brand.functions";
-import { MARKETING_BENEFITS } from "@/features/marketing/benefits";
-import { MARKETING_FAQ } from "@/features/marketing/faq";
-import { formatBrl, MARKETING_PLANS } from "@/features/marketing/plans";
+import { formatBrl } from "@/features/marketing/plans";
+import {
+  landingBenefits,
+  landingFaq,
+  landingPlans,
+} from "@/features/marketing/landing-i18n";
+import { useLocale } from "@/i18n/locale-provider";
+import { persistPublicLocale, publicHomePath } from "@/i18n/public-locale";
+import { UI_LOCALES, type UiLocale } from "@/i18n";
+import { useNavigate } from "@tanstack/react-router";
 
 type NavItem = { href: string; label: string; hint?: string };
 
@@ -16,52 +23,58 @@ type NavGroup = {
   items: NavItem[];
 };
 
-const NAV_GROUPS: NavGroup[] = [
-  {
-    id: "produto",
-    label: "Produto",
-    href: "#produto",
-    items: [
-      { href: "#produto", label: "Demonstração ao vivo", hint: "A secretária atendendo e marcando horário" },
-      { href: "#como-funciona", label: "Jornada completa", hint: "Do primeiro \"oi\" ao lembrete" },
-      { href: "#planos", label: "Planos e garantia", hint: "Começar, Recepção e Operação" },
-    ],
-  },
-  {
-    id: "como-funciona",
-    label: "Como funciona",
-    href: "#como-funciona",
-    items: MARKETING_BENEFITS.map((benefit) => ({
-      href: `#beneficio-${benefit.scene}`,
-      label: benefit.eyebrow,
-      hint: benefit.title,
-    })),
-  },
-  {
-    id: "planos",
-    label: "Planos",
-    href: "#planos",
-    items: MARKETING_PLANS.map((plan) => ({
-      href: `#plano-${plan.id}`,
-      label: plan.name,
-      hint: `${formatBrl(plan.price)}${plan.period} · ${plan.audience}`,
-    })),
-  },
-  {
-    id: "faq",
-    label: "Dúvidas",
-    href: "#faq",
-    items: [
-      ...MARKETING_FAQ.slice(0, 5).map((item) => ({
-        href: `#faq-${item.id}`,
-        label: item.q,
-      })),
-      { href: "#faq", label: "Ver todas as dúvidas" },
-    ],
-  },
-];
+const SECTION_IDS = ["produto", "como-funciona", "planos", "faq"];
 
-const SECTION_IDS = NAV_GROUPS.map((group) => group.id);
+function useNavGroups(): NavGroup[] {
+  const { t, locale } = useLocale();
+  const benefits = landingBenefits(locale);
+  const plans = landingPlans(locale);
+  const faq = landingFaq(locale);
+  return [
+    {
+      id: "produto",
+      label: t("marketing.navProduct"),
+      href: "#produto",
+      items: [
+        { href: "#produto", label: t("marketing.demoLive"), hint: t("marketing.demoLiveHint") },
+        { href: "#como-funciona", label: t("marketing.journey"), hint: t("marketing.journeyHint") },
+        { href: "#planos", label: t("marketing.plansGuarantee"), hint: t("marketing.plansGuaranteeHint") },
+      ],
+    },
+    {
+      id: "como-funciona",
+      label: t("marketing.navHow"),
+      href: "#como-funciona",
+      items: benefits.map((benefit) => ({
+        href: `#beneficio-${benefit.scene}`,
+        label: benefit.eyebrow,
+        hint: benefit.title,
+      })),
+    },
+    {
+      id: "planos",
+      label: t("marketing.navPlans"),
+      href: "#planos",
+      items: plans.map((plan) => ({
+        href: `#plano-${plan.id}`,
+        label: plan.name,
+        hint: `${formatBrl(plan.price)}${plan.period} · ${plan.audience}`,
+      })),
+    },
+    {
+      id: "faq",
+      label: t("marketing.navFaq"),
+      href: "#faq",
+      items: [
+        ...faq.slice(0, 5).map((item) => ({
+          href: `#faq-${item.id}`,
+          label: item.q,
+        })),
+        { href: "#faq", label: t("marketing.seeAllFaq") },
+      ],
+    },
+  ];
+}
 
 function hashFromHref(href: string): string | null {
   const index = href.indexOf("#");
@@ -95,7 +108,10 @@ export function bindMarketingAnchors() {
     const href = link.getAttribute("href") ?? "";
     const hash = hashFromHref(href);
     if (!hash) return;
-    const onHome = window.location.pathname === "/";
+    const onHome =
+      window.location.pathname === "/" ||
+      window.location.pathname === "/en" ||
+      window.location.pathname === "/es";
     if (href.startsWith("/#") && !onHome) return;
     if (!href.startsWith("#") && !href.startsWith("/#")) return;
     event.preventDefault();
@@ -136,6 +152,39 @@ function useActiveSection() {
   return active;
 }
 
+function LanguageSwitcher() {
+  const { t, locale } = useLocale();
+  const navigate = useNavigate();
+  return (
+    <label className="mkt-lang" style={{ fontSize: 12, color: "var(--mkt-muted)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+      <span className="sr-only">{t("marketing.langLabel")}</span>
+      <select
+        value={locale}
+        aria-label={t("marketing.langLabel")}
+        onChange={(e) => {
+          const next = e.target.value as UiLocale;
+          persistPublicLocale(next);
+          void navigate({ to: publicHomePath(next) as "/" });
+        }}
+        style={{
+          background: "transparent",
+          border: "1px solid color-mix(in oklab, var(--mkt-muted) 35%, transparent)",
+          color: "inherit",
+          borderRadius: 999,
+          padding: "4px 8px",
+          fontSize: 12,
+        }}
+      >
+        {UI_LOCALES.map((loc) => (
+          <option key={loc} value={loc}>
+            {loc === "pt" ? "PT" : loc === "en" ? "EN" : "ES"}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function MarketingHeader({
   brand,
   showNav = true,
@@ -143,6 +192,8 @@ export function MarketingHeader({
   brand?: PlatformBrand;
   showNav?: boolean;
 }) {
+  const { t } = useLocale();
+  const navGroups = useNavGroups();
   const active = useActiveSection();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
@@ -167,7 +218,7 @@ export function MarketingHeader({
         </Link>
         {showNav && (
           <nav className="mkt-nav" aria-label="Navegação da página">
-            {NAV_GROUPS.map((group) => (
+            {navGroups.map((group) => (
               <div className={`mkt-nav-item ${active === group.id ? "is-active" : ""}`} key={group.id}>
                 <a className="mkt-nav-trigger" href={group.href} aria-haspopup="true">
                   {group.label}
@@ -186,8 +237,9 @@ export function MarketingHeader({
           </nav>
         )}
         <div className="mkt-header-actions">
+          <LanguageSwitcher />
           <Link to="/login" className="mkt-login">
-            Entrar
+            {t("marketing.login")}
           </Link>
           {showNav && (
             <button
@@ -195,7 +247,7 @@ export function MarketingHeader({
               className="mkt-menu-btn"
               aria-expanded={mobileOpen}
               aria-controls="mkt-mobile-nav"
-              aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
+              aria-label={mobileOpen ? t("marketing.closeMenu") : t("marketing.openMenu")}
               onClick={() => setMobileOpen((open) => !open)}
             >
               {mobileOpen ? <X size={18} /> : <Menu size={18} />}
@@ -206,7 +258,7 @@ export function MarketingHeader({
       {showNav && mobileOpen && (
         <div className="mkt-mobile-nav" id="mkt-mobile-nav">
           <div className="mkt-container">
-            {NAV_GROUPS.map((group) => (
+            {navGroups.map((group) => (
               <div className="mkt-mobile-group" key={group.id}>
                 <a className="mkt-mobile-title" href={group.href} onClick={closeAll}>
                   {group.label}
@@ -226,6 +278,7 @@ export function MarketingHeader({
 }
 
 export function MarketingFooter({ brand }: { brand?: PlatformBrand }) {
+  const { t } = useLocale();
   return (
     <footer className="mkt-footer">
       <div className="mkt-container">
@@ -234,15 +287,15 @@ export function MarketingFooter({ brand }: { brand?: PlatformBrand }) {
             <BrandLockup markSize={23} wordHeight={15} brand={brand} forceTheme="dark" />
           </Link>
           <div className="mkt-footer-links">
-            <a href="/#produto">Produto</a>
-            <a href="/#planos">Planos</a>
-            <Link to="/termos">Termos de uso</Link>
-            <Link to="/privacidade">Privacidade</Link>
-            <Link to="/login">Entrar</Link>
+            <a href="/#produto">{t("marketing.navProduct")}</a>
+            <a href="/#planos">{t("marketing.navPlans")}</a>
+            <Link to="/termos">{t("marketing.terms")}</Link>
+            <Link to="/privacidade">{t("marketing.privacy")}</Link>
+            <Link to="/login">{t("marketing.login")}</Link>
           </div>
         </div>
         <div className="mkt-footer-bottom">
-          © {new Date().getFullYear()} chatzen. Atendimento, agenda e equipe no mesmo fluxo.
+          © {new Date().getFullYear()} chatzen. {t("marketing.footerTag")}
         </div>
       </div>
     </footer>

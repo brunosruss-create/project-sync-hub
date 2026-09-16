@@ -5,6 +5,7 @@ import { CalendarCheck, Check, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { markAppointmentAttendance } from "@/lib/appointments.functions";
 import { notify } from "@/lib/notify";
+import { useLocale } from "@/i18n/locale-provider";
 import { applyAttendanceOutcome } from "./apply-attendance";
 import {
   canMarkAttendance,
@@ -27,6 +28,7 @@ function useTick(ms = 30_000) {
 
 export function AppointmentOutcomeBar({ contactId, onResolved }: Props) {
   useTick();
+  const { t, locale } = useLocale();
   const markFn = useServerFn(markAppointmentAttendance);
   const qc = useQueryClient();
   const [busy, setBusy] = React.useState<"completed" | "no_show" | null>(null);
@@ -76,7 +78,7 @@ export function AppointmentOutcomeBar({ contactId, onResolved }: Props) {
   const picked = pickAttendanceAppointment(q.data ?? []);
   if (!picked) return null;
 
-  const when = formatAppointmentWhen(new Date(picked.starts_at));
+  const when = formatAppointmentWhen(new Date(picked.starts_at), new Date(), locale);
   const label = picked.professionalName
     ? `${when} · ${picked.professionalName}`
     : when;
@@ -99,7 +101,7 @@ export function AppointmentOutcomeBar({ contactId, onResolved }: Props) {
         console.warn("[attendance] histórico/lembrete:", e);
       });
     } catch (e) {
-      notify.error(e instanceof Error ? e.message : "Não foi possível registrar o desfecho.");
+      notify.error(e instanceof Error ? e.message : t("inbox.outcomeRegisterFail"));
     } finally {
       setBusy(null);
     }
@@ -146,7 +148,7 @@ export function AppointmentOutcomeBar({ contactId, onResolved }: Props) {
         }}
       >
         <Check size={12} />
-        {busy === "completed" ? "Salvando…" : "Compareceu"}
+        {busy === "completed" ? t("common.saving") : t("schedule.statusCompleted")}
       </button>
       <button
         type="button"
@@ -169,7 +171,7 @@ export function AppointmentOutcomeBar({ contactId, onResolved }: Props) {
         }}
       >
         <X size={12} />
-        {busy === "no_show" ? "Salvando…" : "Faltou"}
+        {busy === "no_show" ? t("common.saving") : t("schedule.statusNoShow")}
       </button>
       </>
       )}

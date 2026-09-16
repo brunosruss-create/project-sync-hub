@@ -225,7 +225,14 @@ describe("nextOpenSlots — jornada da profissional", () => {
 
   it("formata a lista sem a terça", () => {
     const text = formatOpenSlotsForPrompt(nextOpenSlots({ ...params, maxSlots: 4 }), TZ);
-    expect(text).not.toMatch(/Ter 08\/09/);
+    expect(text).not.toMatch(/08\/09/);
     expect(text).not.toBe("nenhum no período");
+  });
+
+  it("nomeia o weekday no chat_locale", () => {
+    const slots = nextOpenSlots({ ...params, maxSlots: 4 });
+    const en = formatOpenSlotsForPrompt(slots, TZ, "en");
+    expect(en).toMatch(/Mon|Tue|Wed|Thu|Fri/);
+    expect(en).not.toMatch(/Seg|Ter|Qua|Qui|Sex/);
   });
 });

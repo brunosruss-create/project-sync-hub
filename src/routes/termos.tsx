@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LEGAL_ENTITY } from "@/features/marketing/legal-entity";
 import { LegalH, LegalP, LegalPage } from "@/features/marketing/legal-page";
+import { TermosEn, TermosEs } from "@/features/marketing/legal-translated";
+import { legalLocale } from "@/features/marketing/legal-i18n";
 import { getPlatformBrand } from "@/lib/platform-brand.functions";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/termos")({
   loader: () => getPlatformBrand(),
@@ -10,9 +13,25 @@ export const Route = createFileRoute("/termos")({
 
 function Termos() {
   const brand = Route.useLoaderData();
+  const { locale, t } = useLocale();
+  const loc = legalLocale(locale);
+  if (loc === "en") {
+    return (
+      <LegalPage brand={brand} title="Terms of use">
+        <TermosEn />
+      </LegalPage>
+    );
+  }
+  if (loc === "es") {
+    return (
+      <LegalPage brand={brand} title="Términos de uso">
+        <TermosEs />
+      </LegalPage>
+    );
+  }
   const e = LEGAL_ENTITY;
   return (
-    <LegalPage brand={brand} title="Termos de uso">
+    <LegalPage brand={brand} title={t("marketing.terms")}>
       <LegalP>
         Estes termos regulam o uso da plataforma {e.product} ({e.site}), operada por {e.operator}{" "}
         (CNPJ {e.taxId}). Ao criar conta ou usar o serviço, você concorda com este texto.

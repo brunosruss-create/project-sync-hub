@@ -3,6 +3,8 @@ import {
   type SocialChannel,
   type SocialJobId,
 } from "@/features/social-compose/social-session";
+import { t } from "@/i18n";
+import { parseUiLocale, type UiLocale } from "@/i18n/locales";
 
 export type SocialChannelCapabilities = {
   comments: boolean;
@@ -62,37 +64,44 @@ export function socialJobDisabledTitle(
   job: SocialJobId,
   channel: SocialChannel,
   opts: { commentToDmPlan: boolean },
+  locale?: UiLocale | string | null,
 ): string {
+  const loc = parseUiLocale(locale);
   if (job === "comments" && !channelCapabilities(channel).comments) {
-    return "O TikTok não abre os comentários por aqui. Responda pelo app do TikTok.";
+    return t(loc, "social.tiktokNoComments");
   }
   if (job === "automations") {
-    if (!opts.commentToDmPlan) return "Automações de comentário no seu plano.";
+    if (!opts.commentToDmPlan) return t(loc, "social.commentDmPlan");
     if (!channelCapabilities(channel).commentToDmAutomation) {
-      return `Comentário → DM automática só no Instagram e no Facebook, não no ${CHANNEL_LABELS[channel]}.`;
+      return t(loc, "social.commentDmIgFb", { channel: CHANNEL_LABELS[channel] });
     }
   }
   return CHANNEL_LABELS[channel];
 }
 
-export function socialJobHint(job: SocialJobId, channel: SocialChannel): string | null {
+export function socialJobHint(
+  job: SocialJobId,
+  channel: SocialChannel,
+  locale?: UiLocale | string | null,
+): string | null {
+  const loc = parseUiLocale(locale);
   const cap = channelCapabilities(channel);
   if (job === "posts") {
-    return "Suas publicações. Abra um post para editar ou ver comentários.";
+    return t(loc, "social.yourPosts");
   }
   if (job === "compose") {
-    return "Escolha as redes. Cada uma publica no seu formato, com a mesma mídia e legenda.";
+    return t(loc, "social.pickNetworks");
   }
   if (job === "comments") {
     if (!cap.comments) return null;
     if (cap.privateReply) {
-      return "Resposta pública no comentário, ou Direct (até 7 dias). Chat ao vivo continua em Conversas.";
+      return t(loc, "social.igCommentHint");
     }
-    return "Comentários deste vídeo. Aprovar ou rejeitar no YouTube. Sem Direct.";
+    return t(loc, "social.ytCommentHint");
   }
   if (job === "automations") {
     if (!cap.commentToDmAutomation) return null;
-    return "Isto não publica e não é você respondendo agora. Quando alguém comentar a palavra neste canal, o sistema manda a DM sozinho.";
+    return t(loc, "social.commentToDmHint");
   }
   return null;
 }

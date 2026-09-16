@@ -25,6 +25,7 @@ import {
   socialJobDisabledTitle,
   socialJobHint,
 } from "@/features/social-compose/social-channel-capabilities";
+import { useLocale } from "@/i18n/locale-provider";
 
 const JOB_ICONS = {
   posts: Image,
@@ -33,6 +34,7 @@ const JOB_ICONS = {
 } as const;
 
 export function SocialSessionChrome() {
+  const { t, locale } = useLocale();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const rawSearch = useRouterState({ select: (s) => s.location.search });
   const navigate = useNavigate();
@@ -61,16 +63,16 @@ export function SocialSessionChrome() {
   const job = jobFromPath(path);
   const plan = { commentToDmPlan: caps.comment_to_dm };
   const heading = /^\/social\/posts\/[^/]+$/.test(path)
-    ? "Editar post"
+    ? t("social.editPost")
     : path.startsWith("/social/accounts")
-      ? "Menus"
+      ? t("social.menus")
       : path.startsWith("/social/permissions")
-        ? "Permissões"
+        ? t("social.permissions")
         : job === "posts"
-          ? "Publicações"
-          : jobTitle(job);
+          ? t("social.publications")
+          : jobTitle(job, locale);
   const accountName = connectedAccountName(accounts, channel);
-  const hint = socialJobHint(job, channel);
+  const hint = socialJobHint(job, channel, locale);
   // Canal só faz sentido onde o conteúdo é por-rede (Comentários, Automações).
   // Em Posts a lista é única; no Novo post a escolha de redes é multi-seleção
   // dentro da própria tela, então não há aba Canal aqui.
@@ -153,11 +155,17 @@ export function SocialSessionChrome() {
               return (
                 <span
                   key={j.id}
-                  title={socialJobDisabledTitle(j.id as SocialJobId, channel, plan)}
+                  title={socialJobDisabledTitle(j.id as SocialJobId, channel, plan, locale)}
                   style={jobTabStyle(on, false)}
                 >
                   {Icon ? <Icon size={14} /> : null}
-                  {j.label}
+                  {j.id === "posts"
+                    ? t("social.posts")
+                    : j.id === "compose"
+                      ? t("social.composeNew")
+                      : j.id === "comments"
+                        ? t("social.comments")
+                        : t("social.automations")}
                 </span>
               );
             }
@@ -171,7 +179,13 @@ export function SocialSessionChrome() {
                 style={jobTabStyle(on, true)}
               >
                 {Icon ? <Icon size={14} /> : null}
-                {j.label}
+                {j.id === "posts"
+                  ? t("social.posts")
+                  : j.id === "compose"
+                    ? t("social.composeNew")
+                    : j.id === "comments"
+                      ? t("social.comments")
+                      : t("social.automations")}
                 {j.id === "comments" && (unreadQ.data?.total ?? 0) > 0 ? (
                   <span style={{ fontSize: 11, fontWeight: 600 }}>
                     {unreadQ.data!.total > 99 ? "99+" : unreadQ.data!.total}
@@ -202,12 +216,12 @@ export function SocialSessionChrome() {
           }}
         >
           <Plus size={14} />
-          Novo post
+          {t("social.newPost")}
         </Link>
         </div>
         {showChannels && (
         <div className="flex flex-wrap" style={{ gap: 10, alignItems: "center" }}>
-          <span style={{ fontSize: 12, color: "var(--text-muted)", marginRight: 4 }}>Canal</span>
+          <span style={{ fontSize: 12, color: "var(--text-muted)", marginRight: 4 }}>{t("social.channel")}</span>
           {SOCIAL_CHANNELS.map((ch) => {
             const connected = isChannelConnected(accounts, ch);
             const on = ch === channel;
@@ -221,7 +235,7 @@ export function SocialSessionChrome() {
                 type="button"
                 disabled={!connected}
                 onClick={() => go(path, ch)}
-                title={connected ? CHANNEL_LABELS[ch] : "Conecte em Integrações"}
+                title={connected ? CHANNEL_LABELS[ch] : t("social.connectInChannels")}
                 style={{
                   height: 32,
                   padding: "0 8px",

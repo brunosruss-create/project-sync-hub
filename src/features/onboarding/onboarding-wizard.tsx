@@ -74,8 +74,17 @@ import {
   inputStyle,
   textareaStyle,
 } from "@/features/onboarding/onboarding-styles";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey, UiLocale } from "@/i18n";
+import { defaultMessageText } from "@/lib/message-defaults-i18n";
 
 const TONES = ["Formal", "Amigável", "Casual"] as const;
+
+function defaultTransferKeywords(locale: UiLocale): string[] {
+  if (locale === "en") return ["human", "agent", "complaint"];
+  if (locale === "es") return ["humano", "agente", "reclamo"];
+  return ["humano", "atendente", "reclamação"];
+}
 
 type SegmentRow = {
   id: string;
@@ -86,6 +95,7 @@ type SegmentRow = {
 type ServiceRow = { id: string; name: string; duration_minutes: number; price_cents: number };
 
 export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
+  const { t, locale } = useLocale();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
@@ -124,9 +134,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const [phone, setPhone] = React.useState("");
   const [site, setSite] = React.useState("");
   const [welcomeEnabled, setWelcomeEnabled] = React.useState(false);
-  const [welcome, setWelcome] = React.useState(
-    "Olá! Bem-vindo(a). Em instantes um atendente irá responder.",
-  );
+  const [welcome, setWelcome] = React.useState("");
 
   const [aiEnabled, setAiEnabled] = React.useState(true);
   const [aiName, setAiName] = React.useState("Sofia");
@@ -139,12 +147,10 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const [aiAlwaysOpen, setAiAlwaysOpen] = React.useState(false);
   const hoursBeforeAlways = React.useRef<AiWorkingHours | null>(null);
   const [offHoursEnabled, setOffHoursEnabled] = React.useState(false);
-  const [offHoursMsg, setOffHoursMsg] = React.useState(
-    "No momento estamos fora do horário de atendimento. Retornaremos em breve.",
-  );
+  const [offHoursMsg, setOffHoursMsg] = React.useState("");
 
   const [maxMessages, setMaxMessages] = React.useState(5);
-  const [keywords, setKeywords] = React.useState<string[]>(["humano", "atendente", "reclamação"]);
+  const [keywords, setKeywords] = React.useState<string[]>([]);
   const [kwInput, setKwInput] = React.useState("");
 
   const [autoSchedule, setAutoSchedule] = React.useState(false);
@@ -239,7 +245,9 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       setPhone(p.business_phone ?? "");
       setSite(p.business_website ?? "");
       setWelcomeEnabled(p.welcome_message_enabled ?? false);
-      if (p.welcome_message) setWelcome(p.welcome_message);
+      setWelcome(p.welcome_message || defaultMessageText("welcome", locale));
+    } else {
+      setWelcome(defaultMessageText("welcome", locale));
     }
     if (ai) {
       setAiEnabled(!!ai.ai_enabled);
@@ -253,10 +261,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       setAiHours(mergedAi);
       setAiAlwaysOpen(isAlwaysOpenAi(mergedAi));
       setOffHoursEnabled(ai.ai_out_of_hours_enabled ?? false);
-      if (ai.ai_out_of_hours_message) setOffHoursMsg(ai.ai_out_of_hours_message);
+      setOffHoursMsg(ai.ai_out_of_hours_message || defaultMessageText("out_of_hours", locale));
       setMaxMessages(ai.ai_transfer_after_messages ?? 5);
-      if (Array.isArray(ai.ai_transfer_keywords)) {
+      if (Array.isArray(ai.ai_transfer_keywords) && ai.ai_transfer_keywords.length > 0) {
         setKeywords(ai.ai_transfer_keywords as string[]);
+      } else {
+        setKeywords(defaultTransferKeywords(locale));
       }
       setAutoSchedule(!!ai.ai_schedule_enabled);
       setMinAdvance((anyAi.ai_min_advance_hours as number | undefined) ?? 2);
@@ -272,9 +282,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       setFollowupOnGhost((anyAi.followup_on_ghost as boolean | undefined) ?? true);
       setFollowupOnNoShow((anyAi.followup_on_no_show as boolean | undefined) ?? true);
       setFollowupRespectAiHours((anyAi.followup_respect_ai_hours as boolean | undefined) ?? true);
+    } else {
+      setOffHoursMsg(defaultMessageText("out_of_hours", locale));
+      setKeywords(defaultTransferKeywords(locale));
     }
     setHydrated(true);
-  }, [profileQ.data, aiQ.data, profileQ.isLoading, aiQ.isLoading, hydrated]);
+  }, [profileQ.data, aiQ.data, profileQ.isLoading, aiQ.isLoading, hydrated, locale]);
 
   const segments = (segmentsQ.data?.segments ?? []) as SegmentRow[];
   const selectedSegment = segments.find((s) => s.id === segmentId);
@@ -335,8 +348,8 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
 
   const persistIdentity = async (applyDefaults: boolean) => {
     const name = businessName.trim();
-    if (!name) throw new Error("Informe o nome do negócio");
-    if (!segmentId) throw new Error("Selecione o segmento");
+    if (!name) throw new Error(t("onboarding.nameRequired"));
+    if (!segmentId) throw new Error(t("onboarding.selectSegment"));
     if (applyDefaults) {
       await updateSegmentFn({ data: { business_name: name, segment_id: segmentId } });
     }
@@ -348,7 +361,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
 
   const persistHoursAndContact = async () => {
     const name = businessName.trim();
-    if (!name || !segmentId) throw new Error("Volte e complete o nome e o segmento");
+    if (!name || !segmentId) throw new Error(t("onboarding.completeNameSegment"));
     await updateProfileFn({
       data: {
         business_name: name,
@@ -423,7 +436,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
 
   const handleNext = async () => {
     if (currentId === "whatsapp" && !whatsappConnected) {
-      toast.error("Conecte o WhatsApp para continuar — oficial ou QR.");
+      toast.error(t("onboarding.connectChannel"));
       return;
     }
     setBusy(true);
@@ -435,7 +448,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       ]);
       go(adjacentStepIndex(step, 1, stepCtx));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não foi possível salvar este passo");
+      toast.error(e instanceof Error ? e.message : t("onboarding.saveFail"));
     } finally {
       setBusy(false);
     }
@@ -448,7 +461,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       await saveCurrent(currentId);
       go(adjacentStepIndex(step, 1, stepCtx));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não foi possível avançar");
+      toast.error(e instanceof Error ? e.message : t("onboarding.nextFail"));
     } finally {
       setBusy(false);
     }
@@ -457,7 +470,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
   const finish = useMutation({
     mutationFn: async () => {
       const name = businessName.trim();
-      if (!name || !segmentId) throw new Error("Nome e segmento são obrigatórios");
+      if (!name || !segmentId) throw new Error(t("onboarding.nameSegmentRequired"));
       await persistHoursAndContact();
       await persistAi();
       await completeFn({
@@ -472,18 +485,18 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
     onSuccess: async () => {
       writeStoredStepIndex(0);
       await qc.invalidateQueries({ queryKey: ["onboarding-status"] });
-      toast.success("Guia concluído. Bem-vindo ao chatzen.");
+      toast.success(t("onboarding.doneToast"));
       navigate({ to: "/conversations-chat" });
     },
     onError: (e: unknown) =>
-      toast.error(e instanceof Error ? e.message : "Não foi possível concluir o guia"),
+      toast.error(e instanceof Error ? e.message : t("onboarding.finishFail")),
   });
 
   const addCustomService = async () => {
     const name = newServiceName.trim();
     if (!name) return;
     if (!workspaceOwnerId) {
-      toast.error("Carregando sua conta… tente de novo em instantes.");
+      toast.error(t("onboarding.accountLoading"));
       return;
     }
     const { error } = await supabase.from("services").insert({
@@ -514,12 +527,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
         },
       }),
     onSuccess: () => {
-      toast.success("Pessoa convidada. Ela já pode entrar com esse e-mail e senha.");
+      toast.success(t("onboarding.invited"));
       setInviteName("");
       setInviteEmail("");
       setInvitePassword("");
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha ao convidar"),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("onboarding.inviteFail")),
   });
 
   const addKeyword = () => {
@@ -546,12 +559,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
       >
         <BrandLockup markSize={22} wordHeight={14} />
         <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-          {reviewMode ? "Revisão do guia" : "Configuração inicial"} · {visibleIndex + 1} de{" "}
-          {visibleSteps.length}
+          {reviewMode ? t("onboarding.reviewTitle") : t("onboarding.setupTitle")} · {visibleIndex + 1}{" "}
+          {t("onboarding.of")} {visibleSteps.length}
         </div>
         {reviewMode && (
           <button type="button" style={buttonGhost} onClick={() => navigate({ to: "/dashboard" })}>
-            Voltar ao sistema
+            {t("onboarding.backToApp")}
           </button>
         )}
       </header>
@@ -620,7 +633,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                 >
                   {done ? <Check size={10} /> : i + 1}
                 </span>
-                <span className="truncate">{s.label}</span>
+                <span className="truncate">{t(s.labelKey)}</span>
               </button>
             );
           })}
@@ -632,17 +645,17 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               {currentId === "welcome" && <WelcomeBody reviewMode={reviewMode} />}
               {currentId === "identity" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
-                  <Field label="Nome do negócio">
+                  <Field label={t("onboarding.businessName")}>
                     <input
                       style={inputStyle}
                       value={businessName}
                       onChange={(e) => setBusinessName(e.target.value)}
-                      placeholder="Nome da sua empresa"
+                      placeholder={t("onboarding.namePh")}
                     />
                   </Field>
                   <Field
-                    label="Segmento"
-                    hint="Escolha o mais próximo. Isso define o jeito padrão da IA."
+                    label={t("workspace.segment")}
+                    hint={t("onboarding.segmentHint")}
                   >
                     <select
                       style={inputStyle}
@@ -651,7 +664,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       disabled={segmentsQ.isLoading}
                     >
                       <option value="">
-                        {segmentsQ.isLoading ? "Carregando…" : "Selecione"}
+                        {segmentsQ.isLoading ? t("common.loading") : t("onboarding.select")}
                       </option>
                       {segments.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -665,12 +678,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       {selectedSegment.description}
                     </p>
                   )}
-                  <Field label="Descrição curta (opcional)">
+                  <Field label={t("onboarding.shortDesc")}>
                     <textarea
                       style={textareaStyle}
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      placeholder="O que vocês fazem, em uma frase."
+                      placeholder={t("onboarding.shortDescPh")}
                     />
                   </Field>
                 </div>
@@ -686,17 +699,16 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               {currentId === "contact" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
                   <HintCallout>
-                    A IA só divulga estes dados se em Agente IA → Comportamento a opção
-                    “informar dados do negócio” estiver ligada (já vem ligada).
+                    {t("onboarding.contactDataHint")}
                   </HintCallout>
                   <div className="grid gap-3 md:grid-cols-2">
                     <Field
-                      label="CEP"
+                      label={t("workspace.cep")}
                       hint={
                         viaCep.error ??
                         (viaCep.loading
-                          ? "Buscando endereço…"
-                          : "Ao completar 8 dígitos, rua, bairro, cidade e UF preenchem sozinhos.")
+                          ? t("workspace.lookingUpCep")
+                          : t("onboarding.cepHint"))
                       }
                     >
                       <input
@@ -708,7 +720,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                         maxLength={9}
                       />
                     </Field>
-                    <Field label="Telefone comercial">
+                    <Field label={t("workspace.phone")}>
                       <input
                         style={inputStyle}
                         value={phone}
@@ -716,14 +728,14 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       />
                     </Field>
                   </div>
-                  <Field label="Rua">
+                  <Field label={t("onboarding.street")}>
                     <input style={inputStyle} value={street} onChange={(e) => setStreet(e.target.value)} />
                   </Field>
                   <div className="grid gap-3 md:grid-cols-2">
-                    <Field label="Número">
+                    <Field label={t("onboarding.number")}>
                       <input style={inputStyle} value={number} onChange={(e) => setNumber(e.target.value)} />
                     </Field>
-                    <Field label="Bairro">
+                    <Field label={t("workspace.neighborhood")}>
                       <input
                         style={inputStyle}
                         value={neighborhood}
@@ -732,10 +744,10 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                     </Field>
                   </div>
                   <div className="grid gap-3 md:grid-cols-3">
-                    <Field label="Cidade">
+                    <Field label={t("workspace.city")}>
                       <input style={inputStyle} value={city} onChange={(e) => setCity(e.target.value)} />
                     </Field>
-                    <Field label="UF">
+                    <Field label={t("workspace.state")}>
                       <input
                         style={inputStyle}
                         value={stateUf}
@@ -744,7 +756,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       />
                     </Field>
                   </div>
-                  <Field label="Site">
+                  <Field label={t("workspace.website")}>
                     <input
                       style={inputStyle}
                       value={site}
@@ -753,8 +765,8 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                     />
                   </Field>
                   <ToggleRow
-                    label="Enviar mensagem de boas-vindas no primeiro contato"
-                    hint="Só entra quando a IA está desligada. Com a IA ligada, é ela quem cumprimenta."
+                    label={t("workspace.welcomeEnable")}
+                    hint={t("onboarding.welcomeHint")}
                     value={welcomeEnabled}
                     onChange={setWelcomeEnabled}
                   />
@@ -773,46 +785,54 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               {currentId === "ai_personality" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
                   <ToggleRow
-                    label="Agente IA ativo"
-                    hint="Desligado, um humano precisa responder cada conversa."
+                    label={t("aiAgent.active")}
+                    hint={t("onboarding.aiOffHint")}
                     value={aiEnabled}
                     onChange={setAiEnabled}
                   />
                   <div className="grid gap-3 md:grid-cols-2">
-                    <Field label="Nome do assistente">
+                    <Field label={t("aiAgent.assistantName")}>
                       <input style={inputStyle} value={aiName} onChange={(e) => setAiName(e.target.value)} />
                     </Field>
-                    <Field label="Tom de voz">
+                    <Field label={t("aiAgent.tone")}>
                       <select
                         style={inputStyle}
                         value={aiTone}
                         onChange={(e) => setAiTone(e.target.value as (typeof TONES)[number])}
                       >
-                        {TONES.map((t) => (
-                          <option key={t}>{t}</option>
+                        {TONES.map((tone) => (
+                          <option key={tone} value={tone}>
+                            {t(
+                              tone === "Formal"
+                                ? "aiAgent.toneFormal"
+                                : tone === "Amigável"
+                                  ? "aiAgent.toneFriendly"
+                                  : "aiAgent.toneCasual",
+                            )}
+                          </option>
                         ))}
                       </select>
                     </Field>
                   </div>
                   <ToggleRow
-                    label="A IA se apresenta pelo nome?"
+                    label={t("onboarding.introduceByName")}
                     value={introduceByName}
                     onChange={setIntroduceByName}
                   />
                   <ToggleRow
-                    label="A IA menciona o nome do negócio?"
+                    label={t("onboarding.mentionBusiness")}
                     value={mentionBusiness}
                     onChange={setMentionBusiness}
                   />
                   <Field
-                    label="Instruções específicas (opcional)"
-                    hint="Regras só do seu negócio. O prompt do segmento já vem do chatzen."
+                    label={t("onboarding.extraInstructions")}
+                    hint={t("onboarding.extraHint")}
                   >
                     <textarea
                       style={textareaStyle}
                       value={aiPrompt}
                       onChange={(e) => setAiPrompt(e.target.value)}
-                      placeholder="Ex.: nunca oferecer desconto sem autorização."
+                      placeholder={t("onboarding.extraPh")}
                     />
                   </Field>
                 </div>
@@ -820,9 +840,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               {currentId === "ai_hours" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
                   <HintCallout variant="warning">
-                    <strong>Dois relógios.</strong> O passo anterior é “a loja está aberta?”. Este
-                    é “o robô responde sozinho?”. Podem ser iguais ou diferentes. Ex.: loja 9h–18h,
-                    IA 24h para captar leads de madrugada e transferir de manhã.
+                    <strong>{t("onboarding.twoClocksLead")}</strong> {t("onboarding.twoClocksBody")}
                   </HintCallout>
                   <label className="flex items-center gap-2" style={{ fontSize: 13 }}>
                     <input
@@ -839,7 +857,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                         setAiAlwaysOpen(checked);
                       }}
                     />
-                    IA atende 24 horas, 7 dias
+                    {t("onboarding.alwaysOpen")}
                   </label>
                   <button
                     type="button"
@@ -849,12 +867,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       setAiAlwaysOpen(false);
                     }}
                   >
-                    Copiar horário da loja
+                    {t("onboarding.copyShopHours")}
                   </button>
                   <AiHoursEditor hours={aiHours} onChange={setAiHours} disabled={aiAlwaysOpen} />
                   <ToggleRow
-                    label="Enviar mensagem automaticamente fora do horário da IA"
-                    hint="Desligado (padrão), o cliente não recebe texto automático à noite — evita spam."
+                    label={t("onboarding.awayEnable")}
+                    hint={t("onboarding.awayHint")}
                     value={offHoursEnabled}
                     onChange={setOffHoursEnabled}
                   />
@@ -869,11 +887,9 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               {currentId === "ai_transfer" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
                   <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.55, margin: 0 }}>
-                    Fluxo: cliente escreve → IA responde → ou resolve, ou passa para um humano em
-                    Conversas. Palavras como “reclamação” ou “atendente” disparam a transferência na
-                    hora.
+                    {t("onboarding.transferFlow")}
                   </p>
-                  <Field label="Transferir após N mensagens sem resolução">
+                  <Field label={t("aiAgent.transferAfter")}>
                     <input
                       style={inputStyle}
                       type="number"
@@ -883,7 +899,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       onChange={(e) => setMaxMessages(Number(e.target.value) || 5)}
                     />
                   </Field>
-                  <Field label="Palavras-chave que pedem humano">
+                  <Field label={t("onboarding.keywordsHuman")}>
                     <div
                       className="flex flex-wrap gap-1"
                       style={{
@@ -922,7 +938,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                             addKeyword();
                           }
                         }}
-                        placeholder="adicionar…"
+                        placeholder={t("onboarding.addKeyword")}
                         style={{
                           flex: 1,
                           minWidth: 80,
@@ -955,13 +971,13 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                     </ul>
                   ) : (
                     <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
-                      Nenhum serviço ainda. Cadastre pelo menos os principais.
+                      {t("onboarding.noServicesYet")}
                     </p>
                   )}
                   <div className="flex gap-2">
                     <input
                       style={{ ...inputStyle, flex: 1 }}
-                      placeholder="Digite o nome do serviço"
+                      placeholder={t("onboarding.serviceNamePh")}
                       value={newServiceName}
                       onChange={(e) => setNewServiceName(e.target.value)}
                       onKeyDown={(e) => {
@@ -972,7 +988,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       }}
                     />
                     <button type="button" style={buttonSecondary} onClick={() => void addCustomService()}>
-                      Adicionar
+                      {t("common.add")}
                     </button>
                   </div>
                 </div>
@@ -980,14 +996,14 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               {currentId === "scheduling" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
                   <ToggleRow
-                    label="A IA pode agendar horários automaticamente"
-                    hint="Consulta a Agenda e confirma com o cliente. Precisa de serviços cadastrados."
+                    label={t("onboarding.aiCanBook")}
+                    hint={t("onboarding.aiCanBookHint")}
                     value={autoSchedule}
                     onChange={setAutoSchedule}
                   />
                   {autoSchedule && (
                     <>
-                      <Field label="Antecedência mínima (horas)">
+                      <Field label={t("onboarding.minLeadHours")}>
                         <input
                           style={inputStyle}
                           type="number"
@@ -998,19 +1014,19 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                         />
                       </Field>
                       <ToggleRow
-                        label="Pode remarcar"
+                        label={t("onboarding.canReschedule")}
                         value={canReschedule}
                         onChange={setCanReschedule}
                       />
                       <ToggleRow
-                        label="Pode cancelar"
+                        label={t("onboarding.canCancel")}
                         value={canCancel}
                         onChange={setCanCancel}
                       />
-                      <Field label="Serviços que a IA pode agendar">
+                      <Field label={t("onboarding.bookableServices")}>
                         {services.length === 0 ? (
                           <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                            Cadastre serviços no passo anterior (ou pule e faça depois em Serviços).
+                            {t("onboarding.registerPrev")}
                           </p>
                         ) : (
                           <div className="grid gap-2 md:grid-cols-2">
@@ -1056,20 +1072,19 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                 <div className="flex flex-col" style={{ gap: 12 }}>
                   {!aiEnabled && (
                     <HintCallout variant="warning">
-                      A IA está desligada. O resgate só dispara com o agente ligado — volte em
-                      Personalidade da IA se quiser usar este passo de verdade.
+                      {t("onboarding.followupOff")}
                     </HintCallout>
                   )}
                   <ToggleRow
-                    label="Ativar resgate de leads com IA"
-                    hint="Quando um lead com interesse real some ou não comparece, a IA volta a puxar a conversa. Só persegue quem demonstrou interesse. Nasce desligado."
+                    label={t("onboarding.followupEnable")}
+                    hint={t("onboarding.followupHint")}
                     value={followupEnabled}
                     onChange={setFollowupEnabled}
                   />
                   {followupEnabled && (
                     <>
                       <div className="grid gap-3 md:grid-cols-2">
-                        <Field label="Número de tentativas (1 a 5)">
+                        <Field label={t("aiAgent.attempts")}>
                           <input
                             style={inputStyle}
                             type="number"
@@ -1083,7 +1098,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                             }
                           />
                         </Field>
-                        <Field label="Horas de silêncio até considerar o lead frio">
+                        <Field label={t("aiAgent.silenceHours")}>
                           <input
                             style={inputStyle}
                             type="number"
@@ -1097,7 +1112,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                             }
                           />
                         </Field>
-                        <Field label="Horas após a falta para o primeiro contato">
+                        <Field label={t("aiAgent.noShowHours")}>
                           <input
                             style={inputStyle}
                             type="number"
@@ -1113,24 +1128,23 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                         </Field>
                       </div>
                       <ToggleRow
-                        label="Resgatar quem sumiu no meio da conversa"
+                        label={t("onboarding.rescueGhost")}
                         value={followupOnGhost}
                         onChange={setFollowupOnGhost}
                       />
                       <ToggleRow
-                        label="Resgatar quem faltou ao horário agendado"
+                        label={t("onboarding.rescueNoShow")}
                         value={followupOnNoShow}
                         onChange={setFollowupOnNoShow}
                       />
                       <ToggleRow
-                        label="Só enviar dentro do horário de atendimento da IA"
-                        hint="Se a hora calculada cair fora do horário, o envio vai para o próximo horário aberto."
+                        label={t("onboarding.onlyAiHours")}
+                        hint={t("onboarding.onlyAiHoursHint")}
                         value={followupRespectAiHours}
                         onChange={setFollowupRespectAiHours}
                       />
                       <p style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.5, margin: 0 }}>
-                        O card vai para a coluna Follow-up no Kanban. A IA para na hora em que o
-                        lead responde.
+                        {t("onboarding.followupKanban")}
                       </p>
                     </>
                   )}
@@ -1139,11 +1153,12 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               {currentId === "team" && (
                 <div className="flex flex-col" style={{ gap: 12 }}>
                   <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.55, margin: 0 }}>
-                    <strong style={{ color: "var(--text-primary)" }}>Manager</strong> configura o
-                    workspace. <strong style={{ color: "var(--text-primary)" }}>Agente</strong> só
-                    atende Conversas, Kanban e Agenda. O dono (você) já é manager.
+                    <strong style={{ color: "var(--text-primary)" }}>{t("onboarding.teamIntroManager")}</strong>
+                    {t("onboarding.teamIntroA")}
+                    <strong style={{ color: "var(--text-primary)" }}>{t("onboarding.teamIntroAgent")}</strong>
+                    {t("onboarding.teamIntroB")}
                   </p>
-                  <Field label="Nome">
+                  <Field label={t("common.name")}>
                     <input
                       style={inputStyle}
                       name="zf-invite-name"
@@ -1154,7 +1169,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       onChange={(e) => setInviteName(e.target.value)}
                     />
                   </Field>
-                  <Field label="E-mail">
+                  <Field label={t("common.email")}>
                     <input
                       style={inputStyle}
                       type="email"
@@ -1164,7 +1179,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       onChange={(e) => setInviteEmail(e.target.value)}
                     />
                   </Field>
-                  <Field label="Senha inicial" hint="A pessoa entra com este e-mail e senha. Não há convite por link.">
+                  <Field label={t("onboarding.initialPassword")} hint={t("onboarding.initialPasswordHint")}>
                     <input
                       style={inputStyle}
                       type="password"
@@ -1174,14 +1189,14 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                       onChange={(e) => setInvitePassword(e.target.value)}
                     />
                   </Field>
-                  <Field label="Papel">
+                  <Field label={t("onboarding.role")}>
                     <select
                       style={inputStyle}
                       value={inviteRole}
                       onChange={(e) => setInviteRole(e.target.value as "agent" | "manager")}
                     >
-                      <option value="agent">Agente (atende)</option>
-                      <option value="manager">Manager (configura)</option>
+                      <option value="agent">{t("onboarding.agentAttends")}</option>
+                      <option value="manager">{t("onboarding.managerConfigures")}</option>
                     </select>
                   </Field>
                   <button
@@ -1190,7 +1205,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
                     disabled={invite.isPending || !inviteName.trim() || !inviteEmail.trim() || invitePassword.length < 6}
                     onClick={() => invite.mutate()}
                   >
-                    {invite.isPending ? "Convidando…" : "Convidar agora"}
+                    {invite.isPending ? t("onboarding.inviting") : t("onboarding.inviteNow")}
                   </button>
                 </div>
               )}
@@ -1225,17 +1240,17 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
           disabled={step === 0 || busy}
           onClick={() => go(adjacentStepIndex(step, -1, stepCtx))}
         >
-          <ArrowLeft size={14} /> Voltar
+          <ArrowLeft size={14} /> {t("common.back")}
         </button>
         <div className="flex items-center gap-2">
           {currentId === "whatsapp" && !whatsappConnected ? (
             <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              Conecte um número para continuar
+              {t("onboarding.connectNumber")}
             </span>
           ) : null}
           {current.optional && currentId !== "finish" && (
             <button type="button" style={buttonGhost} disabled={busy} onClick={() => void handleSkip()}>
-              Pular por agora
+              {t("onboarding.skipForNow")}
             </button>
           )}
           {currentId === "finish" ? (
@@ -1246,7 +1261,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               onClick={() => finish.mutate()}
             >
               {finish.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-              {reviewMode ? "Salvar e ir às Conversas" : "Concluir e abrir Conversas"}
+              {reviewMode ? t("onboarding.saveToInbox") : t("onboarding.finishToInbox")}
             </button>
           ) : (
             <button
@@ -1256,7 +1271,7 @@ export function OnboardingWizard({ reviewMode }: { reviewMode: boolean }) {
               onClick={() => void handleNext()}
             >
               {busy ? <Loader2 size={14} className="animate-spin" /> : <ArrowRight size={14} />}
-              Continuar
+              {t("common.next")}
             </button>
           )}
         </div>
@@ -1276,6 +1291,7 @@ function HoursEditor({
   timezone: string;
   onTimezone: (tz: string) => void;
 }) {
+  const { t } = useLocale();
   return (
     <div className="flex flex-col" style={{ gap: 10 }}>
       <Card style={{ padding: 0, overflow: "hidden" }}>
@@ -1298,7 +1314,7 @@ function HoursEditor({
                     onChange({ ...hours, [d.key]: { ...h, active: e.target.checked } })
                   }
                 />
-                {d.label}
+                {t(`days.${d.key}` as MessageKey)}
               </label>
               <TimeSelect
                 value={h.start}
@@ -1306,7 +1322,7 @@ function HoursEditor({
                 onChange={(v) => onChange({ ...hours, [d.key]: { ...h, start: v } })}
                 style={{ ...inputStyle, width: 110, height: 32 }}
               />
-              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>até</span>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("common.until")}</span>
               <TimeSelect
                 value={h.end}
                 disabled={!h.active}
@@ -1317,11 +1333,11 @@ function HoursEditor({
           );
         })}
       </Card>
-      <Field label="Fuso horário">
+      <Field label={t("workspace.timezone")}>
         <select style={inputStyle} value={timezone} onChange={(e) => onTimezone(e.target.value)}>
           {TIMEZONE_OPTIONS.map((tz) => (
             <option key={tz.value} value={tz.value}>
-              {tz.label}
+              {t(tz.labelKey)}
             </option>
           ))}
         </select>
@@ -1339,6 +1355,7 @@ function AiHoursEditor({
   onChange: (h: AiWorkingHours) => void;
   disabled?: boolean;
 }) {
+  const { t } = useLocale();
   return (
     <Card style={{ padding: 0, overflow: "hidden", opacity: disabled ? 0.6 : 1 }}>
       {BUSINESS_DAY_ROWS.map((d, i) => {
@@ -1361,7 +1378,7 @@ function AiHoursEditor({
                   onChange({ ...hours, [d.aiKey]: { ...h, enabled: e.target.checked } })
                 }
               />
-              {d.label}
+              {t(`days.${d.key}` as MessageKey)}
             </label>
             <TimeSelect
               value={h.start}
@@ -1369,7 +1386,7 @@ function AiHoursEditor({
               onChange={(v) => onChange({ ...hours, [d.aiKey]: { ...h, start: v } })}
               style={{ ...inputStyle, width: 110, height: 32 }}
             />
-            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>até</span>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("common.until")}</span>
             <TimeSelect
               value={h.end}
               disabled={!h.enabled || disabled}
@@ -1384,20 +1401,19 @@ function AiHoursEditor({
 }
 
 function WelcomeBody({ reviewMode }: { reviewMode: boolean }) {
+  const { t } = useLocale();
   const items = [
-    { icon: MessageSquare, title: "Conversas", text: "O atendimento do dia. WhatsApp, Instagram e Messenger caem aqui." },
-    { icon: Columns3, title: "Kanban", text: "As mesmas conversas em colunas (novo, em andamento, agendado…)." },
-    { icon: Calendar, title: "Agenda e Serviços", text: "Horários e o que vocês vendem. A IA só agenda o que estiver cadastrado." },
-    { icon: Bot, title: "Agente IA", text: "Robô com regras: horário próprio, transferência, resgate de leads e personalidade." },
-    { icon: Plug, title: "Integrações", text: "Liga e desliga canais (oficial, QR, redes). Não é a tela de atender." },
-    { icon: Users, title: "Atendentes", text: "Managers configuram; agentes atendem. Departamentos e rodízio são extras." },
+    { icon: MessageSquare, title: t("onboarding.tourInboxTitle"), text: t("onboarding.tourInboxText") },
+    { icon: Columns3, title: t("onboarding.tourKanbanWelcomeTitle"), text: t("onboarding.tourKanbanWelcomeText") },
+    { icon: Calendar, title: t("onboarding.tourAgendaTitle"), text: t("onboarding.tourAgendaText") },
+    { icon: Bot, title: t("onboarding.tourAiTitle"), text: t("onboarding.tourAiText") },
+    { icon: Plug, title: t("onboarding.tourChannelsTitle"), text: t("onboarding.tourChannelsText") },
+    { icon: Users, title: t("onboarding.tourAgentsTitle"), text: t("onboarding.tourAgentsText") },
   ];
   return (
     <div className="flex flex-col" style={{ gap: 12 }}>
       <p style={{ fontSize: 14, lineHeight: 1.55, margin: 0 }}>
-        {reviewMode
-          ? "Você já concluiu o guia. Pode rever qualquer passo — nada aqui apaga o que já está no ar sem você salvar."
-          : "Vamos configurar o workspace nesta ordem. Passos opcionais podem ser pulados; o essencial (negócio, horários e IA) não."}
+        {reviewMode ? t("onboarding.welcomeReview") : t("onboarding.welcomeFresh")}
       </p>
       <div className="grid gap-2 md:grid-cols-2">
         {items.map(({ icon: Icon, title, text }) => (
@@ -1417,13 +1433,14 @@ function WelcomeBody({ reviewMode }: { reviewMode: boolean }) {
 }
 
 function TourBody() {
+  const { t } = useLocale();
   const rest = [
-    { icon: Users, title: "Profissionais", where: "Configurações → Profissionais", text: "Quem aparece na Agenda (pode ser o mesmo dos Atendentes ou só quem realiza o atendimento)." },
-    { icon: Building2, title: "Departamentos", where: "Configurações → Atendentes", text: "Agrupa atendentes (vendas, suporte). Útil no rodízio e na transferência." },
-    { icon: MessageSquare, title: "Mensagens prontas", where: "Configurações → Mensagens", text: "Confirmação de horário, lembrete, pesquisa de satisfação, ausência." },
-    { icon: Share2, title: "Redes", where: "Redes no menu", text: "Publicar, comentários e automação comentário→DM. Integrações só liga a conta." },
-    { icon: Columns3, title: "Kanban", where: "Kanban no menu", text: "Mova o card conforme o atendimento anda. Lead em resgate automático vai sozinho para a coluna Follow-up." },
-    { icon: Bot, title: "Ajustes finos da IA", where: "Agente IA", text: "Perguntas antes de agendar, fotos/preço por serviço, testar o agente." },
+    { icon: Users, title: t("onboarding.extraProTitle"), where: t("onboarding.extraProWhere"), text: t("onboarding.extraProText") },
+    { icon: Building2, title: t("onboarding.extraDeptTitle"), where: t("onboarding.extraDeptWhere"), text: t("onboarding.extraDeptText") },
+    { icon: MessageSquare, title: t("onboarding.extraMsgTitle"), where: t("onboarding.extraMsgWhere"), text: t("onboarding.extraMsgText") },
+    { icon: Share2, title: t("onboarding.extraSocialTitle"), where: t("onboarding.extraSocialWhere"), text: t("onboarding.extraSocialText") },
+    { icon: Columns3, title: t("onboarding.extraKanbanTitle"), where: t("onboarding.extraKanbanWhere"), text: t("onboarding.extraKanbanText") },
+    { icon: Bot, title: t("onboarding.extraAiFineTitle"), where: t("onboarding.extraAiFineWhere"), text: t("onboarding.extraAiFineText") },
   ];
   return (
     <div className="grid gap-2">
@@ -1460,19 +1477,18 @@ function FinishBody({
   serviceCount: number;
   reviewMode: boolean;
 }) {
+  const { t } = useLocale();
   const rows = [
-    { ok: !!businessName, label: `Negócio: ${businessName || "ainda sem nome"}` },
-    { ok: !!segmentName, label: `Segmento: ${segmentName || "não escolhido"}` },
-    { ok: true, label: `IA: ${aiEnabled ? `${aiName} ativa` : "pausada"}` },
-    { ok: true, label: `Resgate de leads: ${followupEnabled ? "ligado" : "desligado"}` },
-    { ok: serviceCount > 0, label: `Serviços: ${serviceCount}` },
+    { ok: !!businessName, label: t("onboarding.finishBusiness", { name: businessName || t("onboarding.finishBusinessEmpty") }) },
+    { ok: !!segmentName, label: t("onboarding.segmentPicked", { name: segmentName || t("onboarding.segmentMissing") }) },
+    { ok: true, label: aiEnabled ? t("onboarding.finishAiOn", { name: aiName }) : t("onboarding.finishAiOff") },
+    { ok: true, label: followupEnabled ? t("onboarding.finishFollowupOn") : t("onboarding.finishFollowupOff") },
+    { ok: serviceCount > 0, label: t("onboarding.finishServices", { n: String(serviceCount) }) },
   ];
   return (
     <div className="flex flex-col" style={{ gap: 12 }}>
       <p style={{ fontSize: 14, lineHeight: 1.55, margin: 0 }}>
-        {reviewMode
-          ? "Salvar de novo só atualiza o que você mudou nesta revisão."
-          : "Ao concluir, o guia não trava mais a entrada. O próximo destino é Conversas — é lá que o WhatsApp aparece. Instagram, Facebook e publicar posts ficam em Integrações e Redes, quando você quiser — o sistema não interrompe com um login extra."}
+        {reviewMode ? t("onboarding.finishReview") : t("onboarding.finishFresh")}
       </p>
       <Card style={{ padding: 14 }}>
         {rows.map((r) => (

@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { loadGeminiCredentials } from "@/lib/ai-credentials.server";
 import { withGeminiSlot } from "@/lib/gemini-slot";
 import { loadWorkspaceEntitlement } from "@/lib/workspace-capabilities.server";
-import { PRODUCT_PLAN_LABELS } from "@/lib/workspace-plan";
+import { type ProductPlanId } from "@/lib/workspace-plan";
 import {
   type SupportTicketMessageRow,
   type SupportTicketRow,
@@ -19,6 +19,8 @@ import {
   type SupportSentimento,
 } from "@/lib/support-escalate";
 import { searchSupportKb } from "@/lib/support-kb.server";
+import { chatLanguageInstruction, loadOwnerI18n } from "@/lib/workspace-i18n.server";
+import { t, type UiLocale } from "@/i18n";
 import { notifySupportEvent } from "@/lib/support-notifications.server";
 import {
   applyTicketTransition,
@@ -31,8 +33,11 @@ import {
   retryableErrorFromHttp,
 } from "@/lib/job-retry";
 
-const HANDOFF_CLIENT_MSG =
-  "Encaminhei seu ticket para o time humano do ChatZen. Alguém assume em breve.";
+function supportPlanLabel(plan: ProductPlanId, locale: UiLocale): string {
+  if (plan === "recepcao") return t(locale, "support.planRecepcao");
+  if (plan === "operacao") return t(locale, "support.planOperacao");
+  return t(locale, "support.planComecar");
+}
 
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
@@ -179,10 +184,11 @@ function buildSupportPrompt(opts: {
   subscriptionStatus: string;
   rag: string;
   history: string;
+  uiLocale: UiLocale;
 }): string {
   return [
     "Você é o suporte do produto ChatZen (https://www.chatzen.online), SaaS de WhatsApp comercial com IA.",
-    "Tom: calmo, direto, em português do Brasil. Não se apresente de novo a cada turno.",
+    `${chatLanguageInstruction(opts.uiLocale)} Tom: calmo, direto. Não se apresente de novo a cada turno.`,
     "Não invente preço, desconto, prazo de implantação nem garantia além do que está no contexto/RAG.",
     "Se não souber, diga que vai encaminhar para um humano. Não fale do código-fonte nem de infra interna.",
     "A secretária de IA do inbox do cliente (WhatsApp) é outro sistema; você atende o DONO do workspace sobre o produto ChatZen.",
@@ -242,10 +248,11 @@ export async function processSupportAiReplyJob(opts: {
 
   const messages = await listMessagesForTicket(ticket.id, { includeInternal: false });
   const userText = lastUserText(messages);
-  const ragHits = await searchSupportKb(`${ticket.subject} ${userText}`);
+  const ownerI18n = await loadOwnerI18n(ticket.owner_user_id);
+  const ragHits = await searchSupportKb(`${ticket.subject} ${userText}`, 5, ownerI18n.uiLocale);
   const rag = ragHits.map((h) => `### ${h.title}\n${h.content}`).join("\n\n");
   const entitlement = await loadWorkspaceEntitlement(ticket.owner_user_id);
-  const entitlementLabel = PRODUCT_PLAN_LABELS[entitlement.plan];
+  const entitlementLabel = supportPlanLabel(entitlement.plan, ownerI18n.uiLocale);
   const subscriptionStatus = entitlement.subscriptionStatus || "desconhecido";
   const history = historyBlock(messages);
 
@@ -256,6 +263,7 @@ export async function processSupportAiReplyJob(opts: {
       subscriptionStatus,
       rag,
       history,
+      uiLocale: ownerI18n.uiLocale,
     }),
     RESPONSE_SCHEMA,
     parseAgentJson,
@@ -304,11 +312,11 @@ export async function processSupportAiReplyJob(opts: {
         .eq("id", ticket.id)
         .eq("owner_user_id", ticket.owner_user_id);
     }
-    await insertIaMessage(ticket.id, HANDOFF_CLIENT_MSG);
+    await insertIaMessage(ticket.id, t(ownerI18n.uiLocale, "support.handoffHuman"));
     await notifySupportEvent({
       ticketId: ticket.id,
       kind: "escalated",
-      title: "Ticket escalado para um humano",
+      title: t(ownerI18n.uiLocale, "support.notifyEscalated"),
       body: ticket.subject,
       userIds: recipients,
       notifySuperAdmins: true,
@@ -330,7 +338,7 @@ export async function processSupportAiReplyJob(opts: {
   await notifySupportEvent({
     ticketId: ticket.id,
     kind: "ia_reply",
-    title: "A IA respondeu no seu ticket",
+    title: t(ownerI18n.uiLocale, "support.notifyIaReply"),
     body: agent.resposta.slice(0, 140),
     userIds: recipients,
   });

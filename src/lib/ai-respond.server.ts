@@ -11,8 +11,10 @@ import {
   extractJsonBlocks,
   stripProtocolBlocks,
 } from "@/lib/appointment-json";
+import { defaultMessageText } from "@/lib/message-defaults-i18n";
+import { chatIntroExample, chatLanguageInstruction, loadOwnerI18n } from "@/lib/workspace-i18n.server";
+import { localeToBcp47, type UiLocale } from "@/i18n";
 
-import { MESSAGE_DEFAULTS } from "@/lib/message-defaults";
 import {
   describeHours,
   effectiveHours,
@@ -214,6 +216,7 @@ function buildWorkspaceLayer(
     Partial<AiBehaviorConfig> & {
       segment_default_required_fields?: string[];
       __is_first_message?: boolean;
+      __chat_locale?: UiLocale;
     },
 ): string {
   const parts: string[] = [];
@@ -226,14 +229,20 @@ function buildWorkspaceLayer(
   const declareAsAi = p.ai_declare_as_ai ?? false;
   const mentionBusiness = p.ai_mention_business_name ?? true;
   const isFirst = p.__is_first_message ?? false;
+  const chatLocale: UiLocale = p.__chat_locale ?? "pt";
 
   if (introduceByName && name) {
     parts.push(`Seu nome é ${name}.`);
     if (isFirst) {
+      const example = chatIntroExample(
+        chatLocale,
+        name,
+        mentionBusiness && business ? business : null,
+      );
       const intro =
         mentionBusiness && business
-          ? `OBRIGATÓRIO: Esta é a primeira mensagem da conversa. Comece sua resposta se apresentando pelo nome ("${name}") e mencionando o negócio ("${business}"). Exemplo: "Olá! Eu sou a ${name}, do ${business}.".`
-          : `OBRIGATÓRIO: Esta é a primeira mensagem da conversa. Comece sua resposta se apresentando pelo nome. Exemplo: "Olá! Eu sou a ${name}.".`;
+          ? `OBRIGATÓRIO: Esta é a primeira mensagem da conversa. Comece sua resposta se apresentando pelo nome ("${name}") e mencionando o negócio ("${business}"). Exemplo: "${example}".`
+          : `OBRIGATÓRIO: Esta é a primeira mensagem da conversa. Comece sua resposta se apresentando pelo nome. Exemplo: "${example}".`;
       parts.push(intro);
     } else {
       parts.push(
@@ -570,16 +579,17 @@ type ProRow = {
 };
 type ApptRow = { professional_id: string | null; starts_at: string; ends_at: string };
 
-function buildNowLayer(tz: string): string {
+function buildNowLayer(tz: string, locale: UiLocale): string {
   const now = new Date();
-  const fmtFull = new Intl.DateTimeFormat("pt-BR", {
+  const bcp = localeToBcp47(locale);
+  const fmtFull = new Intl.DateTimeFormat(bcp, {
     timeZone: tz,
     weekday: "long",
     day: "2-digit",
     month: "long",
     year: "numeric",
   });
-  const fmtTime = new Intl.DateTimeFormat("pt-BR", {
+  const fmtTime = new Intl.DateTimeFormat(bcp, {
     timeZone: tz,
     hour: "2-digit",
     minute: "2-digit",
@@ -591,7 +601,7 @@ function buildNowLayer(tz: string): string {
     month: "2-digit",
     day: "2-digit",
   });
-  const fmtWeekday = new Intl.DateTimeFormat("pt-BR", {
+  const fmtWeekday = new Intl.DateTimeFormat(bcp, {
     timeZone: tz,
     weekday: "long",
   });
@@ -627,17 +637,18 @@ function buildProfessionalsLayer(
   upcoming: ApptRow[],
   businessHours: WorkingHours | null,
   tz: string,
-  opts?: { blockMin?: number; bufferMin?: number; now?: Date },
+  opts?: { blockMin?: number; bufferMin?: number; now?: Date; locale?: UiLocale },
 ): string | null {
   if (!pros || pros.length === 0) return null;
 
-  const fmtDate = new Intl.DateTimeFormat("pt-BR", {
+  const bcp = localeToBcp47(opts?.locale ?? "pt");
+  const fmtDate = new Intl.DateTimeFormat(bcp, {
     timeZone: tz,
     weekday: "short",
     day: "2-digit",
     month: "2-digit",
   });
-  const fmtTime = new Intl.DateTimeFormat("pt-BR", {
+  const fmtTime = new Intl.DateTimeFormat(bcp, {
     timeZone: tz,
     hour: "2-digit",
     minute: "2-digit",
@@ -695,7 +706,7 @@ function buildProfessionalsLayer(
       maxSlots: 4,
       now: opts?.now,
     });
-    lines.push(`  Horários livres (próx. 7 dias): ${formatOpenSlotsForPrompt(open, tz)}`);
+    lines.push(`  Horários livres (próx. 7 dias): ${formatOpenSlotsForPrompt(open, tz, opts?.locale ?? "pt")}`);
     const appts = (byPro.get(p.id) ?? []).slice(0, 12);
     if (appts.length === 0) {
       lines.push(`  Próximos 7 dias: sem compromissos cadastrados.`);
@@ -853,7 +864,11 @@ type ContactApptRow = {
   client_name: string | null;
 };
 
-function buildContactAppointmentsLayer(rows: ContactApptRow[], tz: string): string | null {
+function buildContactAppointmentsLayer(
+  rows: ContactApptRow[],
+  tz: string,
+  locale: UiLocale = "pt",
+): string | null {
   if (!rows || rows.length === 0) {
     return [
       "=== AGENDAMENTOS DESTE CLIENTE ===",
@@ -861,14 +876,15 @@ function buildContactAppointmentsLayer(rows: ContactApptRow[], tz: string): stri
       "Se ele perguntar 'quando eu tenho consulta marcada?', 'meu horário', 'minha próxima consulta', responda EXATAMENTE com base nesta informação — diga que não há agendamento ativo no sistema e pergunte se ele quer marcar um novo. Não invente datas.",
     ].join("\n");
   }
-  const fmtDate = new Intl.DateTimeFormat("pt-BR", {
+  const bcp = localeToBcp47(locale);
+  const fmtDate = new Intl.DateTimeFormat(bcp, {
     timeZone: tz,
     weekday: "long",
     day: "2-digit",
     month: "long",
     year: "numeric",
   });
-  const fmtTime = new Intl.DateTimeFormat("pt-BR", {
+  const fmtTime = new Intl.DateTimeFormat(bcp, {
     timeZone: tz,
     hour: "2-digit",
     minute: "2-digit",
@@ -1022,6 +1038,9 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
   if (!profile) return { action: "skip", reason: "Workspace não encontrado" };
   if (!profile.ai_enabled) return { action: "skip", reason: "IA desativada" };
 
+  const ownerI18n = await loadOwnerI18n(data.workspace_owner_id);
+  const langInstr = chatLanguageInstruction(ownerI18n.chatLocale);
+
   const servicesLayer = buildServicesLayer(activeServices ?? []);
   const photoEligible = (activeServices ?? []).filter((s: any) => isCatalogPhotoEligible(s.kind));
   const servicePhotosLayer = buildServicePhotosLayer(photoEligible);
@@ -1096,7 +1115,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     const rawOut =
       typeof profile.ai_out_of_hours_message === "string" && profile.ai_out_of_hours_message.trim()
         ? profile.ai_out_of_hours_message
-        : MESSAGE_DEFAULTS.out_of_hours.default;
+        : defaultMessageText("out_of_hours", ownerI18n.chatLocale);
     const out = renderTemplate(rawOut, {
       negocio: (profile as any).business_name ?? "nosso estabelecimento",
     });
@@ -1148,7 +1167,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       typeof (profile as any).msg_transfer_text === "string" &&
       (profile as any).msg_transfer_text.trim()
         ? (profile as any).msg_transfer_text
-        : MESSAGE_DEFAULTS.transfer.default;
+        : defaultMessageText("transfer", ownerI18n.chatLocale);
     const transferMsg = renderTemplate(rawTransfer, {
       cliente: (data as any).contact_name ?? "",
     });
@@ -1187,7 +1206,9 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     }));
   }
   const contactApptsLayer =
-    fixture || data.contact_id ? buildContactAppointmentsLayer(contactAppts, tz) : null;
+    fixture || data.contact_id
+      ? buildContactAppointmentsLayer(contactAppts, tz, ownerI18n.chatLocale)
+      : null;
 
   // Dados já conhecidos do cliente (vindos do WhatsApp). A IA NUNCA deve
   // pedir telefone — o número da conversa JÁ é o WhatsApp dele.
@@ -1230,6 +1251,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
   const professionalsLayer = buildProfessionalsLayer(pros, upcoming, bizHours, tz, {
     blockMin: suggestionBlockMin,
     bufferMin: 0,
+    locale: ownerI18n.chatLocale,
   });
 
   const summarySection =
@@ -1238,8 +1260,9 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       : "";
 
   const finalPrompt = [
+    langInstr,
     summarySection,
-    buildNowLayer(tz),
+    buildNowLayer(tz, ownerI18n.chatLocale),
     g.ai_base_prompt,
     segment?.segment_prompt ?? "",
     buildWorkspaceLayer({
@@ -1247,6 +1270,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       segment_default_required_fields: segment?.default_required_fields ?? [],
       __is_first_message: isFirstMessage,
       __professionals_count: pros.length,
+      __chat_locale: ownerI18n.chatLocale,
     }),
     professionalsLayer,
     knownClientLayer,
@@ -1266,14 +1290,14 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       inlineData: { mimeType: data.audio.mimeType, data: data.audio.data },
     });
     lastUserParts.push({
-      text: data.message?.trim() || "Ouça o áudio do cliente acima e responda em português.",
+      text: data.message?.trim() || `Ouça o áudio do cliente acima e ${langInstr}`,
     });
   } else if (data.image?.data && data.image?.mimeType) {
     lastUserParts.push({
       inlineData: { mimeType: data.image.mimeType, data: data.image.data },
     });
     lastUserParts.push({
-      text: `O cliente enviou esta imagem${data.message?.trim() ? ` com a mensagem: "${data.message.trim()}"` : ""}. Olhe a imagem e responda em português, dentro do seu papel de atendente: comente de forma útil o que você vê e responda o que o cliente perguntou. NÃO envie uma foto de volta (o cliente mandar uma imagem não é um pedido para ver fotos) e não invente serviços fora do catálogo.`,
+      text: `O cliente enviou esta imagem${data.message?.trim() ? ` com a mensagem: "${data.message.trim()}"` : ""}. Olhe a imagem e ${langInstr} dentro do seu papel de atendente: comente de forma útil o que você vê e responda o que o cliente perguntou. NÃO envie uma foto de volta (o cliente mandar uma imagem não é um pedido para ver fotos) e não invente serviços fora do catálogo.`,
     });
   } else {
     lastUserParts.push({ text: data.message });

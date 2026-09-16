@@ -18,6 +18,7 @@ import {
 } from "@/features/settings/settings-layout";
 import { ManagerOnly } from "@/components/manager-only";
 import { renderTemplate } from "@/lib/message-templates";
+import { useLocale } from "@/i18n/locale-provider";
 import {
   listQuickReplies,
   createQuickReply,
@@ -57,6 +58,7 @@ type CreateInput = { title: string; shortcut: string; body: string; is_active: b
 type UpdateInput = { id: string } & Partial<CreateInput>;
 
 function QuickRepliesPage() {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const listFn = useServerFn(listQuickReplies);
   const createFn = useServerFn(createQuickReply);
@@ -78,9 +80,9 @@ function QuickRepliesPage() {
     onSuccess: () => {
       invalidate();
       setEditing(null);
-      toast.success("Resposta rápida criada");
+      toast.success(t("quickReplies.created"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao criar"),
+    onError: (e: any) => toast.error(e?.message ?? t("quickReplies.createFail")),
   });
 
   const updateM = useMutation({
@@ -88,9 +90,9 @@ function QuickRepliesPage() {
     onSuccess: () => {
       invalidate();
       setEditing(null);
-      toast.success("Resposta rápida atualizada");
+      toast.success(t("quickReplies.updated"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao atualizar"),
+    onError: (e: any) => toast.error(e?.message ?? t("quickReplies.updateFail")),
   });
 
   const deleteM = useMutation({
@@ -98,16 +100,16 @@ function QuickRepliesPage() {
     onSuccess: () => {
       invalidate();
       setConfirmDelete(null);
-      toast.success("Resposta rápida excluída");
+      toast.success(t("quickReplies.deleted"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao excluir"),
+    onError: (e: any) => toast.error(e?.message ?? t("quickReplies.deleteFail")),
   });
 
   const replies = data ?? [];
 
   return (
     <SettingsLayout
-      title="Respostas rápidas"
+      title={t("quickReplies.title")}
       description="Textos que o atendente insere na conversa com um clique — ou digitando barra e o atalho."
     >
       <div className="flex items-center justify-between" style={{ marginBottom: 12, gap: 12 }}>
@@ -115,20 +117,20 @@ function QuickRepliesPage() {
           {isLoading ? "Carregando…" : `${replies.length} resposta${replies.length === 1 ? "" : "s"}`}
         </div>
         <Button onClick={() => setEditing({ mode: "create" })}>
-          <Plus size={14} /> Nova resposta
+          <Plus size={14} /> {t("quickReplies.newReply")}
         </Button>
       </div>
 
       {error ? (
         <div style={{ ...card, borderColor: "#EF4444", color: "#EF4444", fontSize: 13 }}>
-          {(error as any)?.message ?? "Falha ao carregar."}
+          {(error as any)?.message ?? t("common.loadError")}
         </div>
       ) : isLoading ? null : replies.length === 0 ? (
         <SharedEmptyState
           icon={<Zap size={40} style={{ color: "var(--brand-400)" }} aria-hidden />}
-          title="Nenhuma resposta rápida ainda"
-          description="Crie textos que a equipe usa toda hora — saudação, horário de funcionamento, formas de pagamento. Na conversa, o atendente insere com um clique ou digitando /atalho."
-          action={{ label: "Nova resposta", onClick: () => setEditing({ mode: "create" }) }}
+          title={t("quickReplies.empty")}
+          description={t("quickReplies.emptyBody")}
+          action={{ label: t("quickReplies.newReply"), onClick: () => setEditing({ mode: "create" }) }}
         />
       ) : (
         <div style={card}>
@@ -198,9 +200,9 @@ function QuickRepliesPage() {
 
       <ConfirmDialog
         open={!!confirmDelete}
-        title={`Excluir "${confirmDelete?.title ?? ""}"?`}
-        description="A resposta some do composer para toda a equipe. Não afeta mensagens já enviadas."
-        confirmLabel="Excluir"
+        title={t("quickReplies.deleteTitle", { title: confirmDelete?.title ?? "" })}
+        description={t("quickReplies.deleteBody")}
+        confirmLabel={t("common.delete")}
         destructive
         onConfirm={() => {
           if (confirmDelete) deleteM.mutate(confirmDelete.id);
@@ -222,6 +224,7 @@ function QuickReplyModal({
   onClose: () => void;
   onSubmit: (v: { title: string; shortcut: string; body: string; is_active: boolean }) => void;
 }) {
+  const { t } = useLocale();
   const [title, setTitle] = React.useState(initial?.title ?? "");
   const [shortcut, setShortcut] = React.useState(initial?.shortcut ?? "");
   const [body, setBody] = React.useState(initial?.body ?? "");
@@ -254,21 +257,21 @@ function QuickReplyModal({
       open
       onOpenChange={(o) => !o && onClose()}
       size="md"
-      title={initial ? "Editar resposta rápida" : "Nova resposta rápida"}
+      title={initial ? t("quickReplies.editOne") : t("quickReplies.newOne")}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={saving}>
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button type="submit" form="quick-reply-form" disabled={!canSave}>
             {saving ? (
               <>
-                <Loader2 size={14} className="animate-spin" /> Salvando…
+                <Loader2 size={14} className="animate-spin" /> {t("common.saving")}
               </>
             ) : initial ? (
-              "Salvar alterações"
+              t("common.save")
             ) : (
-              "Criar resposta"
+              t("quickReplies.createReply")
             )}
           </Button>
         </>
@@ -288,36 +291,36 @@ function QuickReplyModal({
         }}
         style={{ display: "flex", flexDirection: "column", gap: 14 }}
       >
-        <Field label="Nome *" hint="Como aparece na lista para o atendente.">
+        <Field label={t("quickReplies.nameStar")} hint={t("quickReplies.nameHint")}>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             style={inputStyle}
-            placeholder="Ex: Horário de funcionamento"
+            placeholder={t("quickReplies.titlePh")}
             maxLength={120}
           />
         </Field>
 
         <Field
-          label="Atalho"
-          hint="Opcional. Na conversa, digitar a barra seguida deste atalho insere o texto. Só letras, números, hífen e underscore."
+          label={t("quickReplies.shortcut")}
+          hint={t("quickReplies.shortcutHint")}
         >
           <input
             value={shortcut}
             onChange={(e) => setShortcut(e.target.value.replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase())}
             style={inputStyle}
-            placeholder="horario"
+            placeholder={t("quickReplies.shortcutPh")}
             maxLength={40}
           />
         </Field>
 
-        <Field label="Texto *">
+        <Field label={t("quickReplies.bodyStar")}>
           <textarea
             ref={bodyRef}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             style={{ ...textareaStyle, minHeight: 110 }}
-            placeholder="Olá {{cliente}}! Nosso horário é de segunda a sexta, das 9h às 18h."
+            placeholder={t("quickReplies.bodyPh")}
             maxLength={4096}
           />
           <div className="flex flex-wrap items-center" style={{ gap: 6, marginTop: 6 }}>
@@ -325,7 +328,7 @@ function QuickReplyModal({
               <button
                 key={p.key}
                 type="button"
-                title={p.desc}
+                title={p.key === "cliente" ? t("quickReplies.varContact") : t("quickReplies.varBusiness")}
                 onClick={() => insertPlaceholder(p.key)}
                 style={{
                   fontSize: 11,
@@ -345,7 +348,7 @@ function QuickReplyModal({
         </Field>
 
         {body.trim() && (
-          <Field label="Pré-visualização">
+          <Field label={t("quickReplies.preview")}>
             <div
               style={{
                 fontSize: 13,
@@ -364,7 +367,7 @@ function QuickReplyModal({
 
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer" }}>
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-          Ativa (aparece no composer)
+          {t("quickReplies.activeInComposer")}
         </label>
       </form>
     </Modal>
@@ -382,6 +385,7 @@ function RowMenu({
   onDelete: () => void;
   isActive: boolean;
 }) {
+  const { t } = useLocale();
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
 
@@ -398,7 +402,7 @@ function RowMenu({
     <div ref={ref} style={{ position: "relative" }}>
       <button
         type="button"
-        aria-label="Opções"
+        aria-label={t("quickReplies.options")}
         onClick={() => setOpen((v) => !v)}
         style={{
           background: "transparent",
@@ -427,12 +431,12 @@ function RowMenu({
             zIndex: 30,
           }}
         >
-          <MenuItem label="Editar" onClick={() => { setOpen(false); onEdit(); }} />
+          <MenuItem label={t("common.edit")} onClick={() => { setOpen(false); onEdit(); }} />
           <MenuItem
-            label={isActive ? "Desativar" : "Ativar"}
+            label={isActive ? t("team.deactivate") : t("team.activate")}
             onClick={() => { setOpen(false); onToggle(); }}
           />
-          <MenuItem label="Excluir" danger onClick={() => { setOpen(false); onDelete(); }} />
+          <MenuItem label={t("common.delete")} danger onClick={() => { setOpen(false); onDelete(); }} />
         </div>
       )}
     </div>

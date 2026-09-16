@@ -26,12 +26,9 @@ import {
   HOUR_START,
   MOCK_APPOINTMENTS,
   MOCK_CONTACTS,
-  MONTHS_PT,
   PX_PER_MIN,
   SLOT_MIN,
   STATUS_COLOR,
-  STATUS_LABEL,
-  WEEKDAYS_PT,
   type Agent,
   type Appointment,
   type AppointmentStatus,
@@ -57,6 +54,8 @@ import { effectiveHours, parseHM, DAY_ORDER, type NormalizedHours } from "@/lib/
 import { useProfile } from "@/hooks/use-profile";
 import { ScheduleModal } from "@/features/inbox/schedule-modal";
 import { CONTACT_COLUMNS, mapContactRow } from "@/features/inbox/contact-row";
+import { localeToBcp47, type MessageKey } from "@/i18n";
+import { useLocale } from "@/i18n/locale-provider";
 
 function nameToColor(name: string): string {
   let hash = 0;
@@ -87,7 +86,43 @@ function inVisibleRange(a: Appointment, view: ViewMode, cursor: Date, now = new 
   return a.ends_at.getTime() >= now.getTime() - 86_400_000;
 }
 
+const APPT_STATUS_KEY: Record<AppointmentStatus, MessageKey> = {
+  scheduled: "schedule.statusScheduled",
+  confirmed: "schedule.statusConfirmed",
+  in_progress: "schedule.statusInProgress",
+  completed: "schedule.statusCompleted",
+  cancelled: "schedule.statusCancelled",
+  no_show: "schedule.statusNoShow",
+};
+
+const WEEKDAY_SHORT_KEYS: MessageKey[] = [
+  "days.monShort",
+  "days.tueShort",
+  "days.wedShort",
+  "days.thuShort",
+  "days.friShort",
+  "days.satShort",
+  "days.sunShort",
+];
+
+const MONTH_KEYS: MessageKey[] = [
+  "months.jan",
+  "months.feb",
+  "months.mar",
+  "months.apr",
+  "months.may",
+  "months.jun",
+  "months.jul",
+  "months.aug",
+  "months.sep",
+  "months.oct",
+  "months.nov",
+  "months.dec",
+];
+
 function SchedulePage() {
+  const { t, locale, timezone } = useLocale();
+  const bcp = localeToBcp47(locale);
   const [view, setView] = React.useState<ViewMode>("week");
   const [cursor, setCursor] = React.useState<Date>(new Date());
   const [items, setItems] = React.useState<Appointment[]>([]);
@@ -263,15 +298,15 @@ function SchedulePage() {
     if (status === "completed" || status === "no_show") {
       const res = await markAttendanceFn({ data: { appointmentId: id, outcome: status } });
       if (!res?.ok) {
-        nfy.error("Não foi possível atualizar o desfecho.");
+        nfy.error(t("schedule.outcomeFail"));
         return;
       }
       setItems((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
-      nfy.success(`Status: ${STATUS_LABEL[status]}`);
+      nfy.success(`Status: ${t(APPT_STATUS_KEY[status])}`);
       return;
     }
     setItems((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
-    nfy.success(`Status: ${STATUS_LABEL[status]}`);
+    nfy.success(`Status: ${t(APPT_STATUS_KEY[status])}`);
     await supabase.from("appointments").update({ status }).eq("id", id);
     if (status === "cancelled" && before && before.status !== "cancelled") {
       void notifyChangeFn({ data: { appointmentId: id, kind: "cancelled" } }).catch((e) =>
@@ -283,7 +318,7 @@ function SchedulePage() {
   const remove = async (id: string) => {
     setItems((prev) => prev.filter((a) => a.id !== id));
     setOpenId(null);
-    nfy.success("Agendamento removido.");
+    nfy.success(t("schedule.removed"));
     await supabase.from("appointments").delete().eq("id", id);
   };
 
@@ -295,20 +330,22 @@ function SchedulePage() {
   };
 
   const headerLabel = React.useMemo(() => {
+    const tzOpt = { timeZone: timezone };
     if (view === "day")
-      return cursor.toLocaleDateString("pt-BR", {
+      return cursor.toLocaleDateString(bcp, {
         weekday: "long",
         day: "2-digit",
         month: "long",
+        ...tzOpt,
       });
     if (view === "week") {
       const s = startOfWeek(cursor);
       const e = addDays(s, 6);
-      return `${s.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })} – ${e.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}`;
+      return `${s.toLocaleDateString(bcp, { day: "2-digit", month: "short", ...tzOpt })} – ${e.toLocaleDateString(bcp, { day: "2-digit", month: "short", ...tzOpt })}`;
     }
-    if (view === "month") return `${MONTHS_PT[cursor.getMonth()]} ${cursor.getFullYear()}`;
-    return "Próximos agendamentos";
-  }, [view, cursor]);
+    if (view === "month") return `${t(MONTH_KEYS[cursor.getMonth()])} ${cursor.getFullYear()}`;
+    return t("schedule.upcoming");
+  }, [view, cursor, bcp, timezone, t]);
 
   // Jornada usada para sombrear a grade. Com um profissional filtrado mostra a
   // dele; em "todos" cai na do negócio, que é o denominador comum.
@@ -326,12 +363,12 @@ function SchedulePage() {
       <div className="flex flex-col" style={{ gap: 16 }}>
       <div className="flex flex-wrap items-center justify-between" style={{ gap: 12 }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>Agenda</h1>
+          <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>{t("schedule.title")}</h1>
           <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
-            {visibleCount} agendamento{visibleCount === 1 ? "" : "s"}
+            {t(visibleCount === 1 ? "schedule.countOne" : "schedule.countMany", { n: visibleCount })}
             {agentFilter !== "all" && agents.length > 0
               ? ` · ${agents.find((a) => a.id === agentFilter)?.name ?? ""}`
-              : ` · ${agents.length} ${agents.length === 1 ? "profissional" : "profissionais"}`}
+              : ` · ${t(agents.length === 1 ? "schedule.proOne" : "schedule.proMany", { n: agents.length })}`}
           </p>
         </div>
         <button
@@ -340,7 +377,7 @@ function SchedulePage() {
           className="btn-primary"
         >
           <Plus size={14} />
-          Novo Agendamento
+          {t("schedule.newAppointment")}
         </button>
       </div>
 
@@ -350,7 +387,7 @@ function SchedulePage() {
           <select
             value={agentFilter}
             onChange={(e) => setAgentFilter(e.target.value)}
-            aria-label="Filtrar por profissional"
+            aria-label={t("schedule.filterPro")}
             style={{
               height: 32,
               padding: "0 28px 0 10px",
@@ -363,8 +400,8 @@ function SchedulePage() {
               cursor: "pointer",
             }}
           >
-            <option value="all">Todos os profissionais</option>
-            <option value="unassigned">Sem profissional</option>
+            <option value="all">{t("schedule.allPros")}</option>
+            <option value="unassigned">{t("schedule.unassigned")}</option>
             {agents.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -387,7 +424,7 @@ function SchedulePage() {
         }}
       >
         {view !== "list" && (
-          <IconBtn label="Anterior" onClick={() => shift(-1)}>
+          <IconBtn label={t("common.previous")} onClick={() => shift(-1)}>
             <ChevronLeft size={15} />
           </IconBtn>
         )}
@@ -404,7 +441,7 @@ function SchedulePage() {
           {headerLabel}
         </div>
         {view !== "list" && (
-          <IconBtn label="Próximo" onClick={() => shift(1)}>
+          <IconBtn label={t("common.nextShort")} onClick={() => shift(1)}>
             <ChevronRight size={15} />
           </IconBtn>
         )}
@@ -492,11 +529,12 @@ function SchedulePage() {
 /* ============== sub: tabs ============== */
 
 function ViewTabs({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode) => void }) {
+  const { t } = useLocale();
   const tabs: Array<{ id: ViewMode; label: string }> = [
-    { id: "day", label: "Dia" },
-    { id: "week", label: "Semana" },
-    { id: "month", label: "Mês" },
-    { id: "list", label: "Lista" },
+    { id: "day", label: t("schedule.viewDay") },
+    { id: "week", label: t("schedule.viewWeek") },
+    { id: "month", label: t("schedule.viewMonth") },
+    { id: "list", label: t("schedule.viewList") },
   ];
   return (
     <div
@@ -714,6 +752,7 @@ function WeekView({
   onOpen: (id: string) => void;
   onSlotClick: (starts: Date) => void;
 }) {
+  const { t } = useLocale();
   const ws = startOfWeek(date);
   const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
   const totalMin = (HOUR_END - HOUR_START) * 60;
@@ -759,7 +798,7 @@ function WeekView({
                     letterSpacing: "0.05em",
                   }}
                 >
-                  {WEEKDAYS_PT[i]}
+                  {t(WEEKDAY_SHORT_KEYS[i])}
                 </span>
                 <span
                   style={{
@@ -969,6 +1008,7 @@ function EventBlock({
   right: number;
   compact?: boolean;
 }) {
+  const { t } = useLocale();
   const { contact, service, agent, color } = lookup(ctx, a);
   const startMin = a.starts_at.getHours() * 60 + a.starts_at.getMinutes() - HOUR_START * 60;
   const dur = (a.ends_at.getTime() - a.starts_at.getTime()) / 60_000;
@@ -1007,7 +1047,7 @@ function EventBlock({
       onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
     >
       <div className="truncate" style={{ fontSize: compact ? 11 : 12, fontWeight: 600 }}>
-        {a.client_name || contact?.name || "Sem contato"}
+        {a.client_name || contact?.name || t("schedule.noContact")}
       </div>
       {height > 32 && (
         <div
@@ -1078,6 +1118,7 @@ function MonthView({
   onOpen: (id: string) => void;
   onDayClick: (d: Date) => void;
 }) {
+  const { t } = useLocale();
   const start = startOfMonthGrid(date);
   const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
   const month = date.getMonth();
@@ -1091,9 +1132,9 @@ function MonthView({
           background: "var(--bg-overlay)",
         }}
       >
-        {WEEKDAYS_PT.map((w) => (
+        {WEEKDAY_SHORT_KEYS.map((key) => (
           <div
-            key={w}
+            key={key}
             style={{
               flex: 1,
               padding: "8px 10px",
@@ -1104,7 +1145,7 @@ function MonthView({
               fontWeight: 600,
             }}
           >
-            {w}
+            {t(key)}
           </div>
         ))}
       </div>
@@ -1189,7 +1230,7 @@ function MonthView({
                       >
                         {formatHM(a.starts_at)}
                       </span>
-                      {a.client_name || contact?.name || "Sem contato"}
+                      {a.client_name || contact?.name || t("schedule.noContact")}
                     </span>
                   );
                 })}
@@ -1211,6 +1252,7 @@ function ListView({
   ctx: Ctx;
   onOpen: (id: string) => void;
 }) {
+  const { t, locale } = useLocale();
   const upcoming = [...items]
     .filter((a) => a.ends_at.getTime() >= Date.now() - 86_400_000)
     .sort((a, b) => a.starts_at.getTime() - b.starts_at.getTime());
@@ -1219,10 +1261,10 @@ function ListView({
     return (
       <SharedEmptyState
         icon={<CalendarClock size={48} style={{ color: "var(--brand-400)" }} aria-hidden="true" />}
-        title="Sem agendamentos hoje"
-        description="Que tal agendar o próximo? Crie um agendamento para organizar sua agenda."
+        title={t("schedule.emptyToday")}
+        description={t("schedule.empty")}
         action={{
-          label: "Novo agendamento",
+          label: t("schedule.newAppointment"),
           onClick: () => window.dispatchEvent(new CustomEvent("zf:new-appointment")),
         }}
       />
@@ -1255,8 +1297,8 @@ function ListView({
                 }}
               >
                 {sameDay(d, new Date())
-                  ? "Hoje"
-                  : d.toLocaleDateString("pt-BR", {
+                  ? t("common.today")
+                  : d.toLocaleDateString(localeToBcp47(locale), {
                       weekday: "long",
                       day: "2-digit",
                       month: "long",
@@ -1295,7 +1337,7 @@ function ListView({
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="truncate" style={{ fontSize: 13, fontWeight: 500 }}>
-                          {a.client_name || contact?.name || "Sem contato"}
+                          {a.client_name || contact?.name || t("schedule.noContact")}
                         </div>
                         <div
                           className="truncate"
@@ -1317,7 +1359,7 @@ function ListView({
                           fontWeight: 500,
                         }}
                       >
-                        {STATUS_LABEL[a.status]}
+                        {t(APPT_STATUS_KEY[a.status])}
                       </span>
                     </button>
                   );
@@ -1348,6 +1390,7 @@ function DetailPanel({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const { t, locale, timezone } = useLocale();
   const { contact, service, agent, color } = lookup(ctx, appt);
   const past = isPast(appt.ends_at);
   return (
@@ -1405,7 +1448,7 @@ function DetailPanel({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={t("common.close")}
             className="inline-flex items-center justify-center"
             style={{
               width: 30,
@@ -1435,37 +1478,38 @@ function DetailPanel({
               marginBottom: 12,
             }}
           >
-            {STATUS_LABEL[appt.status]}
+            {t(APPT_STATUS_KEY[appt.status])}
           </span>
 
           <DataRow
-            label="Data"
-            value={appt.starts_at.toLocaleDateString("pt-BR", {
+            label={t("schedule.date")}
+            value={appt.starts_at.toLocaleDateString(localeToBcp47(locale), {
               weekday: "long",
               day: "2-digit",
+              timeZone: timezone,
               month: "long",
               year: "numeric",
             })}
           />
           <DataRow
-            label="Horário"
+            label={t("schedule.time")}
             value={`${formatHM(appt.starts_at)} – ${formatHM(appt.ends_at)}`}
             mono
           />
           <DataRow
-            label="Duração"
+            label={t("schedule.duration")}
             value={`${Math.round(
               (appt.ends_at.getTime() - appt.starts_at.getTime()) / 60_000,
             )} min`}
             mono
           />
-          <DataRow label="Contato" value={appt.client_name || contact?.name || "—"} />
-          <DataRow label="Telefone" value={contact?.phone ?? "—"} mono />
-          <DataRow label="Serviço" value={service ? service.name : "—"} />
+          <DataRow label={t("schedule.contact")} value={appt.client_name || contact?.name || "—"} />
+          <DataRow label={t("common.phone")} value={contact?.phone ?? "—"} mono />
+          <DataRow label={t("schedule.service")} value={service ? service.name : "—"} />
           {service && (
             <DataRow
-              label="Valor"
-              value={(service.price_cents / 100).toLocaleString("pt-BR", {
+              label={t("schedule.value")}
+              value={(service.price_cents / 100).toLocaleString(localeToBcp47(locale), {
                 style: "currency",
                 currency: "BRL",
               })}
@@ -1473,7 +1517,7 @@ function DetailPanel({
             />
           )}
           <DataRow
-            label="Profissional"
+            label={t("schedule.professional")}
             value={
               agent ? (
                 <span className="inline-flex items-center" style={{ gap: 6 }}>
@@ -1501,10 +1545,10 @@ function DetailPanel({
             }
           />
           <DataRow
-            label="WhatsApp"
-            value={appt.notify_whatsapp ? "Notificação ativada" : "Sem notificação"}
+            label={t("schedule.whatsapp")}
+            value={appt.notify_whatsapp ? t("schedule.notifyOn") : t("schedule.notifyOff")}
           />
-          {appt.notes && <DataRow label="Observações" value={appt.notes} multiline />}
+          {appt.notes && <DataRow label={t("schedule.observations")} value={appt.notes} multiline />}
         </div>
 
         {/* Footer actions */}
@@ -1522,12 +1566,12 @@ function DetailPanel({
               icon={<CheckCircle2 size={13} />}
               onClick={() => onStatus(appt.id, "confirmed")}
             >
-              Confirmar
+              {t("common.confirm")}
             </ActionBtn>
           )}
           {!past && appt.status !== "in_progress" && appt.status !== "completed" && (
             <ActionBtn icon={<Clock size={13} />} onClick={() => onStatus(appt.id, "in_progress")}>
-              Iniciar
+              {t("common.start")}
             </ActionBtn>
           )}
           {appt.status !== "completed" && appt.status !== "cancelled" && appt.status !== "no_show" && (
@@ -1535,7 +1579,7 @@ function DetailPanel({
               icon={<CheckCheck size={13} />}
               onClick={() => onStatus(appt.id, "completed")}
             >
-              Compareceu
+              {t("schedule.statusCompleted")}
             </ActionBtn>
           )}
           {appt.status !== "completed" && appt.status !== "cancelled" && appt.status !== "no_show" && (
@@ -1543,26 +1587,26 @@ function DetailPanel({
               icon={<AlertTriangle size={13} />}
               onClick={() => onStatus(appt.id, "no_show")}
             >
-              Faltou
+              {t("schedule.statusNoShow")}
             </ActionBtn>
           )}
           {!past && (
             <ActionBtn icon={<CalendarClock size={13} />} onClick={onEdit}>
-              Remarcar
+              {t("schedule.reschedule")}
             </ActionBtn>
           )}
           {contact && (
             <ActionLink to="/inbox" icon={<MessageSquare size={13} />}>
-              Conversa
+              {t("schedule.chat")}
             </ActionLink>
           )}
           {appt.status !== "cancelled" && !past && (
             <ActionBtn icon={<X size={13} />} danger onClick={() => onStatus(appt.id, "cancelled")}>
-              Cancelar
+              {t("common.cancel")}
             </ActionBtn>
           )}
           <ActionBtn icon={<Trash2 size={13} />} danger onClick={onDelete}>
-            Excluir
+            {t("common.delete")}
           </ActionBtn>
         </div>
       </aside>

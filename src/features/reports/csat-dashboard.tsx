@@ -20,6 +20,8 @@ import { EmptyState } from "@/components/empty-state";
 import { Smile, Frown, Meh, Star } from "lucide-react";
 import type { CsatDashboard } from "./csat-data";
 import { CSAT_MIN_SAMPLE } from "./csat-data";
+import { useLocale } from "@/i18n/locale-provider";
+import { localeToBcp47, parseUiLocale } from "@/i18n";
 
 const RATING_COLORS: Record<number, string> = {
   1: "#EF4444",
@@ -29,8 +31,8 @@ const RATING_COLORS: Record<number, string> = {
   5: "#25C880",
 };
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
+function formatDate(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(localeToBcp47(parseUiLocale(locale)), {
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -59,6 +61,7 @@ function RatingBadge({ rating }: { rating: number }) {
 }
 
 export function CsatDashboard({ data }: { data: CsatDashboard }) {
+  const { t, locale } = useLocale();
   const {
     totalSent,
     totalAnswered,
@@ -75,8 +78,8 @@ export function CsatDashboard({ data }: { data: CsatDashboard }) {
       <UICard style={{ padding: 24 }}>
         <EmptyState
           icon={<Smile size={40} style={{ color: "var(--brand-400)" }} aria-hidden />}
-          title="Ainda não há pesquisas de satisfação"
-          description="Ative a mensagem de CSAT em Configurações → Mensagens. Ao resolver conversas, a pesquisa vai automaticamente."
+          title={t("reports.csatEmpty")}
+          description={t("reports.csatEmptyBody")}
         />
       </UICard>
     );
@@ -93,28 +96,33 @@ export function CsatDashboard({ data }: { data: CsatDashboard }) {
       >
         <KpiCard
           icon={<Smile size={16} />}
-          label="Nota média"
+          label={t("reports.avgScore")}
           value={avg === null ? "—" : avg.toFixed(1)}
           hint={
             avg === null
-              ? `${totalAnswered} resposta${totalAnswered === 1 ? "" : "s"} — abaixo de ${CSAT_MIN_SAMPLE}`
-              : `${totalAnswered} resposta${totalAnswered === 1 ? "" : "s"}`
+              ? t(totalAnswered === 1 ? "reports.belowSample" : "reports.belowSampleMany", {
+                  n: totalAnswered,
+                  min: CSAT_MIN_SAMPLE,
+                })
+              : t(totalAnswered === 1 ? "reports.answersOne" : "reports.answersMany", {
+                  n: totalAnswered,
+                })
           }
         />
         <KpiCard
           icon={<Meh size={16} />}
-          label="Taxa de resposta"
+          label={t("reports.responseRate")}
           value={`${Math.round(responseRate * 100)}%`}
-          hint={`${totalAnswered} de ${totalSent} enviadas`}
+          hint={t("reports.ofSent", { answered: totalAnswered, sent: totalSent })}
         />
         <KpiCard
           icon={<Frown size={16} />}
-          label="Notas 1 e 2"
+          label={t("reports.lowScores")}
           value={String(
             (distribution.find((d) => d.rating === 1)?.count ?? 0) +
               (distribution.find((d) => d.rating === 2)?.count ?? 0),
           )}
-          hint="Clientes insatisfeitos"
+          hint={t("reports.unhappy")}
           tone="warn"
         />
       </div>
@@ -126,7 +134,7 @@ export function CsatDashboard({ data }: { data: CsatDashboard }) {
       >
         <UICard style={{ padding: 16 }}>
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 12 }}>
-            Distribuição das notas
+            {t("reports.scoreDist")}
           </div>
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={distribution}>
@@ -163,7 +171,7 @@ export function CsatDashboard({ data }: { data: CsatDashboard }) {
 
         <UICard style={{ padding: 16 }}>
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 12 }}>
-            Tendência semanal
+            {t("reports.weeklyTrend")}
           </div>
           {weekly.length === 0 ? (
             <div
@@ -174,7 +182,7 @@ export function CsatDashboard({ data }: { data: CsatDashboard }) {
                 color: "var(--text-muted)",
               }}
             >
-              Ainda sem respostas suficientes por semana para desenhar tendência.
+              {t("reports.weeklyEmpty")}
             </div>
           ) : (
             <ResponsiveContainer width="100%" height={200}>
@@ -220,13 +228,13 @@ export function CsatDashboard({ data }: { data: CsatDashboard }) {
       {/* Ranking por atendente */}
       <UICard style={{ padding: 16 }}>
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 12 }}>
-          Satisfação por atendente
+          {t("reports.byAgent")}
         </div>
         {byAgent.length === 0 ? (
           <div
             style={{ padding: 20, textAlign: "center", fontSize: 12, color: "var(--text-muted)" }}
           >
-            Nenhuma resposta atribuída a um atendente no período.
+            {t("reports.byAgentEmpty")}
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -246,7 +254,9 @@ export function CsatDashboard({ data }: { data: CsatDashboard }) {
                   {row.name}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  {row.answered} resposta{row.answered === 1 ? "" : "s"}
+                  {t(row.answered === 1 ? "reports.answersOne" : "reports.answersMany", {
+                    n: row.answered,
+                  })}
                 </div>
                 <div
                   style={{
@@ -268,13 +278,13 @@ export function CsatDashboard({ data }: { data: CsatDashboard }) {
       {/* Respostas recentes */}
       <UICard style={{ padding: 16 }}>
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 12 }}>
-          Últimas respostas
+          {t("reports.recent")}
         </div>
         {recent.length === 0 ? (
           <div
             style={{ padding: 20, textAlign: "center", fontSize: 12, color: "var(--text-muted)" }}
           >
-            Ainda sem respostas.
+            {t("reports.recentEmpty")}
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -293,16 +303,16 @@ export function CsatDashboard({ data }: { data: CsatDashboard }) {
                 <RatingBadge rating={r.rating} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 500 }}>
-                    {r.contactName ?? "Contato removido"}
+                    {r.contactName ?? t("reports.contactRemoved")}
                   </div>
                   {r.agentName && (
                     <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                      atendido por {r.agentName}
+                      {t("reports.servedBy", { name: r.agentName })}
                     </div>
                   )}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                  {formatDate(r.answeredAt)}
+                  {formatDate(r.answeredAt, locale)}
                 </div>
               </div>
             ))}

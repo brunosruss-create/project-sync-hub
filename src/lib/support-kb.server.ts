@@ -36,16 +36,37 @@ export function kbSearchQuery(raw: string): string {
 }
 
 /** Full-text na coluna gerada `search`. Query vazia → []. */
-export async function searchSupportKb(query: string, limit = 5): Promise<KbSnippet[]> {
+export async function searchSupportKb(
+  query: string,
+  limit = 5,
+  locale: "pt" | "en" | "es" = "pt",
+): Promise<KbSnippet[]> {
   const q = kbSearchQuery(query);
   if (!q) return [];
   const { data, error } = await supabaseAdmin
     .from("support_kb")
     .select("title,content")
     .eq("is_active", true)
+    .eq("locale", locale)
     .textSearch("search", q, { type: "websearch", config: "portuguese" })
     .limit(limit);
   if (error) {
+    if (/locale/i.test(error.message)) {
+      const retry = await supabaseAdmin
+        .from("support_kb")
+        .select("title,content")
+        .eq("is_active", true)
+        .textSearch("search", q, { type: "websearch", config: "portuguese" })
+        .limit(limit);
+      if (retry.error) {
+        console.warn("[support-kb] textSearch falhou:", retry.error.message);
+        return [];
+      }
+      return (retry.data ?? []).map((r) => ({
+        title: typeof r.title === "string" ? r.title : "",
+        content: typeof r.content === "string" ? r.content : "",
+      }));
+    }
     console.warn("[support-kb] textSearch falhou:", error.message);
     return [];
   }
@@ -78,6 +99,7 @@ export async function createSupportKbArticle(opts: {
       category: opts.category,
       source: opts.source,
       is_active: true,
+      locale: "pt",
     })
     .select(SUPPORT_KB_COLUMNS)
     .single();

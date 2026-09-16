@@ -5,11 +5,13 @@ import {
 } from "lucide-react";
 import {
   isBoardColumn,
+  kanbanColumnLabel,
   type ContactCard as Contact,
   type KanbanColumnDef,
   type KanbanColumnId,
 } from "./data";
 import { SYSTEM_COLUMN_ICON } from "./kanban-column";
+import { useLocale } from "@/i18n/locale-provider";
 
 type ActionId =
   | "edit"
@@ -35,6 +37,7 @@ type Props = {
 };
 
 export function CardMenu({ contact, columns, anchor, onClose, onAction }: Props) {
+  const { t, locale } = useLocale();
   const ref = React.useRef<HTMLDivElement | null>(null);
   const [showMove, setShowMove] = React.useState(false);
 
@@ -82,29 +85,29 @@ export function CardMenu({ contact, columns, anchor, onClose, onAction }: Props)
     >
       <style>{`@keyframes zfMenuIn { from { opacity:0; transform: translateY(-4px);} to { opacity:1; transform: translateY(0);} }`}</style>
 
-      <SectionLabel>Contato</SectionLabel>
+      <SectionLabel>{t("inbox.sectionContact")}</SectionLabel>
       <Item icon={<Edit3 size={14} />} onClick={() => { onAction({ type: "edit", contact }); onClose(); }}>
-        Editar contato
+        {t("inbox.editContact")}
       </Item>
       <Item icon={<Tag size={14} />} onClick={() => { onAction({ type: "add-tag", contact }); onClose(); }}>
-        Adicionar tag
+        {t("inbox.addTag")}
       </Item>
       <Item icon={<UserPlus size={14} />} onClick={() => { onAction({ type: "assign", contact }); onClose(); }}>
-        Atribuir agente
+        {t("inbox.assignAgent")}
       </Item>
       {contact.assignedAgent && (
         <Item icon={<Bot size={14} />} onClick={() => { onAction({ type: "release-ai", contact }); onClose(); }}>
-          Devolver para a IA
+          {t("inbox.releaseToAi")}
         </Item>
       )}
 
       <Sep />
-      <SectionLabel>Kanban</SectionLabel>
+      <SectionLabel>{t("inbox.sectionKanban")}</SectionLabel>
       <Item
         icon={<AlertOctagon size={14} style={{ color: isUrgent ? "var(--text-muted)" : "#EF4444" }} />}
         onClick={() => { onAction({ type: "toggle-urgent", contact }); onClose(); }}
       >
-        {isUrgent ? "Remover urgência" : "Marcar como urgente"}
+        {isUrgent ? t("inbox.removeUrgent") : t("inbox.markUrgent")}
       </Item>
 
       <Item
@@ -112,7 +115,7 @@ export function CardMenu({ contact, columns, anchor, onClose, onAction }: Props)
         onClick={() => { onAction({ type: "resolve", contact }); onClose(); }}
         disabled={contact.kanban_column === "resolved"}
       >
-        Resolver conversa
+        {t("inbox.resolveConversation")}
       </Item>
 
       {/* Move com submenu */}
@@ -126,7 +129,7 @@ export function CardMenu({ contact, columns, anchor, onClose, onAction }: Props)
           onClick={() => setShowMove((v) => !v)}
           rightSlot={<ChevronRight size={12} style={{ color: "var(--text-muted)" }} />}
         >
-          Mover para coluna
+          {t("inbox.moveColumn")}
         </Item>
         {showMove && (
           <div
@@ -155,7 +158,7 @@ export function CardMenu({ contact, columns, anchor, onClose, onAction }: Props)
                   onClose();
                 }}
               >
-                {c.label}
+                {kanbanColumnLabel(c.slug, locale, c.label)}
               </Item>
               );
             })}
@@ -164,12 +167,12 @@ export function CardMenu({ contact, columns, anchor, onClose, onAction }: Props)
       </div>
 
       <Sep />
-      <SectionLabel>Ações</SectionLabel>
+      <SectionLabel>{t("inbox.sectionActions")}</SectionLabel>
       <Item icon={<CalendarPlus size={14} />} onClick={() => { onAction({ type: "schedule", contact }); onClose(); }}>
-        Agendar horário
+        {t("inbox.bookSlot")}
       </Item>
       <Item icon={<MessageSquare size={14} />} onClick={() => { onAction({ type: "open-chat", contact }); onClose(); }}>
-        Abrir conversa
+        {t("inbox.openChat")}
       </Item>
 
       <Sep />
@@ -177,13 +180,13 @@ export function CardMenu({ contact, columns, anchor, onClose, onAction }: Props)
         icon={<Archive size={14} style={{ color: "#EF4444" }} />}
         danger
         onClick={() => {
-          if (confirm(`Arquivar o contato "${contact.name}"? Ele sairá do Kanban.`)) {
+          if (confirm(t("inbox.archiveConfirm", { name: contact.name }))) {
             onAction({ type: "archive", contact });
             onClose();
           }
         }}
       >
-        Arquivar contato
+        {t("inbox.archiveContact")}
       </Item>
     </div>
   );

@@ -1,5 +1,28 @@
 import type { LucideIcon } from "lucide-react";
+import { t, type MessageKey } from "@/i18n";
+import { localeToBcp47, parseUiLocale } from "@/i18n/locales";
 import { detectMediaKind, mediaTypeIcon, mediaKindLabel } from "@/lib/media-type-icon";
+
+const COLUMN_LABEL_KEY: Record<string, MessageKey> = {
+  waiting: "inbox.colWaiting",
+  in_progress: "inbox.colInProgress",
+  waiting_human: "inbox.colWaitingHuman",
+  urgent: "inbox.colFollowup",
+  scheduled: "inbox.colScheduled",
+  resolved: "inbox.colResolved",
+  done: "inbox.colResolved",
+  archived: "inbox.colArchived",
+};
+
+export function kanbanColumnLabel(
+  slug: string | null | undefined,
+  locale?: string | null,
+  fallback?: string,
+): string {
+  const key = slug ? COLUMN_LABEL_KEY[slug] : undefined;
+  if (key) return t(locale, key);
+  return fallback || slug || "";
+}
 
 // KanbanColumnId é um slug livre (string), pois colunas são dinâmicas por usuário.
 export type KanbanColumnId = string;
@@ -102,29 +125,31 @@ export const MOCK_CONTACTS: ContactCard[] = [
   { id: "c10", name: "Thiago Nogueira", phone: "+55 11 98765-9988", lastMessage: "GENTE PRECISO MUITO DE AJUDA AGORA, sistema parou!!!", lastMessageAt: min(1), tags: ["VIP", "Suporte"], isUnread: true, priority: "urgent", kanban_column: "urgent" },
 ];
 
-export function formatRelative(date: Date) {
+export function formatRelative(date: Date, locale?: string | null) {
+  const loc = parseUiLocale(locale);
+  const bcp = localeToBcp47(loc);
   const diff = (Date.now() - date.getTime()) / 1000;
-  if (diff < 60) return "agora";
-  if (diff < 3600) return `há ${Math.floor(diff / 60)}min`;
+  if (diff < 60) return t(loc, "inbox.now");
+  if (diff < 3600) return t(loc, "inbox.minutesAgo", { n: Math.floor(diff / 60) });
   const today = new Date();
   const sameDay =
     date.getDate() === today.getDate() &&
     date.getMonth() === today.getMonth() &&
     date.getFullYear() === today.getFullYear();
   if (sameDay)
-    return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleTimeString(bcp, { hour: "2-digit", minute: "2-digit" });
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
   const wasYesterday =
     date.getDate() === yesterday.getDate() &&
     date.getMonth() === yesterday.getMonth() &&
     date.getFullYear() === yesterday.getFullYear();
-  if (wasYesterday) return "ontem";
+  if (wasYesterday) return t(loc, "inbox.yesterday");
   const days = (today.getTime() - date.getTime()) / 86_400_000;
   if (days < 7) {
-    return date.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+    return date.toLocaleDateString(bcp, { weekday: "short" }).replace(".", "");
   }
-  return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return date.toLocaleDateString(bcp, { day: "2-digit", month: "2-digit" });
 }
 
 export function formatPhone(phone: string): string {
@@ -146,11 +171,12 @@ export type MessagePreview = { icon: LucideIcon | null; label: string };
 export function formatMessagePreview(
   msg: string,
   direction?: "inbound" | "outbound" | null,
+  locale?: string | null,
 ): MessagePreview {
   const text = (msg ?? "").trim();
   const kind = detectMediaKind(text);
-  if (kind) return { icon: mediaTypeIcon(kind), label: mediaKindLabel(kind) };
-  if (direction === "outbound") return { icon: null, label: `Você: ${text}` };
+  if (kind) return { icon: mediaTypeIcon(kind), label: mediaKindLabel(kind, locale) };
+  if (direction === "outbound") return { icon: null, label: t(locale, "inbox.youPrefix", { text }) };
   return { icon: null, label: text };
 }
 

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
+import { useLocale } from "@/i18n/locale-provider";
 import {
   MIN_SEARCH_LEN,
   SEARCH_LIMIT,
@@ -28,7 +29,7 @@ import {
 type Action = {
   id: string;
   label: string;
-  group: "Navegar" | "Ações" | "Ajustes" | "Mensagens";
+  group: string;
   icon: React.ComponentType<{ size?: number }>;
   perform: () => void;
   keywords?: string;
@@ -44,6 +45,7 @@ type MessageSearchHit = {
 };
 
 export function CommandPalette() {
+  const { t } = useLocale();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [activeIdx, setActiveIdx] = React.useState(0);
@@ -61,25 +63,25 @@ export function CommandPalette() {
 
   const actions = React.useMemo<Action[]>(
     () => [
-      { id: "go-dashboard", group: "Navegar", label: "Ir para Dashboard", icon: LayoutDashboard, perform: () => navigate({ to: "/dashboard" }) },
-      { id: "go-inbox", group: "Navegar", label: "Ir para Conversas", icon: MessageSquare, perform: () => navigate({ to: "/conversations-chat" }) },
-      { id: "go-broadcast", group: "Navegar", label: "Enviar para vários", icon: Megaphone, keywords: "broadcast massa dm", perform: () => navigate({ to: "/conversations/broadcast" }) },
-      { id: "go-kanban", group: "Navegar", label: "Ir para Kanban", icon: Columns3, perform: () => navigate({ to: "/inbox" }) },
-      { id: "go-schedule", group: "Navegar", label: "Ir para Agenda", icon: Calendar, perform: () => navigate({ to: "/schedule" }) },
-      { id: "go-services", group: "Navegar", label: "Ir para Serviços", icon: Tag, perform: () => navigate({ to: "/services" }) },
-      { id: "go-ai", group: "Navegar", label: "Ir para Agente IA", icon: Bot, perform: () => navigate({ to: "/ai-agent" }) },
-      { id: "go-contacts", group: "Navegar", label: "Ir para Clientes", icon: Users, keywords: "contatos clientes crm cadastro", perform: () => navigate({ to: "/contacts" }) },
-      { id: "go-reports", group: "Navegar", label: "Ir para Relatórios", icon: BarChart3, perform: () => navigate({ to: "/reports" }) },
-      { id: "go-integrations", group: "Navegar", label: "Ir para Integrações", icon: Plug, keywords: "conexões conexoes whatsapp instagram facebook tiktok youtube", perform: () => navigate({ to: "/connections" }) },
-      { id: "go-social", group: "Navegar", label: "Ir para Redes", icon: Share2, keywords: "publicações posts instagram facebook comentarios automacoes", perform: () => navigate({ to: "/social/posts" as any }) },
-      { id: "go-plano", group: "Ajustes", label: "Ver planos", icon: Settings, keywords: "upgrade plano assinatura recepcao operacao", perform: () => navigate({ to: "/settings/plano" as any }) },
-      { id: "go-settings", group: "Ajustes", label: "Configurações do perfil", icon: Settings, perform: () => navigate({ to: "/settings/profile" }) },
-      { id: "go-whatsapp", group: "Ajustes", label: "Conectar WhatsApp", icon: Settings, perform: () => navigate({ to: "/connections" }) },
-      { id: "new-contact", group: "Ações", label: "Novo contato", icon: Plus, keywords: "criar adicionar", perform: () => { navigate({ to: "/inbox" }); window.dispatchEvent(new CustomEvent("zf:new-contact")); } },
-      { id: "new-appointment", group: "Ações", label: "Novo agendamento", icon: Plus, keywords: "criar agendar", perform: () => { navigate({ to: "/schedule" }); window.dispatchEvent(new CustomEvent("zf:new-appointment")); } },
-      { id: "new-service", group: "Ações", label: "Novo serviço", icon: Plus, perform: () => { navigate({ to: "/services" }); window.dispatchEvent(new CustomEvent("zf:new-service")); } },
+      { id: "go-dashboard", group: t("chrome.groupNavigate"), label: t("chrome.goDashboard"), icon: LayoutDashboard, perform: () => navigate({ to: "/dashboard" }) },
+      { id: "go-inbox", group: t("chrome.groupNavigate"), label: t("chrome.goInbox"), icon: MessageSquare, perform: () => navigate({ to: "/conversations-chat" }) },
+      { id: "go-broadcast", group: t("chrome.groupNavigate"), label: t("chrome.goBroadcast"), icon: Megaphone, keywords: "broadcast massa dm", perform: () => navigate({ to: "/conversations/broadcast" }) },
+      { id: "go-kanban", group: t("chrome.groupNavigate"), label: t("chrome.goKanban"), icon: Columns3, perform: () => navigate({ to: "/inbox" }) },
+      { id: "go-schedule", group: t("chrome.groupNavigate"), label: t("chrome.goSchedule"), icon: Calendar, perform: () => navigate({ to: "/schedule" }) },
+      { id: "go-services", group: t("chrome.groupNavigate"), label: t("chrome.goServices"), icon: Tag, perform: () => navigate({ to: "/services" }) },
+      { id: "go-ai", group: t("chrome.groupNavigate"), label: t("chrome.goAi"), icon: Bot, perform: () => navigate({ to: "/ai-agent" }) },
+      { id: "go-contacts", group: t("chrome.groupNavigate"), label: t("chrome.goContacts"), icon: Users, keywords: "contatos clientes crm cadastro", perform: () => navigate({ to: "/contacts" }) },
+      { id: "go-reports", group: t("chrome.groupNavigate"), label: t("chrome.goReports"), icon: BarChart3, perform: () => navigate({ to: "/reports" }) },
+      { id: "go-integrations", group: t("chrome.groupNavigate"), label: t("chrome.goIntegrations"), icon: Plug, keywords: "conexões conexoes whatsapp instagram facebook tiktok youtube", perform: () => navigate({ to: "/connections" }) },
+      { id: "go-social", group: t("chrome.groupNavigate"), label: t("chrome.goSocial"), icon: Share2, keywords: "publicações posts instagram facebook comentarios automacoes", perform: () => navigate({ to: "/social/posts" as any }) },
+      { id: "go-plano", group: t("chrome.groupSettings"), label: t("chrome.goPlans"), icon: Settings, keywords: "upgrade plano assinatura recepcao operacao", perform: () => navigate({ to: "/settings/plano" as any }) },
+      { id: "go-settings", group: t("chrome.groupSettings"), label: t("chrome.goProfile"), icon: Settings, perform: () => navigate({ to: "/settings/profile" }) },
+      { id: "go-whatsapp", group: t("chrome.groupSettings"), label: t("chrome.goWhatsapp"), icon: Settings, perform: () => navigate({ to: "/connections" }) },
+      { id: "new-contact", group: t("chrome.groupActions"), label: t("chrome.newContact"), icon: Plus, keywords: "criar adicionar", perform: () => { navigate({ to: "/inbox" }); window.dispatchEvent(new CustomEvent("zf:new-contact")); } },
+      { id: "new-appointment", group: t("chrome.groupActions"), label: t("chrome.newAppointment"), icon: Plus, keywords: "criar agendar", perform: () => { navigate({ to: "/schedule" }); window.dispatchEvent(new CustomEvent("zf:new-appointment")); } },
+      { id: "new-service", group: t("chrome.groupActions"), label: t("chrome.newService"), icon: Plus, perform: () => { navigate({ to: "/services" }); window.dispatchEvent(new CustomEvent("zf:new-service")); } },
     ],
-    [navigate],
+    [navigate, t],
   );
 
   /**
@@ -163,7 +165,7 @@ export function CommandPalette() {
       const s = snippet(h.content, term);
       return {
         id: `msg:${h.id}`,
-        group: "Mensagens" as const,
+        group: t("chrome.groupMessages"),
         label: h.contact_name ?? "Contato",
         icon: MessageSquare,
         subLabel: (
@@ -195,7 +197,7 @@ export function CommandPalette() {
         perform: () => navigate({ to: "/conversations-chat", search: { id: h.contact_id } }),
       };
     });
-  }, [messageHits, query, navigate]);
+  }, [messageHits, query, navigate, t]);
 
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -265,7 +267,7 @@ export function CommandPalette() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Paleta de comandos"
+      aria-label={t("chrome.paletteTitle")}
       className="fixed inset-0 z-50 flex items-start justify-center"
       style={{ background: "rgba(0,0,0,0.55)", padding: "10vh 16px" }}
       onClick={close}
@@ -296,8 +298,8 @@ export function CommandPalette() {
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar páginas, ações ou contatos…"
-            aria-label="Buscar"
+            placeholder={t("chrome.palettePlaceholder")}
+            aria-label={t("common.search")}
             style={{
               flex: 1,
               background: "transparent",

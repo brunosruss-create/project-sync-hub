@@ -2,10 +2,12 @@ import { ContactAvatar } from "@/features/inbox/contact-avatar";
 import {
   formatRelative,
   formatMessagePreview,
+  kanbanColumnLabel,
   systemColumnDef,
   type ContactCard as Contact,
   type KanbanColumnDef,
 } from "@/features/inbox/data";
+import { useLocale } from "@/i18n/locale-provider";
 
 export function ConversationListItem({
   contact,
@@ -18,9 +20,11 @@ export function ConversationListItem({
   columns: KanbanColumnDef[];
   onClick: () => void;
 }) {
+  const { t, locale } = useLocale();
   const col = systemColumnDef(contact.kanban_column) ?? columns.find((c) => c.slug === contact.kanban_column);
   const statusColor = col?.color ?? "var(--text-muted)";
   const unread = contact.unreadCount ?? 0;
+  const columnTitle = kanbanColumnLabel(contact.kanban_column, locale, col?.label);
 
   return (
     <button
@@ -54,7 +58,7 @@ export function ConversationListItem({
       <div style={{ position: "relative", flexShrink: 0 }}>
         <ContactAvatar name={contact.name} avatarUrl={contact.avatar} size={42} channel={contact.channel} />
         <span
-          title={col?.label ?? ""}
+          title={columnTitle}
           style={{
             position: "absolute",
             bottom: -1,
@@ -78,7 +82,7 @@ export function ConversationListItem({
               color: "var(--text-primary)",
             }}
           >
-            {contact.name || "Sem nome"}
+            {contact.name || t("inbox.unnamed")}
           </span>
           {contact.kanban_column === "resolved" && (
             <span
@@ -92,11 +96,11 @@ export function ConversationListItem({
                 flexShrink: 0,
               }}
             >
-              Resolvido
+              {t("inbox.resolved")}
             </span>
           )}
           <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>
-            {formatRelative(contact.lastMessageAt)}
+            {formatRelative(contact.lastMessageAt, locale)}
           </span>
         </div>
         <div
@@ -113,7 +117,7 @@ export function ConversationListItem({
             }}
           >
             {(() => {
-              const preview = formatMessagePreview(contact.lastMessage, contact.lastDirection);
+              const preview = formatMessagePreview(contact.lastMessage, contact.lastDirection, locale);
               const Icon = preview.icon;
               return (
                 <>
@@ -145,7 +149,7 @@ export function ConversationListItem({
           )}
           {contact.priority === "urgent" && (
             <span
-              title="Urgente"
+              title={t("inbox.urgentTitle")}
               style={{
                 width: 6,
                 height: 6,

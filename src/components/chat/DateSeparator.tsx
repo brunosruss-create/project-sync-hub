@@ -1,18 +1,29 @@
-function formatDateLabel(d: Date): string {
-  const today = new Date();
-  const ymd = (x: Date) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
-  if (ymd(d) === ymd(today)) return "hoje";
-  const y = new Date(today);
-  y.setDate(today.getDate() - 1);
-  if (ymd(d) === ymd(y)) return "ontem";
-  const diffDays = (today.getTime() - d.getTime()) / 86_400_000;
-  if (diffDays < 7) {
-    return d.toLocaleDateString("pt-BR", { weekday: "long" });
-  }
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
-}
+import { useLocale } from "@/i18n/locale-provider";
+import { localeToBcp47, parseUiLocale } from "@/i18n/locales";
 
 export function DateSeparator({ date }: { date: Date }) {
+  const { t, locale } = useLocale();
+  const loc = parseUiLocale(locale);
+  const bcp = localeToBcp47(loc);
+  const today = new Date();
+  const ymd = (x: Date) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
+  let label: string;
+  if (ymd(date) === ymd(today)) {
+    label = t("inbox.today");
+  } else {
+    const y = new Date(today);
+    y.setDate(today.getDate() - 1);
+    if (ymd(date) === ymd(y)) {
+      label = t("inbox.yesterday");
+    } else {
+      const diffDays = (today.getTime() - date.getTime()) / 86_400_000;
+      label =
+        diffDays < 7
+          ? date.toLocaleDateString(bcp, { weekday: "long" })
+          : date.toLocaleDateString(bcp, { day: "2-digit", month: "2-digit", year: "numeric" });
+    }
+  }
+
   return (
     <div
       className="flex items-center"
@@ -29,7 +40,7 @@ export function DateSeparator({ date }: { date: Date }) {
           borderRadius: "var(--radius-pill)",
         }}
       >
-        {formatDateLabel(date)}
+        {label}
       </span>
       <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
     </div>

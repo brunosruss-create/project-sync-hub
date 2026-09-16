@@ -71,4 +71,9 @@ describe("formatAppointmentWhen", () => {
     expect(formatAppointmentWhen(new Date("2026-09-03T14:00:00-03:00"), now)).toMatch(/^Ontem /);
     expect(formatAppointmentWhen(new Date("2026-09-06T14:00:00-03:00"), now)).toMatch(/06\/09/);
   });
+
+  it("respeita o locale do painel", () => {
+    expect(formatAppointmentWhen(new Date("2026-09-04T14:00:00-03:00"), now, "en")).toMatch(/^Today /);
+    expect(formatAppointmentWhen(new Date("2026-09-05T14:00:00-03:00"), now, "es")).toMatch(/^Mañana /);
+  });
 });

@@ -21,6 +21,7 @@ import {
   type StoredMediaItem,
 } from "@/lib/social-post-validation";
 import { FormatPicker } from "@/features/social-compose/format-picker";
+import { useLocale } from "@/i18n/locale-provider";
 
 type TargetRow = {
   platform?: string;
@@ -56,6 +57,7 @@ export function AddNetworkPanel({
   targets: TargetRow[];
   onPublished: () => void;
 }) {
+  const { t } = useLocale();
   const listFn = useServerFn(listSocialAccounts);
   const addFn = useServerFn(addSocialPostTarget);
   const submitFn = useServerFn(submitSocialPost);
@@ -133,12 +135,12 @@ export function AddNetworkPanel({
 
   const publish = useMutation({
     mutationFn: async (mode: "now" | "scheduled") => {
-      if (!selected || !postType) throw new Error("Escolha a rede e o formato.");
+      if (!selected || !postType) throw new Error(t("social.pickNetworkAndFormat"));
       if (mode === "scheduled") {
-        if (!scheduledFor) throw new Error("Defina a data e hora do agendamento.");
+        if (!scheduledFor) throw new Error(t("social.defineSchedule"));
         const when = new Date(scheduledFor);
         if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) {
-          throw new Error("O horário de agendamento precisa ser no futuro.");
+          throw new Error(t("social.scheduleFuture"));
         }
       }
       const { id: targetId } = await addFn({
@@ -170,23 +172,23 @@ export function AddNetworkPanel({
         },
       });
       const fail = (resp.results ?? []).find((r: { ok: boolean; error?: string }) => !r.ok);
-      if (fail) throw new Error(fail.error ?? "Falha ao publicar nesta rede.");
+      if (fail) throw new Error(fail.error ?? t("social.publishFailOnNetwork"));
     },
     onSuccess: (_d, mode) => {
-      toast.success(mode === "now" ? "Publicando nesta rede…" : "Agendado nesta rede.");
+      toast.success(mode === "now" ? t("social.publishingOnNetwork") : t("social.scheduledOnNetwork"));
       setConnectionId("");
       setPostType(null);
       setScheduledFor("");
       onPublished();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao publicar nesta rede."),
+    onError: (e: any) => toast.error(e?.message ?? t("social.publishFailOnNetwork")),
   });
 
   if (accountsQ.isLoading) return null;
   if (accounts.length === 0) {
     return (
       <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 12 }}>
-        Todas as contas conectadas já estão neste post.
+        {t("social.allAccountsOnPost")}
       </p>
     );
   }
@@ -203,15 +205,14 @@ export function AddNetworkPanel({
           letterSpacing: "0.04em",
         }}
       >
-        Publicar em outra rede
+        {t("social.publishOnOther")}
       </div>
       <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
-        Reaproveita a mídia e a legenda deste post. O destino que já saiu não muda.
+        {t("social.reuseMediaCaption")}
       </p>
       {facebookOnlyOne && (
         <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
-          Este post tem 1 arquivo. Carrossel no Instagram precisa de 2 a 10. Para mais
-          fotos, crie um post novo.
+          {t("social.carouselNeedsMore")}
         </p>
       )}
 
@@ -249,7 +250,7 @@ export function AddNetworkPanel({
               {validation.violations[0]?.message}{" "}
               {validation.violations[0]?.constraint === "format" ||
               validation.violations[0]?.constraint === "media_required"
-                ? "Para outro arquivo, use Novo post."
+                ? t("social.useNewPostForFile")
                 : ""}
             </p>
           ) : null}
@@ -257,7 +258,7 @@ export function AddNetworkPanel({
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value.slice(0, titleLimit))}
-              placeholder="Título (obrigatório nesta rede)"
+              placeholder={t("social.titleRequired")}
               style={{
                 width: "100%",
                 height: 36,
@@ -288,7 +289,7 @@ export function AddNetworkPanel({
             }}
           />
           {titleMissing ? (
-            <p style={{ fontSize: 12, color: "#B45309", marginTop: 8 }}>Preencha o título.</p>
+            <p style={{ fontSize: 12, color: "#B45309", marginTop: 8 }}>{t("social.fillTitle")}</p>
           ) : null}
           <div className="flex flex-wrap items-center" style={{ gap: 10, marginTop: 12 }}>
             <input
@@ -315,7 +316,7 @@ export function AddNetworkPanel({
               onClick={() => publish.mutate("now")}
             >
               <Send size={14} />
-              {publish.isPending ? "Publicando…" : "Publicar agora"}
+              {publish.isPending ? t("social.publishing") : t("social.publishNow")}
             </button>
             <button
               type="button"
@@ -336,7 +337,7 @@ export function AddNetworkPanel({
               }}
             >
               <Clock size={14} />
-              Agendar
+              {t("social.schedule")}
             </button>
           </div>
         </>

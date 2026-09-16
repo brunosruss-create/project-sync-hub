@@ -4,6 +4,7 @@
 
 import type { PostFormat, TargetNetwork } from "./types";
 import type { PostType } from "@/lib/social-post-validation";
+import { t } from "@/i18n/t";
 
 // Mapeamento formato → PostType padrão por rede.
 // Cada entrada representa o postType default que o AI Content module
@@ -64,11 +65,12 @@ export function filterCompatibleNetworks(
 export function checkFormatCompatibility(
   format: PostFormat,
   networks: TargetNetwork[],
+  locale: string | null | undefined = "pt",
 ): { network: TargetNetwork; reason: string }[] {
   return networks
     .filter((n) => postTypeFor(format, n) === null)
     .map((n) => ({
       network: n,
-      reason: `Formato "${format}" não é suportado em ${n}`,
+      reason: t(locale, "content.formatUnsupported", { format, network: n }),
     }));
 }

@@ -11,7 +11,13 @@ import { Link } from "@tanstack/react-router";
 import { WifiOff, Wifi, AlertTriangle, Clock, Plug } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
-import { getChannelHealth, type ChannelStatus } from "@/lib/channel-health.functions";
+import {
+  getChannelHealth,
+  type ChannelKey,
+  type ChannelStatus,
+} from "@/lib/channel-health.functions";
+import type { MessageKey } from "@/i18n";
+import { useLocale } from "@/i18n/locale-provider";
 
 const STATUS_VARIANT: Record<ChannelStatus, BadgeVariant> = {
   connected: "success",
@@ -21,12 +27,19 @@ const STATUS_VARIANT: Record<ChannelStatus, BadgeVariant> = {
   not_configured: "neutral",
 };
 
-const STATUS_LABEL: Record<ChannelStatus, string> = {
-  connected: "Conectado",
-  disconnected: "Desconectado",
-  pending: "Pendente",
-  error: "Erro",
-  not_configured: "Não configurado",
+const STATUS_KEY: Record<ChannelStatus, MessageKey> = {
+  connected: "channels.status.connected",
+  disconnected: "channels.status.disconnected",
+  pending: "channels.status.pending",
+  error: "channels.status.error",
+  not_configured: "channels.status.not_configured",
+};
+
+const CHANNEL_NAME_KEY: Record<ChannelKey, MessageKey> = {
+  whatsapp_evolution: "channels.whatsappQr",
+  whatsapp_cloud: "channels.whatsappOfficial",
+  instagram: "channels.instagram",
+  facebook: "channels.messenger",
 };
 
 function StatusIcon({ status }: { status: ChannelStatus }) {
@@ -38,22 +51,12 @@ function StatusIcon({ status }: { status: ChannelStatus }) {
   return <WifiOff size={size} style={{ color: "#EF4444" }} />;
 }
 
-function formatRelative(dateIso: string | null): string {
-  if (!dateIso) return "—";
-  const d = new Date(dateIso);
-  const diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 60) return "agora";
-  if (diff < 3600) return `há ${Math.floor(diff / 60)}min`;
-  if (diff < 86400) return `há ${Math.floor(diff / 3600)}h`;
-  return `há ${Math.floor(diff / 86400)}d`;
-}
-
 export function ChannelHealthCard() {
+  const { t, formatRelative } = useLocale();
   const fetchFn = useServerFn(getChannelHealth);
   const q = useQuery({
     queryKey: ["channel-health"],
     queryFn: () => fetchFn(),
-    // Refetch a cada 60s: janela boa entre "atualiza sozinho" e "não sobrecarrega".
     refetchInterval: 60_000,
     staleTime: 30_000,
   });
@@ -68,9 +71,9 @@ export function ChannelHealthCard() {
       <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
         <div className="flex items-center" style={{ gap: 8 }}>
           <span style={{ fontSize: 14, fontWeight: 600, letterSpacing: "-0.01em" }}>
-            Saúde dos canais
+            {t("channels.title")}
           </span>
-          {anyIssue && <Badge variant="warning">Atenção</Badge>}
+          {anyIssue && <Badge variant="warning">{t("channels.attention")}</Badge>}
         </div>
         <Link
           to="/connections"
@@ -81,17 +84,17 @@ export function ChannelHealthCard() {
             fontWeight: 500,
           }}
         >
-          Gerenciar →
+          {t("channels.manage")}
         </Link>
       </div>
 
       {q.isLoading ? (
         <div style={{ padding: 20, textAlign: "center", fontSize: 12, color: "var(--text-muted)" }}>
-          Carregando…
+          {t("channels.loading")}
         </div>
       ) : q.isError ? (
         <div style={{ padding: 20, textAlign: "center", fontSize: 12, color: "var(--text-muted)" }}>
-          Não foi possível carregar o status.
+          {t("channels.loadError")}
         </div>
       ) : (
         <div className="flex flex-col" style={{ gap: 8 }}>
@@ -113,9 +116,9 @@ export function ChannelHealthCard() {
                     className="flex items-center"
                     style={{ gap: 6, fontSize: 13, fontWeight: 500 }}
                   >
-                    <span className="truncate">{c.label}</span>
+                    <span className="truncate">{t(CHANNEL_NAME_KEY[c.channel])}</span>
                     <Badge variant={STATUS_VARIANT[c.status]}>
-                      {STATUS_LABEL[c.status]}
+                      {t(STATUS_KEY[c.status])}
                     </Badge>
                   </div>
                   <div
@@ -129,10 +132,10 @@ export function ChannelHealthCard() {
                     }}
                   >
                     <span>
-                      Última msg: <strong>{formatRelative(c.lastInboundAt)}</strong>
+                      {t("channels.lastMsg")}: <strong>{formatRelative(c.lastInboundAt)}</strong>
                     </span>
                     <span>
-                      Últimas 24h: <strong>{c.count24h}</strong>
+                      {t("channels.last24h")}: <strong>{c.count24h}</strong>
                     </span>
                     {c.hint && <span title={c.hint}>· {c.hint}</span>}
                   </div>

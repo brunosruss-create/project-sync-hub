@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { MessageSquare, Zap, ShieldCheck, Sparkles } from "lucide-react";
 import { BrandLockup } from "@/components/brand-mark";
+import { useLocale } from "@/i18n/locale-provider";
 
 type Props = {
   title: string;
@@ -11,6 +12,7 @@ type Props = {
 };
 
 export function AuthLayout({ title, subtitle, children, footer }: Props) {
+  const { t } = useLocale();
   return (
     <div
       className="min-h-screen w-full grid lg:grid-cols-2"
@@ -29,7 +31,7 @@ export function AuthLayout({ title, subtitle, children, footer }: Props) {
               paddingLeft: 8,
             }}
           >
-            WhatsApp comercial em escala
+            {t("auth.tagline")}
           </span>
         </Link>
 
@@ -62,11 +64,11 @@ export function AuthLayout({ title, subtitle, children, footer }: Props) {
         <div style={{ fontSize: 11, color: "var(--text-muted)", textAlign: "center" }}>
           © {new Date().getFullYear()} chatzen ·{" "}
           <Link to="/termos" style={{ color: "var(--text-muted)" }}>
-            Termos
+            {t("marketing.terms")}
           </Link>
           {" · "}
           <Link to="/privacidade" style={{ color: "var(--text-muted)" }}>
-            Privacidade
+            {t("marketing.privacy")}
           </Link>
         </div>
       </div>
@@ -82,7 +84,7 @@ export function AuthLayout({ title, subtitle, children, footer }: Props) {
       >
         <div className="flex items-center gap-2" style={{ fontSize: 12, color: "var(--text-muted)" }}>
           <Sparkles size={14} style={{ color: "var(--brand-400)" }} />
-          Built for sales teams that ship every day.
+          {t("auth.showcaseKicker")}
         </div>
 
         <div>
@@ -95,7 +97,7 @@ export function AuthLayout({ title, subtitle, children, footer }: Props) {
               maxWidth: 460,
             }}
           >
-            Centralize, automatize e venda mais pelo WhatsApp.
+            {t("auth.showcaseTitle")}
           </div>
           <div
             style={{
@@ -105,15 +107,14 @@ export function AuthLayout({ title, subtitle, children, footer }: Props) {
               maxWidth: 460,
             }}
           >
-            Uma plataforma para times de vendas e atendimento gerenciarem
-            conversas, fluxos e métricas em tempo real.
+            {t("auth.showcaseLead")}
           </div>
 
           <div className="grid gap-2" style={{ marginTop: 32, maxWidth: 460 }}>
             {[
-              { icon: MessageSquare, label: "Inbox compartilhada com atribuição automática" },
-              { icon: Zap, label: "Automações sem código com triggers e webhooks" },
-              { icon: ShieldCheck, label: "API oficial Meta · conformidade garantida" },
+              { icon: MessageSquare, label: t("auth.showcaseInbox") },
+              { icon: Zap, label: t("auth.showcaseAutomations") },
+              { icon: ShieldCheck, label: t("auth.showcaseMeta") },
             ].map(({ icon: Icon, label }) => (
               <div
                 key={label}
@@ -141,9 +142,9 @@ export function AuthLayout({ title, subtitle, children, footer }: Props) {
             paddingTop: 16,
           }}
         >
-          “Reduzimos o tempo de primeira resposta em 78% no primeiro mês.”
+          {t("auth.showcaseQuote")}
           <div style={{ marginTop: 4, color: "var(--text-primary)", fontWeight: 500 }}>
-            Marina Costa · Head de Vendas, Lume
+            {t("auth.showcaseQuoteBy")}
           </div>
         </div>
       </div>

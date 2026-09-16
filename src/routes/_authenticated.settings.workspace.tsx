@@ -31,6 +31,10 @@ import { GENERAL_INFO_LABELS, GENERAL_INFO_NOTE_PLACEHOLDERS } from "@/lib/gener
 import { formatDocument, isValidDocument, type DocumentType } from "@/lib/cpf-cnpj";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { uploadChatMedia } from "@/lib/chat-media";
+import { parseUiLocale, UI_LOCALES, type MessageKey, type UiLocale } from "@/i18n";
+import { BUSINESS_TIMEZONES } from "@/i18n/timezones";
+import { useLocale } from "@/i18n/locale-provider";
+import { setWorkspaceChatLocale, setWorkspaceUiLocale } from "@/i18n/i18n.functions";
 
 type CustomFact = { id: string; label: string; value: boolean | null; note?: string };
 
@@ -43,13 +47,13 @@ export const Route = createFileRoute("/_authenticated/settings/workspace")({
 });
 
 const DAYS = [
-  { key: "mon", label: "Segunda" },
-  { key: "tue", label: "Terça" },
-  { key: "wed", label: "Quarta" },
-  { key: "thu", label: "Quinta" },
-  { key: "fri", label: "Sexta" },
-  { key: "sat", label: "Sábado" },
-  { key: "sun", label: "Domingo" },
+  { key: "mon", labelKey: "days.mon" as const },
+  { key: "tue", labelKey: "days.tue" as const },
+  { key: "wed", labelKey: "days.wed" as const },
+  { key: "thu", labelKey: "days.thu" as const },
+  { key: "fri", labelKey: "days.fri" as const },
+  { key: "sat", labelKey: "days.sat" as const },
+  { key: "sun", labelKey: "days.sun" as const },
 ] as const;
 
 type Hours = Record<string, { active: boolean; start: string; end: string }>;
@@ -110,6 +114,11 @@ function WorkspacePage() {
     ),
   );
   const [logoUrl, setLogoUrl] = React.useState("");
+  const [uiLocale, setUiLocale] = React.useState<UiLocale>("pt");
+  const [chatLocale, setChatLocale] = React.useState<UiLocale>("pt");
+  const { t } = useLocale();
+  const setUiLocaleFn = useServerFn(setWorkspaceUiLocale);
+  const setChatLocaleFn = useServerFn(setWorkspaceChatLocale);
   const [uploadingLogo, setUploadingLogo] = React.useState(false);
   const logoInputRef = React.useRef<HTMLInputElement>(null);
   const [saving, setSaving] = React.useState(false);
@@ -147,11 +156,15 @@ function WorkspacePage() {
           business_general_info_custom?: CustomFact[];
           business_general_info_notes?: Record<string, string>;
           segment_general_info_defaults?: string[];
+          ui_locale?: string;
+          chat_locale?: string;
         }
       | undefined;
     if (!p) return;
     setName(p.business_name || "Meu Negócio");
     setDescription(p.business_description || "");
+    setUiLocale(parseUiLocale(p.ui_locale));
+    setChatLocale(parseUiLocale(p.chat_locale ?? p.ui_locale));
     setSegmentId(p.segment_id ?? "");
     if (p.business_hours && typeof p.business_hours === "object") {
       // "até 00:00" é ambíguo (meia-noite = início ou fim do dia?) — migra
@@ -385,6 +398,7 @@ function WorkspacePage() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["workspace-profile"] }),
         qc.invalidateQueries({ queryKey: ["workspace-ai-config"] }),
+        qc.invalidateQueries({ queryKey: ["workspace-ui-locale"] }),
       ]);
       toast.success(
         applyDefaults
@@ -457,25 +471,80 @@ function WorkspacePage() {
     }
   };
 
+  const applyUiLocale = async (next: UiLocale) => {
+    setUiLocale(next);
+    qc.setQueryData(["workspace-ui-locale"], (prev: { locale?: UiLocale; timezone?: string; chatLocale?: UiLocale } | undefined) => ({
+      locale: next,
+      timezone: prev?.timezone ?? "America/Sao_Paulo",
+      chatLocale: prev?.chatLocale ?? chatLocale,
+    }));
+    try {
+      await setUiLocaleFn({ data: { locale: next } });
+      await qc.invalidateQueries({ queryKey: ["workspace-ui-locale"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("common.saveError"));
+    }
+  };
+
+  const applyChatLocale = async (next: UiLocale) => {
+    setChatLocale(next);
+    try {
+      await setChatLocaleFn({ data: { locale: next } });
+      await qc.invalidateQueries({ queryKey: ["workspace-ui-locale"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("common.saveError"));
+    }
+  };
+
   return (
     <SettingsLayout
-      title="Negócio"
-      description="Identidade, horários e mensagens automáticas do seu workspace."
+      title={t("workspace.title")}
+      description={t("workspace.description")}
       footer={
         <>
-          <button style={buttonSecondary}>Cancelar</button>
+          <button style={buttonSecondary}>{t("common.cancel")}</button>
           <button style={buttonPrimary} onClick={handleSave} disabled={saving}>
-            {saving ? "Salvando…" : "Salvar alterações"}
+            {saving ? t("common.saving") : t("common.save")}
           </button>
         </>
       }
     >
-      <FieldGroup label="Identidade">
+      <FieldGroup label={t("workspace.localeLabel")} hint={t("workspace.localeHint")}>
+        <Field>
+          <select
+            style={inputStyle}
+            value={uiLocale}
+            onChange={(e) => void applyUiLocale(parseUiLocale(e.target.value))}
+          >
+            {UI_LOCALES.map((loc) => (
+              <option key={loc} value={loc}>
+                {t(`workspace.localeNames.${loc}` as MessageKey)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </FieldGroup>
+      <FieldGroup label={t("workspace.chatLocaleLabel")} hint={t("workspace.chatLocaleHint")}>
+        <Field>
+          <select
+            style={inputStyle}
+            value={chatLocale}
+            onChange={(e) => void applyChatLocale(parseUiLocale(e.target.value))}
+          >
+            {UI_LOCALES.map((loc) => (
+              <option key={loc} value={loc}>
+                {t(`workspace.localeNames.${loc}` as MessageKey)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </FieldGroup>
+      <FieldGroup label={t("workspace.identity")}>
         <div className="flex items-center gap-4">
           {logoUrl ? (
             <img
               src={logoUrl}
-              alt={name || "Logo"}
+              alt={name || t("workspace.logoAlt")}
               style={{
                 width: 64,
                 height: 64,
@@ -520,21 +589,21 @@ function WorkspacePage() {
             disabled={uploadingLogo}
             onClick={() => logoInputRef.current?.click()}
           >
-            <Upload size={14} /> {uploadingLogo ? "Enviando…" : logoUrl ? "Trocar logo" : "Enviar logo"}
+            <Upload size={14} /> {uploadingLogo ? t("common.sending") : logoUrl ? t("workspace.changeLogo") : t("workspace.uploadLogo")}
           </button>
         </div>
-        <Field label="Nome do negócio">
+        <Field label={t("workspace.name")}>
           <input style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Descrição do negócio">
+        <Field label={t("workspace.descriptionField")}>
           <textarea
             style={textareaStyle}
             value={description}
             onChange={(e) => setDescription(e.target.value.slice(0, 500))}
-            placeholder="O que o estabelecimento faz. A IA usa isso no atendimento."
+            placeholder={t("workspace.descriptionPlaceholder")}
           />
         </Field>
-        <Field label="Segmento">
+        <Field label={t("workspace.segment")}>
           <select
             style={inputStyle}
             value={segmentId}
@@ -542,12 +611,12 @@ function WorkspacePage() {
             disabled={segmentsQ.isLoading}
           >
             <option value="" disabled>
-              {segmentsQ.isLoading ? "Carregando…" : "Selecione um segmento"}
+              {segmentsQ.isLoading ? t("common.loading") : t("workspace.selectSegment")}
             </option>
             {segments.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
-                {(s as { is_active?: boolean }).is_active === false ? " (interno)" : ""}
+                {(s as { is_active?: boolean }).is_active === false ? ` ${t("workspace.segmentInternal")}` : ""}
               </option>
             ))}
           </select>
@@ -559,15 +628,12 @@ function WorkspacePage() {
         </Field>
       </FieldGroup>
 
-      <FieldGroup label="Contato">
+      <FieldGroup label={t("workspace.contact")}>
         <HintCallout>
-          Esses dados podem ser informados pela IA quando o cliente perguntar
-          (endereço, site, telefone, e as informações gerais logo abaixo). Mantenha-os
-          atualizados — você controla se a IA pode divulgá-los em{" "}
-          <strong>Agente IA → Comportamento</strong>.
+          {t("workspace.contactHint")}
         </HintCallout>
 
-        <Field label="CEP" hint={cepError ?? (cepLoading ? "Buscando endereço…" : undefined)}>
+        <Field label={t("workspace.cep")} hint={cepError ?? (cepLoading ? t("workspace.lookingUpCep") : undefined)}>
           <input
             style={inputStyle}
             value={cep}
@@ -577,16 +643,16 @@ function WorkspacePage() {
             maxLength={9}
           />
         </Field>
-        <Field label="Rua / Logradouro">
+        <Field label={t("workspace.street")}>
           <input
             style={inputStyle}
             value={street}
             onChange={(e) => setStreet(e.target.value)}
-            placeholder="Ex.: Av. Paulista"
+            placeholder={t("workspace.streetPlaceholder")}
           />
         </Field>
         <div className="grid gap-3" style={{ gridTemplateColumns: "1fr 2fr" }}>
-          <Field label="Número">
+          <Field label={t("workspace.number")}>
             <input
               style={inputStyle}
               value={number}
@@ -594,7 +660,7 @@ function WorkspacePage() {
               placeholder="123"
             />
           </Field>
-          <Field label="Complemento">
+          <Field label={t("workspace.complement")}>
             <input
               style={inputStyle}
               value={complement}
@@ -604,21 +670,21 @@ function WorkspacePage() {
           </Field>
         </div>
         <div className="grid gap-3" style={{ gridTemplateColumns: "2fr 2fr 1fr" }}>
-          <Field label="Bairro">
+          <Field label={t("workspace.neighborhood")}>
             <input
               style={inputStyle}
               value={neighborhood}
               onChange={(e) => setNeighborhood(e.target.value)}
             />
           </Field>
-          <Field label="Cidade">
+          <Field label={t("workspace.city")}>
             <input
               style={inputStyle}
               value={city}
               onChange={(e) => setCity(e.target.value)}
             />
           </Field>
-          <Field label="UF">
+          <Field label={t("workspace.state")}>
             <input
               style={inputStyle}
               value={stateUf}
@@ -628,10 +694,10 @@ function WorkspacePage() {
             />
           </Field>
         </div>
-        <Field label="Telefone comercial">
+        <Field label={t("workspace.phone")}>
           <input style={inputStyle} value={phone} onChange={(e) => setPhone(e.target.value)} />
         </Field>
-        <Field label="Site">
+        <Field label={t("workspace.website")}>
           <input
             style={inputStyle}
             value={site}
@@ -642,15 +708,15 @@ function WorkspacePage() {
       </FieldGroup>
 
       <FieldGroup
-        label="Dados fiscais"
-        hint="Opcional. Usado só para identificação da empresa — sem emissão de nota fiscal."
+        label={t("workspace.tax")}
+        hint={t("workspace.taxHint")}
       >
-        <Field label="Tipo de documento">
+        <Field label={t("workspace.documentType")}>
           <div className="flex items-center gap-1">
             {(
               [
-                { key: "pessoa_fisica" as const, label: "CPF (pessoa física)" },
-                { key: "pessoa_juridica" as const, label: "CNPJ (pessoa jurídica)" },
+                { key: "pessoa_fisica" as const, label: t("workspace.cpf") },
+                { key: "pessoa_juridica" as const, label: t("workspace.cnpj") },
               ]
             ).map((opt) => {
               const selected = documentType === opt.key;
@@ -687,7 +753,7 @@ function WorkspacePage() {
             onChange={(e) => handleDocumentNumberChange(e.target.value)}
             placeholder={
               !documentType
-                ? "Selecione o tipo de documento acima"
+                ? t("workspace.pickDocumentType")
                 : documentType === "pessoa_juridica"
                   ? "00.000.000/0000-00"
                   : "000.000.000-00"
@@ -701,7 +767,7 @@ function WorkspacePage() {
           )}
         </Field>
         {documentType === "pessoa_juridica" && (
-          <Field label="Razão Social">
+          <Field label={t("workspace.legalName")}>
             <input
               style={inputStyle}
               value={legalName}
@@ -712,11 +778,9 @@ function WorkspacePage() {
         )}
       </FieldGroup>
 
-      <FieldGroup label="Informações gerais">
+      <FieldGroup label={t("workspace.generalInfo")}>
         <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: -4 }}>
-          A IA responde essas perguntas quando o cliente perguntar (ex.: "vocês têm
-          estacionamento?"). Deixe em branco ou remova (×) o que não se aplica ao seu negócio —
-          a IA nunca inventa nem nega o que não foi informado.
+          {t("workspace.generalInfoHint")}
         </p>
         <YesNoCatalogEditor
           includedKeys={visibleGeneralInfoKeys}
@@ -728,12 +792,12 @@ function WorkspacePage() {
           onChangeNote={handleChangeGeneralInfoNote}
           onRemove={handleRemoveGeneralInfoKey}
           onAdd={handleAddGeneralInfoKey}
-          emptyText="Nenhuma informação sugerida para o seu segmento ainda — adicione do catálogo abaixo."
+          emptyText={t("workspace.generalInfoEmpty")}
         />
 
         <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--border)" }}>
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-            Informações personalizadas
+            {t("workspace.customInfo")}
           </div>
           {customFacts.length > 0 ? (
             <div>
@@ -748,7 +812,7 @@ function WorkspacePage() {
                     <button
                       type="button"
                       onClick={() => removeCustomFact(f.id)}
-                      title="Remover"
+                      title={t("common.remove")}
                       style={{
                         width: 28,
                         height: 28,
@@ -780,7 +844,7 @@ function WorkspacePage() {
                         width: "100%",
                         marginTop: 6,
                       }}
-                      placeholder="Detalhe opcional (a IA usa isso na resposta)"
+                      placeholder={t("workspace.customInfoNote")}
                       value={f.note ?? ""}
                       onChange={(e) => changeCustomFactNote(f.id, e.target.value)}
                       maxLength={140}
@@ -791,13 +855,13 @@ function WorkspacePage() {
             </div>
           ) : (
             <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              Nenhuma informação personalizada ainda.
+              {t("workspace.customInfoEmpty")}
             </p>
           )}
           <div className="flex gap-2" style={{ marginTop: 8 }}>
             <input
               style={{ ...inputStyle, flex: 1 }}
-              placeholder="Ex.: Tem loja física?"
+              placeholder={t("workspace.customInfoPlaceholder")}
               value={newCustomFactLabel}
               onChange={(e) => setNewCustomFactLabel(e.target.value)}
               onKeyDown={(e) => {
@@ -808,13 +872,13 @@ function WorkspacePage() {
               }}
             />
             <button type="button" style={buttonSecondary} onClick={addCustomFact}>
-              + Adicionar
+              + {t("common.add")}
             </button>
           </div>
         </div>
       </FieldGroup>
 
-      <FieldGroup label="Horários de funcionamento">
+      <FieldGroup label={t("workspace.hours")}>
         <Card className="flex flex-col" style={{ overflow: "hidden", padding: 0 }}>
           {DAYS.map((d, i) => {
             const h = hours[d.key];
@@ -836,7 +900,7 @@ function WorkspacePage() {
                       setHours({ ...hours, [d.key]: { ...h, active: e.target.checked } })
                     }
                   />
-                  {d.label}
+                  {t(d.labelKey)}
                 </label>
                 <TimeSelect
                   value={h.start}
@@ -844,7 +908,7 @@ function WorkspacePage() {
                   onChange={(v) => setHours({ ...hours, [d.key]: { ...h, start: v } })}
                   style={{ ...inputStyle, width: 110, height: 32 }}
                 />
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>até</span>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("common.until")}</span>
                 <TimeSelect
                   value={h.end}
                   disabled={!h.active}
@@ -853,32 +917,34 @@ function WorkspacePage() {
                 />
                 {!h.active && (
                   <span style={{ fontSize: 12, color: "var(--text-muted)", marginLeft: "auto" }}>
-                    Fechado
+                    {t("common.closed")}
                   </span>
                 )}
               </div>
             );
           })}
         </Card>
-        <Field label="Fuso horário">
+        <Field label={t("workspace.timezone")}>
           <select style={inputStyle} value={tz} onChange={(e) => setTz(e.target.value)}>
-            <option value="America/Sao_Paulo">America/Sao_Paulo (GMT-3)</option>
-            <option value="America/Manaus">America/Manaus (GMT-4)</option>
-            <option value="America/Belem">America/Belem (GMT-3)</option>
+            {BUSINESS_TIMEZONES.map((z) => (
+              <option key={z.id} value={z.id}>
+                {t(z.labelKey)}
+              </option>
+            ))}
           </select>
         </Field>
       </FieldGroup>
 
-      <FieldGroup label="Mensagem de boas-vindas">
+      <FieldGroup label={t("workspace.welcome")}>
         <label className="flex items-center gap-2" style={{ fontSize: 13 }}>
           <input
             type="checkbox"
             checked={welcomeEnabled}
             onChange={(e) => setWelcomeEnabled(e.target.checked)}
           />
-          Enviar mensagem de boas-vindas no primeiro contato
+          {t("workspace.welcomeEnable")}
         </label>
-        <Field hint="Enviada automaticamente no primeiro contato do cliente.">
+        <Field hint={t("workspace.welcomeHint")}>
           <textarea
             style={textareaStyle}
             value={welcome}
@@ -893,9 +959,9 @@ function WorkspacePage() {
         open={!!confirmSwitch}
         onClose={() => !saving && setConfirmSwitch(null)}
         onConfirm={() => persist(true)}
-        title={`Trocar para "${confirmSwitch?.name ?? ""}"?`}
-        description="Os defaults da IA (nome do assistente, tom de voz, palavras-chave de transferência e número de mensagens antes de transferir) serão substituídos pelos do novo segmento. Suas customizações atuais serão sobrescritas."
-        confirmLabel="Sim, trocar segmento"
+        title={t("workspace.switchSegmentTitle", { name: confirmSwitch?.name ?? "" })}
+        description={t("workspace.switchSegmentBody")}
+        confirmLabel={t("workspace.switchSegmentConfirm")}
         destructive={false}
       />
     </SettingsLayout>

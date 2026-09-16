@@ -1,4 +1,6 @@
 import type { BadgeVariant } from "@/components/ui/badge";
+import { t, type MessageKey } from "@/i18n";
+import { localeToBcp47, parseUiLocale, type UiLocale } from "@/i18n/locales";
 import type {
   SupportTicketAuthorType,
   SupportTicketCategory,
@@ -6,6 +8,7 @@ import type {
   SupportTicketStatus,
 } from "@/lib/support-ticket-transitions";
 
+/** Rótulos PT — Super Admin ainda usa estas constantes. */
 export const STATUS_LABEL: Record<SupportTicketStatus, string> = {
   aberto: "Aberto",
   em_atendimento_ia: "Assistente respondendo",
@@ -58,17 +61,76 @@ export const AUTHOR_LABEL: Record<SupportTicketAuthorType, string> = {
   sistema: "Sistema",
 };
 
+const STATUS_KEY: Record<SupportTicketStatus, MessageKey> = {
+  aberto: "support.status.aberto",
+  em_atendimento_ia: "support.status.em_atendimento_ia",
+  escalado: "support.status.escalado",
+  em_atendimento_humano: "support.status.em_atendimento_humano",
+  aguardando_usuario: "support.status.aguardando_usuario",
+  resolvido: "support.status.resolvido",
+  fechado: "support.status.fechado",
+  reaberto: "support.status.reaberto",
+};
+
+const PRIORITY_KEY: Record<SupportTicketPriority, MessageKey> = {
+  baixa: "support.priority.baixa",
+  media: "support.priority.media",
+  alta: "support.priority.alta",
+  urgente: "support.priority.urgente",
+};
+
+const CATEGORY_KEY: Record<SupportTicketCategory, MessageKey> = {
+  bug: "support.category.bug",
+  duvida_uso: "support.category.duvida_uso",
+  cobranca: "support.category.cobranca",
+  integracao: "support.category.integracao",
+  feature_request: "support.category.feature_request",
+  outro: "support.category.outro",
+};
+
+const AUTHOR_KEY: Record<SupportTicketAuthorType, MessageKey> = {
+  usuario: "support.author.you",
+  ia: "support.author.assistant",
+  agente: "support.author.agent",
+  sistema: "support.author.system",
+};
+
 export function authorLabel(
   type: SupportTicketAuthorType,
   viewer: "user" | "admin",
+  locale?: UiLocale | string | null,
 ): string {
-  if (type === "usuario") return viewer === "admin" ? "Cliente" : "Você";
-  return AUTHOR_LABEL[type];
+  const loc = parseUiLocale(locale);
+  if (type === "usuario") {
+    return t(loc, viewer === "admin" ? "support.author.client" : "support.author.you");
+  }
+  return t(loc, AUTHOR_KEY[type]);
 }
 
-export function statusLabel(status: SupportTicketStatus, viewer: "user" | "admin" = "user"): string {
-  if (status === "aguardando_usuario" && viewer === "admin") return "Aguardando cliente";
-  return STATUS_LABEL[status];
+export function statusLabel(
+  status: SupportTicketStatus,
+  viewer: "user" | "admin" = "user",
+  locale?: UiLocale | string | null,
+): string {
+  const loc = parseUiLocale(locale);
+  if (status === "aguardando_usuario" && viewer === "admin") {
+    return t(loc, "support.status.aguardando_cliente");
+  }
+  return t(loc, STATUS_KEY[status]);
+}
+
+export function priorityLabel(
+  priority: SupportTicketPriority,
+  locale?: UiLocale | string | null,
+): string {
+  return t(parseUiLocale(locale), PRIORITY_KEY[priority]);
+}
+
+export function categoryLabel(
+  category: SupportTicketCategory,
+  locale?: UiLocale | string | null,
+): string {
+  return t(parseUiLocale(locale), CATEGORY_KEY[category]);
 }
 
 export function slaTone(deadlineIso: string | null, now = Date.now()): "ok" | "warn" | "late" | "none" {
@@ -83,9 +145,15 @@ export function slaTone(deadlineIso: string | null, now = Date.now()): "ok" | "w
   return "ok";
 }
 
-export function formatSla(deadlineIso: string | null): string {
+export function formatSla(
+  deadlineIso: string | null,
+  locale?: UiLocale | string | null,
+): string {
   if (!deadlineIso) return "—";
   const end = new Date(deadlineIso);
   if (Number.isNaN(end.getTime())) return "—";
-  return end.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  return end.toLocaleString(localeToBcp47(parseUiLocale(locale)), {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
 }

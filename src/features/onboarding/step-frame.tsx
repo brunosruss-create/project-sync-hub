@@ -1,6 +1,7 @@
 import * as React from "react";
 import { HintCallout } from "@/components/field-hint";
 import type { OnboardingStepDef } from "@/features/onboarding/onboarding-steps";
+import { useLocale } from "@/i18n/locale-provider";
 
 export function StepFrame({
   step,
@@ -9,6 +10,7 @@ export function StepFrame({
   step: OnboardingStepDef;
   children: React.ReactNode;
 }) {
+  const { t } = useLocale();
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
       <div>
@@ -21,21 +23,21 @@ export function StepFrame({
             color: "var(--text-muted)",
           }}
         >
-          {step.optional ? "Opcional" : "Obrigatório"}
+          {step.optional ? t("common.optional") : t("common.required")}
         </div>
         <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em", marginTop: 4 }}>
-          {step.label}
+          {t(step.labelKey)}
         </h2>
       </div>
       <div className="grid gap-2">
         <HintCallout>
-          <strong>O quê.</strong> {step.what}
+          <strong>{t("onboarding.whatLabel")}</strong> {t(step.whatKey)}
         </HintCallout>
         <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.55, margin: 0 }}>
-          <strong style={{ color: "var(--text-primary)" }}>Por quê.</strong> {step.why}
+          <strong style={{ color: "var(--text-primary)" }}>{t("onboarding.whyLabel")}</strong> {t(step.whyKey)}
         </p>
         <p style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.55, margin: 0 }}>
-          <strong style={{ color: "var(--text-primary)" }}>Como.</strong> {step.how}
+          <strong style={{ color: "var(--text-primary)" }}>{t("onboarding.howLabel")}</strong> {t(step.howKey)}
         </p>
       </div>
       {children}

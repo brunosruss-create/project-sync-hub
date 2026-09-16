@@ -15,6 +15,7 @@ import { PRODUCT_PLAN_IDS, PRODUCT_PLAN_LABELS, type ProductPlanId } from "@/lib
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { createCheckoutSession } from "@/lib/stripe.functions";
+import { useLocale } from "@/i18n/locale-provider";
 
 const SearchSchema = z.object({
   plan: z.enum(PRODUCT_PLAN_IDS).catch("recepcao"),
@@ -34,6 +35,7 @@ function marketingIdFor(plan: ProductPlanId): MarketingPlanId {
 }
 
 function CheckoutPage() {
+  const { t } = useLocale();
   const { plan } = Route.useSearch();
   const navigate = useNavigate();
   const { planLabel, data } = useWorkspacePlan();
@@ -68,7 +70,7 @@ function CheckoutPage() {
 
   return (
     <SettingsLayout
-      title="Checkout"
+      title={t("plans.checkout")}
       description={
         data?.catalogReady
           ? "Vamos te levar ao Stripe para concluir a assinatura."

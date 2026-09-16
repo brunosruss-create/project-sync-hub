@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/password-input";
 import { GoogleButton } from "@/components/google-button";
 import { AuthLayout } from "@/components/auth-layout";
+import { useLocale } from "@/i18n/locale-provider";
 import { isGoogleAuthEnabled } from "@/lib/google-auth-enabled";
 import {
   goAfterAuthCheckingAdmin,
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
+  const { t } = useLocale();
   const { signIn, user } = useAuth();
   const afterLogin =
     typeof window === "undefined"
@@ -49,12 +51,12 @@ function LoginPage() {
   }, [user, afterLogin]);
 
   const validateEmail = () => {
-    if (!email) return "Informe seu email.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Email inválido.";
+    if (!email) return t("auth.emailRequired");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return t("auth.emailInvalid");
     return undefined;
   };
   const validatePassword = () => {
-    if (!password) return "Informe sua senha.";
+    if (!password) return t("auth.passwordRequired");
     return undefined;
   };
 
@@ -70,7 +72,7 @@ function LoginPage() {
     const { error } = await signIn(email, password);
     setLoading(false);
     if (error) return toast.error(error.message);
-    toast.success("Bem-vindo de volta!");
+    toast.success(t("auth.welcomeBack"));
     void goAfterAuthCheckingAdmin(afterLogin);
   };
 
@@ -80,13 +82,13 @@ function LoginPage() {
 
   return (
     <AuthLayout
-      title="Entre na sua conta"
-      subtitle="Acesse seu workspace chatzen."
+      title={t("auth.loginTitle")}
+      subtitle={t("auth.loginSubtitle")}
       footer={
         <>
-          Novo por aqui?{" "}
+          {t("auth.newHere")}{" "}
           <a href={signupHref} style={{ color: "var(--brand-400)", fontWeight: 500 }}>
-            Criar conta
+            {t("auth.createAccount")}
           </a>
         </>
       }
@@ -94,7 +96,7 @@ function LoginPage() {
       <form onSubmit={onSubmit} className="space-y-3" noValidate>
         <div className="space-y-1.5">
           <Label htmlFor="email" style={{ fontSize: 12 }}>
-            Email
+            {t("auth.email")}
           </Label>
           <Input
             ref={emailRef}
@@ -115,13 +117,13 @@ function LoginPage() {
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <Label htmlFor="password" style={{ fontSize: 12 }}>
-              Senha
+              {t("auth.password")}
             </Label>
             <Link
               to="/forgot-password"
               style={{ fontSize: 11, color: "var(--text-muted)" }}
             >
-              Esqueci minha senha
+              {t("auth.forgot")}
             </Link>
           </div>
           <PasswordInput
@@ -140,7 +142,7 @@ function LoginPage() {
 
         <Button type="submit" className="w-full" disabled={loading}>
           {loading && <Loader2 size={14} className="animate-spin" />}
-          {loading ? "Entrando..." : "Entrar"}
+          {loading ? t("auth.entering") : t("auth.enter")}
         </Button>
       </form>
 
@@ -158,10 +160,10 @@ function LoginPage() {
             }}
           >
             <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
-            ou
+            {t("common.or")}
             <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
           </div>
-          <GoogleButton label="Entrar com Google" />
+          <GoogleButton label={t("auth.googleEnter")} />
         </>
       )}
     </AuthLayout>

@@ -15,26 +15,28 @@ import {
   type TargetNetwork,
 } from "@/features/content-generation/types";
 import { checkFormatCompatibility } from "@/features/content-generation/format-compatibility";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 export const Route = createFileRoute("/_authenticated/content/compose")({
   component: ComposePage,
 });
 
-const CATEGORY_LABEL: Record<TemplateCategory, string> = {
-  promo: "Promoção",
-  novidade: "Novidade",
-  depoimento: "Depoimento",
-  agenda: "Agenda",
-  dica: "Dica",
-  institucional: "Institucional",
-  antes_depois: "Antes/Depois",
-  catalogo: "Catálogo",
+const CATEGORY_KEY: Record<TemplateCategory, MessageKey> = {
+  promo: "content.promo",
+  novidade: "content.novelty",
+  depoimento: "content.testimonial",
+  agenda: "content.calendar",
+  dica: "content.tip",
+  institucional: "content.institutional",
+  antes_depois: "content.beforeAfter",
+  catalogo: "content.catalog",
 };
 
-const FORMAT_LABEL: Record<PostFormat, string> = {
-  single: "Post único",
-  carousel: "Carrossel",
-  story: "Story / Reels",
+const FORMAT_KEY: Record<PostFormat, MessageKey> = {
+  single: "content.single",
+  carousel: "content.carousel",
+  story: "content.story",
 };
 
 const NETWORK_ICON: Record<TargetNetwork, React.ReactNode> = {
@@ -53,15 +55,16 @@ const NETWORK_LABEL: Record<TargetNetwork, string> = {
 
 // Tom de voz — chips prontos + livre. Cliente não precisa escrever prompt.
 const TONE_CHIPS = [
-  { key: "profissional", label: "Profissional" },
-  { key: "divertido", label: "Divertido e leve" },
-  { key: "motivacional", label: "Motivacional" },
-  { key: "acolhedor", label: "Acolhedor" },
-  { key: "vendedor", label: "Vendedor/persuasivo" },
-  { key: "educativo", label: "Educativo" },
+  { key: "profissional", labelKey: "content.tonePro" as const },
+  { key: "divertido", labelKey: "content.toneFun" as const },
+  { key: "motivacional", labelKey: "content.toneMotiv" as const },
+  { key: "acolhedor", labelKey: "content.toneWarm" as const },
+  { key: "vendedor", labelKey: "content.toneSales" as const },
+  { key: "educativo", labelKey: "content.toneEdu" as const },
 ] as const;
 
 function ComposePage() {
+  const { t, locale } = useLocale();
   const nav = useNavigate();
   const submitFn = useServerFn(submitBrief);
   const accountsFn = useServerFn(listSocialAccounts);
@@ -95,8 +98,8 @@ function ComposePage() {
   }, [availableNetworks, networks.length]);
 
   const incompat = React.useMemo(
-    () => checkFormatCompatibility(format, networks),
-    [format, networks],
+    () => checkFormatCompatibility(format, networks, locale),
+    [format, networks, locale],
   );
 
   const submit = useMutation({
@@ -113,10 +116,10 @@ function ComposePage() {
         },
       }),
     onSuccess: () => {
-      toast.success("Seu post está sendo criado. Isso leva alguns segundos.");
+      toast.success(t("content.generating"));
       nav({ to: "/content/assets" });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao gerar post"),
+    onError: (e: any) => toast.error(e?.message ?? t("content.generateFail")),
   });
 
   const toggleNetwork = (n: TargetNetwork) => {
@@ -133,20 +136,20 @@ function ComposePage() {
     <div className="flex flex-col" style={{ gap: 14, maxWidth: 760 }}>
       {/* Objetivo — mais espaço, é o campo mais importante */}
       <Card style={{ padding: 20 }}>
-        <label style={sectionLabel}>Sobre o que é o post?</label>
+        <label style={sectionLabel}>{t("content.aboutPost")}</label>
         <textarea
           value={objective}
           onChange={(e) => setObjective(e.target.value)}
-          placeholder="ex.: promoção desta semana"
+          placeholder={t("content.aboutPh")}
           rows={3}
           style={{ ...input, resize: "vertical", fontFamily: "inherit", minHeight: 90 }}
         />
-        <div style={hint}>Escreva em linguagem natural. Quanto mais contexto, melhor o resultado.</div>
+        <div style={hint}>{t("content.aboutHint")}</div>
       </Card>
 
       {/* Categoria */}
       <Card style={{ padding: 20 }}>
-        <label style={sectionLabel}>Tipo do post</label>
+        <label style={sectionLabel}>{t("content.postType")}</label>
         <div
           className="grid"
           style={{ gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}
@@ -156,7 +159,7 @@ function ComposePage() {
               key={c}
               active={category === c}
               onClick={() => setCategory(c)}
-              label={CATEGORY_LABEL[c]}
+              label={t(CATEGORY_KEY[c])}
             />
           ))}
         </div>
@@ -164,21 +167,21 @@ function ComposePage() {
 
       {/* Formato */}
       <Card style={{ padding: 20 }}>
-        <label style={sectionLabel}>Formato</label>
+        <label style={sectionLabel}>{t("content.format")}</label>
         <div className="grid" style={{ gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
           {POST_FORMATS.map((f) => (
             <Chip
               key={f}
               active={format === f}
               onClick={() => setFormat(f)}
-              label={FORMAT_LABEL[f]}
+              label={t(FORMAT_KEY[f])}
             />
           ))}
         </div>
         {format === "carousel" ? (
           <div style={{ marginTop: 14 }}>
             <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
-              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Slides</span>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("content.slides")}</span>
               <span style={{ fontSize: 12, fontWeight: 600 }}>{slideCount}</span>
             </div>
             <input
@@ -195,12 +198,12 @@ function ComposePage() {
 
       {/* Redes */}
       <Card style={{ padding: 20 }}>
-        <label style={sectionLabel}>Publicar em</label>
+        <label style={sectionLabel}>{t("content.publishOn")}</label>
         {availableNetworks.length === 0 ? (
           <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
-            Nenhuma rede conectada.{" "}
+            {t("content.noNetworks")}
             <a href="/connections" style={{ color: "var(--brand-400)" }}>
-              Conecte em Integrações →
+              {t("content.connectInChannels")}
             </a>
           </div>
         ) : (
@@ -246,21 +249,21 @@ function ComposePage() {
               fontSize: 12,
             }}
           >
-            {incompat.map((i) => i.reason).join(". ")}. Escolha outro formato ou desmarque essa rede.
+            {incompat.map((i) => i.reason).join(". ")}. {t("content.pickOtherFormat")}
           </div>
         ) : null}
       </Card>
 
       {/* Tom de voz — chips dinâmicos */}
       <Card style={{ padding: 20 }}>
-        <label style={sectionLabel}>Tom da mensagem</label>
+        <label style={sectionLabel}>{t("content.messageTone")}</label>
         <div className="flex flex-wrap" style={{ gap: 6 }}>
-          {TONE_CHIPS.map((t) => (
+          {TONE_CHIPS.map((chip) => (
             <Chip
-              key={t.key}
-              active={tone === t.key}
-              onClick={() => setTone(t.key)}
-              label={t.label}
+              key={chip.key}
+              active={tone === chip.key}
+              onClick={() => setTone(chip.key)}
+              label={t(chip.labelKey)}
               size="sm"
             />
           ))}
@@ -269,16 +272,16 @@ function ComposePage() {
 
       {/* Modo de criação do visual */}
       <Card style={{ padding: 20 }}>
-        <label style={sectionLabel}>Estilo do criativo</label>
+        <label style={sectionLabel}>{t("content.creativeStyle")}</label>
         <div className="flex flex-col" style={{ gap: 8 }}>
           <button
             type="button"
             onClick={() => setFullAiCreative(false)}
             style={modeOption(!fullAiCreative)}
           >
-            <div style={{ fontSize: 13, fontWeight: 600 }}>Padrão (rápido e gratuito)</div>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>{t("content.standardFast")}</div>
             <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
-              Foto + texto montados pelo sistema. Preço e textos sempre exatos e editáveis.
+              {t("content.standardFastHint")}
             </div>
           </button>
           <button
@@ -287,11 +290,10 @@ function ComposePage() {
             style={modeOption(fullAiCreative)}
           >
             <div style={{ fontSize: 13, fontWeight: 600 }}>
-              Criativo 100% por IA (experimental) ✨
+              {t("content.fullAi")}
             </div>
             <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
-              A IA desenha o post inteiro — mais variado e visual. Custa um pouco mais e o
-              texto pode sair com pequenos erros (você revisa antes de publicar).
+              {t("content.fullAiHint")}
             </div>
           </button>
         </div>
@@ -316,7 +318,7 @@ function ComposePage() {
           ) : (
             <Sparkles size={14} />
           )}
-          Gerar post
+          {t("content.generatePost")}
         </button>
       </div>
     </div>

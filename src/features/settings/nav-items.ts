@@ -10,6 +10,7 @@ import {
   CreditCard,
   LifeBuoy,
 } from "lucide-react";
+import type { MessageKey } from "@/i18n";
 
 /**
  * Itens do submenu de Configurações. Vive fora do SettingsLayout porque o
@@ -17,23 +18,23 @@ import {
  * no primeiro item novo.
  */
 export type SettingsEntry =
-  | { kind: "section"; label: string }
-  | { kind: "item"; label: string; to: string; icon: React.ComponentType<{ size?: number }> };
+  | { kind: "section"; labelKey: MessageKey }
+  | { kind: "item"; labelKey: MessageKey; to: string; icon: React.ComponentType<{ size?: number }> };
 
 export const SETTINGS_ITEMS: SettingsEntry[] = [
-  { kind: "section", label: "Conta" },
-  { kind: "item", label: "Perfil", to: "/settings/profile", icon: UserIcon },
-  { kind: "item", label: "Negócio", to: "/settings/workspace", icon: Building2 },
-  { kind: "item", label: "Agente IA", to: "/ai-agent", icon: Bot },
-  { kind: "section", label: "Pessoas" },
-  { kind: "item", label: "Atendentes", to: "/settings/team", icon: Users },
-  { kind: "item", label: "Profissionais", to: "/settings/professionals", icon: Briefcase },
-  { kind: "section", label: "Textos" },
-  { kind: "item", label: "Mensagens", to: "/settings/messages", icon: MessageSquare },
-  { kind: "item", label: "Respostas rápidas", to: "/settings/quick-replies", icon: Zap },
-  { kind: "item", label: "Planos", to: "/settings/plano", icon: CreditCard },
-  { kind: "section", label: "Ajuda" },
-  { kind: "item", label: "Suporte", to: "/settings/suporte", icon: LifeBuoy },
+  { kind: "section", labelKey: "settingsNav.account" },
+  { kind: "item", labelKey: "settingsNav.profile", to: "/settings/profile", icon: UserIcon },
+  { kind: "item", labelKey: "settingsNav.workspace", to: "/settings/workspace", icon: Building2 },
+  { kind: "item", labelKey: "settingsNav.aiAgent", to: "/ai-agent", icon: Bot },
+  { kind: "section", labelKey: "settingsNav.people" },
+  { kind: "item", labelKey: "settingsNav.team", to: "/settings/team", icon: Users },
+  { kind: "item", labelKey: "settingsNav.professionals", to: "/settings/professionals", icon: Briefcase },
+  { kind: "section", labelKey: "settingsNav.texts" },
+  { kind: "item", labelKey: "settingsNav.messages", to: "/settings/messages", icon: MessageSquare },
+  { kind: "item", labelKey: "settingsNav.quickReplies", to: "/settings/quick-replies", icon: Zap },
+  { kind: "item", labelKey: "settingsNav.plans", to: "/settings/plano", icon: CreditCard },
+  { kind: "section", labelKey: "settingsNav.help" },
+  { kind: "item", labelKey: "settingsNav.support", to: "/settings/suporte", icon: LifeBuoy },
 ];
 
 /** A engrenagem do rail acende em qualquer uma destas rotas. */

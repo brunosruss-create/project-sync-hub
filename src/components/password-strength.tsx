@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useLocale } from "@/i18n/locale-provider";
 
 export type Strength = 0 | 1 | 2 | 3;
 
@@ -12,10 +13,16 @@ export function scorePassword(pw: string): Strength {
   return score as Strength;
 }
 
-const labels = ["Muito fraca", "Fraca", "Média", "Forte"];
+const LABEL_KEYS = [
+  "auth.strengthVeryWeak",
+  "auth.strengthWeak",
+  "auth.strengthMedium",
+  "auth.strengthStrong",
+] as const;
 const colors = ["var(--danger)", "var(--warning)", "#3B82F6", "var(--success)"];
 
 export function PasswordStrength({ value }: { value: string }) {
+  const { t } = useLocale();
   const score = scorePassword(value);
   const visible = value.length > 0;
 
@@ -38,7 +45,7 @@ export function PasswordStrength({ value }: { value: string }) {
             ))}
           </div>
           <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-            Força: <span style={{ color: colors[score] }}>{labels[score]}</span>
+            {t("auth.strength")}: <span style={{ color: colors[score] }}>{t(LABEL_KEYS[score])}</span>
           </div>
         </>
       )}

@@ -1,29 +1,31 @@
 import * as React from "react";
 import { ArrowDown, Check, Minus, ShieldCheck } from "lucide-react";
 import type { PlatformBrand } from "@/lib/platform-brand.functions";
-import { MARKETING_BENEFITS, RESULT_STRIP } from "@/features/marketing/benefits";
 import { ConversationHint } from "@/features/marketing/conversation-hint";
-import { MARKETING_FAQ } from "@/features/marketing/faq";
+import {
+  landingAssurances,
+  landingBenefits,
+  landingFaq,
+  landingMetaNote,
+  landingPlans,
+  landingQuotaNote,
+  landingResults,
+  landingSeal,
+} from "@/features/marketing/landing-i18n";
 import { BenefitScene, LiveProductDemo } from "@/features/marketing/live-product-demo";
 import {
   bindMarketingAnchors,
   MarketingFooter,
   MarketingHeader,
 } from "@/features/marketing/marketing-chrome";
-import {
-  formatBrl,
-  MARKETING_PLANS,
-  CONVERSATION_QUOTA_NOTE,
-  META_FEE_NOTE,
-  PLAN_ASSURANCES,
-  PLAN_GUARANTEE_SEAL,
-} from "@/features/marketing/plans";
+import { formatBrl } from "@/features/marketing/plans";
 import {
   landingCheckoutHref,
   onLandingCheckoutClick,
   useLandingMeta,
 } from "@/features/marketing/landing-meta";
 import "@/features/marketing/marketing.css";
+import { useLocale } from "@/i18n/locale-provider";
 
 export function LandingPage({
   brand,
@@ -32,6 +34,15 @@ export function LandingPage({
   brand?: PlatformBrand;
   pixelId?: string | null;
 }) {
+  const { t, locale } = useLocale();
+  const benefits = landingBenefits(locale);
+  const results = landingResults(locale);
+  const assurances = landingAssurances(locale);
+  const plans = landingPlans(locale);
+  const faq = landingFaq(locale);
+  const seal = landingSeal(locale);
+  const quotaNote = landingQuotaNote(locale);
+  const metaNote = landingMetaNote(locale);
   React.useEffect(() => bindMarketingAnchors(), []);
   useLandingMeta(pixelId);
 
@@ -41,37 +52,36 @@ export function LandingPage({
 
       <main>
         <section className="mkt-hero mkt-container">
-          <span className="mkt-kicker">Secretária de IA para WhatsApp</span>
+          <span className="mkt-kicker">{t("marketing.kicker")}</span>
           <h1 className="mkt-display">
-            Sua secretária atende no WhatsApp e marca o horário sozinha.
+            {t("marketing.heroTitle")}
           </h1>
           <p className="mkt-lead">
-            Ela entende o pedido, consulta seus serviços, seus profissionais e os horários livres,
-            marca na agenda e confirma com o cliente. Sua equipe entra só quando precisa de gente.
+            {t("marketing.heroLead")}
           </p>
           <div className="mkt-hero-actions">
             <a className="mkt-primary" href="#produto">
-              Ver a secretária trabalhando <ArrowDown size={15} />
+              {t("marketing.seeWorking")} <ArrowDown size={15} />
             </a>
             <a className="mkt-secondary" href="#planos">
-              Ver planos
+              {t("marketing.seePlans")}
             </a>
           </div>
           <p className="mkt-hero-note">
-            Instagram e Facebook no inbox: a partir do Recepção. Publicação nas redes: Operação.
+            {t("marketing.heroNote")}
           </p>
-          <div className="mkt-proofline" aria-label="O que a secretária faz">
+          <div className="mkt-proofline" aria-label={t("marketing.proofAria")}>
             <span>
-              <i /> Responde em segundos
+              <i /> {t("marketing.proof1")}
             </span>
             <span>
-              <i /> Marca na agenda
+              <i /> {t("marketing.proof2")}
             </span>
             <span>
-              <i /> Confirma e lembra
+              <i /> {t("marketing.proof3")}
             </span>
             <span>
-              <i /> Transfere para a equipe
+              <i /> {t("marketing.proof4")}
             </span>
           </div>
         </section>
@@ -79,25 +89,24 @@ export function LandingPage({
         <section id="produto" className="mkt-product-wrap">
           <LiveProductDemo brand={brand} />
           <p className="mkt-demo-caption">
-            Inbox de WhatsApp, Instagram e Facebook — incluído a partir do plano Recepção.
+            {t("marketing.demoCaption")}
           </p>
         </section>
 
         <section id="como-funciona" className="mkt-section">
           <div className="mkt-container">
             <div className="mkt-story-intro">
-              <span className="mkt-kicker">Da mensagem ao horário confirmado</span>
+              <span className="mkt-kicker">{t("marketing.storyKicker")}</span>
               <h2 className="mkt-section-title">
-                O que a secretária faz sozinha, do "oi" até o lembrete.
+                {t("marketing.storyTitle")}
               </h2>
               <p className="mkt-lead">
-                Ela não só sugere horário: marca na agenda, confirma com o cliente e chama sua
-                equipe quando a conversa precisa de gente.
+                {t("marketing.storyLead")}
               </p>
             </div>
 
             <div className="mkt-story">
-              {MARKETING_BENEFITS.map((benefit) => (
+              {benefits.map((benefit) => (
                 <article className="mkt-story-row" id={`beneficio-${benefit.scene}`} key={benefit.title}>
                   <div className="mkt-story-copy">
                     <span className="mkt-kicker">{benefit.eyebrow}</span>
@@ -117,9 +126,9 @@ export function LandingPage({
           </div>
         </section>
 
-        <section className="mkt-result-band" aria-label="Resultados operacionais">
+        <section className="mkt-result-band" aria-label={t("marketing.resultsAria")}>
           <div className="mkt-container mkt-results">
-            {RESULT_STRIP.map((result) => (
+            {results.map((result) => (
               <div key={result}>{result}</div>
             ))}
           </div>
@@ -128,7 +137,7 @@ export function LandingPage({
         <section id="planos" className="mkt-section">
           <div className="mkt-container">
             <div className="mkt-offer">
-              {PLAN_ASSURANCES.map((assurance) => (
+              {assurances.map((assurance) => (
                 <div className="mkt-offer-item" key={assurance.title}>
                   <ShieldCheck size={16} />
                   <div>
@@ -141,18 +150,18 @@ export function LandingPage({
 
             <div className="mkt-plans-head">
               <div>
-                <span className="mkt-kicker">Escolha pelos canais que você atende</span>
+                <span className="mkt-kicker">{t("marketing.plansKicker")}</span>
                 <h2 className="mkt-section-title">
-                  Só WhatsApp, os três canais, ou os três canais com as redes.
+                  {t("marketing.plansTitle")}
                 </h2>
                 <p className="mkt-plan-quota-lead">
-                  O plano limita pessoas que te escreveram no mês — não cada mensagem.
+                  {t("marketing.plansLead")}
                 </p>
               </div>
             </div>
 
             <div className="mkt-plan-grid">
-              {MARKETING_PLANS.map((plan) => (
+              {plans.map((plan) => (
                 <article
                   className={`mkt-plan ${plan.featured ? "is-featured" : ""}`}
                   id={`plano-${plan.id}`}
@@ -178,7 +187,7 @@ export function LandingPage({
                               <span>
                                 {item.text}
                                 {item.hint ? <ConversationHint text={item.hint} /> : null}
-                                {item.included === false ? " — não incluído" : ""}
+                                {item.included === false ? t("marketing.notIncluded") : ""}
                               </span>
                             </li>
                           ))}
@@ -189,8 +198,8 @@ export function LandingPage({
                   <div className="mkt-plan-seal">
                     <ShieldCheck size={16} aria-hidden />
                     <div>
-                      <strong>{PLAN_GUARANTEE_SEAL.title}</strong>
-                      <span>{PLAN_GUARANTEE_SEAL.text}</span>
+                      <strong>{seal.title}</strong>
+                      <span>{seal.text}</span>
                     </div>
                   </div>
                   <a
@@ -204,8 +213,8 @@ export function LandingPage({
               ))}
             </div>
             <div className="mkt-plan-notes">
-              <p className="mkt-conversation-note">{CONVERSATION_QUOTA_NOTE}</p>
-              <p className="mkt-meta-note">{META_FEE_NOTE}</p>
+              <p className="mkt-conversation-note">{quotaNote}</p>
+              <p className="mkt-meta-note">{metaNote}</p>
             </div>
           </div>
         </section>
@@ -213,11 +222,11 @@ export function LandingPage({
         <section id="faq" className="mkt-section">
           <div className="mkt-container mkt-faq-layout">
             <div>
-              <span className="mkt-kicker">Dúvidas frequentes</span>
-              <h2 className="mkt-section-title">Tudo o que você precisa saber para começar.</h2>
+              <span className="mkt-kicker">{t("marketing.faqKicker")}</span>
+              <h2 className="mkt-section-title">{t("marketing.faqTitle")}</h2>
             </div>
             <div className="mkt-faq-list">
-              {MARKETING_FAQ.map((item) => (
+              {faq.map((item) => (
                 <details className="mkt-faq-item" id={`faq-${item.id}`} key={item.id}>
                   <summary>{item.q}</summary>
                   <p>{item.a}</p>
@@ -228,13 +237,12 @@ export function LandingPage({
         </section>
 
         <section className="mkt-final-cta">
-          <h2>Coloque a secretária para atender ainda hoje.</h2>
+          <h2>{t("marketing.finalTitle")}</h2>
           <p>
-            Conecte o WhatsApp, cadastre serviços e horários e deixe a agenda encher sozinha — com
-            7 dias de garantia na primeira mensalidade.
+            {t("marketing.finalLead")}
           </p>
           <a className="mkt-primary" href="#planos">
-            Conhecer os planos
+            {t("marketing.finalCta")}
           </a>
         </section>
       </main>

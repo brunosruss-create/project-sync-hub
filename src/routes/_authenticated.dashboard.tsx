@@ -27,6 +27,8 @@ import { getDashboardData, type DashboardData, type DashPeriod } from "@/feature
 import { ManagerOnly } from "@/components/manager-only";
 import { Card } from "@/components/ui/card";
 import { ChannelHealthCard } from "@/features/dashboard/channel-health-card";
+import { useLocale } from "@/i18n/locale-provider";
+import { kanbanColumnLabel } from "@/features/inbox/data";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: () => (
@@ -39,6 +41,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 type Period = DashPeriod;
 
 function Dashboard() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const { data: profile } = useProfile();
   const [period, setPeriod] = React.useState<Period>("today");
@@ -61,10 +64,10 @@ function Dashboard() {
     "ali";
 
   const kpis = [
-    { label: "Atendimentos", value: data ? String(data.kpis.atendimentos.value) : "—", delta: data?.kpis.atendimentos.delta ?? 0, icon: MessageSquare },
-    { label: "Tempo médio de resposta", value: data?.kpis.tmr.value ?? "—", delta: data?.kpis.tmr.delta ?? 0, icon: Clock },
-    { label: "Taxa de resolução", value: data?.kpis.resolution.value ?? "—", delta: data?.kpis.resolution.delta ?? 0, icon: TrendingUp },
-    { label: "Agendamentos no período", value: data ? String(data.kpis.appointments.value) : "—", delta: data?.kpis.appointments.delta ?? 0, icon: Calendar },
+    { label: t("dashboard.kpiInbox"), value: data ? String(data.kpis.atendimentos.value) : "—", delta: data?.kpis.atendimentos.delta ?? 0, icon: MessageSquare },
+    { label: t("dashboard.kpiTmr"), value: data?.kpis.tmr.value ?? "—", delta: data?.kpis.tmr.delta ?? 0, icon: Clock },
+    { label: t("dashboard.kpiResolution"), value: data?.kpis.resolution.value ?? "—", delta: data?.kpis.resolution.delta ?? 0, icon: TrendingUp },
+    { label: t("dashboard.kpiAppointments"), value: data ? String(data.kpis.appointments.value) : "—", delta: data?.kpis.appointments.delta ?? 0, icon: Calendar },
   ];
 
   const hourly = data?.hourly ?? [];
@@ -79,16 +82,16 @@ function Dashboard() {
       <div className="flex items-end justify-between flex-wrap gap-4">
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
-            Olá, {displayName}
+            {t("chrome.hello", { name: displayName })}
           </h1>
           <p style={{ marginTop: 4, fontSize: 13, color: "var(--text-muted)" }}>
-            Aqui está o resumo do seu workspace.
+            {t("chrome.dashboardLead")}
             {" "}
             <Link
               to="/onboarding"
               style={{ color: "var(--brand-400)", textDecoration: "none", fontWeight: 500 }}
             >
-              Refazer guia inicial
+              {t("chrome.redoOnboarding")}
             </Link>
           </p>
         </div>
@@ -112,7 +115,7 @@ function Dashboard() {
       {/* LINHA 2 */}
       <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(12, 1fr)" }}>
         <div style={{ gridColumn: "span 12 / span 12" }} className="lg:col-span-8">
-          <ChartCard title="Atendimentos por hora (últimas 24h)">
+          <ChartCard title={t("dashboard.hourly")}>
             {loading ? (
               <Skeleton h={240} />
             ) : (
@@ -143,7 +146,7 @@ function Dashboard() {
           </ChartCard>
         </div>
         <div style={{ gridColumn: "span 12 / span 12" }} className="lg:col-span-4">
-          <ChartCard title="Distribuição por coluna">
+          <ChartCard title={t("dashboard.byColumn")}>
             {loading ? (
               <Skeleton h={240} />
             ) : (
@@ -156,7 +159,7 @@ function Dashboard() {
       {/* LINHA 3 */}
       <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(12, 1fr)" }}>
         <div style={{ gridColumn: "span 12 / span 12" }} className="lg:col-span-5">
-          <ChartCard title="Próximos agendamentos">
+          <ChartCard title={t("schedule.upcoming")}>
             {loading ? (
               <Skeleton h={240} />
             ) : (
@@ -192,7 +195,7 @@ function Dashboard() {
           </ChartCard>
         </div>
         <div style={{ gridColumn: "span 12 / span 12" }} className="lg:col-span-4">
-          <ChartCard title="Top 5 serviços">
+          <ChartCard title={t("dashboard.topServices")}>
             {loading ? (
               <Skeleton h={240} />
             ) : (
@@ -226,7 +229,7 @@ function Dashboard() {
           </ChartCard>
         </div>
         <div style={{ gridColumn: "span 12 / span 12" }} className="lg:col-span-3">
-          <ChartCard title="Agentes online">
+          <ChartCard title={t("dashboard.agentsOnline")}>
             {loading ? (
               <Skeleton h={240} />
             ) : (
@@ -267,7 +270,7 @@ function Dashboard() {
                         {a.name}
                       </div>
                       <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                        {a.online ? "Online" : "Offline"}
+                        {a.online ? t("common.online") : t("common.offline")}
                       </div>
                     </div>
                   </li>
@@ -279,12 +282,12 @@ function Dashboard() {
       </div>
 
       {/* LINHA 4 — URGENTES */}
-      <ChartCard title="Atendimentos sem resposta há mais de 5 min" danger>
+      <ChartCard title={t("dashboard.unanswered")} danger>
         {loading ? (
           <Skeleton h={120} />
         ) : urgent.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
-            Nenhuma conversa pendente. 
+            {t("dashboard.nonePending")}
           </p>
         ) : (
           <ul className="flex flex-col" style={{ gap: 8 }}>
@@ -317,7 +320,7 @@ function Dashboard() {
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {u.waiting} min
+                    {t("dashboard.waitingMin", { n: u.waiting })}
                   </span>
                 </Link>
               </li>
@@ -330,11 +333,12 @@ function Dashboard() {
 }
 
 function PeriodFilter({ value, onChange }: { value: Period; onChange: (v: Period) => void }) {
+  const { t } = useLocale();
   const items: { v: Period; label: string }[] = [
-    { v: "today", label: "Hoje" },
-    { v: "week", label: "Semana" },
-    { v: "month", label: "Mês" },
-    { v: "custom", label: "Personalizado" },
+    { v: "today", label: t("common.today") },
+    { v: "week", label: t("schedule.viewWeek") },
+    { v: "month", label: t("schedule.viewMonth") },
+    { v: "custom", label: t("dashboard.custom") },
   ];
   return (
     <div
@@ -384,8 +388,9 @@ function KPI({
   icon: React.ComponentType<{ size?: number; style?: React.CSSProperties }>;
   period: Period;
 }) {
+  const { t } = useLocale();
   const positive = delta >= 0;
-  const vsLabel = period === "today" ? "vs ontem" : "vs período anterior";
+  const vsLabel = period === "today" ? t("dashboard.vsYesterday") : t("dashboard.vsPrevious");
   return (
     <div
       style={{
@@ -423,8 +428,15 @@ function KPI({
   );
 }
 
-function KanbanDistribution({ data }: { data: { name: string; value: number; color: string }[] }) {
-  const items = (data ?? []).filter((d) => d.value > 0).sort((a, b) => b.value - a.value);
+function KanbanDistribution({ data }: { data: { slug?: string; name: string; value: number; color: string }[] }) {
+  const { t, locale } = useLocale();
+  const items = (data ?? [])
+    .filter((d) => d.value > 0)
+    .map((d) => ({
+      ...d,
+      name: kanbanColumnLabel(d.slug ?? d.name, locale, d.name),
+    }))
+    .sort((a, b) => b.value - a.value);
   const total = items.reduce((s, d) => s + d.value, 0);
 
   if (total === 0) {
@@ -441,7 +453,7 @@ function KanbanDistribution({ data }: { data: { name: string; value: number; col
         }}
       >
         <BarChart3 size={28} />
-        <span style={{ fontSize: 13 }}>Nenhum dado ainda</span>
+        <span style={{ fontSize: 13 }}>{t("dashboard.noDataYet")}</span>
       </div>
     );
   }
@@ -470,7 +482,7 @@ function KanbanDistribution({ data }: { data: { name: string; value: number; col
           }}
         >
           <span style={{ fontSize: 26, fontWeight: 600, lineHeight: 1 }}>{total}</span>
-          <span style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>total</span>
+          <span style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>{t("dashboard.total")}</span>
         </div>
         <PieChart width={180} height={180}>
           <Pie
@@ -526,7 +538,7 @@ function KanbanDistribution({ data }: { data: { name: string; value: number; col
         {items.map((item) => {
           const pct = (item.value / total) * 100;
           return (
-            <div key={item.name} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div key={item.slug ?? item.name} style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <span
                 style={{
                   width: 10,

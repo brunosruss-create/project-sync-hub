@@ -17,6 +17,7 @@ import {
   type SocialCommentPlatform,
 } from "@/features/social-compose/social-comment-row";
 import { formatCommentAge, snippet } from "@/lib/social-comment-inbox";
+import { useLocale } from "@/i18n/locale-provider";
 
 const COMMENT_NETWORKS: SocialCommentPlatform[] = ["instagram", "facebook", "youtube"];
 
@@ -46,6 +47,7 @@ export function PostCommentsDrawer({
   networks: SocialCommentPlatform[];
   onClose: () => void;
 }) {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const listFn = useServerFn(listSocialCommentsInbox);
   const syncFn = useServerFn(syncSocialCommentsInbox);
@@ -118,7 +120,7 @@ export function PostCommentsDrawer({
       />
       <aside
         role="dialog"
-        aria-label="Comentários do post"
+        aria-label={t("social.commentsAria")}
         style={{
           position: "fixed",
           top: 0,
@@ -138,15 +140,15 @@ export function PostCommentsDrawer({
           style={{ gap: 10, padding: "14px 16px", borderBottom: "1px solid var(--border)" }}
         >
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 600 }}>Comentários</div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>{t("social.comments")}</div>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
-              {snippet(postText || "Sem texto", 60)}
+              {snippet(postText || t("social.noTextSnippet"), 60)}
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={t("common.close")}
             style={{
               background: "transparent",
               border: "none",
@@ -190,19 +192,19 @@ export function PostCommentsDrawer({
                   padding: 0,
                 }}
               >
-                ← Voltar aos comentários
+                ← {t("social.backToComments")}
               </button>
               <SocialCommentDetail comment={selected} />
             </div>
           ) : inboxQ.isLoading ? (
-            <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando comentários…</p>
+            <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("social.loadingComments")}</p>
           ) : inboxQ.error ? (
             <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
-              Comentários indisponíveis no momento.
+              {t("social.commentsUnavailable")}
             </p>
           ) : comments.length === 0 ? (
             <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
-              Nenhum comentário neste post ainda.
+              {t("social.noCommentsOnPost")}
             </p>
           ) : (
             <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 4 }}>

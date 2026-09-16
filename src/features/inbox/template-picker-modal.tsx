@@ -3,6 +3,7 @@ import { X, FileText, Loader2, Send, ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { listZernioTemplates, sendZernioTemplate } from "@/lib/zernio.functions";
+import { useLocale } from "@/i18n/locale-provider";
 
 type ZTemplate = {
   name: string;
@@ -46,6 +47,7 @@ function renderBody(text: string, params: string[]): string {
 }
 
 export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props) {
+  const { t } = useLocale();
   const listFn = useServerFn(listZernioTemplates);
   const sendFn = useServerFn(sendZernioTemplate);
 
@@ -65,7 +67,7 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
         const r: any = await listFn();
         setTemplates((r?.templates ?? []) as ZTemplate[]);
       } catch (e: any) {
-        toast.error(e?.message ?? "Falha ao carregar templates");
+        toast.error(e?.message ?? t("inbox.templatesLoadFail"));
         setTemplates([]);
       } finally {
         setLoading(false);
@@ -106,11 +108,11 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
           previewText: preview,
         },
       });
-      toast.success("Template enviado");
+      toast.success(t("inbox.templateSent"));
       onSent?.();
       onClose();
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao enviar template");
+      toast.error(e?.message ?? t("inbox.templateSendFail"));
     } finally {
       setSending(false);
     }
@@ -125,7 +127,7 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Enviar template"
+      aria-label={t("inbox.sendTemplateAria")}
       onClick={onClose}
       style={{
         position: "fixed",
@@ -166,7 +168,7 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
           {selected ? (
             <button
               onClick={() => setSelected(null)}
-              aria-label="Voltar"
+              aria-label={t("common.back")}
               style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-secondary)", padding: 4 }}
             >
               <ChevronLeft size={18} />
@@ -175,11 +177,11 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
             <FileText size={18} />
           )}
           <div style={{ fontWeight: 600, fontSize: 15, flex: 1 }}>
-            {selected ? selected.name : "Templates do WhatsApp"}
+            {selected ? selected.name : t("inbox.templatesAria")}
           </div>
           <button
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={t("common.close")}
             style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-secondary)", padding: 4 }}
           >
             <X size={18} />
@@ -195,14 +197,13 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
               </div>
             ) : templates.length === 0 ? (
               <div style={{ padding: 24, textAlign: "center", color: "var(--text-secondary)", fontSize: 13 }}>
-            Nenhum modelo aprovado. Os avisos automáticos (lembrete, confirmação) ficam em
-            Configurações → Mensagens. A Meta precisa analisar o texto.
+            {t("inbox.noApprovedTemplates")}
               </div>
             ) : (
-              templates.map((t) => (
+              templates.map((tpl) => (
                 <button
-                  key={`${t.name}:${t.language}`}
-                  onClick={() => pick(t)}
+                  key={`${tpl.name}:${tpl.language}`}
+                  onClick={() => pick(tpl)}
                   style={{
                     width: "100%",
                     display: "block",
@@ -218,7 +219,7 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
-                      {t.name}
+                      {tpl.name}
                     </span>
                     <span
                       style={{
@@ -230,17 +231,17 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
                         textTransform: "uppercase",
                       }}
                     >
-                      {t.language}
+                      {tpl.language}
                     </span>
-                    {t.category && (
-                      <span style={{ fontSize: 10, color: "var(--text-muted)" }}>{t.category}</span>
+                    {tpl.category && (
+                      <span style={{ fontSize: 10, color: "var(--text-muted)" }}>{tpl.category}</span>
                     )}
                   </div>
                   <div
                     className="truncate"
                     style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3 }}
                   >
-                    {bodyText(t) || "(sem corpo de texto)"}
+                    {bodyText(tpl) || t("inbox.noBody")}
                   </div>
                 </button>
               ))
@@ -252,19 +253,19 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
             {params.length > 0 && (
               <div style={{ marginBottom: 14 }}>
                 <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 8 }}>
-                  Preencha as variáveis do template:
+                  {t("inbox.fillVars")}
                 </div>
                 {params.map((val, i) => (
                   <div key={i} style={{ marginBottom: 8 }}>
                     <label style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                      Variável {`{{${i + 1}}}`}
+                      {t("inbox.variableN", { placeholder: `{{${i + 1}}}` })}
                     </label>
                     <input
                       value={val}
                       onChange={(e) =>
                         setParams((prev) => prev.map((p, j) => (j === i ? e.target.value : p)))
                       }
-                      placeholder={`Valor da variável ${i + 1}`}
+                      placeholder={t("inbox.variableValue", { n: i + 1 })}
                       style={{
                         width: "100%",
                         marginTop: 3,
@@ -284,7 +285,7 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
 
             {/* Preview */}
             <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 6 }}>
-              Pré-visualização:
+              {t("inbox.preview")}
             </div>
             <div
               style={{
@@ -298,7 +299,7 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
                 wordBreak: "break-word",
               }}
             >
-              {preview || "(template sem corpo de texto)"}
+              {preview || t("inbox.templateNoBody")}
             </div>
           </div>
         )}
@@ -327,7 +328,7 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
                 fontSize: 13,
               }}
             >
-              Cancelar
+              {t("common.cancel")}
             </button>
             <button
               onClick={handleSend}
@@ -348,7 +349,7 @@ export function TemplatePickerModal({ open, contactId, onClose, onSent }: Props)
               }}
             >
               {sending ? <Loader2 className="animate-spin" size={14} /> : <Send size={14} />}
-              Enviar template
+              {t("inbox.sendTemplate")}
             </button>
           </div>
         )}

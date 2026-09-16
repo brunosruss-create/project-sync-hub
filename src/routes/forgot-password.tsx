@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BrandLockup } from "@/components/brand-mark";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/forgot-password")({
   component: ForgotPasswordPage,
 });
 
 function ForgotPasswordPage() {
+  const { t } = useLocale();
   const { requestPasswordReset } = useAuth();
   const emailRef = React.useRef<HTMLInputElement>(null);
 
@@ -26,8 +28,8 @@ function ForgotPasswordPage() {
   }, []);
 
   const validate = () => {
-    if (!email) return "Informe seu email.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Email inválido.";
+    if (!email) return t("auth.emailRequired");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return t("auth.emailInvalid");
     return undefined;
   };
 
@@ -77,12 +79,10 @@ function ForgotPasswordPage() {
               <Mail size={18} />
             </div>
             <h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.015em" }}>
-              Verifique seu email
+              {t("auth.checkEmail")}
             </h1>
             <p style={{ marginTop: 8, fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
-              Enviamos um link de recuperação para{" "}
-              <span style={{ color: "var(--text-primary)", fontWeight: 500 }}>{email}</span>.
-              Abra a mensagem e clique no link para definir uma nova senha. O link expira em 60 minutos.
+              {t("auth.checkEmailLong", { email })}
             </p>
 
             <div className="flex flex-col gap-2" style={{ marginTop: 20 }}>
@@ -93,12 +93,12 @@ function ForgotPasswordPage() {
                   setEmail("");
                 }}
               >
-                Enviar para outro email
+                {t("auth.sendToOther")}
               </Button>
               <Button asChild variant="ghost">
                 <Link to="/login">
                   <ArrowLeft size={14} />
-                  Voltar para o login
+                  {t("auth.backToLogin")}
                 </Link>
               </Button>
             </div>
@@ -106,16 +106,16 @@ function ForgotPasswordPage() {
         ) : (
           <>
             <h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.015em" }}>
-              Recuperar senha
+              {t("auth.forgotTitle")}
             </h1>
             <p style={{ marginTop: 6, fontSize: 13, color: "var(--text-muted)" }}>
-              Informe seu email e enviaremos um link para você redefinir sua senha.
+              {t("auth.forgotLead")}
             </p>
 
             <form onSubmit={onSubmit} className="space-y-3" style={{ marginTop: 20 }} noValidate>
               <div className="space-y-1.5">
                 <Label htmlFor="email" style={{ fontSize: 12 }}>
-                  Email
+                  {t("auth.email")}
                 </Label>
                 <Input
                   ref={emailRef}
@@ -133,14 +133,14 @@ function ForgotPasswordPage() {
 
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading && <Loader2 size={14} className="animate-spin" />}
-                {loading ? "Enviando..." : "Enviar link de recuperação"}
+                {loading ? t("auth.sendingLink") : t("auth.sendReset")}
               </Button>
             </form>
 
             <p style={{ marginTop: 20, fontSize: 13, textAlign: "center", color: "var(--text-muted)" }}>
-              Lembrou sua senha?{" "}
+              {t("auth.remembered")}{" "}
               <Link to="/login" style={{ color: "var(--brand-400)", fontWeight: 500 }}>
-                Entrar
+                {t("auth.enter")}
               </Link>
             </p>
           </>

@@ -6,6 +6,7 @@ import { notify } from "@/lib/notify";
 import { assignContact, listAssignableMembers } from "@/lib/assignment.functions";
 import { type ContactCard as Contact, formatPhone } from "./data";
 import { FieldHint } from "@/components/field-hint";
+import { useLocale } from "@/i18n/locale-provider";
 
 interface Props {
   open: boolean;
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function EditContactModal({ open, contact, onClose, onSaved }: Props) {
+  const { t } = useLocale();
   const listMembersFn = useServerFn(listAssignableMembers);
   const assignFn = useServerFn(assignContact);
   const [name, setName] = React.useState("");
@@ -163,7 +165,7 @@ export function EditContactModal({ open, contact, onClose, onSaved }: Props) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Editar contato"
+          aria-label={t("inbox.editContact")}
           style={{
             width: 400, maxWidth: "100%",
             background: "var(--bg-surface)",
@@ -180,13 +182,13 @@ export function EditContactModal({ open, contact, onClose, onSaved }: Props) {
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
               <UserCog size={16} style={{ color: "var(--brand-400, #3654FF)" }} />
               <div>
-                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>Editar contato</div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>{t("inbox.editContact")}</div>
                 <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 1 }} className="font-mono">
                   {formatPhone(contact.phone)}
                 </div>
               </div>
             </div>
-            <button onClick={onClose} aria-label="Fechar" style={{ background: "transparent", border: 0, color: "var(--text-muted)", cursor: "pointer", padding: 4, borderRadius: "var(--radius-control)" }}>
+            <button onClick={onClose} aria-label={t("common.close")} style={{ background: "transparent", border: 0, color: "var(--text-muted)", cursor: "pointer", padding: 4, borderRadius: "var(--radius-control)" }}>
               <X size={16} />
             </button>
           </div>
@@ -194,23 +196,23 @@ export function EditContactModal({ open, contact, onClose, onSaved }: Props) {
           {/* Body */}
           <div style={{ padding: 16, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
             <div>
-              <label style={lbl}>Nome *</label>
+              <label style={lbl}>{t("inbox.nameRequired")}</label>
               <input
                 ref={nameRef}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 style={input}
-                placeholder="Nome do contato"
+                placeholder={t("inbox.contactNamePh")}
               />
             </div>
 
             <div>
-              <label style={lbl}>Tags</label>
+              <label style={lbl}>{t("inbox.tagsLabel")}</label>
               <div style={chipsBox}>
-                {tags.map((t) => (
-                  <span key={t} style={chip}>
-                    {t}
-                    <button type="button" onClick={() => setTags((p) => p.filter((x) => x !== t))} style={chipX} aria-label={`Remover ${t}`}>
+                {tags.map((tag) => (
+                  <span key={tag} style={chip}>
+                    {tag}
+                    <button type="button" onClick={() => setTags((p) => p.filter((x) => x !== tag))} style={chipX} aria-label={`${t("common.remove")} ${tag}`}>
                       <X size={11} />
                     </button>
                   </span>
@@ -226,20 +228,20 @@ export function EditContactModal({ open, contact, onClose, onSaved }: Props) {
                     if (e.key === "Enter") { e.preventDefault(); addTag(tagDraft); }
                     else if (e.key === "Backspace" && !tagDraft && tags.length) setTags((p) => p.slice(0, -1));
                   }}
-                  placeholder={tags.length ? "" : "Digite e Enter"}
+                  placeholder={tags.length ? "" : t("inbox.tagEnter")}
                   style={{ flex: 1, minWidth: 100, height: 24, border: 0, outline: "none", background: "transparent", color: "var(--text-primary)", fontSize: 12 }}
                 />
               </div>
             </div>
 
             <div>
-              <label style={lbl}>Agente responsável</label>
+              <label style={lbl}>{t("inbox.assignedAgentLabel")}</label>
               <select
                 value={assignedAgent ?? ""}
                 onChange={(e) => setAssignedAgent(e.target.value || null)}
                 style={{ ...input, padding: "0 10px" }}
               >
-                <option value="">Sem atendente</option>
+                <option value="">{t("inbox.filterUnassignedFull")}</option>
                 {agents.map((a) => (
                   <option key={a.id} value={a.id}>{a.label}</option>
                 ))}
@@ -247,18 +249,18 @@ export function EditContactModal({ open, contact, onClose, onSaved }: Props) {
             </div>
 
             <div>
-              <label style={lbl}>Observações</label>
+              <label style={lbl}>{t("inbox.formNotes")}</label>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 rows={3}
-                placeholder="Anotações internas sobre este contato (não aparecem para o cliente)."
+                placeholder={t("inbox.internalNotesPh")}
                 style={{ ...input, height: "auto", padding: 10, minHeight: 70, resize: "vertical", fontFamily: "inherit" }}
               />
             </div>
 
             <FieldHint>
-              Telefone e coluna do Kanban não podem ser editados aqui. Para mover, arraste o card.
+              {t("inbox.phoneKanbanLocked")}
             </FieldHint>
           </div>
 
@@ -270,7 +272,7 @@ export function EditContactModal({ open, contact, onClose, onSaved }: Props) {
               disabled={saving}
               style={{ height: 34, padding: "0 14px", borderRadius: "var(--radius-card)", fontSize: 13, fontWeight: 500, background: "transparent", color: "var(--text-primary)", border: "1px solid var(--border-strong)", cursor: "pointer" }}
             >
-              Cancelar
+              {t("common.cancel")}
             </button>
             <button
               type="button"
@@ -285,7 +287,7 @@ export function EditContactModal({ open, contact, onClose, onSaved }: Props) {
                 opacity: !saving && name.trim() ? 1 : 0.7,
               }}
             >
-              {saving ? <><Loader2 size={14} className="animate-spin" /> Salvando…</> : "Salvar alterações"}
+              {saving ? <><Loader2 size={14} className="animate-spin" /> {t("common.saving")}</> : t("common.save")}
             </button>
           </div>
         </div>

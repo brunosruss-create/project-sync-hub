@@ -1,5 +1,7 @@
 /** O quadro de Atendimento liga se qualquer canal de chat estiver no ar. */
 
+import { t, parseUiLocale, type UiLocale } from "@/i18n";
+
 export type InboxZernioAccount = {
   platform?: string | null;
   status?: string | null;
@@ -54,39 +56,41 @@ export function describeInboxConnection(input: {
   return { ready: false, kind: "none", label: null };
 }
 
-export function inboxEmptyCopy(detail: InboxConnectionDetail): {
+export function inboxEmptyCopy(
+  detail: InboxConnectionDetail,
+  locale?: UiLocale | string | null,
+): {
   title: string;
   description: string;
 } {
+  const loc = parseUiLocale(locale);
   if (detail.status === "loading") {
     return {
-      title: "Carregando…",
-      description: "Conferindo se o WhatsApp já está ligado.",
+      title: t(loc, "inbox.emptyLoadingTitle"),
+      description: t(loc, "inbox.emptyLoadingBody"),
     };
   }
   if (!detail.ready || detail.kind === "none") {
     return {
-      title: "Nenhum canal conectado",
-      description: "Conecte o WhatsApp (QR ou Oficial) para começar a receber conversas.",
+      title: t(loc, "inbox.emptyNoneTitle"),
+      description: t(loc, "inbox.emptyNoneBody"),
     };
   }
   const who = detail.label ? `WhatsApp ${detail.label}` : "WhatsApp";
   if (detail.kind === "qr") {
     return {
-      title: `${who} conectado`,
-      description:
-        "As últimas conversas do celular devem aparecer aqui em instantes. Mensagens novas entram na hora.",
+      title: t(loc, "inbox.connectedAs", { who }),
+      description: t(loc, "inbox.emptyQrBody"),
     };
   }
   if (detail.kind === "cloud") {
     return {
-      title: `${who} conectado`,
-      description:
-        "Conversas antigas da Meta não entram no chatzen. A partir de agora, cada mensagem nova aparece aqui.",
+      title: t(loc, "inbox.connectedAs", { who }),
+      description: t(loc, "inbox.emptyCloudBody"),
     };
   }
   return {
-    title: "Canal conectado",
-    description: "Aguardando a primeira mensagem. Conversas novas aparecem aqui.",
+    title: t(loc, "inbox.emptyReadyTitle"),
+    description: t(loc, "inbox.emptyReadyBody"),
   };
 }

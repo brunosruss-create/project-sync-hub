@@ -2,13 +2,14 @@ import * as React from "react";
 import { Crop } from "lucide-react";
 import {
   PLATFORM_LABELS,
-  POST_TYPE_LABELS,
+  postTypeLabel,
   type PostType,
   type SocialPlatform,
   type StoredMediaItem,
 } from "@/lib/social-post-validation";
 import { mediaSubsetForPlatform } from "@/lib/social-post-validation";
 import type { TargetDraft } from "@/features/social-compose/network-picker";
+import { useLocale } from "@/i18n/locale-provider";
 
 type Props = {
   targets: TargetDraft[];
@@ -61,11 +62,12 @@ function MediaFill({ item, aspect }: { item: StoredMediaItem; aspect: string }) 
 }
 
 function CaptionClamp({ text, max }: { text: string; max: number }) {
-  if (!text.trim()) return <span style={{ color: "#888" }}>Legenda…</span>;
+  const { t } = useLocale();
+  if (!text.trim()) return <span style={{ color: "#888" }}>{t("social.captionEllipsis")}</span>;
   if (text.length <= max) return <>{text}</>;
   return (
     <>
-      {text.slice(0, max)}… <span style={{ color: "#3897f0" }}>mais</span>
+      {text.slice(0, max)}… <span style={{ color: "#3897f0" }}>{t("social.seeMore")}</span>
     </>
   );
 }
@@ -81,6 +83,7 @@ function PreviewFrame({
   baseText: string;
   sharedTitle: string;
 }) {
+  const { t: tr, locale } = useLocale();
   const caption = (t.textOverride ?? baseText).trim();
   const title = (t.title ?? sharedTitle).trim();
   const subset = mediaSubsetForPlatform(t.platform, media);
@@ -128,33 +131,33 @@ function PreviewFrame({
       >
         <span>
           {PLATFORM_LABELS[t.platform]}
-          {pt ? ` · ${POST_TYPE_LABELS[pt]}` : ""}
+          {pt ? ` · ${postTypeLabel(pt, locale)}` : ""}
         </span>
         <span className="inline-flex items-center" style={{ gap: 4 }}>
           <Crop size={11} />
-          A rede recorta assim
+          {tr("social.networkCrops")}
         </span>
       </div>
 
       {isYt && pt === "video" ? (
         <div style={{ padding: 10 }}>
           {shown ? <MediaFill item={shown} aspect="16 / 9" /> : <EmptySlot aspect="16 / 9" />}
-          <div style={{ fontSize: 14, fontWeight: 700, marginTop: 8 }}>{title || "Título do vídeo"}</div>
+          <div style={{ fontSize: 14, fontWeight: 700, marginTop: 8 }}>{title || tr("social.videoTitlePh")}</div>
           <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4, whiteSpace: "pre-wrap" }}>
-            {caption || "Descrição…"}
+            {caption || tr("social.descPh")}
           </div>
         </div>
       ) : isYt && pt === "short" ? (
         <div>
           {header}
           {shown ? <MediaFill item={shown} aspect="9 / 16" /> : <EmptySlot aspect="9 / 16" />}
-          <div style={{ padding: 10, fontSize: 13, fontWeight: 600 }}>{title || "Título do Short"}</div>
+          <div style={{ padding: 10, fontSize: 13, fontWeight: 600 }}>{title || tr("social.shortTitlePh")}</div>
         </div>
       ) : t.platform === "facebook" && pt === "feed" ? (
         <div>
           {header}
           <div style={{ padding: "0 10px 8px", fontSize: 13, whiteSpace: "pre-wrap" }}>
-            {caption || <span style={{ color: "#888" }}>Texto do post…</span>}
+            {caption || <span style={{ color: "#888" }}>{tr("social.postTextPh")}</span>}
           </div>
           {shown ? <MediaFill item={shown} aspect={aspect} /> : <EmptySlot aspect={aspect} />}
         </div>
@@ -162,8 +165,7 @@ function PreviewFrame({
         <div>
           {shown ? <MediaFill item={shown} aspect="9 / 16" /> : <EmptySlot aspect="9 / 16" />}
           <div style={{ padding: 10, fontSize: 11, color: "var(--text-muted)", lineHeight: 1.4 }}>
-            No Story a legenda não aparece sobre a foto. Se precisar de frase na arte, coloque na
-            imagem.
+            {tr("social.storyCaptionHint")}
           </div>
         </div>
       ) : isTikTokVideo ? (
@@ -228,13 +230,14 @@ function PreviewFrame({
         </div>
       )}
       <div style={{ padding: "6px 10px 10px", fontSize: 10, color: "var(--text-muted)" }}>
-        Prévia aproximada
+        {tr("social.approxPreview")}
       </div>
     </div>
   );
 }
 
 function EmptySlot({ aspect }: { aspect: string }) {
+  const { t } = useLocale();
   return (
     <div
       className="flex items-center justify-center"
@@ -245,12 +248,13 @@ function EmptySlot({ aspect }: { aspect: string }) {
         color: "var(--text-muted)",
       }}
     >
-      Sem mídia
+      {t("social.noMedia")}
     </div>
   );
 }
 
 export function PreviewPanel({ targets, media, baseText, sharedTitle }: Props) {
+  const { t } = useLocale();
   const ready = targets.filter((t) => t.postType);
   if (ready.length === 0) {
     return (
@@ -263,7 +267,7 @@ export function PreviewPanel({ targets, media, baseText, sharedTitle }: Props) {
           color: "var(--text-muted)",
         }}
       >
-        Escolha o formato para ver o preview.
+        {t("social.pickFormatPreview")}
       </div>
     );
   }

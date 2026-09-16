@@ -7,6 +7,9 @@
 // YouTube Data API v3) via Zernio. Devem ser revisados se as plataformas
 // alterarem seus limites publicamente documentados.
 
+import type { MessageKey } from "@/i18n/t";
+import { t } from "@/i18n/t";
+
 export type SocialPlatform = "facebook" | "instagram" | "tiktok" | "youtube";
 
 export type PostType =
@@ -555,48 +558,80 @@ export const POST_TYPE_LABELS: Record<PostType, string> = {
   photo_carousel: "Carrossel de fotos",
 };
 
+const POST_TYPE_LABEL_KEYS: Record<PostType, MessageKey> = {
+  feed: "social.typeFeed",
+  reels: "social.typeReels",
+  stories: "social.typeStories",
+  carousel: "social.typeCarousel",
+  story: "social.typeStories",
+  reel: "social.typeReels",
+  video: "social.typeVideo",
+  short: "social.typeShorts",
+  photo_carousel: "social.typePhotoCarousel",
+};
+
+export function postTypeLabel(
+  type: PostType | string | null | undefined,
+  locale: string | null | undefined = "pt",
+): string {
+  if (!type || !(type in POST_TYPE_LABEL_KEYS)) return String(type ?? "");
+  return t(locale, POST_TYPE_LABEL_KEYS[type as PostType]);
+}
+
 function formatDurationHint(sec: number): string {
   if (sec >= 3600 && sec % 3600 === 0) return `${sec / 3600}h`;
   if (sec >= 120 && sec % 60 === 0) return `${sec / 60} min`;
   return `${sec}s`;
 }
 
-/** Frase curta do formato, a partir dos limites da rede (UI). */
-export function describePostType(platform: SocialPlatform, postType: PostType): string {
+/** Frase curta do formato, a partir dos limites da rede (UI). Default PT para testes. */
+export function describePostType(
+  platform: SocialPlatform,
+  postType: PostType,
+  locale: string | null | undefined = "pt",
+): string {
   const lim = getLimits(platform, postType);
   if (!lim) return "";
 
   const story = postType === "story" || postType === "stories";
   const reel = postType === "reel" || postType === "reels" || postType === "short";
   const carousel = postType === "carousel" || postType === "photo_carousel";
+  const dur = lim.maxVideoDurationSec ? formatDurationHint(lim.maxVideoDurationSec) : "";
 
-  if (story) return "1 foto ou vídeo, some em 24h";
+  if (story) return t(locale, "social.hintStory");
   if (carousel) {
-    const noun = lim.mediaTypes.length === 1 && lim.mediaTypes[0] === "image" ? "fotos" : "mídias";
-    return `${lim.minMedia} a ${lim.maxMedia} ${noun}`;
+    const noun =
+      lim.mediaTypes.length === 1 && lim.mediaTypes[0] === "image"
+        ? t(locale, "social.hintPhotos")
+        : t(locale, "social.hintMedia");
+    return t(locale, "social.hintRange", { min: lim.minMedia, max: lim.maxMedia, noun });
   }
   if (reel) {
-    const dur = lim.maxVideoDurationSec ? ` até ${formatDurationHint(lim.maxVideoDurationSec)}` : "";
-    return `vídeo vertical${dur}`;
+    return dur
+      ? t(locale, "social.hintVerticalDur", { dur })
+      : t(locale, "social.hintVertical");
   }
   if (postType === "video") {
-    return lim.maxVideoDurationSec
-      ? `1 vídeo até ${formatDurationHint(lim.maxVideoDurationSec)}`
-      : "1 vídeo";
+    return dur
+      ? t(locale, "social.hintOneVideoDur", { dur })
+      : t(locale, "social.hintOneVideo");
   }
-  if (lim.minMedia === 0) return "texto, 1 foto ou 1 vídeo";
+  if (lim.minMedia === 0) return t(locale, "social.hintTextPhotoVideo");
   if (lim.maxMedia === 1 && lim.mediaTypes.includes("image") && lim.mediaTypes.includes("video")) {
-    const dur = lim.maxVideoDurationSec
-      ? ` (vídeo até ${formatDurationHint(lim.maxVideoDurationSec)})`
-      : "";
-    return `1 foto ou vídeo${dur}`;
+    return dur
+      ? t(locale, "social.hintOnePhotoOrVideoDur", { dur })
+      : t(locale, "social.hintOnePhotoOrVideo");
   }
   if (lim.maxMedia === 1 && lim.mediaTypes[0] === "video") {
-    return lim.maxVideoDurationSec
-      ? `1 vídeo até ${formatDurationHint(lim.maxVideoDurationSec)}`
-      : "1 vídeo";
+    return dur
+      ? t(locale, "social.hintOneVideoDur", { dur })
+      : t(locale, "social.hintOneVideo");
   }
-  return `${lim.minMedia} a ${lim.maxMedia} mídias`;
+  return t(locale, "social.hintRange", {
+    min: lim.minMedia,
+    max: lim.maxMedia,
+    noun: t(locale, "social.hintMedia"),
+  });
 }
 
 export type CrossPostOption = {

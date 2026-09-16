@@ -19,6 +19,8 @@ import {
   type SupportTicketStatus,
 } from "@/lib/support-ticket-transitions";
 import { notifySupportEvent } from "@/lib/support-notifications.server";
+import { loadOwnerI18n } from "@/lib/workspace-i18n.server";
+import { t } from "@/i18n";
 
 export async function assertSupportSuperAdmin(userId: string) {
   const { data } = await supabaseAdmin
@@ -94,10 +96,11 @@ async function notifyResolved(ticket: SupportTicketRow): Promise<void> {
   const recipients = [ticket.opened_by, ticket.owner_user_id].filter(
     (id): id is string => typeof id === "string" && id.length > 0,
   );
+  const { uiLocale } = await loadOwnerI18n(ticket.owner_user_id);
   await notifySupportEvent({
     ticketId: ticket.id,
     kind: "resolved",
-    title: "Seu ticket foi resolvido",
+    title: t(uiLocale, "support.notifyResolved"),
     body: ticket.subject,
     userIds: recipients,
   });
@@ -378,10 +381,11 @@ export async function sendAdminTicketMessage(opts: {
     const recipients = [ticket.opened_by, ticket.owner_user_id].filter(
       (id): id is string => typeof id === "string" && id.length > 0,
     );
+    const { uiLocale } = await loadOwnerI18n(ticket.owner_user_id);
     await notifySupportEvent({
       ticketId: ticket.id,
       kind: "agent_reply",
-      title: "O suporte ChatZen respondeu",
+      title: t(uiLocale, "support.notifyAgentReply"),
       body: opts.content.slice(0, 140),
       userIds: recipients,
     });

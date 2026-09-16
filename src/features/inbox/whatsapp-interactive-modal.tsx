@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { sendWhatsAppCloudInteractive, listWhatsAppCloudFlows } from "@/lib/whatsapp-cloud.functions";
+import { useLocale } from "@/i18n/locale-provider";
 
 type Kind =
   | "buttons"
@@ -27,6 +28,7 @@ export function WhatsAppInteractiveModal({
   onClose: () => void;
   onSent?: () => void;
 }) {
+  const { t } = useLocale();
   const sendFn = useServerFn(sendWhatsAppCloudInteractive);
   const flowsFn = useServerFn(listWhatsAppCloudFlows);
   const [kind, setKind] = React.useState<Kind>("buttons");
@@ -55,7 +57,7 @@ export function WhatsAppInteractiveModal({
 
   const send = useMutation({
     mutationFn: () => {
-      if (!contactId) throw new Error("Sem conversa.");
+      if (!contactId) throw new Error(t("inbox.waNoConversation"));
       return sendFn({
         data: {
           contactId,
@@ -81,11 +83,11 @@ export function WhatsAppInteractiveModal({
       });
     },
     onSuccess: () => {
-      toast.success("Enviado (só na janela de 24h, exceto se for Flow com template).");
+      toast.success(t("inbox.waSent"));
       onSent?.();
       onClose();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao enviar"),
+    onError: (e: any) => toast.error(e?.message ?? t("inbox.sendFail")),
   });
 
   if (!open) return null;
@@ -128,33 +130,33 @@ export function WhatsAppInteractiveModal({
           border: "1px solid var(--border)",
         }}
       >
-        <div style={{ fontWeight: 600, marginBottom: 10 }}>WhatsApp extra (Cloud)</div>
+        <div style={{ fontWeight: 600, marginBottom: 10 }}>{t("inbox.waExtraTitle")}</div>
         <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} style={field}>
-          <option value="buttons">Botões de resposta</option>
-          <option value="list">Lista</option>
-          <option value="cta">Botão com link</option>
-          <option value="location">Enviar localização</option>
-          <option value="contact">Cartão de contato</option>
-          <option value="catalog">Catálogo Meta</option>
-          <option value="product">Um produto</option>
-          <option value="product_list">Lista de produtos</option>
-          <option value="carousel">Carrossel</option>
-          <option value="flow">Flow publicado</option>
+          <option value="buttons">{t("inbox.waKindButtons")}</option>
+          <option value="list">{t("inbox.waKindList")}</option>
+          <option value="cta">{t("inbox.waKindCta")}</option>
+          <option value="location">{t("inbox.waKindLocation")}</option>
+          <option value="contact">{t("inbox.waKindContact")}</option>
+          <option value="catalog">{t("inbox.waKindCatalog")}</option>
+          <option value="product">{t("inbox.waKindProduct")}</option>
+          <option value="product_list">{t("inbox.waKindProductList")}</option>
+          <option value="carousel">{t("inbox.waKindCarousel")}</option>
+          <option value="flow">{t("inbox.waKindFlow")}</option>
         </select>
         <label style={{ fontSize: 12, display: "block", marginTop: 10 }}>
-          Texto
+          {t("inbox.waBodyLabel")}
           <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} style={field} />
         </label>
         {kind === "buttons" && (
           <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-            <input value={b1} onChange={(e) => setB1(e.target.value)} placeholder="Botão 1" style={field} />
-            <input value={b2} onChange={(e) => setB2(e.target.value)} placeholder="Botão 2" style={field} />
-            <input value={b3} onChange={(e) => setB3(e.target.value)} placeholder="Botão 3 (opcional)" style={field} />
+            <input value={b1} onChange={(e) => setB1(e.target.value)} placeholder={t("inbox.waBtn1Ph")} style={field} />
+            <input value={b2} onChange={(e) => setB2(e.target.value)} placeholder={t("inbox.waBtn2Ph")} style={field} />
+            <input value={b3} onChange={(e) => setB3(e.target.value)} placeholder={t("inbox.waBtn3Ph")} style={field} />
           </div>
         )}
         {kind === "list" && (
           <label style={{ fontSize: 12, display: "block", marginTop: 8 }}>
-            Itens (um por linha)
+            {t("inbox.waListItems")}
             <textarea value={rows} onChange={(e) => setRows(e.target.value)} rows={4} style={field} />
           </label>
         )}
@@ -166,20 +168,20 @@ export function WhatsAppInteractiveModal({
         )}
         {kind === "location" && (
           <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-            <input value={lat} onChange={(e) => setLat(e.target.value)} placeholder="Latitude" style={field} />
-            <input value={lng} onChange={(e) => setLng(e.target.value)} placeholder="Longitude" style={field} />
-            <input value={locName} onChange={(e) => setLocName(e.target.value)} placeholder="Nome do lugar" style={field} />
+            <input value={lat} onChange={(e) => setLat(e.target.value)} placeholder={t("inbox.waLat")} style={field} />
+            <input value={lng} onChange={(e) => setLng(e.target.value)} placeholder={t("inbox.waLng")} style={field} />
+            <input value={locName} onChange={(e) => setLocName(e.target.value)} placeholder={t("inbox.waPlaceName")} style={field} />
           </div>
         )}
         {kind === "contact" && (
           <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-            <input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Nome" style={field} />
+            <input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder={t("inbox.formName")} style={field} />
             <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="+5511999999999" style={field} />
           </div>
         )}
         {kind === "catalog" && (
           <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
-            Precisa de catálogo ligado à WABA no Commerce Manager da Meta.
+            {t("inbox.waCatalogNeed")}
           </p>
         )}
         {(kind === "product" || kind === "product_list" || kind === "carousel") && (
@@ -191,7 +193,7 @@ export function WhatsAppInteractiveModal({
               <textarea
                 value={productIds}
                 onChange={(e) => setProductIds(e.target.value)}
-                placeholder="Um product_retailer_id por linha"
+                placeholder={t("inbox.waProductIdsPh")}
                 rows={3}
                 style={field}
               />
@@ -200,7 +202,7 @@ export function WhatsAppInteractiveModal({
         )}
         {kind === "flow" && (
           <select value={flowId} onChange={(e) => setFlowId(e.target.value)} style={{ ...field, marginTop: 8 }}>
-            <option value="">Escolha um Flow</option>
+            <option value="">{t("inbox.waPickFlow")}</option>
             {(flowsQ.data?.flows ?? []).map((f: any) => {
               const id = String(f.id ?? f._id ?? "");
               return (
@@ -213,10 +215,10 @@ export function WhatsAppInteractiveModal({
         )}
         <div className="flex justify-end" style={{ gap: 8, marginTop: 14 }}>
           <button type="button" onClick={onClose}>
-            Cancelar
+            {t("common.cancel")}
           </button>
           <button type="button" className="btn-primary" disabled={send.isPending} onClick={() => send.mutate()}>
-            Enviar
+            {t("inbox.send")}
           </button>
         </div>
       </div>

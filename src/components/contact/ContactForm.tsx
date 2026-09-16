@@ -4,12 +4,8 @@ import type { ContactCard } from "@/features/inbox/data";
 import { formatPhone } from "@/features/inbox/data";
 import { useContactActions, type ContactPatch } from "@/hooks/use-contact-actions";
 import { useViaCep } from "@/hooks/use-viacep";
-import {
-  formatDocument,
-  isValidDocument,
-  onlyDigits,
-  type DocumentType,
-} from "@/lib/cpf-cnpj";
+import { formatDocument, isValidDocument, onlyDigits, type DocumentType } from "@/lib/cpf-cnpj";
+import { useLocale } from "@/i18n/locale-provider";
 
 interface ContactFormProps {
   contact: ContactCard;
@@ -66,6 +62,7 @@ function valuesFromContact(c: ContactCard): FormValues {
 }
 
 export function ContactForm({ contact, onSaved }: ContactFormProps) {
+  const { t } = useLocale();
   const actions = useContactActions();
   const viaCep = useViaCep();
 
@@ -184,70 +181,70 @@ export function ContactForm({ contact, onSaved }: ContactFormProps) {
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
       {/* DADOS BÁSICOS */}
-      <SectionLabel>Dados Básicos</SectionLabel>
-      <Field label="Nome" value={values.name} onChange={(v) => set("name", v)} />
-      <Field label="Telefone" value={formatPhone(contact.phone)} readOnly />
-      <Field label="Email" value={values.email} onChange={(v) => set("email", v)} type="email" />
+      <SectionLabel>{t("inbox.formBasics")}</SectionLabel>
+      <Field label={t("inbox.formName")} value={values.name} onChange={(v) => set("name", v)} />
+      <Field label={t("inbox.formPhone")} value={formatPhone(contact.phone)} readOnly />
+      <Field label={t("inbox.formEmail")} value={values.email} onChange={(v) => set("email", v)} type="email" />
       <Field
-        label="Data de Nascimento"
+        label={t("inbox.formBirth")}
         value={values.birth_date}
         onChange={(v) => set("birth_date", v)}
         type="date"
       />
       <div className="flex flex-col" style={{ gap: 4 }}>
-        <FieldLabel>Gênero</FieldLabel>
+        <FieldLabel>{t("inbox.formGender")}</FieldLabel>
         <select
           value={values.gender}
           onChange={(e) => set("gender", e.target.value)}
           style={inputStyle}
         >
-          <option value="">Selecionar…</option>
-          <option value="masculino">Masculino</option>
-          <option value="feminino">Feminino</option>
-          <option value="outro">Outro</option>
+          <option value="">{t("inbox.formGenderSelect")}</option>
+          <option value="masculino">{t("inbox.formGenderM")}</option>
+          <option value="feminino">{t("inbox.formGenderF")}</option>
+          <option value="outro">{t("inbox.formGenderO")}</option>
         </select>
       </div>
       <Field
-        label="Profissão / Empresa"
+        label={t("inbox.formProfession")}
         value={values.profession}
         onChange={(v) => set("profession", v)}
       />
 
       {/* DOCUMENTO */}
-      <CollapsibleSection title="Documento" open={docOpen} onToggle={() => setDocOpen((v) => !v)}>
+      <CollapsibleSection title={t("inbox.formDocument")} open={docOpen} onToggle={() => setDocOpen((v) => !v)}>
         <div className="flex" style={{ gap: 4 }}>
-          {(["pessoa_fisica", "pessoa_juridica"] as const).map((t) => (
+          {(["pessoa_fisica", "pessoa_juridica"] as const).map((kind) => (
             <button
-              key={t}
+              key={kind}
               type="button"
-              onClick={() => handleDocTypeChange(t)}
+              onClick={() => handleDocTypeChange(kind)}
               style={{
                 flex: 1,
                 height: 30,
                 fontSize: 11,
                 fontWeight: 500,
                 borderRadius: "var(--radius-control)",
-                border: `1px solid ${docType === t ? "var(--brand-400)" : "var(--border)"}`,
-                background: docType === t ? "color-mix(in oklab, var(--brand-400) 12%, transparent)" : "transparent",
-                color: docType === t ? "var(--brand-400)" : "var(--text-primary)",
+                border: `1px solid ${docType === kind ? "var(--brand-400)" : "var(--border)"}`,
+                background: docType === kind ? "color-mix(in oklab, var(--brand-400) 12%, transparent)" : "transparent",
+                color: docType === kind ? "var(--brand-400)" : "var(--text-primary)",
                 cursor: "pointer",
               }}
             >
-              {t === "pessoa_fisica" ? "Pessoa Física" : "Pessoa Jurídica"}
+              {kind === "pessoa_fisica" ? t("inbox.formPf") : t("inbox.formPj")}
             </button>
           ))}
         </div>
         {docType && (
           <>
             <Field
-              label={docType === "pessoa_fisica" ? "CPF" : "CNPJ"}
+              label={docType === "pessoa_fisica" ? t("inbox.formCpf") : t("inbox.formCnpj")}
               value={values.document_number}
               onChange={handleDocNumberChange}
               placeholder={docType === "pessoa_fisica" ? "000.000.000-00" : "00.000.000/0000-00"}
             />
             {values.document_number && !docValid && (
               <span style={{ fontSize: 11, color: "#EF4444" }}>
-                {docType === "pessoa_fisica" ? "CPF" : "CNPJ"} inválido
+                {docType === "pessoa_fisica" ? t("inbox.formCpfInvalid") : t("inbox.formCnpjInvalid")}
               </span>
             )}
           </>
@@ -255,49 +252,49 @@ export function ContactForm({ contact, onSaved }: ContactFormProps) {
       </CollapsibleSection>
 
       {/* ENDEREÇO */}
-      <CollapsibleSection title="Endereço" open={addrOpen} onToggle={() => setAddrOpen((v) => !v)}>
+      <CollapsibleSection title={t("inbox.formAddress")} open={addrOpen} onToggle={() => setAddrOpen((v) => !v)}>
         <Field
-          label="CEP"
+          label={t("inbox.formCep")}
           value={values.cep}
           onChange={handleCepChange}
           placeholder="00000-000"
-          hint={viaCep.error ?? (viaCep.loading ? "Buscando endereço…" : undefined)}
+          hint={viaCep.error ?? (viaCep.loading ? t("inbox.formLookingUp") : undefined)}
         />
         <div className="flex" style={{ gap: 8 }}>
           <div style={{ flex: 7 }}>
             <Field
-              label="Rua / Logradouro"
+              label={t("inbox.formStreet")}
               value={values.street}
               onChange={(v) => set("street", v)}
             />
           </div>
           <div style={{ flex: 3 }}>
             <Field
-              label="Número"
+              label={t("inbox.formNumber")}
               value={values.address_number}
               onChange={(v) => set("address_number", v)}
             />
           </div>
         </div>
         <Field
-          label="Complemento"
+          label={t("inbox.formComplement")}
           value={values.address_complement}
           onChange={(v) => set("address_complement", v)}
         />
         <div className="flex" style={{ gap: 8 }}>
           <div style={{ flex: 4 }}>
             <Field
-              label="Bairro"
+              label={t("inbox.formNeighborhood")}
               value={values.neighborhood}
               onChange={(v) => set("neighborhood", v)}
             />
           </div>
           <div style={{ flex: 4 }}>
-            <Field label="Cidade" value={values.city} onChange={(v) => set("city", v)} />
+            <Field label={t("inbox.formCity")} value={values.city} onChange={(v) => set("city", v)} />
           </div>
           <div style={{ flex: 2 }}>
             <Field
-              label="UF"
+              label={t("inbox.formUf")}
               value={values.state_uf}
               onChange={(v) => set("state_uf", v)}
               maxLength={2}
@@ -307,20 +304,20 @@ export function ContactForm({ contact, onSaved }: ContactFormProps) {
       </CollapsibleSection>
 
       {/* OBSERVAÇÕES */}
-      <SectionLabel>Observações</SectionLabel>
+      <SectionLabel>{t("inbox.formNotes")}</SectionLabel>
       <Field
-        label="Notas internas"
+        label={t("inbox.formInternalNotes")}
         value={values.notes}
         onChange={(v) => set("notes", v)}
         multiline
       />
 
       {/* TAGS */}
-      <SectionLabel>Tags</SectionLabel>
+      <SectionLabel>{t("inbox.formTags")}</SectionLabel>
       <div className="flex flex-wrap" style={{ gap: 4 }}>
-        {tags.map((t) => (
+        {tags.map((tag) => (
           <span
-            key={t}
+            key={tag}
             className="inline-flex items-center"
             style={{
               gap: 4,
@@ -332,11 +329,11 @@ export function ContactForm({ contact, onSaved }: ContactFormProps) {
               color: "var(--text-primary)",
             }}
           >
-            {t}
+            {tag}
             <button
               type="button"
-              onClick={() => void actions.removeTag(contact.id, t, tags)}
-              aria-label={`Remover ${t}`}
+              onClick={() => void actions.removeTag(contact.id, tag, tags)}
+              aria-label={t("inbox.removeNamed", { name: tag })}
               style={{
                 width: 16, height: 16, borderRadius: "var(--radius-pill)",
                 background: "transparent", color: "var(--text-muted)",
@@ -357,7 +354,7 @@ export function ContactForm({ contact, onSaved }: ContactFormProps) {
                 void handleAddTag();
               }
             }}
-            placeholder="Nova tag…"
+            placeholder={t("inbox.formNewTag")}
             style={{
               height: 24, width: 100, fontSize: 11, padding: "0 8px",
               borderRadius: "var(--radius-pill)", border: "1px dashed var(--border-strong)",
@@ -367,7 +364,7 @@ export function ContactForm({ contact, onSaved }: ContactFormProps) {
           <button
             type="button"
             onClick={() => void handleAddTag()}
-            aria-label="Adicionar tag"
+            aria-label={t("inbox.addTag")}
             style={{
               width: 24, height: 24, borderRadius: "var(--radius-pill)",
               background: "var(--bg-overlay)", color: "var(--text-primary)",
@@ -378,7 +375,7 @@ export function ContactForm({ contact, onSaved }: ContactFormProps) {
           </button>
         </div>
         <span style={{ fontSize: 10, color: "var(--text-muted)", width: "100%" }}>
-          Enter ou vírgula para adicionar
+          {t("inbox.formTagHint")}
         </span>
       </div>
 
@@ -395,7 +392,7 @@ export function ContactForm({ contact, onSaved }: ContactFormProps) {
           cursor: !isDirty ? "default" : undefined,
         }}
       >
-        {saving ? "Salvando…" : isDirty ? "Salvar alterações" : "Sem alterações"}
+        {saving ? t("common.saving") : isDirty ? t("common.save") : t("inbox.formNoChanges")}
       </button>
     </div>
   );

@@ -1,11 +1,13 @@
 import * as React from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/i18n/locale-provider";
 
 type Props = React.InputHTMLAttributes<HTMLInputElement>;
 
 export const PasswordInput = React.forwardRef<HTMLInputElement, Props>(
   ({ className, ...props }, ref) => {
+    const { t } = useLocale();
     const [show, setShow] = React.useState(false);
     return (
       <div className="relative">
@@ -31,7 +33,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, Props>(
             color: "var(--text-muted)",
             background: "transparent",
           }}
-          aria-label={show ? "Ocultar senha" : "Mostrar senha"}
+          aria-label={show ? t("auth.hidePassword") : t("auth.showPassword")}
         >
           {show ? <EyeOff size={14} /> : <Eye size={14} />}
         </button>

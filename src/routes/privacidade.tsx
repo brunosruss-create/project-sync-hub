@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LEGAL_ENTITY } from "@/features/marketing/legal-entity";
 import { LegalH, LegalP, LegalPage } from "@/features/marketing/legal-page";
+import { PrivacidadeEn, PrivacidadeEs } from "@/features/marketing/legal-translated";
+import { legalLocale } from "@/features/marketing/legal-i18n";
 import { getPlatformBrand } from "@/lib/platform-brand.functions";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/privacidade")({
   loader: () => getPlatformBrand(),
@@ -10,9 +13,25 @@ export const Route = createFileRoute("/privacidade")({
 
 function Privacidade() {
   const brand = Route.useLoaderData();
+  const { locale, t } = useLocale();
+  const loc = legalLocale(locale);
+  if (loc === "en") {
+    return (
+      <LegalPage brand={brand} title="Privacy policy">
+        <PrivacidadeEn />
+      </LegalPage>
+    );
+  }
+  if (loc === "es") {
+    return (
+      <LegalPage brand={brand} title="Política de privacidad">
+        <PrivacidadeEs />
+      </LegalPage>
+    );
+  }
   const e = LEGAL_ENTITY;
   return (
-    <LegalPage brand={brand} title="Política de privacidade">
+    <LegalPage brand={brand} title={t("marketing.privacy")}>
       <LegalP>
         Esta política descreve como {e.operator} (CNPJ {e.taxId}) trata dados pessoais no{" "}
         {e.product}, em conformidade com a Lei nº 13.709/2018 (LGPD). Contato: {e.email}. Site:{" "}

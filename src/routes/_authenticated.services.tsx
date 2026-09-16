@@ -21,8 +21,6 @@ import {
   PRESET_COLORS,
   WHATSAPP_IMAGE_MIMES,
   STATUS_COLOR,
-  STATUS_LABEL,
-  KIND_LABEL,
   compareServicesForList,
   formatServicePrice,
   formatCurrencyInput,
@@ -34,6 +32,8 @@ import {
 import { ManagerOnly } from "@/components/manager-only";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
 import { uploadChatMedia } from "@/lib/chat-media";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 const MAX_SERVICE_PHOTOS = 6;
 
@@ -72,30 +72,26 @@ async function toWhatsappImage(file: File): Promise<File> {
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    throw new Error(
-      "Não consegui ler essa imagem. Tente salvar como JPG ou PNG antes de enviar.",
-    );
+    throw new Error("services.imageReadFail");
   }
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Falha ao processar a imagem.");
+  if (!ctx) throw new Error("services.processFail");
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", 0.9),
   );
-  if (!blob) throw new Error("Falha ao converter a imagem.");
+  if (!blob) throw new Error("services.convertFail");
   const baseName = file.name.replace(/\.[^./\\]+$/, "") || "foto";
   return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
 }
 
-const FALLBACK_DESCRIPTION_EXAMPLE =
-  "Descreva o que está incluso, materiais usados, duração média e quaisquer pré-requisitos para o cliente.";
-
 function ServicesPage() {
+  const { t } = useLocale();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const [services, setServices] = React.useState<Service[]>([]);
 
@@ -126,7 +122,7 @@ function ServicesPage() {
       if (cancelled) return;
       if (svcErr) {
         console.warn("[services] erro ao ler:", svcErr.message);
-        notify.error(`Falha ao carregar serviços: ${svcErr.message}`);
+        notify.error(t("services.loadFail", { error: svcErr.message }));
       }
       // Substitui SEMPRE pelo que veio do banco (mesmo lista vazia) — assim
       // SEEDs locais não confundem o usuário fingindo que existem serviços.
@@ -161,7 +157,7 @@ function ServicesPage() {
 
   const upsertService = async (draft: Service) => {
     if (!workspaceOwnerId) {
-      notify.error("Carregando sua conta… tente novamente em instantes.");
+      notify.error(t("services.accountLoading"));
       return;
     }
     const exists = services.some((s) => s.id === draft.id) && isUuid(draft.id);
@@ -194,7 +190,7 @@ function ServicesPage() {
     const { data, error } = await query;
     if (error) {
       console.error("[services] falha ao salvar:", error);
-      notify.error(`Não foi possível salvar: ${error.message}`);
+      notify.error(t("services.saveFail", { error: error.message }));
       return;
     }
     const finalId = data?.id ?? draft.id;
@@ -204,20 +200,20 @@ function ServicesPage() {
       return [...without, { ...draft, id: finalId, created_at, color }];
     });
     setEditing(null);
-    notify.success(exists ? "Serviço atualizado." : "Serviço criado.");
+    notify.success(exists ? t("services.updated") : t("services.created"));
   };
 
   const archiveService = async (id: string) => {
     const { error } = await supabase.from("services").update({ status: "inactive" }).eq("id", id);
     if (error) {
       console.error("[services] falha ao arquivar:", error);
-      notify.error(`Não foi possível arquivar: ${error.message}`);
+      notify.error(t("services.archiveFail", { error: error.message }));
       return;
     }
     setServices((prev) =>
       prev.map((s) => (s.id === id ? { ...s, status: "inactive" as const } : s)),
     );
-    notify.success("Serviço arquivado.");
+    notify.success(t("services.archived"));
   };
 
   const [confirmDelete, setConfirmDelete] = React.useState<Service | null>(null);
@@ -226,11 +222,11 @@ function ServicesPage() {
     const { error } = await supabase.from("services").delete().eq("id", id);
     if (error) {
       console.error("[services] falha ao excluir:", error);
-      notify.error(`Não foi possível excluir: ${error.message}`);
+      notify.error(t("services.deleteFail", { error: error.message }));
       return;
     }
     setServices((prev) => prev.filter((s) => s.id !== id));
-    notify.success("Serviço excluído.");
+    notify.success(t("services.deleted"));
   };
 
   return (
@@ -238,11 +234,11 @@ function ServicesPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between" style={{ gap: 12 }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>Serviços</h1>
+          <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>{t("services.title")}</h1>
           <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
             {consultationCount > 0
-              ? `${consultationCount} consulta${consultationCount === 1 ? "" : "s"} · ${procedureCount} serviço${procedureCount === 1 ? "" : "s"}`
-              : `${services.length} serviço${services.length === 1 ? "" : "s"}`}
+              ? `${t(consultationCount === 1 ? "services.countConsultOne" : "services.countConsultMany", { n: consultationCount })} · ${t(procedureCount === 1 ? "services.countSvcOne" : "services.countSvcMany", { n: procedureCount })}`
+              : t(services.length === 1 ? "services.countSvcOne" : "services.countSvcMany", { n: services.length })}
           </p>
         </div>
 
@@ -262,7 +258,7 @@ function ServicesPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar serviço…"
+              placeholder={t("services.searchPlaceholder")}
               style={{
                 width: 240,
                 height: 32,
@@ -283,7 +279,7 @@ function ServicesPage() {
             className="btn-primary"
           >
             <Plus size={14} />
-            Novo Serviço
+            {t("services.newServiceCta")}
           </button>
         </div>
       </div>
@@ -292,16 +288,16 @@ function ServicesPage() {
       {filtered.length === 0 ? (
         query ? (
           <SharedEmptyState
-            title={`Nenhum serviço encontrado para "${query}"`}
-            description="Tente outro termo ou limpe a busca."
-            action={{ label: "Limpar busca", onClick: () => setQuery("") }}
+            title={t("services.emptySearch", { query })}
+            description={t("services.tryOtherTerm")}
+            action={{ label: t("common.clearSearch"), onClick: () => setQuery("") }}
           />
         ) : (
           <SharedEmptyState
             icon={<Tag size={40} style={{ color: "var(--brand-400)" }} aria-hidden />}
-            title="Nenhum serviço cadastrado ainda"
-            description="Comece criando seu primeiro serviço — a IA do WhatsApp usa o catálogo pra responder seus clientes. Sem nenhum serviço, ela redireciona pra atendimento humano."
-            action={{ label: "Novo Serviço", onClick: () => setEditing({ mode: "create" }) }}
+            title={t("services.empty")}
+            description={t("services.emptyBody")}
+            action={{ label: t("services.newServiceCta"), onClick: () => setEditing({ mode: "create" }) }}
           />
         )
       ) : (
@@ -322,10 +318,10 @@ function ServicesPage() {
               letterSpacing: "0.04em",
             }}
           >
-            <span>Serviço</span>
-            <span>Tempo</span>
-            <span>Valor</span>
-            <span>Status</span>
+            <span>{t("services.colService")}</span>
+            <span>{t("services.colTime")}</span>
+            <span>{t("services.colValue")}</span>
+            <span>{t("services.colStatus")}</span>
             <span />
           </div>
           {pageItems.map((s, idx) => {
@@ -370,9 +366,9 @@ function ServicesPage() {
         onConfirm={() => {
           if (confirmDelete) void deleteService(confirmDelete.id);
         }}
-        title="Excluir serviço"
-        description={`Tem certeza que deseja excluir "${confirmDelete?.name ?? ""}"? Esta ação não pode ser desfeita.`}
-        confirmLabel="Excluir"
+        title={t("services.deleteTitle")}
+        description={t("services.deleteConfirm", { name: confirmDelete?.name ?? "" })}
+        confirmLabel={t("common.delete")}
         destructive
       />
     </div>
@@ -382,6 +378,7 @@ function ServicesPage() {
 const SERVICE_ROW_COLS = "minmax(0, 1fr) 200px 120px 100px 36px";
 
 function GroupHeader({ kind }: { kind: ServiceKind }) {
+  const { t } = useLocale();
   return (
     <div
       style={{
@@ -394,7 +391,7 @@ function GroupHeader({ kind }: { kind: ServiceKind }) {
         background: "var(--bg-overlay)",
       }}
     >
-      {kind === "consultation" ? "Consultas" : "Serviços"}
+      {kind === "consultation" ? t("services.consultations") : t("services.title")}
     </div>
   );
 }
@@ -414,6 +411,7 @@ function ServiceRow({
   onArchive: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useLocale();
   const [menuOpen, setMenuOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement>(null);
 
@@ -435,7 +433,7 @@ function ServiceRow({
 
   const duration =
     service.buffer_minutes > 0
-      ? `${formatDuration(service.duration_minutes)} + ${service.buffer_minutes}min intervalo`
+      ? `${formatDuration(service.duration_minutes)} ${t("services.bufferSuffix", { n: service.buffer_minutes })}`
       : formatDuration(service.duration_minutes);
 
   return (
@@ -485,12 +483,12 @@ function ServiceRow({
               borderRadius: "var(--radius-pill)",
             }}
           >
-            {KIND_LABEL.consultation}
+            {t("services.kindConsultation")}
           </span>
         )}
         {!service.description && (
           <span
-            title="Sem descrição — a IA não terá contexto para falar deste serviço"
+            title={t("services.noDescription")}
             className="inline-flex items-center"
             style={{ color: "var(--warning, #b45309)", flexShrink: 0 }}
           >
@@ -518,7 +516,11 @@ function ServiceRow({
           variant={SERVICE_STATUS_VARIANT[service.status]}
           style={{ height: 22, padding: "0 8px", lineHeight: "22px" }}
         >
-          {STATUS_LABEL[service.status]}
+          {service.status === "active"
+            ? t("common.active")
+            : service.status === "inactive"
+              ? t("common.inactive")
+              : t("services.statusDraft")}
         </Badge>
       </div>
 
@@ -531,7 +533,7 @@ function ServiceRow({
         <button
           type="button"
           onClick={() => setMenuOpen((v) => !v)}
-          aria-label="Ações"
+          aria-label={t("common.actions")}
           className="inline-flex items-center justify-center"
           style={{
             width: 26,
@@ -575,7 +577,7 @@ function ServiceRow({
           >
             <MenuItem
               icon={<Pencil size={13} />}
-              label="Editar"
+              label={t("common.edit")}
               onClick={() => {
                 setMenuOpen(false);
                 onEdit();
@@ -583,7 +585,7 @@ function ServiceRow({
             />
             <MenuItem
               icon={<Archive size={13} />}
-              label="Arquivar"
+              label={t("common.archive")}
               onClick={() => {
                 setMenuOpen(false);
                 onArchive();
@@ -591,7 +593,7 @@ function ServiceRow({
             />
             <MenuItem
               icon={<Trash2 size={13} />}
-              label="Excluir"
+              label={t("common.delete")}
               destructive
               onClick={() => {
                 setMenuOpen(false);
@@ -660,6 +662,7 @@ function ServiceModal({
   onClose: () => void;
   onSubmit: (s: Service) => void;
 }) {
+  const { t } = useLocale();
   const [kind, setKind] = React.useState<ServiceKind>(initial?.kind ?? "service");
   const [hasCost, setHasCost] = React.useState(
     initial?.kind === "consultation" ? (initial.price_cents ?? 0) > 0 : true,
@@ -709,11 +712,11 @@ function ServiceModal({
   const handleAddPhoto = async (file: File | undefined) => {
     if (!file) return;
     if (!workspaceOwnerId) {
-      notify.error("Carregando sua conta… tente novamente em instantes.");
+      notify.error(t("services.accountLoading"));
       return;
     }
     if (photos.length >= MAX_SERVICE_PHOTOS) {
-      notify.error(`Máximo de ${MAX_SERVICE_PHOTOS} fotos por serviço.`);
+      notify.error(t("services.maxPhotos", { n: MAX_SERVICE_PHOTOS }));
       return;
     }
     setUploadingPhoto(true);
@@ -729,7 +732,14 @@ function ServiceModal({
         { id: crypto.randomUUID(), url, caption: "", mime: usable.type },
       ]);
     } catch (e) {
-      notify.error(e instanceof Error ? e.message : "Falha ao enviar foto.");
+      const key =
+        e instanceof Error &&
+        (e.message === "services.imageReadFail" ||
+          e.message === "services.processFail" ||
+          e.message === "services.convertFail")
+          ? (e.message as MessageKey)
+          : null;
+      notify.error(key ? t(key) : e instanceof Error ? e.message : t("services.photoFail"));
     } finally {
       setUploadingPhoto(false);
     }
@@ -746,7 +756,7 @@ function ServiceModal({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      notify.error("Nome do serviço é obrigatório.");
+      notify.error(t("services.nameRequired"));
       return;
     }
     const cents = kind === "consultation" && !hasCost ? 0 : parseCurrencyToCents(priceText);
@@ -783,33 +793,31 @@ function ServiceModal({
       title={
         initial
           ? kind === "consultation"
-            ? "Editar consulta"
-            : "Editar serviço"
+            ? t("services.editConsult")
+            : t("services.editService")
           : kind === "consultation"
-            ? "Nova consulta"
-            : "Novo serviço"
+            ? t("services.newConsult")
+            : t("services.newService")
       }
       description={
-        kind === "consultation"
-          ? "Avaliação ou retorno — entra na agenda, mas a IA não trata como procedimento."
-          : "Configure os detalhes que aparecerão no catálogo."
+        kind === "consultation" ? t("services.consultHint") : t("services.serviceHint")
       }
       size="md"
       footer={
         <>
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button type="submit" form="service-form">
             <Check size={14} />
-            {initial ? "Salvar alterações" : kind === "consultation" ? "Criar consulta" : "Criar serviço"}
+            {initial ? t("common.save") : kind === "consultation" ? t("services.createConsult") : t("services.createService")}
           </Button>
         </>
       }
     >
       <form id="service-form" onSubmit={submit}>
         <div className="flex flex-col" style={{ gap: 12 }}>
-          <ModalField label="O que você está cadastrando?">
+          <ModalField label={t("services.kindLabel")}>
             <div
               className="inline-flex items-center"
               style={{
@@ -822,8 +830,8 @@ function ServiceModal({
               }}
             >
               {([
-                { id: "consultation" as const, hint: "avaliação, retorno" },
-                { id: "service" as const, hint: "procedimento" },
+                { id: "consultation" as const, hint: t("services.consultKindHint") },
+                { id: "service" as const, hint: t("services.procedureKindHint") },
               ]).map((opt) => (
                 <button
                   key={opt.id}
@@ -847,34 +855,34 @@ function ServiceModal({
                     border: kind === opt.id ? "1px solid var(--border)" : "1px solid transparent",
                   }}
                 >
-                  {KIND_LABEL[opt.id]}
+                  {opt.id === "consultation" ? t("services.kindConsultation") : t("services.kindService")}
                 </button>
               ))}
             </div>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
               {kind === "consultation"
-                ? "Primeiro passo com o cliente. Sem fotos. Pode ser gratuita ou cobrada."
-                : "Procedimento ou tratamento que a IA apresenta como serviço."}
+                ? t("services.consultFirstStep")
+                : t("services.procedureHint")}
             </div>
           </ModalField>
 
-          <ModalField label={kind === "consultation" ? "Nome da consulta" : "Nome do serviço"} required>
+          <ModalField label={kind === "consultation" ? t("services.consultName") : t("services.serviceName")} required>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value.slice(0, 100))}
                 placeholder={
-                  kind === "consultation" ? "Digite o nome da consulta" : "Digite o nome do serviço"
+                  kind === "consultation" ? t("services.consultNamePh") : t("services.serviceNamePh")
                 }
                 style={inputStyle}
                 autoFocus
               />
             </ModalField>
 
-            <ModalField label="Descrição">
+            <ModalField label={t("services.description")}>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value.slice(0, 500))}
-                placeholder={FALLBACK_DESCRIPTION_EXAMPLE}
+                placeholder={t("services.descriptionHint")}
                 rows={3}
                 style={{
                   ...inputStyle,
@@ -897,9 +905,7 @@ function ServiceModal({
               >
                 <Lightbulb size={13} aria-hidden style={{ flexShrink: 0, marginTop: 1 }} />
                 <span>
-                  Esta descrição é usada pela IA do WhatsApp para responder seus clientes sobre este
-                  serviço. Quanto mais específica, melhor a IA atende — sem ela, a IA não terá
-                  contexto e vai redirecionar para um atendente humano.
+                  {t("services.descriptionAiHint")}
                 </span>
               </div>
             </ModalField>
@@ -914,7 +920,7 @@ function ServiceModal({
                   checked={hasCost}
                   onChange={(e) => setHasCost(e.target.checked)}
                 />
-                Tem custo?
+                {t("services.hasCost")}
               </label>
             )}
 
@@ -926,7 +932,7 @@ function ServiceModal({
               }}
             >
               {(kind === "service" || hasCost) && (
-              <ModalField label="Preço">
+              <ModalField label={t("services.price")}>
                 <div className="flex items-center" style={{ ...inputStyle, padding: 0, gap: 0 }}>
                   <span
                     style={{
@@ -958,7 +964,7 @@ function ServiceModal({
               </ModalField>
               )}
 
-              <ModalField label="Tempo estimado">
+              <ModalField label={t("services.estimatedTime")}>
                 <div className="flex items-center" style={{ gap: 6 }}>
                   <input
                     value={durationValue}
@@ -973,15 +979,15 @@ function ServiceModal({
                     onChange={(e) => setDurationUnit(e.target.value as "min" | "h")}
                     style={{ ...inputStyle, width: 90 }}
                   >
-                    <option value="min">minutos</option>
-                    <option value="h">horas</option>
+                    <option value="min">{t("services.minutes")}</option>
+                    <option value="h">{t("services.hours")}</option>
                   </select>
                 </div>
               </ModalField>
             </div>
 
             {(kind === "service" || hasCost) && (
-            <ModalField label={kind === "consultation" ? "Quando a IA pode informar o preço desta consulta?" : "Quando a IA pode informar o preço deste serviço?"}>
+            <ModalField label={kind === "consultation" ? t("services.priceWhenConsult") : t("services.priceWhenService")}>
               <select
                 value={priceDisclosurePolicy}
                 onChange={(e) =>
@@ -989,14 +995,14 @@ function ServiceModal({
                 }
                 style={inputStyle}
               >
-                <option value="always">Sempre, proativamente</option>
-                <option value="on_request">Apenas quando o cliente perguntar</option>
-                <option value="never">Nunca — direcionar para atendente</option>
+                <option value="always">{t("services.priceAlways")}</option>
+                <option value="on_request">{t("services.priceOnRequest")}</option>
+                <option value="never">{t("services.priceNever")}</option>
               </select>
             </ModalField>
             )}
 
-            <ModalField label="Intervalo após o atendimento (min)">
+            <ModalField label={t("services.buffer")}>
               <input
                 value={bufferMinutes}
                 onChange={(e) => setBufferMinutes(e.target.value.replace(/\D/g, "").slice(0, 3))}
@@ -1005,13 +1011,12 @@ function ServiceModal({
                 style={{ ...inputStyle, width: 120, textAlign: "right" }}
               />
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-                Tempo de folga antes do próximo atendimento do mesmo profissional (limpeza, preparo
-                etc).
+                {t("services.bufferHint")}
               </div>
             </ModalField>
 
             {kind === "service" && (
-            <ModalField label="Fotos (opcional)">
+            <ModalField label={t("services.photosOptional")}>
               <div
                 style={{
                   fontSize: 11,
@@ -1020,7 +1025,7 @@ function ServiceModal({
                   lineHeight: 1.4,
                 }}
               >
-                Fotos que a IA pode enviar durante a conversa, conforme a política abaixo.
+                {t("services.photosHint")}
               </div>
               {photos.length > 0 && (
                 <div className="flex flex-col" style={{ gap: 8, marginBottom: 8 }}>
@@ -1028,7 +1033,7 @@ function ServiceModal({
                     <div key={p.id} className="flex items-center gap-2">
                       <img
                         src={p.url}
-                        alt={p.caption || "Foto do serviço"}
+                        alt={p.caption || t("services.photoAlt")}
                         style={{
                           width: 44,
                           height: 44,
@@ -1041,14 +1046,14 @@ function ServiceModal({
                       <input
                         value={p.caption}
                         onChange={(e) => handleChangePhotoCaption(p.id, e.target.value)}
-                        placeholder="Legenda (ex.: Antes, Depois)"
+                        placeholder={t("services.captionPh")}
                         style={{ ...inputStyle, flex: 1 }}
                         maxLength={60}
                       />
                       <button
                         type="button"
                         onClick={() => handleRemovePhoto(p.id)}
-                        title="Remover foto"
+                        title={t("services.removePhoto")}
                         style={{
                           width: 28,
                           height: 28,
@@ -1086,7 +1091,7 @@ function ServiceModal({
                   }}
                 >
                   <Plus size={14} />
-                  {uploadingPhoto ? "Enviando…" : "Adicionar foto"}
+                  {uploadingPhoto ? t("common.sending") : t("services.addPhoto")}
                   <input
                     type="file"
                     accept="image/*"
@@ -1108,22 +1113,22 @@ function ServiceModal({
                     marginBottom: 4,
                   }}
                 >
-                  Quando a IA pode enviar fotos deste serviço?
+                  {t("services.photoWhen")}
                 </label>
                 <select
                   value={photoSendPolicy}
                   onChange={(e) => setPhotoSendPolicy(e.target.value as PhotoSendPolicy)}
                   style={inputStyle}
                 >
-                  <option value="never">Nunca</option>
-                  <option value="on_request">Apenas quando o cliente pedir</option>
-                  <option value="proactive">Proativamente ao mencionar o serviço</option>
+                  <option value="never">{t("services.photoNever")}</option>
+                  <option value="on_request">{t("services.photoOnRequest")}</option>
+                  <option value="proactive">{t("services.photoProactive")}</option>
                 </select>
               </div>
             </ModalField>
             )}
 
-            <ModalField label="Lembrete de horário">
+            <ModalField label={t("services.reminder")}>
               <label
                 className="flex items-center"
                 style={{ gap: 8, fontSize: 13, color: "var(--text-secondary)" }}
@@ -1133,15 +1138,14 @@ function ServiceModal({
                   checked={reminderEnabled}
                   onChange={(e) => setReminderEnabled(e.target.checked)}
                 />
-                Enviar lembrete deste serviço
+                {t("services.sendReminder")}
               </label>
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-                O texto e as horas de antecedência ficam em Configurações → Mensagens. Aqui só liga
-                ou desliga este serviço.
+                {t("services.reminderHint")}
               </div>
             </ModalField>
 
-            <ModalField label="Status">
+            <ModalField label={t("services.status")}>
               <div
                 className="inline-flex items-center"
                 style={{
@@ -1169,7 +1173,11 @@ function ServiceModal({
                       border: status === s ? "1px solid var(--border)" : "1px solid transparent",
                     }}
                   >
-                    {STATUS_LABEL[s]}
+                    {s === "active"
+                      ? t("common.active")
+                      : s === "inactive"
+                        ? t("common.inactive")
+                        : t("services.statusDraft")}
                   </button>
                 ))}
               </div>

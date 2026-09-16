@@ -2,10 +2,11 @@ import * as React from "react";
 import {
   describePostType,
   getSupportedPostTypes,
-  POST_TYPE_LABELS,
+  postTypeLabel,
   type PostType,
   type SocialPlatform,
 } from "@/lib/social-post-validation";
+import { useLocale } from "@/i18n/locale-provider";
 
 type Props = {
   platform: SocialPlatform;
@@ -16,8 +17,9 @@ type Props = {
 };
 
 export function FormatPicker({ platform, value, onChange, types: typesProp }: Props) {
+  const { t, locale } = useLocale();
   const types = typesProp ?? getSupportedPostTypes(platform);
-  const hint = value ? describePostType(platform, value) : "";
+  const hint = value ? describePostType(platform, value, locale) : "";
 
   return (
     <div>
@@ -31,9 +33,9 @@ export function FormatPicker({ platform, value, onChange, types: typesProp }: Pr
           textTransform: "uppercase",
         }}
       >
-        Formato
+        {t("content.format")}
       </div>
-      <div className="flex flex-wrap" style={{ gap: 6 }} role="tablist" aria-label="Formato da publicação">
+      <div className="flex flex-wrap" style={{ gap: 6 }} role="tablist" aria-label={t("social.formatAria")}>
         {types.map((pt) => {
           const active = value === pt;
           return (
@@ -57,7 +59,7 @@ export function FormatPicker({ platform, value, onChange, types: typesProp }: Pr
                 cursor: "pointer",
               }}
             >
-              {POST_TYPE_LABELS[pt]}
+              {postTypeLabel(pt, locale)}
             </button>
           );
         })}

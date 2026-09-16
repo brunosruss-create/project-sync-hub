@@ -8,12 +8,14 @@ import { listSocialAccounts } from "@/lib/social-publishing.functions";
 import { SocialMessengerSettings } from "@/features/social-compose/social-messenger-settings";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { UpgradePrompt } from "@/features/settings/upgrade-cta";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/_authenticated/social/accounts")({
   component: SocialAccountsPage,
 });
 
 function SocialAccountsPage() {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const { caps } = useWorkspacePlan();
   const listFn = useServerFn(listSocialAccounts);
@@ -33,16 +35,16 @@ function SocialAccountsPage() {
   return (
     <div className="flex flex-col" style={{ gap: 16 }}>
       <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
-        Ice breakers e menu do Messenger. Ligar contas é em Integrações.
+        {t("social.accountsHint")}
       </p>
 
       {!hasConnected && !q.isLoading && (
         <EmptyState
           icon={<Share2 size={32} style={{ color: "var(--brand-400)" }} />}
-          title="Nenhuma rede conectada"
-          description="Conecte Instagram, Facebook, TikTok ou YouTube em Integrações."
+          title={t("social.emptyAccounts")}
+          description={t("social.emptyAccountsBody")}
           action={{
-            label: "Ir para Integrações",
+            label: t("social.goIntegrations"),
             onClick: () => navigate({ to: "/connections" }),
           }}
         />

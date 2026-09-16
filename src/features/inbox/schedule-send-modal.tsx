@@ -7,6 +7,7 @@ import { X, Clock, CalendarClock } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { scheduleMessage } from "@/lib/scheduled-messages.functions";
+import { useLocale } from "@/i18n/locale-provider";
 
 type Props = {
   open: boolean;
@@ -24,7 +25,7 @@ function formatLocalDatetime(d: Date): string {
 }
 
 /** Sugestões rápidas — 90% dos casos de uso. */
-function presets(): Array<{ label: string; date: Date }> {
+function presets(t: (key: "inbox.inOneHour" | "inbox.tomorrow9" | "inbox.nextMonday9") => string): Array<{ label: string; date: Date }> {
   const now = new Date();
   const later = new Date(now.getTime() + 60 * 60 * 1000); // +1h
   const tomorrow9 = new Date(now);
@@ -35,9 +36,9 @@ function presets(): Array<{ label: string; date: Date }> {
   monday9.setDate(monday9.getDate() + daysToMon);
   monday9.setHours(9, 0, 0, 0);
   return [
-    { label: "Em 1 hora", date: later },
-    { label: "Amanhã às 9h", date: tomorrow9 },
-    { label: "Próxima segunda 9h", date: monday9 },
+    { label: t("inbox.inOneHour"), date: later },
+    { label: t("inbox.tomorrow9"), date: tomorrow9 },
+    { label: t("inbox.nextMonday9"), date: monday9 },
   ];
 }
 
@@ -49,6 +50,7 @@ export function ScheduleSendModal({
   text,
   onScheduled,
 }: Props) {
+  const { t } = useLocale();
   const scheduleFn = useServerFn(scheduleMessage);
   const [when, setWhen] = React.useState(() =>
     formatLocalDatetime(new Date(Date.now() + 60 * 60 * 1000)),
@@ -67,11 +69,11 @@ export function ScheduleSendModal({
     if (submitting) return;
     const localDate = new Date(when);
     if (Number.isNaN(localDate.getTime())) {
-      toast.error("Data inválida.");
+      toast.error(t("inbox.invalidDate"));
       return;
     }
     if (localDate.getTime() < Date.now() + 30_000) {
-      toast.error("Escolha um horário pelo menos 30 segundos no futuro.");
+      toast.error(t("inbox.scheduleMinFuture"));
       return;
     }
     setSubmitting(true);
@@ -83,11 +85,11 @@ export function ScheduleSendModal({
           text,
         },
       });
-      toast.success("Mensagem agendada.");
+      toast.success(t("inbox.messageScheduled"));
       onScheduled();
       onClose();
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao agendar.");
+      toast.error(e?.message ?? t("inbox.scheduleFail"));
     } finally {
       setSubmitting(false);
     }
@@ -97,7 +99,7 @@ export function ScheduleSendModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Agendar envio"
+      aria-label={t("inbox.scheduleSendAria")}
       style={{
         position: "fixed",
         inset: 0,
@@ -128,12 +130,12 @@ export function ScheduleSendModal({
         >
           <div className="flex items-center" style={{ gap: 8 }}>
             <CalendarClock size={18} style={{ color: "var(--brand-400)" }} />
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Agendar envio</h3>
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{t("inbox.scheduleSendTitle")}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={t("common.close")}
             style={{
               width: 28,
               height: 28,
@@ -160,7 +162,7 @@ export function ScheduleSendModal({
                 marginBottom: 6,
               }}
             >
-              Para
+              {t("inbox.toLabel")}
             </div>
             <div style={{ fontSize: 14 }}>{contactName}</div>
           </div>
@@ -176,7 +178,7 @@ export function ScheduleSendModal({
                 marginBottom: 6,
               }}
             >
-              Mensagem
+              {t("inbox.messageLabel")}
             </div>
             <div
               style={{
@@ -207,10 +209,10 @@ export function ScheduleSendModal({
                 marginBottom: 6,
               }}
             >
-              Sugestões rápidas
+              {t("inbox.quickSuggestions")}
             </div>
             <div className="flex" style={{ gap: 6, flexWrap: "wrap" }}>
-              {presets().map((p) => (
+              {presets((key) => t(key)).map((p) => (
                 <button
                   key={p.label}
                   type="button"
@@ -243,7 +245,7 @@ export function ScheduleSendModal({
                 marginBottom: 6,
               }}
             >
-              Data e hora
+              {t("inbox.dateAndTime")}
             </div>
             <input
               type="datetime-local"
@@ -286,7 +288,7 @@ export function ScheduleSendModal({
               cursor: submitting ? "not-allowed" : "pointer",
             }}
           >
-            Cancelar
+            {t("common.cancel")}
           </button>
           <button
             type="button"
@@ -307,7 +309,7 @@ export function ScheduleSendModal({
             }}
           >
             <Clock size={14} />
-            {submitting ? "Agendando…" : "Agendar"}
+            {submitting ? t("inbox.scheduling") : t("inbox.book")}
           </button>
         </div>
       </div>

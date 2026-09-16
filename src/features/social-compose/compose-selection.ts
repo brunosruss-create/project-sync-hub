@@ -10,6 +10,7 @@ import {
   type SocialPlatform,
   type StoredMediaItem,
 } from "@/lib/social-post-validation";
+import { t } from "@/i18n";
 
 export type NetSel = {
   connectionId: string;
@@ -111,6 +112,7 @@ export function selectionValid(
   sel: NetSel[],
   baseText: string,
   media: StoredMediaItem[],
+  locale: string = "pt",
 ): SelectionValidation {
   const enabled = enabledSelections(sel);
   const errors: NetError[] = [];
@@ -119,7 +121,7 @@ export function selectionValid(
     const subset = mediaSubsetForPlatform(n.platform, media);
     const limits = n.postType ? getLimits(n.platform, n.postType) : null;
     if (limits?.titleLimit && !n.title.trim()) {
-      errors.push({ connectionId: n.connectionId, message: "Preencha o título." });
+      errors.push({ connectionId: n.connectionId, message: t(locale, "social.fillTitle") });
       continue;
     }
     const result = validatePostTarget({
@@ -132,7 +134,7 @@ export function selectionValid(
     if (!result.valid) {
       errors.push({
         connectionId: n.connectionId,
-        message: result.violations[0]?.message ?? "Publicação inválida para esta rede.",
+        message: result.violations[0]?.message ?? t(locale, "social.invalidForNetwork"),
       });
     }
   }

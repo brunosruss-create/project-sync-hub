@@ -1,4 +1,6 @@
 import type { SocialPlatform } from "@/lib/social-post-validation";
+import { t } from "@/i18n";
+import { parseUiLocale, type UiLocale } from "@/i18n/locales";
 
 export const SOCIAL_CHANNELS = ["instagram", "facebook", "youtube", "tiktok"] as const;
 export type SocialChannel = (typeof SOCIAL_CHANNELS)[number];
@@ -33,16 +35,17 @@ export function jobFromPath(path: string): SocialJobId {
   return "posts";
 }
 
-export function jobTitle(job: SocialJobId): string {
+export function jobTitle(job: SocialJobId, locale?: UiLocale | string | null): string {
+  const loc = parseUiLocale(locale);
   switch (job) {
     case "compose":
-      return "Novo post";
+      return t(loc, "social.newPost");
     case "comments":
-      return "Comentários";
+      return t(loc, "social.comments");
     case "automations":
-      return "Automações";
+      return t(loc, "social.automations");
     default:
-      return "Posts";
+      return t(loc, "social.posts");
   }
 }
 

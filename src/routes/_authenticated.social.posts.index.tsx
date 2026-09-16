@@ -11,11 +11,13 @@ import { listSocialPosts } from "@/lib/social-publishing.functions";
 import {
   describePostType,
   PLATFORM_LABELS,
-  POST_TYPE_LABELS,
+  postTypeLabel,
   type PostType,
   type SocialPlatform,
 } from "@/lib/social-post-validation";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 import {
   SocialPostMedia,
   firstMediaFromTargets,
@@ -38,16 +40,18 @@ const STATUS_VARIANT: Record<string, BadgeVariant> = {
   partially_published: "warning",
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: "Rascunho",
-  scheduled: "Agendado",
-  publishing: "Publicando",
-  published: "Publicado",
-  failed: "Falhou",
-  partially_published: "Parcial",
-};
+function statusKey(status: string): MessageKey | null {
+  if (status === "draft") return "social.statusDraft";
+  if (status === "scheduled") return "social.statusScheduled";
+  if (status === "publishing") return "social.statusPublishing";
+  if (status === "published") return "social.statusPublished";
+  if (status === "failed") return "social.statusFailed";
+  if (status === "partially_published") return "social.statusPartial";
+  return null;
+}
 
 function SocialPostsPage() {
+  const { t, locale } = useLocale();
   const { caps } = useWorkspacePlan();
   const listFn = useServerFn(listSocialPosts);
   const q = useQuery({
@@ -71,10 +75,10 @@ function SocialPostsPage() {
       ) : posts.length === 0 ? (
         <EmptyState
           icon={<Share2 size={40} style={{ color: "var(--brand-400)" }} aria-hidden />}
-          title="Nenhuma publicação ainda"
-          description="Crie um post e escolha as redes onde ele deve sair."
+          title={t("social.emptyPosts")}
+          description={t("social.emptyPostsBody")}
           action={{
-            label: "Novo post",
+            label: t("social.newPost"),
             onClick: () => (window.location.href = "/social/compose"),
           }}
         />
@@ -110,21 +114,22 @@ function SocialPostsPage() {
                         whiteSpace: "pre-wrap",
                       }}
                     >
-                      {post.base_text || "(sem texto)"}
+                      {post.base_text || t("social.noText")}
                     </div>
                     <div style={{ marginTop: 8 }}>
                       <Badge variant={STATUS_VARIANT[post.status] ?? "neutral"}>
-                        {STATUS_LABEL[post.status] ?? post.status}
+                        {statusKey(post.status) ? t(statusKey(post.status)!) : post.status}
                       </Badge>
                       <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
-                        {(post.targets ?? []).map((t: any) => {
-                          const platform = t.platform as SocialPlatform;
-                          const postType = t.post_type as PostType;
-                          const format = (POST_TYPE_LABELS as any)[postType] ?? postType;
+                        {(post.targets ?? []).map((target: any) => {
+                          const platform = target.platform as SocialPlatform;
+                          const postType = target.post_type as PostType;
+                          const format = postType ? postTypeLabel(postType, locale) : postType;
                           const hint =
-                            platform && postType ? describePostType(platform, postType) : "";
+                            platform && postType ? describePostType(platform, postType, locale) : "";
+                          const sk = statusKey(target.status);
                           return (
-                            <div key={t.id} style={{ fontSize: 12, color: "var(--text-primary)" }}>
+                            <div key={target.id} style={{ fontSize: 12, color: "var(--text-primary)" }}>
                               <span style={{ fontWeight: 600 }}>
                                 {(PLATFORM_LABELS as any)[platform] ?? platform}
                               </span>
@@ -135,7 +140,7 @@ function SocialPostsPage() {
                               ) : null}
                               <span style={{ color: "var(--text-muted)" }}>
                                 {" · "}
-                                {STATUS_LABEL[t.status] ?? t.status}
+                                {sk ? t(sk) : target.status}
                               </span>
                             </div>
                           );
@@ -160,7 +165,7 @@ function SocialPostsPage() {
                       color: "var(--text-primary)",
                     }}
                   >
-                    Editar
+                    {t("common.edit")}
                   </Link>
                   {netsWithComments.length > 0 && (
                     <button
@@ -176,7 +181,7 @@ function SocialPostsPage() {
                         color: "var(--text-primary)",
                       }}
                     >
-                      Comentários
+                      {t("social.comments")}
                     </button>
                   )}
                   {caps.comment_to_dm && hasCommentDmNetwork && (
@@ -190,7 +195,7 @@ function SocialPostsPage() {
                         padding: "6px 0",
                       }}
                     >
-                      Criar regra neste post
+                      {t("social.createRuleOnPost")}
                     </Link>
                   )}
                 </div>

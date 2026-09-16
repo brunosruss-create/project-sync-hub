@@ -34,6 +34,7 @@ import {
 import { renderTemplate } from "@/lib/message-templates";
 import { NativeMetaStatus } from "@/features/whatsapp/native-meta-status";
 import { useProfile } from "@/hooks/use-profile";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/_authenticated/settings/messages")({
   component: () => (
@@ -58,6 +59,7 @@ const MESSAGE_ENABLED_VARIANT: Record<"enabled" | "disabled", "success" | "neutr
 };
 
 function MessagesPage() {
+  const { t: tr } = useLocale();
   const qc = useQueryClient();
   const getFn = useServerFn(getMessageTemplates);
   const updateFn = useServerFn(updateMessageTemplates);
@@ -126,7 +128,7 @@ function MessagesPage() {
       await updateFn({ data: draft });
       await qc.invalidateQueries({ queryKey: ["message-templates"] });
       await qc.invalidateQueries({ queryKey: ["native-meta-templates"] });
-      notify.success("Mensagens atualizadas");
+      notify.success(tr("messages.updated"));
     } catch (e) {
       notify.error(e);
     } finally {
@@ -151,9 +153,9 @@ function MessagesPage() {
       const failed = (r.results ?? []).filter((x) => !x.ok);
       await qc.invalidateQueries({ queryKey: ["native-meta-templates"] });
       if (failed.length) {
-        notify.error(failed[0]?.error ?? "A Meta recusou um dos textos.");
+        notify.error(failed[0]?.error ?? tr("messages.metaRefused"));
       } else {
-        notify.success("Pedido enviado. A análise da Meta costuma levar algumas horas.");
+        notify.success(tr("messages.reviewSent"));
       }
     } catch (e) {
       notify.error(e);
@@ -164,8 +166,8 @@ function MessagesPage() {
 
   return (
     <SettingsLayout
-      title="Mensagens"
-      description="Textos que o cliente recebe. A secretária cumprimenta quando está ligada; confirmação, lembrete e pesquisa usam os avisos abaixo."
+      title={tr("messages.title")}
+      description={tr("messages.description")}
       footer={
         <>
           <button
@@ -195,36 +197,35 @@ function MessagesPage() {
             }}
             disabled={!dirty || saving}
           >
-            Descartar
+            {tr("common.discard")}
           </button>
           <button
             style={buttonPrimary}
             onClick={save}
             disabled={!dirty || saving}
           >
-            {saving ? "Salvando…" : "Salvar alterações"}
+            {saving ? tr("common.saving") : tr("common.save")}
           </button>
         </>
       }
     >
-      {!draft && <div style={{ color: "var(--text-muted)" }}>Carregando…</div>}
+      {!draft && <div style={{ color: "var(--text-muted)" }}>{tr("common.loading")}</div>}
       {draft && (
         <div className="flex flex-col" style={{ gap: 28 }}>
           <section className="flex flex-col" style={{ gap: 12 }}>
             <div>
-              <h2 style={{ fontSize: 15, fontWeight: 600 }}>Avisos que o chatzen manda sozinho</h2>
+              <h2 style={{ fontSize: 15, fontWeight: 600 }}>{tr("messages.noticesTitle")}</h2>
               <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-                Confirmação na conversa sai como texto livre. O lembrete (horas antes) precisa da
-                Meta — o texto é este da tela.
+                {tr("messages.noticesBody")}
               </p>
             </div>
             {cloudConnected && (
               <HintCallout>
                 {metaAllApproved ? (
-                  "A Meta já aprovou o lembrete. Ele sai mesmo quando o cliente não falou recentemente."
+                  tr("messages.reminderApproved")
                 ) : (
                   <>
-                    Sem a análise da Meta, o lembrete só sai se o cliente acabou de falar.
+                    {tr("messages.needMetaForReminder")}
                     {needsMetaSubmit ? (
                       <>
                         {" "}
@@ -241,11 +242,11 @@ function MessagesPage() {
                             cursor: submittingMeta ? "not-allowed" : "pointer",
                           }}
                         >
-                          {submittingMeta === "all" ? "Enviando…" : "Pedir análise da Meta"}
+                          {submittingMeta === "all" ? tr("common.sending") : tr("messages.askMetaReview")}
                         </button>
                       </>
                     ) : (
-                      " A análise já está em andamento."
+                      tr("messages.reviewInProgress")
                     )}
                   </>
                 )}
@@ -269,15 +270,14 @@ function MessagesPage() {
 
           <section className="flex flex-col" style={{ gap: 12 }}>
             <div>
-              <h2 style={{ fontSize: 15, fontWeight: 600 }}>Na conversa</h2>
+              <h2 style={{ fontSize: 15, fontWeight: 600 }}>{tr("messages.inChatTitle")}</h2>
               <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-                Ausência, fora do horário e transferência. Entram no meio de um papo já aberto.
+                {tr("messages.inChatBody")}
               </p>
             </div>
             {aiEnabled ? (
               <HintCallout>
-                A secretária cumprimenta. O texto de boas-vindas só vale com a IA desligada — em
-                Agente IA.
+                {tr("messages.assistantGreets")}
               </HintCallout>
             ) : (
               <MessageCard
@@ -332,6 +332,7 @@ function MessageCard({
   onChange: (patch: Partial<DraftItem>) => void;
   onReset: () => void;
 }) {
+  const { t: tr } = useLocale();
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const effective = value.text?.trim() ? value.text : meta.default;
   const previewVars = {
@@ -394,7 +395,7 @@ function MessageCard({
             onChange={(e) => onChange({ enabled: e.target.checked })}
           />
           <Badge variant={MESSAGE_ENABLED_VARIANT[value.enabled ? "enabled" : "disabled"]}>
-            {value.enabled ? "Ativa" : "Desativada"}
+            {value.enabled ? tr("messages.enabled") : tr("messages.disabled")}
           </Badge>
         </label>
       </div>
@@ -416,7 +417,7 @@ function MessageCard({
             className="flex items-center"
             style={{ gap: 8, fontSize: 13, color: "var(--text-secondary)" }}
           >
-            <span style={{ minWidth: 140 }}>1º envio (horas antes)</span>
+            <span style={{ minWidth: 140 }}>{tr("messages.firstSend")}</span>
             <input
               type="number"
               min={1}
@@ -447,7 +448,7 @@ function MessageCard({
               checked={value.secondEnabled !== false}
               onChange={(e) => onChange({ secondEnabled: e.target.checked })}
             />
-            <span>2º envio (horas antes)</span>
+            <span>{tr("messages.secondSend")}</span>
             <input
               type="number"
               min={1}
@@ -506,6 +507,7 @@ function WelcomeEditor({
   onReset: () => void;
   forceEdit?: boolean;
 }) {
+  const { t: tr } = useLocale();
   const active = forceEdit || value.enabled;
   return (
       <div
@@ -541,7 +543,7 @@ function WelcomeEditor({
                   cursor: active ? "pointer" : "not-allowed",
                   fontFamily: "monospace",
                 }}
-                title={`Inserir ${ph}`}
+                title={tr("messages.insertPh", { ph })}
               >
                 {ph}
               </button>
@@ -560,7 +562,7 @@ function WelcomeEditor({
                 marginLeft: "auto",
               }}
             >
-              Restaurar padrão
+              {tr("messages.restoreDefault")}
             </button>
           </div>
         </div>

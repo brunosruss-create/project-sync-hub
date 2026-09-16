@@ -28,6 +28,8 @@ import {
   UPGRADE_NEEDS,
 } from "@/lib/plan-upgrade";
 import type { ProductPlanId } from "@/lib/workspace-plan";
+import { useLocale } from "@/i18n/locale-provider";
+import { localeToBcp47, parseUiLocale } from "@/i18n";
 import { PRODUCT_PLAN_LABELS } from "@/lib/workspace-plan";
 import {
   NEAR_CONVERSATION_LIMIT_RATIO,
@@ -58,11 +60,16 @@ function marketingToProduct(id: MarketingPlanId): ProductPlanId {
   return id === "clinica" ? "operacao" : id;
 }
 
-function formatDateBr(iso: string | null | undefined): string | null {
+function formatDateBr(
+  iso: string | null | undefined,
+  locale: string,
+): string | null {
   if (!iso) return null;
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return null;
-  return new Date(t).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return null;
+  return new Date(ts).toLocaleDateString(localeToBcp47(parseUiLocale(locale)), {
+    timeZone: "America/Sao_Paulo",
+  });
 }
 
 function ConversationUsageCard({
@@ -74,6 +81,7 @@ function ConversationUsageCard({
   limit: number;
   canUpgrade: boolean;
 }) {
+  const { t } = useLocale();
   const ratio = Math.min(1, conversationUsageRatio(used, limit));
   const barPct = Math.round(ratio * 100);
 
@@ -89,7 +97,7 @@ function ConversationUsageCard({
       }}
     >
       <div>
-        <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Conversas deste mês</div>
+        <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("plans.thisMonth")}</div>
         <div style={{ fontSize: 20, fontWeight: 600, marginTop: 4 }}>
           {conversationUsageLabel(used, limit)}
         </div>
@@ -99,7 +107,7 @@ function ConversationUsageCard({
         aria-valuemin={0}
         aria-valuemax={limit}
         aria-valuenow={used}
-        aria-label="Conversas usadas neste mês"
+        aria-label={t("plans.usedThisMonth")}
         style={{
           height: 8,
           borderRadius: 99,
@@ -136,6 +144,7 @@ function ConversationUsageCard({
 }
 
 function PlanoPage() {
+  const { t, locale } = useLocale();
   const { need, ok, sid } = Route.useSearch();
   const { plan: current, planLabel, data } = useWorkspacePlan();
   const unpaid = data?.paid === false;
@@ -151,7 +160,7 @@ function PlanoPage() {
   const [confirmCancel, setConfirmCancel] = React.useState(false);
 
   React.useEffect(() => {
-    if (ok) toast.success("Assinatura atualizada.");
+    if (ok) toast.success(t("plans.updated"));
   }, [ok]);
 
   const manageSubscription = async () => {
@@ -160,24 +169,25 @@ function PlanoPage() {
       const { url } = await openPortal();
       window.location.href = url;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não foi possível abrir o portal.");
+      toast.error(e instanceof Error ? e.message : t("plans.portalFail"));
       setPortalBusy(false);
     }
   };
 
   const confirmCancelCopy = data?.inGuarantee
     ? {
-        title: "Cancelar e devolver a primeira mensalidade?",
-        description:
-          "Estamos na garantia de 7 dias. A cobrança volta e o acesso encerra agora. Tarifas da Meta, se houver, não entram.",
-        confirmLabel: "Cancelar e reembolsar",
+        title: t("plans.cancelRefundTitle"),
+        description: t("plans.cancelRefundBody"),
+        confirmLabel: t("plans.cancelRefundCta"),
       }
     : {
-        title: "Cancelar no fim do ciclo?",
+        title: t("plans.cancelCycleTitle"),
         description: data?.currentPeriodEndAt
-          ? `O acesso segue até ${formatDateBr(data.currentPeriodEndAt)}. Sem reembolso deste ciclo.`
-          : "O acesso segue até o fim do ciclo já pago. Sem reembolso.",
-        confirmLabel: "Cancelar no fim do ciclo",
+          ? t("plans.accessUntilNoRefundCycle", {
+              date: formatDateBr(data.currentPeriodEndAt, locale) ?? "",
+            })
+          : t("plans.cancelCycleBody"),
+        confirmLabel: t("plans.cancelCycleCta"),
       };
 
   const runCancel = async () => {
@@ -186,19 +196,19 @@ function PlanoPage() {
       const result = await cancelSub();
       await qc.invalidateQueries({ queryKey: ["workspace-plan"] });
       if (result.refunded) {
-        toast.success("Assinatura cancelada.", {
-          description: "A primeira mensalidade será devolvida.",
+        toast.success(t("plans.cancelled"), {
+          description: t("plans.refunded"),
         });
       } else {
-        const until = formatDateBr(result.periodEndAt);
-        toast.success("Cancelamento agendado.", {
+        const until = formatDateBr(result.periodEndAt, locale);
+        toast.success(t("plans.cancelScheduled"), {
           description: until
-            ? `O acesso segue até ${until}.`
-            : "O acesso segue até o fim do ciclo já pago.",
+            ? t("plans.accessUntilDate", { date: until })
+            : t("plans.untilCycleEnd"),
         });
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não foi possível cancelar.");
+      toast.error(e instanceof Error ? e.message : t("plans.cancelFail"));
     } finally {
       setCancelBusy(false);
     }
@@ -206,11 +216,11 @@ function PlanoPage() {
 
   return (
     <SettingsLayout
-      title="Planos"
+      title={t("plans.title")}
       description={
         unpaid
-          ? "Assine um plano para configurar o workspace. Sem pagamento você não entra no sistema."
-          : `Você está no ${planLabel}. Escolha um plano acima para liberar mais canais, pessoas ou redes.`
+          ? t("plans.unpaidDesc")
+          : t("plans.paidDesc", { plan: planLabel })
       }
     >
       {ok ? <CheckoutMetaConversion sid={sid} plan={current} /> : null}
@@ -230,7 +240,7 @@ function PlanoPage() {
             disabled={portalBusy || cancelBusy}
             onClick={() => void manageSubscription()}
           >
-            {portalBusy ? "Abrindo…" : "Gerenciar assinatura"}
+            {portalBusy ? t("plans.opening") : t("plans.manage")}
           </button>
           {data.canCancelSubscription ? (
             <button
@@ -240,21 +250,25 @@ function PlanoPage() {
               onClick={() => setConfirmCancel(true)}
             >
               {cancelBusy
-                ? "Cancelando…"
+                ? t("plans.cancelling")
                 : data.inGuarantee
-                  ? "Cancelar e reembolsar"
-                  : "Cancelar no fim do ciclo"}
+                  ? t("plans.cancelRefundCta")
+                  : t("plans.cancelCycleCta")}
             </button>
           ) : null}
           {data.cancelAtPeriodEnd ? (
             <span style={{ fontSize: 13, color: "var(--text-muted)" }}>
               {data.currentPeriodEndAt
-                ? `Acesso até ${formatDateBr(data.currentPeriodEndAt)}.`
-                : "Cancelamento já agendado no fim do ciclo."}
+                ? t("plans.accessUntil", {
+                    date: formatDateBr(data.currentPeriodEndAt, locale) ?? "",
+                  })
+                : t("plans.alreadyScheduled")}
             </span>
           ) : data.inGuarantee && data.guaranteeEndsAt ? (
             <span style={{ fontSize: 13, color: "var(--text-muted)" }}>
-              Garantia até {formatDateBr(data.guaranteeEndsAt)}.
+              {t("plans.guaranteeUntil", {
+                date: formatDateBr(data.guaranteeEndsAt, locale) ?? "",
+              })}
             </span>
           ) : null}
         </div>
@@ -392,7 +406,7 @@ function PlanoPage() {
                           <span>
                             {item.text}
                             {item.hint ? <ConversationHint text={item.hint} /> : null}
-                            {item.included === false ? " — não incluído" : ""}
+                            {item.included === false ? t("plans.notIncluded") : ""}
                           </span>
                         </li>
                       ))}
@@ -406,7 +420,7 @@ function PlanoPage() {
                   search={{ plan: productId }}
                   style={{ ...buttonPrimary, textDecoration: "none", marginTop: 4 }}
                 >
-                  Quero este plano
+                  {t("plans.wantThis")}
                 </Link>
               ) : (
                 <div

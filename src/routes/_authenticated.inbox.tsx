@@ -23,6 +23,7 @@ import {
   BOARD_COLUMNS,
   DEFAULT_COLUMNS,
   isBoardColumn,
+  kanbanColumnLabel,
   MOCK_CONTACTS,
   textIncludes,
   type ContactCard as Contact,
@@ -57,6 +58,7 @@ import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { isInboxChannelAllowed } from "@/lib/workspace-capabilities";
 import { useOpenAppointmentsByContact } from "@/features/inbox/use-open-appointments-by-contact";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/_authenticated/inbox")({
   component: InboxPage,
@@ -65,12 +67,13 @@ export const Route = createFileRoute("/_authenticated/inbox")({
 type Filter = "all" | "mine" | "unassigned";
 
 function InboxPage() {
+  const { t, locale } = useLocale();
   const { user } = useAuth();
   const { caps } = useWorkspacePlan();
   const { isSuperAdmin } = useIsSuperAdmin();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const inboxConnection = useInboxConnection(workspaceOwnerId);
-  const emptyInboxCopy = inboxEmptyCopy(inboxConnection);
+  const emptyInboxCopy = inboxEmptyCopy(inboxConnection, locale);
   const { isAgent, loading: roleLoading } = useRole();
   const [contacts, setContacts] = React.useState<Contact[]>([]);
   const [followupByContact, setFollowupByContact] = React.useState<
@@ -468,9 +471,9 @@ function InboxPage() {
             x.id === c.id ? { ...x, assignedAgent: null, kanban_column: "waiting" } : x,
           ),
         );
-        notify.success("Conversa devolvida para a IA");
-      } catch (e) {
-        notify.error(e instanceof Error ? e.message : "Não foi possível devolver para a IA.");
+        notify.success(t("inbox.releasedToAi"));
+      } catch (e: unknown) {
+        notify.error(e instanceof Error ? e.message : t("inbox.releaseToAiFail"));
       }
       return;
     }
@@ -507,7 +510,7 @@ function InboxPage() {
   // Título da aba com total de não lidas
   React.useEffect(() => {
     const total = contacts.reduce((s, c) => s + (c.unreadCount ?? 0), 0);
-    const base = "Atendimento | chatzen";
+    const base = t("inbox.pageTitle");
     const original = document.title;
     document.title = total > 0 ? `(${total > 99 ? "99+" : total}) ${base}` : base;
     return () => {
@@ -580,7 +583,7 @@ function InboxPage() {
       // silent — likely table missing in dev. Don't spam.
       console.warn("[inbox] persistência ignorada:", error.message);
     } else {
-      notify.success(`Movido para ${BOARD_COLUMNS.find((c) => c.slug === col)?.label ?? col}`);
+      notify.success(t("inbox.movedTo", { column: kanbanColumnLabel(col, locale) }));
     }
   };
 
@@ -593,11 +596,11 @@ function InboxPage() {
       <div className="flex flex-wrap items-center justify-between" style={{ gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
-            Atendimento
+            {t("inbox.kanbanTitle")}
           </h1>
           <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
-            {filtered.length} conversa{filtered.length === 1 ? "" : "s"} ·{" "}
-            {urgentCount} follow-up{urgentCount === 1 ? "" : "s"}
+            {t(filtered.length === 1 ? "inbox.countOne" : "inbox.countMany", { n: filtered.length })} ·{" "}
+            {t(urgentCount === 1 ? "inbox.followupOne" : "inbox.followupMany", { n: urgentCount })}
           </p>
         </div>
         <button
@@ -606,7 +609,7 @@ function InboxPage() {
           className="btn-primary"
         >
           <Plus size={14} />
-          Novo Contato
+          {t("inbox.newContact")}
         </button>
       </div>
 
@@ -623,9 +626,9 @@ function InboxPage() {
           >
             {(
               [
-                { id: "all", label: "Todos" },
-                { id: "mine", label: "Meus" },
-                ...(isAgent ? [] : [{ id: "unassigned" as const, label: "Sem atendente" }]),
+                { id: "all", label: t("inbox.filterAll") },
+                { id: "mine", label: t("inbox.filterMine") },
+                ...(isAgent ? [] : [{ id: "unassigned" as const, label: t("inbox.filterUnassignedFull") }]),
               ] as Array<{ id: Filter; label: string }>
             ).map((f) => {
               const active = filter === f.id;
@@ -671,7 +674,7 @@ function InboxPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar por nome, telefone ou mensagem…"
+              placeholder={t("inbox.searchKanbanPlaceholder")}
               style={{
                 width: 240,
                 height: 32,
@@ -714,7 +717,7 @@ function InboxPage() {
                     borderBottom: "1px solid var(--border)",
                   }}
                 >
-                  Nas mensagens
+                  {t("inbox.inMessages")}
                   {searchingMsgs && <Loader2 size={11} className="animate-spin" />}
                   {!searchingMsgs && visibleMsgHits.length > 0 && (
                     <span style={{ fontWeight: 400 }}>
@@ -726,7 +729,7 @@ function InboxPage() {
 
                 {!searchingMsgs && visibleMsgHits.length === 0 ? (
                   <div style={{ padding: "10px 12px", fontSize: 12, color: "var(--text-muted)" }}>
-                    Nenhuma mensagem com "{query.trim()}".
+                    {t("inbox.noMessageHit", { query: query.trim() })}
                   </div>
                 ) : (
                   visibleMsgHits.map((h) => {
@@ -775,7 +778,7 @@ function InboxPage() {
                               }}
                             >
                               <StickyNote size={9} aria-hidden />
-                              Nota
+                              {t("inbox.note")}
                             </span>
                           )}
                         </div>
@@ -808,7 +811,7 @@ function InboxPage() {
           <select
             value={proFilter}
             onChange={(e) => setProFilter(e.target.value)}
-            aria-label="Filtrar por profissional"
+            aria-label={t("schedule.filterPro")}
             style={{
               height: 32,
               padding: "0 28px 0 10px",
@@ -821,8 +824,8 @@ function InboxPage() {
               cursor: "pointer",
             }}
           >
-            <option value="all">Todos os profissionais</option>
-            <option value="none">Sem profissional</option>
+            <option value="all">{t("schedule.allPros")}</option>
+            <option value="none">{t("schedule.unassigned")}</option>
             {professionals.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -836,14 +839,14 @@ function InboxPage() {
       {/* Kanban */}
       {isLoadingContacts || whatsappStatus === "loading" ? (
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: 13 }}>
-          Carregando atendimentos…
+          {t("inbox.loadingBoard")}
         </div>
       ) : loadError ? (
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <SharedEmptyState
             icon={<MessageSquare size={48} style={{ color: "var(--brand-400)" }} aria-hidden="true" />}
-            title="Não foi possível carregar o Inbox"
-            description={`Supabase retornou: ${loadError}`}
+            title={t("inbox.loadFailTitle")}
+            description={t("inbox.loadFailBody", { error: loadError })}
           />
         </div>
       ) : whatsappStatus === "disconnected" && contacts.length === 0 ? (
@@ -852,7 +855,7 @@ function InboxPage() {
             icon={<MessageSquare size={48} style={{ color: "var(--brand-400)" }} aria-hidden="true" />}
             title={emptyInboxCopy.title}
             description={emptyInboxCopy.description}
-            action={{ label: "Conectar WhatsApp", onClick: () => (window.location.href = "/connections") }}
+            action={{ label: t("chrome.goWhatsapp"), onClick: () => (window.location.href = "/connections") }}
           />
         </div>
       ) : (

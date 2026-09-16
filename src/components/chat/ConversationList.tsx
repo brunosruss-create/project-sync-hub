@@ -26,6 +26,7 @@ import {
   type WorkspaceCapabilities,
 } from "@/lib/workspace-capabilities";
 import { inboxEmptyCopy, type InboxConnectionDetail } from "@/lib/inbox-connection";
+import { useLocale } from "@/i18n/locale-provider";
 
 type Filter = "all" | "mine" | "unassigned" | "resolved";
 
@@ -50,6 +51,7 @@ export function ConversationList({
   isSuperAdmin?: boolean;
   connection?: InboxConnectionDetail;
 }) {
+  const { t, locale } = useLocale();
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
   const [onlyUnread, setOnlyUnread] = React.useState(false);
@@ -68,8 +70,8 @@ export function ConversationList({
   const availableTags = React.useMemo(() => {
     const set = new Set<string>();
     for (const c of contacts) for (const t of c.tags ?? []) set.add(t);
-    return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
-  }, [contacts]);
+    return Array.from(set).sort((a, b) => a.localeCompare(b, locale === "en" ? "en" : locale === "es" ? "es" : "pt-BR"));
+  }, [contacts, locale]);
 
   const showChannelFilter = planChannelGroups.length > 1;
   const advancedActive = channelFilter !== "all" || !!tagFilter;
@@ -196,13 +198,13 @@ export function ConversationList({
             margin: 0,
           }}
         >
-          Conversas
+          {t("inbox.title")}
         </h2>
         <div className="flex items-center" style={{ gap: 6 }}>
         <Link
           to="/conversations/broadcast"
-          aria-label="Enviar para vários"
-          title="Enviar para vários"
+          aria-label={t("inbox.broadcast")}
+          title={t("inbox.broadcast")}
           className="inline-flex items-center justify-center"
           style={{
             width: 30,
@@ -219,8 +221,8 @@ export function ConversationList({
         <button
           type="button"
           onClick={onNewContact}
-          aria-label="Novo contato"
-          title="Novo contato"
+          aria-label={t("inbox.newContact")}
+          title={t("inbox.newContact")}
           className="inline-flex items-center justify-center"
           style={{
             width: 30,
@@ -255,7 +257,7 @@ export function ConversationList({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar conversa..."
+            placeholder={t("inbox.searchPlaceholder")}
             style={{
               flex: 1,
               border: "none",
@@ -281,10 +283,10 @@ export function ConversationList({
         }}
       >
         {([
-          { id: "all", label: "Todos" },
-          { id: "mine", label: "Meus" },
-          { id: "unassigned", label: "Sem atend." },
-          { id: "resolved", label: "Resolvidos" },
+          { id: "all", label: t("inbox.filterAll") },
+          { id: "mine", label: t("inbox.filterMine") },
+          { id: "unassigned", label: t("inbox.filterUnassigned") },
+          { id: "resolved", label: t("inbox.filterResolved") },
         ] as const).map((f) => {
           const active = filter === f.id;
           return (
@@ -308,12 +310,12 @@ export function ConversationList({
         }}
       >
         <FilterTab
-          label="Não lidas"
+          label={t("inbox.unread")}
           active={onlyUnread}
           onClick={() => setOnlyUnread((v) => !v)}
         />
         <FilterTab
-          label="Urgentes"
+          label={t("inbox.urgent")}
           active={onlyUrgent}
           onClick={() => setOnlyUrgent((v) => !v)}
         />
@@ -344,7 +346,7 @@ export function ConversationList({
               }}
             >
               <SlidersHorizontal size={12} />
-              Filtros
+              {t("inbox.filters")}
               {advancedActive && (
                 <span
                   aria-hidden
@@ -390,11 +392,11 @@ export function ConversationList({
                         marginBottom: 4,
                       }}
                     >
-                      Canal
+                      {t("inbox.channel")}
                     </div>
                     <div className="flex" style={{ gap: 4, flexWrap: "wrap" }}>
                       <FilterTab
-                        label="Todos"
+                        label={t("inbox.filterAll")}
                         active={channelFilter === "all"}
                         onClick={() => setChannelFilter("all")}
                       />
@@ -425,13 +427,13 @@ export function ConversationList({
                           color: "var(--text-muted)",
                         }}
                       >
-                        Tag
+                      {t("inbox.tag")}
                       </span>
                       {tagFilter && (
                         <button
                           type="button"
                           onClick={() => setTagFilter(null)}
-                          aria-label="Limpar tag"
+                          aria-label={t("inbox.clearTag")}
                           className="inline-flex items-center"
                           style={{
                             gap: 2,
@@ -443,7 +445,7 @@ export function ConversationList({
                           }}
                         >
                           <X size={10} />
-                          Limpar
+                          {t("inbox.clear")}
                         </button>
                       )}
                     </div>
@@ -451,12 +453,12 @@ export function ConversationList({
                       className="flex"
                       style={{ gap: 4, flexWrap: "wrap", maxHeight: 140, overflowY: "auto" }}
                     >
-                      {availableTags.map((t) => (
+                      {availableTags.map((tagName) => (
                         <FilterTab
-                          key={t}
-                          label={t}
-                          active={tagFilter === t}
-                          onClick={() => setTagFilter(tagFilter === t ? null : t)}
+                          key={tagName}
+                          label={tagName}
+                          active={tagFilter === tagName}
+                          onClick={() => setTagFilter(tagFilter === tagName ? null : tagName)}
                         />
                       ))}
                     </div>
@@ -504,7 +506,7 @@ export function ConversationList({
                 borderTop: filtered.length > 0 ? "1px solid var(--border)" : "none",
               }}
             >
-              Nas mensagens
+              {t("inbox.inMessages")}
               {searching && <Loader2 size={11} className="animate-spin" />}
               {!searching && visibleHits.length > 0 && (
                 <span style={{ fontWeight: 400 }}>
@@ -516,7 +518,7 @@ export function ConversationList({
 
             {!searching && visibleHits.length === 0 ? (
               <div style={{ padding: "4px 14px 14px", fontSize: 12, color: "var(--text-muted)" }}>
-                Nenhuma mensagem com “{query.trim()}”.
+                {t("inbox.noMessageHit", { query: query.trim() })}
               </div>
             ) : (
               visibleHits.map((h) => {
@@ -565,11 +567,11 @@ export function ConversationList({
                           }}
                         >
                           <StickyNote size={9} aria-hidden />
-                          Nota
+                          {t("inbox.note")}
                         </span>
                       )}
                       <span style={{ marginLeft: "auto", fontSize: 10.5, color: "var(--text-muted)", flexShrink: 0 }}>
-                        {formatRelative(new Date(h.created_at))}
+                        {formatRelative(new Date(h.created_at), locale)}
                       </span>
                     </div>
                     <div
@@ -609,7 +611,8 @@ function ConversationListEmpty({
   hasContacts: boolean;
   connection?: InboxConnectionDetail;
 }) {
-  const copy = connection ? inboxEmptyCopy(connection) : null;
+  const { t, locale } = useLocale();
+  const copy = connection ? inboxEmptyCopy(connection, locale) : null;
   return (
     <div
       style={{
@@ -620,7 +623,7 @@ function ConversationListEmpty({
       }}
     >
       {query.trim().length > 0 && query.trim().length < MIN_SEARCH_LEN ? (
-        `Digite ao menos ${MIN_SEARCH_LEN} letras para buscar nas mensagens.`
+        t("inbox.searchMinChars", { n: MIN_SEARCH_LEN })
       ) : !hasContacts && copy ? (
         <>
           <div style={{ fontWeight: 600, color: "var(--text-primary)", marginBottom: 6 }}>
@@ -629,7 +632,7 @@ function ConversationListEmpty({
           {copy.description}
         </>
       ) : (
-        "Nenhuma conversa encontrada."
+        t("inbox.noneFound")
       )}
     </div>
   );

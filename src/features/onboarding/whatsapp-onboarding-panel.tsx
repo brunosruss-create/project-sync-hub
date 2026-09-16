@@ -15,8 +15,10 @@ import { getZernioConnectUrl, listZernioAccounts } from "@/lib/zernio.functions"
 import { markOnboardingOAuthReturn } from "@/features/onboarding/onboarding-steps";
 import { buttonPrimary, buttonSecondary } from "@/features/onboarding/onboarding-styles";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { useLocale } from "@/i18n/locale-provider";
 
 export function WhatsAppOnboardingPanel() {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const { caps, isLoading: planLoading } = useWorkspacePlan();
   const showQr = !planLoading && caps.chat_whatsapp_qr;
@@ -78,19 +80,19 @@ export function WhatsAppOnboardingPanel() {
     mutationFn: () => doConnect({ data: undefined as never }),
     onSuccess: (result) => {
       if (typeof result?.serverTime === "number") setClockOffset(result.serverTime - Date.now());
-      toast.success("Escaneie o QR Code no WhatsApp do celular");
+      toast.success(t("onboarding.waScanToast"));
       qc.invalidateQueries({ queryKey: ["whatsapp-instance"] });
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha ao gerar QR"),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("onboarding.waQrFail")),
   });
 
   const refreshQr = useMutation({
     mutationFn: () => doRefresh({ data: { forceQrRefresh: true } }),
     onSuccess: () => {
-      toast.success("Novo QR gerado");
+      toast.success(t("connections.newQr"));
       qc.invalidateQueries({ queryKey: ["whatsapp-instance"] });
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha ao renovar QR"),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("connections.newQrFail")),
   });
 
   const connectCloud = useMutation({
@@ -100,40 +102,36 @@ export function WhatsAppOnboardingPanel() {
     },
     onSuccess: (r: { authUrl?: string }) => {
       if (r?.authUrl) window.location.href = r.authUrl;
-      else toast.error("Não foi possível iniciar a conexão oficial.");
+      else toast.error(t("onboarding.waOfficialStartFail"));
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha ao conectar"),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("onboarding.connectFail")),
   });
 
   return (
     <div className="flex flex-col" style={{ gap: 12 }}>
       <HintCallout variant="warning">
-        <strong>Um número.</strong> O WhatsApp oficial é o da Meta — estável, sem banimento por
-        “aparelho conectado”.
-        {showQr
-          ? " O QR liga o celular como o WhatsApp Web: serve para testar, mas o chatzen não se responsabiliza por bloqueios. Escolha um."
-          : null}
+        <strong>{t("onboarding.waOneNumberLead")}</strong> {t("onboarding.waOneNumberOfficial")}
+        {showQr ? t("onboarding.waOneNumberQr") : null}
       </HintCallout>
 
       <div className={`grid gap-3 ${showQr ? "md:grid-cols-2" : ""}`}>
       <Card style={{ padding: 16 }}>
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>WhatsApp oficial</div>
+            <div style={{ fontSize: 14, fontWeight: 600 }}>{t("onboarding.waOfficialTitle")}</div>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-              Recomendado. Você autoriza o número na Meta e volta para cá.
+              {t("onboarding.waOfficialBlurb")}
             </div>
           </div>
           <Badge variant={cloudConnected ? "success" : "neutral"} withDot>
-            {cloudConnected ? "Conectado" : "Não conectado"}
+            {cloudConnected ? t("common.connected") : t("common.notConnected")}
           </Badge>
         </div>
         {cloudConnected ? (
           <div style={{ fontSize: 13, marginTop: 12, lineHeight: 1.5 }}>
-            Número: <strong>{waCloud?.username ?? "conectado"}</strong>
+            {t("connections.number")}: <strong>{waCloud?.username ?? t("onboarding.pageConnected")}</strong>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>
-              Conversas antigas da Meta não entram. As novas aparecem no inbox a
-              partir de agora.
+              {t("onboarding.waCloudHistory")}
             </div>
           </div>
         ) : (
@@ -144,7 +142,7 @@ export function WhatsAppOnboardingPanel() {
             onClick={() => connectCloud.mutate()}
           >
             {connectCloud.isPending ? <Loader2 size={14} className="animate-spin" /> : null}
-            Conectar WhatsApp oficial
+            {t("onboarding.waConnectOfficial")}
           </button>
         )}
       </Card>
@@ -153,33 +151,37 @@ export function WhatsAppOnboardingPanel() {
       <Card style={{ padding: 16 }}>
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>WhatsApp via QR</div>
+            <div style={{ fontSize: 14, fontWeight: 600 }}>{t("onboarding.waQrTitle")}</div>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-              No celular: WhatsApp → Aparelhos conectados → Conectar aparelho.
+              {t("onboarding.waQrBlurb")}
             </div>
           </div>
           <Badge
             variant={qrConnected ? "success" : status === "pending" ? "warning" : "neutral"}
             withDot
           >
-            {qrConnected ? "Conectado" : status === "pending" ? "Aguardando QR" : "Não conectado"}
+            {qrConnected
+              ? t("common.connected")
+              : status === "pending"
+                ? t("connections.waitingQr")
+                : t("common.notConnected")}
           </Badge>
         </div>
 
         {isLoading ? (
-          <div style={{ padding: 24, color: "var(--text-muted)", fontSize: 13 }}>Carregando…</div>
+          <div style={{ padding: 24, color: "var(--text-muted)", fontSize: 13 }}>{t("common.loading")}</div>
         ) : qrConnected ? (
           <div style={{ fontSize: 13, marginTop: 12, lineHeight: 1.5 }}>
-            {instance?.phone_number ?? instance?.profile_name ?? "Número conectado"}
+            {instance?.phone_number ?? instance?.profile_name ?? t("connections.waConnected")}
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>
-              Vamos trazer as últimas conversas do celular. Pode levar um minuto.
+              {t("onboarding.waQrConnectedHint")}
             </div>
           </div>
         ) : status === "pending" && instance?.qr_code ? (
           <div className="flex flex-col items-center" style={{ gap: 10, marginTop: 16 }}>
             <img
               src={instance.qr_code}
-              alt="QR Code WhatsApp"
+              alt={t("connections.qrAlt")}
               width={200}
               height={200}
               style={{
@@ -190,8 +192,8 @@ export function WhatsAppOnboardingPanel() {
             />
             <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
               {secondsLeft !== null && secondsLeft > 0
-                ? `Expira em ${secondsLeft}s — renovamos sozinhos.`
-                : "Renovando QR…"}
+                ? t("onboarding.waQrExpires", { n: secondsLeft })
+                : t("connections.renewingQr")}
             </p>
             <button
               type="button"
@@ -200,7 +202,7 @@ export function WhatsAppOnboardingPanel() {
               onClick={() => refreshQr.mutate()}
             >
               {refreshQr.isPending ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-              Gerar novo QR
+              {t("onboarding.waNewQr")}
             </button>
           </div>
         ) : (
@@ -211,7 +213,7 @@ export function WhatsAppOnboardingPanel() {
             onClick={() => connectQr.mutate()}
           >
             {connectQr.isPending ? <Loader2 size={14} className="animate-spin" /> : null}
-            Gerar QR Code
+            {t("onboarding.waGenerateQr")}
           </button>
         )}
       </Card>

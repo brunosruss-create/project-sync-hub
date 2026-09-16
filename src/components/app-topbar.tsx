@@ -5,45 +5,48 @@ import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { MobileSidebarTrigger } from "@/components/mobile-sidebar";
 import { SupportNotifyBell } from "@/features/support/support-notify-bell";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
-const TITLES: Record<string, string> = {
-  dashboard: "Dashboard",
-  inbox: "Kanban",
-  "conversations-chat": "Conversas",
-  broadcast: "Broadcast",
-  contacts: "Clientes",
-  reports: "Relatórios",
-  schedule: "Agenda",
-  services: "Serviços",
-  "ai-agent": "Agente IA",
-  settings: "Configurações",
-  "super-admin": "Super Admin",
-  profile: "Perfil",
-  workspace: "Workspace",
-  team: "Atendentes",
-  departments: "Departamentos",
-  whatsapp: "WhatsApp",
-  billing: "Cobrança",
-  plano: "Planos",
-  checkout: "Checkout",
-  suporte: "Suporte",
-  health: "Saúde",
-  users: "Usuários",
-  workspaces: "Workspaces",
-  messages: "Mensagens",
-  "quick-replies": "Respostas rápidas",
-  professionals: "Profissionais",
-  ia: "IA",
-  social: "Redes",
-  posts: "Posts",
-  compose: "Novo post",
-  comments: "Comentários",
-  automations: "Automações",
-  connections: "Integrações",
-  accounts: "Menus",
+const TITLE_KEYS: Record<string, MessageKey> = {
+  dashboard: "chrome.titles.dashboard",
+  inbox: "chrome.titles.inbox",
+  "conversations-chat": "chrome.titles.conversationsChat",
+  broadcast: "chrome.titles.broadcast",
+  contacts: "chrome.titles.contacts",
+  reports: "chrome.titles.reports",
+  schedule: "chrome.titles.schedule",
+  services: "chrome.titles.services",
+  "ai-agent": "chrome.titles.aiAgent",
+  settings: "chrome.titles.settings",
+  "super-admin": "chrome.titles.superAdmin",
+  profile: "chrome.titles.profile",
+  workspace: "chrome.titles.workspace",
+  team: "chrome.titles.team",
+  departments: "chrome.titles.departments",
+  whatsapp: "chrome.titles.whatsapp",
+  billing: "chrome.titles.billing",
+  plano: "chrome.titles.plano",
+  checkout: "chrome.titles.checkout",
+  suporte: "chrome.titles.suporte",
+  health: "chrome.titles.health",
+  users: "chrome.titles.users",
+  workspaces: "chrome.titles.workspaces",
+  messages: "chrome.titles.messages",
+  "quick-replies": "chrome.titles.quickReplies",
+  professionals: "chrome.titles.professionals",
+  ia: "chrome.titles.ia",
+  social: "chrome.titles.social",
+  posts: "chrome.titles.posts",
+  compose: "chrome.titles.compose",
+  comments: "chrome.titles.comments",
+  automations: "chrome.titles.automations",
+  connections: "chrome.titles.connections",
+  accounts: "chrome.titles.accounts",
 };
 
 export function AppTopbar() {
+  const { t } = useLocale();
   const { theme, toggle } = useTheme();
   const { signOut } = useAuth();
   const navigate = useNavigate();
@@ -61,9 +64,10 @@ export function AppTopbar() {
   // Per-page <title>
   React.useEffect(() => {
     const last = segments[segments.length - 1] ?? "";
-    const label = TITLES[last] ?? last.charAt(0).toUpperCase() + last.slice(1);
+    const key = TITLE_KEYS[last];
+    const label = key ? t(key) : last.charAt(0).toUpperCase() + last.slice(1);
     document.title = label ? `${label} | chatzen` : "chatzen";
-  }, [path, segments]);
+  }, [path, segments, t]);
 
   const openPalette = () =>
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
@@ -110,7 +114,7 @@ export function AppTopbar() {
                 color: i === segments.length - 1 ? "var(--text-primary)" : "var(--text-muted)",
               }}
             >
-              {TITLES[s] ?? s.charAt(0).toUpperCase() + s.slice(1)}
+              {TITLE_KEYS[s] ? t(TITLE_KEYS[s]) : s.charAt(0).toUpperCase() + s.slice(1)}
             </span>
           </React.Fragment>
         ))}
@@ -121,7 +125,7 @@ export function AppTopbar() {
         <button
           type="button"
           onClick={openPalette}
-          aria-label="Buscar (Cmd+K)"
+          aria-label={t("common.searchCmdK")}
           className="hidden sm:inline-flex items-center transition-colors"
           style={{
             height: 32,
@@ -135,7 +139,7 @@ export function AppTopbar() {
           }}
         >
           <Search size={14} />
-          <span>Buscar</span>
+          <span>{t("common.search")}</span>
           <kbd style={{ fontSize: 10, padding: "1px 5px", border: "1px solid var(--border)", borderRadius: 3 }}>
             ⌘K
           </kbd>
@@ -143,7 +147,7 @@ export function AppTopbar() {
         <button
           type="button"
           onClick={openPalette}
-          aria-label="Buscar"
+          aria-label={t("common.search")}
           className="sm:hidden inline-flex items-center justify-center"
           style={{ width: 32, height: 32, borderRadius: "var(--radius-pill)", color: "var(--text-muted)", background: "transparent" }}
         >
@@ -153,7 +157,7 @@ export function AppTopbar() {
         <button
           type="button"
           onClick={toggle}
-          aria-label="Alternar tema"
+          aria-label={t("common.theme")}
           className="inline-flex items-center justify-center transition-colors"
           style={{
             width: 32,
@@ -169,7 +173,7 @@ export function AppTopbar() {
         </button>
         <button
           type="button"
-          aria-label="Sair"
+          aria-label={t("common.logout")}
           onClick={async () => {
             await signOut();
             navigate({ to: "/login" });

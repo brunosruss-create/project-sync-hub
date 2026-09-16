@@ -8,10 +8,12 @@ import { bindMyClient, getAffiliatePanel, saveMyAffiliatePix } from "@/lib/affil
 import {
   affiliatePublicLink,
   canShowSalesLink,
-  COMMISSION_KIND_LABEL,
-  COMMISSION_STATUS_LABEL,
+  type AffiliateCommissionKind,
+  type AffiliateCommissionStatus,
 } from "@/lib/affiliate-commission";
 import { PRODUCT_PLAN_LABELS, type ProductPlanId } from "@/lib/workspace-plan";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 export const Route = createFileRoute("/_authenticated/afiliado/")({
   component: AffiliateHomePage,
@@ -28,7 +30,21 @@ function planLabel(plan: string | null) {
   return plan || "—";
 }
 
+const KIND_KEY: Record<AffiliateCommissionKind, MessageKey> = {
+  first: "affiliate.kindFirst",
+  recurring: "affiliate.kindRecurring",
+  upgrade: "affiliate.kindUpgrade",
+  void_adjust: "affiliate.kindVoid",
+};
+const STATUS_KEY: Record<AffiliateCommissionStatus, MessageKey> = {
+  hold: "affiliate.statusHold",
+  due: "affiliate.statusDue",
+  paid: "affiliate.statusPaid",
+  void: "affiliate.statusVoid",
+};
+
 function AffiliateHomePage() {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const panelFn = useServerFn(getAffiliatePanel);
@@ -53,29 +69,29 @@ function AffiliateHomePage() {
   const pixM = useMutation({
     mutationFn: () => pixFn({ data: { pixKey, pixKeyType: pixType } }),
     onSuccess: () => {
-      toast.success("Chave PIX salva");
+      toast.success(t("affiliate.pixSaved"));
       void qc.invalidateQueries({ queryKey: ["affiliate", "panel"] });
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha"),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("affiliate.fail")),
   });
 
   const bindM = useMutation({
     mutationFn: () => bindFn({ data: { email: clientEmail } }),
     onSuccess: () => {
-      toast.success("Cliente vinculado");
+      toast.success(t("affiliate.clientBound"));
       setClientEmail("");
       void qc.invalidateQueries({ queryKey: ["affiliate", "panel"] });
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha"),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("affiliate.fail")),
   });
 
   if (q.isLoading || q.data?.needsOnboarding) {
-    return <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando…</p>;
+    return <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("affiliate.loading")}</p>;
   }
   if (q.error || !q.data?.affiliate) {
     return (
       <p style={{ fontSize: 14, color: "var(--danger)" }}>
-        {(q.error as Error | undefined)?.message || "Este login não é de afiliado."}
+        {(q.error as Error | undefined)?.message || t("affiliate.notAffiliate")}
       </p>
     );
   }
@@ -90,13 +106,13 @@ function AffiliateHomePage() {
       <div>
         <h1 style={{ fontSize: 22, fontWeight: 600 }}>{affiliate.legal_name || affiliate.name}</h1>
         <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-          Próximo repasse: <strong>{nextLabel}</strong> · 1ª {affiliate.first_month_bps / 100}% ·
-          recorrência {affiliate.recurring_bps / 100}%
+          {t("affiliate.nextPayout")}: <strong>{nextLabel}</strong> · {t("affiliate.firstMonth")} {affiliate.first_month_bps / 100}% ·
+          {t("affiliate.recurring")} {affiliate.recurring_bps / 100}%
         </p>
       </div>
 
       <section style={card}>
-        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Seu link</div>
+        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>{t("affiliate.yourLink")}</div>
         {showLink ? (
           <>
             <p style={{ fontSize: 14, wordBreak: "break-all" }}>{link}</p>
@@ -105,27 +121,27 @@ function AffiliateHomePage() {
               style={ghostBtn}
               onClick={() => {
                 void navigator.clipboard.writeText(link);
-                toast.success("Link copiado");
+                toast.success(t("affiliate.copied"));
               }}
             >
-              Copiar
+              {t("affiliate.copy")}
             </button>
           </>
         ) : (
           <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
-            O link de venda libera quando o cadastro de recebedor estiver completo.
+            {t("affiliate.linkPending")}
           </p>
         )}
       </section>
 
       <section style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
-        <Stat label="Em garantia (hold)" value={brl(totals.holdCents)} />
-        <Stat label="Neste lote" value={brl(totals.batchCents)} />
-        <Stat label="Já pago" value={brl(totals.paidCents)} />
+        <Stat label={t("affiliate.hold")} value={brl(totals.holdCents)} />
+        <Stat label={t("affiliate.batch")} value={brl(totals.batchCents)} />
+        <Stat label={t("affiliate.alreadyPaid")} value={brl(totals.paidCents)} />
       </section>
 
       <section style={card}>
-        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Chave PIX</div>
+        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>{t("affiliate.pixKey")}</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <select style={input} value={pixType} onChange={(e) => setPixType(e.target.value)}>
             <option value="cpf">CPF</option>
@@ -136,7 +152,7 @@ function AffiliateHomePage() {
           </select>
           <input style={{ ...input, minWidth: 220 }} value={pixKey} onChange={(e) => setPixKey(e.target.value)} />
           <button type="button" style={btn} disabled={pixM.isPending} onClick={() => pixM.mutate()}>
-            Salvar
+            {pixM.isPending ? t("common.saving") : t("common.save")}
           </button>
         </div>
       </section>
@@ -144,26 +160,26 @@ function AffiliateHomePage() {
       {affiliate.status === "active" ? (
         <section style={card}>
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-            Venda X1 (cliente ainda sem pagar)
+            {t("affiliate.bindTitle")}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input
               style={{ ...input, minWidth: 240 }}
-              placeholder="E-mail do cliente"
+              placeholder={t("affiliate.clientEmail")}
               value={clientEmail}
               onChange={(e) => setClientEmail(e.target.value)}
             />
             <button type="button" style={btn} disabled={bindM.isPending} onClick={() => bindM.mutate()}>
-              Vincular
+              {t("affiliate.bind")}
             </button>
           </div>
         </section>
       ) : null}
 
       <section style={card}>
-        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Clientes</div>
+        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>{t("affiliate.clients")}</div>
         {clients.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Nenhum cliente atribuído ainda.</p>
+          <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("affiliate.noClients")}</p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {clients.map((c) => (
@@ -184,9 +200,9 @@ function AffiliateHomePage() {
       </section>
 
       <section style={card}>
-        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Comissões</div>
+        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>{t("affiliate.commissions")}</div>
         {commissions.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Nenhuma fatura ainda.</p>
+          <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("affiliate.noInvoices")}</p>
         ) : (
           <ul style={{ listStyle: "none", padding: 0, margin: 0, fontSize: 13 }}>
             {commissions.map((c) => (
@@ -200,7 +216,7 @@ function AffiliateHomePage() {
                 }}
               >
                 <span>
-                  {COMMISSION_KIND_LABEL[c.kind]} · {COMMISSION_STATUS_LABEL[c.status]}
+                  {t(KIND_KEY[c.kind])} · {t(STATUS_KEY[c.status])}
                 </span>
                 <span>{brl(c.kind === "void_adjust" ? -c.commission_cents : c.commission_cents)}</span>
               </li>

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { StylizedZ } from "@/components/brand-mark";
+import { useLocale } from "@/i18n/locale-provider";
 import type { PlatformBrand } from "@/lib/platform-brand.functions";
 import {
   BellRing,
@@ -159,13 +160,14 @@ function DemoAppMark({ brand }: { brand?: PlatformBrand }) {
 }
 
 export function LiveProductDemo({ brand }: { brand?: PlatformBrand }) {
+  const { t } = useLocale();
   const { ref, stage } = useDemoStage(4, 2100);
 
   return (
     <div
       ref={ref}
       className="mkt-product-stage"
-      aria-label="Demonstração do atendimento no chatzen"
+      aria-label={t("marketing.demo.aria")}
     >
       <div className="mkt-product-glow" aria-hidden />
       <div className="mkt-app-shell">
@@ -197,11 +199,11 @@ export function LiveProductDemo({ brand }: { brand?: PlatformBrand }) {
           </aside>
           <div className="mkt-conversation-list">
             <div className="mkt-list-title">
-              <strong>Conversas</strong>
+              <strong>{t("marketing.demo.conversations")}</strong>
             </div>
-            <div className="mkt-list-search">Buscar conversa...</div>
+            <div className="mkt-list-search">{t("marketing.demo.search")}</div>
             <div className="mkt-channel-pills" aria-hidden>
-              <span className="is-on">Todos</span>
+              <span className="is-on">{t("marketing.demo.all")}</span>
               <span>WhatsApp</span>
               <span>Instagram</span>
               <span>Facebook</span>
@@ -212,21 +214,21 @@ export function LiveProductDemo({ brand }: { brand?: PlatformBrand }) {
               photo={FACES.marina}
               channel="whatsapp"
               name="Marina Costa"
-              text="Quero marcar uma avaliação"
+              text={t("marketing.demo.previewMarina")}
             />
             <ContactRow
               initials="CL"
               photo={FACES.camila}
               channel="instagram"
               name="Camila Lima"
-              text="Vi o post e quero horário"
+              text={t("marketing.demo.previewCamila")}
             />
             <ContactRow
               initials="RA"
               photo={FACES.rafael}
               channel="facebook"
               name="Rafael Alves"
-              text="Qual o horário de amanhã?"
+              text={t("marketing.demo.previewRafael")}
             />
           </div>
           <section className="mkt-chat-panel">
@@ -234,34 +236,34 @@ export function LiveProductDemo({ brand }: { brand?: PlatformBrand }) {
               <DemoAvatar initials="MC" photo={FACES.marina} channel="whatsapp" online />
               <div>
                 <strong>Marina Costa</strong>
-                <em className="mkt-chat-source">WhatsApp · online agora</em>
+                <em className="mkt-chat-source">{t("marketing.demo.onlineNow")}</em>
               </div>
-              <span className="mkt-demo-action">Transferir</span>
-              <span className="mkt-demo-action is-primary">Agendar</span>
+              <span className="mkt-demo-action">{t("marketing.demo.transfer")}</span>
+              <span className="mkt-demo-action is-primary">{t("marketing.demo.book")}</span>
             </div>
             <div className="mkt-chat-flow">
               <Bubble visible={stage >= 0} side="client">
-                Olá, quero marcar uma avaliação.
+                {t("marketing.demo.bubble1")}
               </Bubble>
               <Bubble visible={stage >= 1} side="assistant">
-                Claro, Marina. Tenho amanhã às 10h com a Ana Souza. Funciona para você?
+                {t("marketing.demo.bubble2")}
               </Bubble>
               <Bubble visible={stage >= 2} side="client">
-                Sim, pode confirmar.
+                {t("marketing.demo.bubble3")}
               </Bubble>
               <Bubble visible={stage >= 3} side="assistant">
-                Perfeito. Seu horário está confirmado.
+                {t("marketing.demo.bubble4")}
               </Bubble>
             </div>
             <div className="mkt-composer-wrap">
               <div className="mkt-composer-modes">
-                <span className="is-on">Responder</span>
-                <span>Nota interna</span>
+                <span className="is-on">{t("marketing.demo.reply")}</span>
+                <span>{t("marketing.demo.internalNote")}</span>
               </div>
               <div className="mkt-composer">
                 <Smile size={15} />
                 <Paperclip size={15} />
-                <em>Mensagem — digite / para respostas rápidas</em>
+                <em>{t("marketing.demo.composer")}</em>
                 <Mic size={15} />
                 <Clock size={15} />
                 <b>
@@ -271,24 +273,24 @@ export function LiveProductDemo({ brand }: { brand?: PlatformBrand }) {
             </div>
           </section>
           <aside className="mkt-live-context">
-            <div className="mkt-context-label">AGENDAMENTO</div>
+            <div className="mkt-context-label">{t("marketing.demo.booking")}</div>
             <div className={`mkt-calendar-card ${stage >= 3 ? "is-confirmed" : ""}`}>
               <div className="mkt-date-chip">
                 <b>05</b>
-                <span>SET</span>
+                <span>{t("marketing.demo.monthSep")}</span>
               </div>
               <div>
-                <strong>Avaliação</strong>
-                <span>10:00 · Ana Souza</span>
+                <strong>{t("marketing.demo.service")}</strong>
+                <span>{t("marketing.demo.withAna")}</span>
               </div>
               <Check size={15} />
             </div>
-            <div className="mkt-context-label">JORNADA</div>
+            <div className="mkt-context-label">{t("marketing.demo.journey")}</div>
             <div className="mkt-journey">
-              <JourneyStep done={stage >= 1} label="Mensagem recebida" />
-              <JourneyStep done={stage >= 2} label="Horário escolhido" />
-              <JourneyStep done={stage >= 3} label="Agenda confirmada" />
-              <JourneyStep done={stage >= 4} label="Lembrete programado" />
+              <JourneyStep done={stage >= 1} label={t("marketing.demo.stepReceived")} />
+              <JourneyStep done={stage >= 2} label={t("marketing.demo.stepPicked")} />
+              <JourneyStep done={stage >= 3} label={t("marketing.demo.stepConfirmed")} />
+              <JourneyStep done={stage >= 4} label={t("marketing.demo.stepReminder")} />
             </div>
           </aside>
         </div>
@@ -297,8 +299,8 @@ export function LiveProductDemo({ brand }: { brand?: PlatformBrand }) {
             <Check size={14} />
           </span>
           <div>
-            <strong>Agendamento confirmado</strong>
-            <small>A agenda foi atualizada em tempo real</small>
+            <strong>{t("marketing.demo.toastTitle")}</strong>
+            <small>{t("marketing.demo.toastBody")}</small>
           </div>
         </div>
       </div>
@@ -307,6 +309,7 @@ export function LiveProductDemo({ brand }: { brand?: PlatformBrand }) {
 }
 
 function AppTop() {
+  const { t } = useLocale();
   return (
     <div className="mkt-app-top">
       <div className="mkt-window-dots">
@@ -316,7 +319,7 @@ function AppTop() {
       </div>
       <div className="mkt-app-url">app.chatzen.online</div>
       <div className="mkt-app-live">
-        <span /> sistema ativo
+        <span /> {t("marketing.demo.live")}
       </div>
     </div>
   );
@@ -401,15 +404,16 @@ function SceneShell({ title, children }: { title: string; children: React.ReactN
 }
 
 function ConversationScene() {
+  const { t } = useLocale();
   const { ref, stage } = useDemoStage(3);
   return (
     <div ref={ref}>
-      <SceneShell title="Atendimento ao vivo">
+      <SceneShell title={t("marketing.demo.sceneLive")}>
         <div className="mkt-mini-person">
           <DemoAvatar initials="MC" photo={FACES.marina} channel="whatsapp" size={34} online />
           <div>
             <b>Marina Costa</b>
-            <span>WhatsApp · agora</span>
+            <span>{t("marketing.demo.whatsappNow")}</span>
           </div>
         </div>
         <div className="mkt-mini-channels" aria-hidden>
@@ -425,10 +429,10 @@ function ConversationScene() {
         </div>
         <div className="mkt-mini-chat">
           <Bubble visible={stage >= 0} side="client">
-            Vocês fazem avaliação?
+            {t("marketing.demo.miniBubble1")}
           </Bubble>
           <Bubble visible={stage >= 1} side="assistant">
-            Fazemos sim. Posso encontrar um horário para você.
+            {t("marketing.demo.miniBubble2")}
           </Bubble>
           <div className={`mkt-typing ${stage === 2 ? "is-visible" : ""}`}>
             <i />
@@ -436,7 +440,7 @@ function ConversationScene() {
             <i />
           </div>
           <Bubble visible={stage >= 3} side="assistant">
-            Prefere manhã ou tarde?
+            {t("marketing.demo.miniBubble3")}
           </Bubble>
         </div>
       </SceneShell>
@@ -445,28 +449,29 @@ function ConversationScene() {
 }
 
 function ScheduleScene() {
+  const { t } = useLocale();
   const { ref, stage } = useDemoStage(2);
   return (
     <div ref={ref}>
-      <SceneShell title="Agenda">
+      <SceneShell title={t("marketing.demo.sceneSchedule")}>
         <div className="mkt-calendar-head">
           <i>
             <ChevronLeft size={14} />
           </i>
-          <b>5 de setembro</b>
-          <span>Hoje</span>
+          <b>{t("marketing.demo.dateSep5")}</b>
+          <span>{t("marketing.demo.today")}</span>
         </div>
         <div className="mkt-time-grid">
           {["09:00", "10:00", "11:00", "12:00"].map((time) => (
             <span key={time}>{time}</span>
           ))}
           <div className={`mkt-created-slot ${stage >= 1 ? "is-visible" : ""}`}>
-            <strong>Avaliação · Marina</strong>
-            <small>10:00 – 11:00 · Ana Souza</small>
+            <strong>{t("marketing.demo.slotMarina")}</strong>
+            <small>{t("marketing.demo.slotTime")}</small>
           </div>
         </div>
         <div className={`mkt-inline-confirm ${stage >= 2 ? "is-visible" : ""}`}>
-          <Check size={13} /> Horário confirmado
+          <Check size={13} /> {t("marketing.demo.slotConfirmed")}
         </div>
       </SceneShell>
     </div>
@@ -474,12 +479,18 @@ function ScheduleScene() {
 }
 
 function KanbanScene() {
+  const { t } = useLocale();
   const { ref, stage } = useDemoStage(2, 2500);
+  const columns = [
+    t("marketing.demo.kanbanWaiting"),
+    t("marketing.demo.kanbanActive"),
+    t("marketing.demo.kanbanBooked"),
+  ];
   return (
     <div ref={ref}>
-      <SceneShell title="Fluxo do atendimento">
+      <SceneShell title={t("marketing.demo.sceneKanban")}>
         <div className="mkt-kanban">
-          {["Aguardando", "Em atendimento", "Agendado"].map((column, index) => (
+          {columns.map((column, index) => (
             <div className="mkt-kanban-column" key={column}>
               <div>
                 <span />
@@ -489,14 +500,14 @@ function KanbanScene() {
                 <div className="mkt-kanban-card">
                   <DemoAvatar initials="MC" photo={FACES.marina} channel="whatsapp" size={40} />
                   <b>Marina Costa</b>
-                  <small>WhatsApp · amanhã 10h</small>
+                  <small>{t("marketing.demo.kanbanMeta")}</small>
                 </div>
               )}
             </div>
           ))}
         </div>
         <div className="mkt-transfer-note">
-          <UsersRound size={14} /> Contexto preservado em cada movimento
+          <UsersRound size={14} /> {t("marketing.demo.kanbanNote")}
         </div>
       </SceneShell>
     </div>
@@ -504,15 +515,16 @@ function KanbanScene() {
 }
 
 function TimelineScene() {
+  const { t } = useLocale();
   const { ref, stage } = useDemoStage(3);
   const items = [
-    { icon: Check, title: "Confirmação", detail: "Enviada após o agendamento" },
-    { icon: BellRing, title: "Lembrete", detail: "Programado para amanhã às 10h" },
-    { icon: MessageCircle, title: "Pesquisa", detail: "Após o atendimento" },
+    { icon: Check, title: t("marketing.demo.tlConfirmTitle"), detail: t("marketing.demo.tlConfirmDetail") },
+    { icon: BellRing, title: t("marketing.demo.tlRemindTitle"), detail: t("marketing.demo.tlRemindDetail") },
+    { icon: MessageCircle, title: t("marketing.demo.tlSurveyTitle"), detail: t("marketing.demo.tlSurveyDetail") },
   ];
   return (
     <div ref={ref}>
-      <SceneShell title="Jornada automática">
+      <SceneShell title={t("marketing.demo.sceneTimeline")}>
         <div className="mkt-auto-timeline">
           {items.map(({ icon: Icon, title, detail }, index) => (
             <div key={title} className={stage >= index + 1 ? "is-visible" : ""}>
@@ -523,7 +535,7 @@ function TimelineScene() {
                 <b>{title}</b>
                 <small>{detail}</small>
               </div>
-              <em>{index === 0 ? "enviado" : "automático"}</em>
+              <em>{index === 0 ? t("marketing.demo.tlSent") : t("marketing.demo.tlAuto")}</em>
             </div>
           ))}
         </div>
@@ -533,17 +545,19 @@ function TimelineScene() {
 }
 
 function SettingsScene() {
+  const { t } = useLocale();
   const { ref, stage } = useDemoStage(3);
+  const rows = [
+    [t("marketing.demo.setServices"), t("marketing.demo.setServicesVal")],
+    [t("marketing.demo.setPros"), t("marketing.demo.setProsVal")],
+    [t("marketing.demo.setHours"), t("marketing.demo.setHoursVal")],
+    [t("marketing.demo.setTeam"), t("marketing.demo.setTeamVal")],
+  ];
   return (
     <div ref={ref}>
-      <SceneShell title="Rotina do negócio">
+      <SceneShell title={t("marketing.demo.sceneSettings")}>
         <div className="mkt-settings-list">
-          {[
-            ["Serviços", "Avaliação, horário e retorno"],
-            ["Profissionais", "Ana Souza e Bruno Lima"],
-            ["Horários", "Segunda a sexta · 08h às 18h"],
-            ["Equipe", "Recepção e Comercial"],
-          ].map(([label, value], index) => (
+          {rows.map(([label, value], index) => (
             <div key={label} className={stage >= index ? "is-ready" : ""}>
               <span>
                 {index === 0 ? (

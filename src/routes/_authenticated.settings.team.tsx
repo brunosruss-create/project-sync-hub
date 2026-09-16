@@ -29,6 +29,7 @@ import { DepartmentsPanel } from "@/features/settings/departments-panel";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { UpgradeCta } from "@/features/settings/upgrade-cta";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/_authenticated/settings/team")({
   component: () => (
@@ -61,6 +62,7 @@ function Stepper({
   onChange: (v: number) => void;
   disabled?: boolean;
 }) {
+  const { t } = useLocale();
   const btn = (enabled: boolean): React.CSSProperties => ({
     width: 22,
     height: 22,
@@ -80,7 +82,7 @@ function Stepper({
     <span className="inline-flex items-center" style={{ gap: 4 }}>
       <button
         type="button"
-        aria-label="Diminuir peso"
+        aria-label={t("team.decreaseWeight")}
         disabled={!canDec}
         onClick={() => onChange(value - 1)}
         style={btn(canDec)}
@@ -99,7 +101,7 @@ function Stepper({
       </span>
       <button
         type="button"
-        aria-label="Aumentar peso"
+        aria-label={t("team.increaseWeight")}
         disabled={!canInc}
         onClick={() => onChange(value + 1)}
         style={btn(canInc)}
@@ -129,6 +131,7 @@ const MEMBER_STATUS_VARIANT: Record<"active" | "inactive", "success" | "neutral"
 };
 
 function TeamPage() {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const { caps, data: planState } = useWorkspacePlan();
   const { isSuperAdmin } = useIsSuperAdmin();
@@ -167,11 +170,11 @@ function TeamPage() {
       role: Role;
     }) => createFn({ data: input }),
     onSuccess: () => {
-      toast.success("Membro criado");
+      toast.success(t("team.created"));
       setOpenInvite(false);
       invalidate();
     },
-    onError: (e: Error) => toast.error("Não foi possível criar", { description: e.message }),
+    onError: (e: Error) => toast.error(t("team.createFail"), { description: e.message }),
   });
 
   const updateM = useMutation({
@@ -184,10 +187,10 @@ function TeamPage() {
       department_id?: string | null;
     }) => updateFn({ data: input }),
     onSuccess: () => {
-      toast.success("Atualizado");
+      toast.success(t("team.updated"));
       invalidate();
     },
-    onError: (e: Error) => toast.error("Falha ao atualizar", { description: e.message }),
+    onError: (e: Error) => toast.error(t("team.updateFail"), { description: e.message }),
   });
 
   /**
@@ -201,16 +204,16 @@ function TeamPage() {
       rotation_weight?: number;
     }) => updateFn({ data: input }),
     onSuccess: () => invalidate(),
-    onError: (e: Error) => toast.error("Falha ao atualizar o rodízio", { description: e.message }),
+    onError: (e: Error) => toast.error(t("team.rotationFail"), { description: e.message }),
   });
 
   const removeM = useMutation({
     mutationFn: (member_user_id: string) => removeFn({ data: { member_user_id } }),
     onSuccess: () => {
-      toast.success("Membro removido");
+      toast.success(t("team.removed"));
       invalidate();
     },
-    onError: (e: Error) => toast.error("Falha ao remover", { description: e.message }),
+    onError: (e: Error) => toast.error(t("team.removeFail"), { description: e.message }),
   });
 
   const members = listQ.data ?? [];
@@ -234,8 +237,8 @@ function TeamPage() {
 
   return (
     <SettingsLayout
-      title="Atendentes"
-      description="Quem faz login e para quem você transfere conversas. Departamentos ficam nesta página. Profissionais da Agenda são outra lista."
+      title={t("team.title")}
+      description={t("team.description")}
     >
       <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
         <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
@@ -417,7 +420,7 @@ function TeamPage() {
                     linha continua idêntica ao que era antes da feature. */}
                 {caps.departments && departments.length > 0 && (
                   <select
-                    aria-label={`Departamento de ${m.full_name || m.email}`}
+                    aria-label={t("team.deptOf", { name: m.full_name || m.email })}
                     value={m.department_id ?? ""}
                     disabled={updateM.isPending}
                     onChange={(e) =>
@@ -428,7 +431,7 @@ function TeamPage() {
                     }
                     style={{ ...inputStyle, width: 150, height: 28, fontSize: 12 }}
                   >
-                    <option value="">Sem departamento</option>
+                    <option value="">{t("team.noDept")}</option>
                     {departments.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.name}
@@ -496,7 +499,7 @@ function TeamPage() {
                       })
                     }
                   />
-                  {m.is_owner ? "Também recebo conversas" : "Recebe conversas automaticamente"}
+                  {m.is_owner ? t("team.alsoReceive") : t("team.autoReceive")}
                 </label>
 
                 {m.rotation_enabled && m.active && (
@@ -510,12 +513,12 @@ function TeamPage() {
                     />
                     <span>
                       {eligible.length === 1
-                        ? "recebe todas as conversas"
-                        : `a cada ${totalWeight} conversas, recebe ${m.rotation_weight}`}
+                        ? t("team.rotationAll")
+                        : t("team.rotationShare", { total: totalWeight, n: m.rotation_weight })}
                     </span>
                   </>
                 )}
-                {!m.rotation_enabled && m.active && <span>fora do rodízio</span>}
+                {!m.rotation_enabled && m.active && <span>{t("team.outOfRotation")}</span>}
               </div>
               ) : null}
               </div>
@@ -548,14 +551,16 @@ function TeamPage() {
         }}
         title={
           confirm?.kind === "remove"
-            ? `Remover ${confirm.member.full_name || confirm.member.email}?`
-            : "Alterar status?"
+            ? t("team.removeMember", { name: confirm.member.full_name || confirm.member.email })
+            : t("team.changeStatus")
         }
         description={
           confirm?.kind === "remove"
-            ? "A conta do agente será excluída e ele perderá o acesso. Esta ação não pode ser desfeita."
+            ? t("team.deleteAgentBody")
             : confirm?.kind === "toggle"
-              ? `O membro ${confirm.member.active ? "perderá" : "recuperará"} o acesso ao workspace.`
+              ? t("team.toggleAccess", {
+                  verb: confirm.member.active ? t("team.willLose") : t("team.willRegain"),
+                })
               : undefined
         }
         destructive={confirm?.kind === "remove"}
@@ -668,6 +673,7 @@ function InviteModal({
   onSubmit: (input: { email: string; password: string; full_name: string; role: Role }) => void;
   loading: boolean;
 }) {
+  const { t } = useLocale();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [fullName, setFullName] = React.useState("");
@@ -681,13 +687,13 @@ function InviteModal({
       onOpenChange={(o) => {
         if (!o && !loading) onClose();
       }}
-      title="Adicionar membro"
-      description="Crie o acesso de um novo agente ou manager ao workspace."
+      title={t("team.addMember")}
+      description={t("team.addMemberBody")}
       size="sm"
       footer={
         <>
           <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button
             type="button"
@@ -696,17 +702,17 @@ function InviteModal({
           >
             {loading ? (
               <>
-                <Loader2 size={14} className="animate-spin" /> Criando…
+                <Loader2 size={14} className="animate-spin" /> {t("team.creating")}
               </>
             ) : (
-              "Criar conta"
+              t("team.createAccount")
             )}
           </Button>
         </>
       }
     >
       <div className="flex flex-col" style={{ gap: 12 }}>
-        <Field label="Nome completo">
+        <Field label={t("team.fullName")}>
           <input
             style={inputStyle}
             name="zf-invite-name"
@@ -715,11 +721,11 @@ function InviteModal({
             spellCheck={false}
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="Maria Silva"
+            placeholder={t("team.namePh")}
             autoFocus
           />
         </Field>
-        <Field label="Email">
+        <Field label={t("common.email")}>
           <input
             style={inputStyle}
             name="zf-invite-email"
@@ -727,10 +733,10 @@ function InviteModal({
             value={email}
             type="email"
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="pessoa@empresa.com"
+            placeholder={t("team.emailPh")}
           />
         </Field>
-        <Field label="Senha temporária (mínimo 6 caracteres)">
+        <Field label={t("team.tempPassword")}>
           <input
             style={inputStyle}
             name="zf-invite-password"
@@ -738,22 +744,21 @@ function InviteModal({
             value={password}
             type="text"
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="ex: chatzen2026"
+            placeholder={t("team.passwordPh")}
           />
         </Field>
-        <Field label="Permissão">
+        <Field label={t("team.permission")}>
           <select
             style={inputStyle}
             value={role}
             onChange={(e) => setRole(e.target.value as Role)}
           >
-            <option value="agent">Agente — só atende conversas</option>
-            <option value="manager">Manager — acesso total</option>
+            <option value="agent">{t("team.agentRole")}</option>
+            <option value="manager">{t("team.managerRole")}</option>
           </select>
         </Field>
         <p style={{ fontSize: 11, color: "var(--text-muted)" }}>
-          O membro receberá esses dados de você e poderá entrar com email + senha. Ele
-          atenderá o mesmo WhatsApp e verá a mesma caixa de entrada do workspace.
+          {t("team.inviteHint")}
         </p>
       </div>
     </Modal>

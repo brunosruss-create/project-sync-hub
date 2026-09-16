@@ -1,8 +1,9 @@
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import type { SupportTicketMessageRow } from "@/features/support/support-ticket-row";
-import { authorLabel } from "@/features/support/support-labels";
 import type { SupportTicketAuthorType } from "@/lib/support-ticket-transitions";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 const BUBBLE: Record<SupportTicketAuthorType, React.CSSProperties> = {
   usuario: {
@@ -27,6 +28,13 @@ const BUBBLE: Record<SupportTicketAuthorType, React.CSSProperties> = {
   },
 };
 
+const AUTHOR_KEY: Record<SupportTicketAuthorType, MessageKey> = {
+  usuario: "support.author.you",
+  ia: "support.author.assistant",
+  agente: "support.author.agent",
+  sistema: "support.author.system",
+};
+
 export function TicketThread({
   messages,
   viewer,
@@ -34,10 +42,11 @@ export function TicketThread({
   messages: SupportTicketMessageRow[];
   viewer: "user" | "admin";
 }) {
+  const { t, formatDate } = useLocale();
   if (!messages.length) {
     return (
       <p style={{ fontSize: 13, color: "var(--text-muted)", textAlign: "center", padding: 24 }}>
-        Nenhuma mensagem ainda.
+        {t("support.emptyThread")}
       </p>
     );
   }
@@ -45,6 +54,10 @@ export function TicketThread({
     <div className="flex flex-col" style={{ gap: 10 }}>
       {messages.map((m) => {
         const isSystem = m.author_type === "sistema";
+        const who =
+          m.author_type === "usuario" && viewer === "admin"
+            ? t("support.author.client")
+            : t(AUTHOR_KEY[m.author_type]);
         return (
           <div
             key={m.id}
@@ -58,13 +71,10 @@ export function TicketThread({
             {!isSystem && (
               <div className="flex items-center" style={{ gap: 6, marginBottom: 4 }}>
                 <Badge variant={m.internal ? "warning" : "neutral"}>
-                  {m.internal ? "Nota interna" : authorLabel(m.author_type, viewer)}
+                  {m.internal ? t("support.internalNote") : who}
                 </Badge>
                 <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                  {new Date(m.created_at).toLocaleString("pt-BR", {
-                    dateStyle: "short",
-                    timeStyle: "short",
-                  })}
+                  {formatDate(new Date(m.created_at))}
                 </span>
               </div>
             )}
@@ -81,10 +91,7 @@ export function TicketThread({
             </p>
             {isSystem && (
               <p style={{ fontSize: 11, color: "var(--text-muted)", textAlign: "center", margin: "2px 0 0" }}>
-                {new Date(m.created_at).toLocaleString("pt-BR", {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
+                {formatDate(new Date(m.created_at))}
               </p>
             )}
           </div>

@@ -13,6 +13,7 @@
 //
 // Módulo puro (sem I/O), no mesmo espírito de working-hours.ts.
 
+import { localeToBcp47, parseUiLocale, type UiLocale } from "@/i18n/locales";
 import { zonedToUtc } from "@/features/schedule/tz";
 import { isWithinWorkingHours, type NormalizedHours } from "@/lib/working-hours";
 
@@ -157,20 +158,12 @@ function addCalendarDays(dateIso: string, n: number): string {
   return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(next.getUTCDate()).padStart(2, "0")}`;
 }
 
-const WEEKDAY_SHORT: Record<string, string> = {
-  Sun: "Dom",
-  Mon: "Seg",
-  Tue: "Ter",
-  Wed: "Qua",
-  Thu: "Qui",
-  Fri: "Sex",
-  Sat: "Sáb",
-};
-
-function weekdayShort(dateIso: string, tz: string): string {
+function weekdayShort(dateIso: string, tz: string, locale: UiLocale): string {
   const noon = slotToUtc(dateIso, "12:00", tz);
-  const wd = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(noon);
-  return WEEKDAY_SHORT[wd] ?? wd;
+  return new Intl.DateTimeFormat(localeToBcp47(locale), {
+    timeZone: tz,
+    weekday: "short",
+  }).format(noon);
 }
 
 export type OpenSlot = { dateIso: string; time: string };
@@ -225,8 +218,13 @@ export function nextOpenSlots(params: NextOpenSlotsParams): OpenSlot[] {
 }
 
 /** "Ter 08/09 09:00, 09:30; Qua 09/09 14:00" — vazio vira texto explícito. */
-export function formatOpenSlotsForPrompt(slots: OpenSlot[], tz: string): string {
+export function formatOpenSlotsForPrompt(
+  slots: OpenSlot[],
+  tz: string,
+  locale: UiLocale | string = "pt",
+): string {
   if (slots.length === 0) return "nenhum no período";
+  const loc = parseUiLocale(locale);
   const groups: { dateIso: string; times: string[] }[] = [];
   for (const s of slots) {
     const last = groups[groups.length - 1];
@@ -236,7 +234,7 @@ export function formatOpenSlotsForPrompt(slots: OpenSlot[], tz: string): string 
   return groups
     .map((g) => {
       const [, mo, da] = g.dateIso.split("-");
-      return `${weekdayShort(g.dateIso, tz)} ${da}/${mo} ${g.times.join(", ")}`;
+      return `${weekdayShort(g.dateIso, tz, loc)} ${da}/${mo} ${g.times.join(", ")}`;
     })
     .join("; ");
 }

@@ -4,7 +4,9 @@ import { Clock, MessageCircle, CalendarCheck, AlertTriangle, CheckCircle2, Inbox
 import { ContactCard } from "./contact-card";
 import { EmptyState as SharedEmptyState } from "@/components/empty-state";
 import type { ContactCard as Contact, KanbanColumnDef } from "./data";
+import { kanbanColumnLabel } from "./data";
 import type { OpenAppointmentRef } from "./use-open-appointments-by-contact";
+import { useLocale } from "@/i18n/locale-provider";
 
 // Ícone fixo das colunas de sistema. O quadro do dia não é personalizável.
 export const SYSTEM_COLUMN_ICON: Record<string, LucideIcon> = {
@@ -16,41 +18,26 @@ export const SYSTEM_COLUMN_ICON: Record<string, LucideIcon> = {
   resolved: CheckCircle2,
 };
 
-const EMPTY_STATES: Record<string, { title: string; subtitle: string }> = {
-  waiting: {
-    title: "Nenhuma conversa aguardando",
-    subtitle: "Mensagens novas do WhatsApp aparecem aqui automaticamente.",
-  },
-  in_progress: {
-    title: "Sem atendimentos em andamento",
-    subtitle: "A IA ou um atendente conversando aparece aqui.",
-  },
-  waiting_human: {
-    title: "Ninguém na fila humana",
-    subtitle: "Quando a IA transfere, o card vem para cá.",
-  },
-  scheduled: {
-    title: "Nenhum agendamento confirmado",
-    subtitle: "Contatos com horário marcado aparecem aqui.",
-  },
-  urgent: {
-    title: "Nenhum follow-up no momento",
-    subtitle: "Conversas para retomar depois aparecem aqui.",
-  },
+const EMPTY_STATE_KEYS: Record<string, { title: "inbox.emptyWaitingTitle" | "inbox.emptyInProgressTitle" | "inbox.emptyWaitingHumanTitle" | "inbox.emptyScheduledTitle" | "inbox.emptyFollowupTitle"; body: "inbox.emptyWaitingBody" | "inbox.emptyInProgressBody" | "inbox.emptyWaitingHumanBody" | "inbox.emptyScheduledBody" | "inbox.emptyFollowupBody" }> = {
+  waiting: { title: "inbox.emptyWaitingTitle", body: "inbox.emptyWaitingBody" },
+  in_progress: { title: "inbox.emptyInProgressTitle", body: "inbox.emptyInProgressBody" },
+  waiting_human: { title: "inbox.emptyWaitingHumanTitle", body: "inbox.emptyWaitingHumanBody" },
+  scheduled: { title: "inbox.emptyScheduledTitle", body: "inbox.emptyScheduledBody" },
+  urgent: { title: "inbox.emptyFollowupTitle", body: "inbox.emptyFollowupBody" },
 };
 
 function ColumnEmptyState({ slug }: { slug: string }) {
-  const state = EMPTY_STATES[slug] ?? {
-    title: "Nenhum card aqui",
-    subtitle: "Arraste conversas para esta coluna.",
-  };
+  const { t } = useLocale();
+  const keys = EMPTY_STATE_KEYS[slug];
+  const title = keys ? t(keys.title) : t("inbox.emptyColumnTitle");
+  const description = keys ? t(keys.body) : t("inbox.emptyColumnBody");
   const Icon = SYSTEM_COLUMN_ICON[slug] ?? Inbox;
   return (
     <div style={{ padding: "20px 16px" }}>
       <SharedEmptyState
         icon={<Icon size={32} style={{ color: "var(--text-muted)" }} />}
-        title={state.title}
-        description={state.subtitle}
+        title={title}
+        description={description}
       />
     </div>
   );
@@ -72,6 +59,7 @@ export function KanbanColumn({
   followupByContact,
   attendanceByContact,
 }: Props) {
+  const { locale } = useLocale();
   const { id, slug, label, emoji, color, is_system } = column;
   const SystemIcon = is_system ? SYSTEM_COLUMN_ICON[slug] : undefined;
   const { setNodeRef, isOver } = useDroppable({ id: slug });
@@ -138,7 +126,7 @@ export function KanbanColumn({
           ) : (
             <span>{emoji}</span>
           )}
-          {label}
+          {kanbanColumnLabel(slug, locale, label)}
         </div>
         <div className="flex items-center" style={{ gap: 6 }}>
           <span

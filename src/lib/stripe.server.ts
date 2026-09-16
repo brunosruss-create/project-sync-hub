@@ -12,6 +12,7 @@ import type { ProductPlanId } from "@/lib/workspace-plan";
 import { normalizeProductPlan } from "@/lib/workspace-plan";
 import { RANK } from "@/lib/plan-upgrade";
 import { loadAffiliateIdForOwner } from "@/lib/affiliates.server";
+import { loadOwnerI18n, stripeCheckoutLocale } from "@/lib/workspace-i18n.server";
 import {
   loadStripeConfig,
   saveStripeSettings,
@@ -316,11 +317,12 @@ export async function startCheckoutOrUpgrade(opts: {
     plan: opts.plan,
     ...(affId ? { affiliate_id: affId } : {}),
   };
+  const ownerI18n = await loadOwnerI18n(opts.ownerId);
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer: customerId,
     client_reference_id: opts.ownerId,
-    locale: "pt-BR",
+    locale: stripeCheckoutLocale(ownerI18n.uiLocale),
     line_items: [{ price: priceId, quantity: 1 }],
     success_url: `${base}/settings/plano?ok=1&sid={CHECKOUT_SESSION_ID}`,
     cancel_url: `${base}/settings/plano`,

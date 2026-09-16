@@ -11,10 +11,7 @@ import {
   textareaStyle,
 } from "@/features/settings/settings-layout";
 import {
-  CATEGORY_LABEL,
-  PRIORITY_LABEL,
   PRIORITY_VARIANT,
-  STATUS_LABEL,
   STATUS_VARIANT,
 } from "@/features/support/support-labels";
 import { TicketThread } from "@/features/support/ticket-thread";
@@ -25,12 +22,15 @@ import {
   updateTicketStatus,
 } from "@/lib/support-tickets.functions";
 import { canUserTransition } from "@/lib/support-ticket-transitions";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 export const Route = createFileRoute("/_authenticated/settings/suporte/$ticketId")({
   component: SupportTicketDetailPage,
 });
 
 function SupportTicketDetailPage() {
+  const { t, formatDate } = useLocale();
   const { ticketId } = Route.useParams();
   const qc = useQueryClient();
   const getFn = useServerFn(getTicket);
@@ -60,43 +60,43 @@ function SupportTicketDetailPage() {
     onSuccess: () => {
       setDraft("");
       invalidate();
-      toast.success("Mensagem enviada");
+      toast.success(t("support.sent"));
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha ao enviar"),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("support.sendFail")),
   });
 
   const resolveM = useMutation({
     mutationFn: () => statusFn({ data: { ticketId, status: "resolvido" } }),
     onSuccess: () => {
       invalidate();
-      toast.success("Ticket marcado como resolvido");
+      toast.success(t("support.markedResolved"));
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Não foi possível resolver"),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("support.resolveFail")),
   });
 
   const csatM = useMutation({
     mutationFn: (score: number) => csatFn({ data: { ticketId, score } }),
     onSuccess: () => {
       invalidate();
-      toast.success("Obrigado pela avaliação");
+      toast.success(t("support.thanksCsat"));
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha ao avaliar"),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("support.csatFail")),
   });
 
   if (q.isLoading) {
     return (
-      <SettingsLayout title="Ticket">
-        <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando…</p>
+      <SettingsLayout title={t("support.ticket")}>
+        <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("common.loading")}</p>
       </SettingsLayout>
     );
   }
   if (q.error || !q.data) {
     return (
-      <SettingsLayout title="Ticket">
+      <SettingsLayout title={t("support.ticket")}>
         <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
-          Ticket não encontrado.{" "}
+          {t("support.notFound")}{" "}
           <Link to="/settings/suporte" style={{ color: "var(--brand-400)" }}>
-            Voltar
+            {t("common.back")}
           </Link>
         </p>
       </SettingsLayout>
@@ -112,13 +112,12 @@ function SupportTicketDetailPage() {
   return (
     <SettingsLayout
       title={ticket.subject}
-      description={`${CATEGORY_LABEL[ticket.category]} · atualizado em ${new Date(ticket.updated_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`}
+      description={`${t(`support.category.${ticket.category}` as MessageKey)} · ${formatDate(new Date(ticket.updated_at))}`}
       footer={
         canReply ? (
           <div className="flex flex-col" style={{ gap: 8, width: "100%" }}>
             <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0, lineHeight: 1.45 }}>
-              A assistente do ChatZen lê e responde neste ticket. Se precisar de uma pessoa, é só
-              escrever.
+              {t("support.composerHint")}
             </p>
             <Field>
               <textarea
@@ -127,8 +126,8 @@ function SupportTicketDetailPage() {
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={
                   ticket.status === "resolvido" || ticket.status === "fechado"
-                    ? "Escreva para reabrir o ticket…"
-                    : "Escreva sua dúvida…"
+                    ? t("support.placeholderReopen")
+                    : t("support.placeholderAsk")
                 }
                 rows={4}
               />
@@ -139,7 +138,7 @@ function SupportTicketDetailPage() {
                 disabled={sendM.isPending || draft.trim().length < 1}
                 onClick={() => sendM.mutate()}
               >
-                Enviar
+                {t("support.send")}
               </Button>
             </div>
           </div>
@@ -147,11 +146,11 @@ function SupportTicketDetailPage() {
       }
     >
       <Link to="/settings/suporte" style={{ fontSize: 13, color: "var(--brand-400)" }}>
-        ← Tickets
+        {t("support.backToList")}
       </Link>
       <div className="flex items-center" style={{ gap: 8, margin: "12px 0 16px", flexWrap: "wrap" }}>
-        <Badge variant={STATUS_VARIANT[ticket.status]}>{STATUS_LABEL[ticket.status]}</Badge>
-        <Badge variant={PRIORITY_VARIANT[ticket.priority]}>{PRIORITY_LABEL[ticket.priority]}</Badge>
+        <Badge variant={STATUS_VARIANT[ticket.status]}>{t(`support.status.${ticket.status}` as MessageKey)}</Badge>
+        <Badge variant={PRIORITY_VARIANT[ticket.priority]}>{t(`support.priority.${ticket.priority}` as MessageKey)}</Badge>
         {canResolve && (
           <Button
             type="button"
@@ -160,7 +159,7 @@ function SupportTicketDetailPage() {
             disabled={resolveM.isPending}
             onClick={() => resolveM.mutate()}
           >
-            Isso resolveu
+            {t("support.resolvedThis")}
           </Button>
         )}
       </div>
@@ -175,7 +174,7 @@ function SupportTicketDetailPage() {
           }}
         >
           <p style={{ fontSize: 13, fontWeight: 500, margin: "0 0 8px" }}>
-            Como foi o atendimento?
+            {t("support.csatAsk")}
           </p>
           <div className="flex" style={{ gap: 6 }}>
             {[1, 2, 3, 4, 5].map((n) => (
@@ -195,7 +194,7 @@ function SupportTicketDetailPage() {
       )}
       {ticket.csat != null && (
         <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 12 }}>
-          Sua avaliação: {ticket.csat}/5
+          {t("support.yourScore", { n: ticket.csat })}
         </p>
       )}
 

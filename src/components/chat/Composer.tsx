@@ -22,6 +22,7 @@ import Picker from "@emoji-mart/react";
 import emojiData from "@emoji-mart/data";
 import { toast } from "sonner";
 import { renderTemplate } from "@/lib/message-templates";
+import { useLocale } from "@/i18n/locale-provider";
 
 const MAX_CHARS = 4096;
 const MAX_RECORD_MS = 5 * 60 * 1000;
@@ -105,6 +106,7 @@ export type QuickReplyOption = {
 };
 
 export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendAttachments, onSendAudio, replyingTo, onCancelReply, mode = "reply", onModeChange, quickReplies = [], templateVars, templatesEnabled = false, onOpenTemplates, onOpenWaInteractive, mentionCandidates = [], onMentionsChange, onTyping, onSchedule, onOpenCatalog }: Props) {
+  const { t, locale } = useLocale();
   const isNote = mode === "note";
   const hasQuickReplies = quickReplies.length > 0;
   const hasText = draft.trim().length > 0;
@@ -405,7 +407,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
   const sendAttachments = async () => {
     if (sendingAttach) return;
     if (!onSendAttachments) {
-      toast.error("Envio de anexo indisponível.");
+      toast.error(t("inbox.attachUnavailable"));
       return;
     }
     setSendingAttach(true);
@@ -413,7 +415,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
       await onSendAttachments(attachments.map((a) => a.file), caption);
       clearAttachments();
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao enviar anexo.");
+      toast.error(e?.message ?? t("inbox.attachFail"));
     } finally {
       setSendingAttach(false);
     }
@@ -454,17 +456,17 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
   const startRecording = async () => {
     if (isRecording) return;
     if (!navigator.mediaDevices?.getUserMedia) {
-      toast.error("Microfone indisponível neste navegador.");
+      toast.error(t("inbox.micUnavailable"));
       return;
     }
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (err: any) {
-      if (err?.name === "NotAllowedError") toast.error("Permissão de microfone negada.");
-      else if (err?.name === "NotFoundError") toast.error("Nenhum microfone encontrado.");
-      else if (err?.name === "NotReadableError") toast.error("Microfone em uso por outro app.");
-      else toast.error("Não foi possível acessar o microfone.");
+      if (err?.name === "NotAllowedError") toast.error(t("inbox.micDenied"));
+      else if (err?.name === "NotFoundError") toast.error(t("inbox.micNotFound"));
+      else if (err?.name === "NotReadableError") toast.error(t("inbox.micBusy"));
+      else toast.error(t("inbox.micAccessFail"));
       return;
     }
     try {
@@ -487,10 +489,10 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
         if (blob.size > 0) {
           setAudioPreview({ blob, url: URL.createObjectURL(blob), ms });
         } else {
-          toast.error("Áudio vazio. Tente novamente.");
+          toast.error(t("inbox.emptyAudio"));
         }
       };
-      rec.onerror = () => toast.error("Erro ao gravar áudio.");
+      rec.onerror = () => toast.error(t("inbox.recordError"));
       rec.start(250);
       recStartRef.current = Date.now();
       setRecordMs(0);
@@ -503,7 +505,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
       }, MAX_RECORD_MS);
     } catch (e: any) {
       stream.getTracks().forEach((t) => t.stop());
-      toast.error(e?.message ?? "Falha ao iniciar gravação.");
+      toast.error(e?.message ?? t("inbox.recordStartFail"));
     }
   };
 
@@ -535,7 +537,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
   const sendAudio = async () => {
     if (sendingAudio || !audioPreview) return;
     if (!onSendAudio) {
-      toast.error("Envio de áudio indisponível.");
+      toast.error(t("inbox.audioUnavailable"));
       return;
     }
     setSendingAudio(true);
@@ -544,7 +546,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
     try {
       await onSendAudio(blob);
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao enviar áudio.");
+      toast.error(e?.message ?? t("inbox.audioSendFail"));
     } finally {
       setSendingAudio(false);
     }
@@ -602,7 +604,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
         <button
           type="button"
           onClick={cancelRecording}
-          aria-label="Cancelar gravação"
+          aria-label={t("inbox.cancelRecording")}
           style={{
             width: 36, height: 36, borderRadius: "var(--radius-pill)",
             background: "transparent", color: "#EF4444",
@@ -624,7 +626,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
           <span className="font-mono" style={{ fontSize: 13, minWidth: 44 }}>{mm}:{ss}</span>
           <Waveform />
           <span style={{ fontSize: 11, color: isCancelingRec ? "#EF4444" : "var(--text-muted)", marginLeft: "auto" }}>
-            {isCancelingRec ? "← solte para cancelar" : "← deslize para cancelar"}
+            {isCancelingRec ? t("inbox.releaseToCancel") : t("inbox.swipeToCancel")}
           </span>
         </div>
         <button
@@ -632,7 +634,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
           onPointerDown={onMicPointerDown}
           onPointerMove={onMicPointerMove}
           onPointerUp={onMicPointerUp}
-          aria-label="Soltar para enviar"
+          aria-label={t("inbox.releaseToSend")}
           style={{
             width: 40, height: 40, borderRadius: "var(--radius-pill)",
             background: isCancelingRec ? "#EF4444" : "var(--brand-400)",
@@ -680,7 +682,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <div
               role="tablist"
-              aria-label="Modo de escrita"
+              aria-label={t("inbox.writeMode")}
               style={{
                 display: "inline-flex",
                 gap: 2,
@@ -691,18 +693,18 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
               }}
             >
               {([
-                { id: "reply" as const, label: "Responder" },
-                { id: "note" as const, label: "Nota interna" },
-              ]).map((t) => {
-                const active = mode === t.id;
-                const amber = t.id === "note";
+                { id: "reply" as const, label: t("inbox.reply") },
+                { id: "note" as const, label: t("inbox.internalNote") },
+              ]).map((modeTab) => {
+                const active = mode === modeTab.id;
+                const amber = modeTab.id === "note";
                 return (
                   <button
-                    key={t.id}
+                    key={modeTab.id}
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => onModeChange(t.id)}
+                    onClick={() => onModeChange(modeTab.id)}
                     style={{
                       height: 26,
                       padding: "0 12px",
@@ -725,7 +727,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
                         : "var(--text-muted)",
                     }}
                   >
-                    {t.label}
+                    {modeTab.label}
                   </button>
                 );
               })}
@@ -736,8 +738,8 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
             {hasQuickReplies && !isNote && (
               <button
                 type="button"
-                aria-label="Respostas rápidas"
-                title="Respostas rápidas (ou digite / no campo)"
+                aria-label={t("inbox.quickRepliesAria")}
+                title={t("inbox.quickRepliesHint")}
                 onClick={() => {
                   setShowEmoji(false);
                   setShowAttachMenu(false);
@@ -755,7 +757,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
                 }}
               >
                 <Zap size={14} />
-                Respostas
+                {t("inbox.quickReplies")}
               </button>
             )}
 
@@ -764,8 +766,8 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
             {templatesEnabled && !isNote && (
               <button
                 type="button"
-                aria-label="Templates do WhatsApp"
-                title="Enviar template aprovado (WhatsApp oficial)"
+                aria-label={t("inbox.templatesAria")}
+                title={t("inbox.templatesHint")}
                 onClick={() => {
                   setShowEmoji(false);
                   setShowAttachMenu(false);
@@ -784,14 +786,14 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
                 }}
               >
                 <LayoutTemplate size={14} />
-                Templates
+                {t("inbox.templates")}
               </button>
             )}
             {templatesEnabled && !isNote && onOpenWaInteractive && (
               <button
                 type="button"
-                aria-label="WhatsApp extra"
-                title="Botões, lista, link, localização, catálogo, Flow"
+                aria-label={t("inbox.extraAria")}
+                title={t("inbox.extraHint")}
                 onClick={() => {
                   setShowEmoji(false);
                   setShowAttachMenu(false);
@@ -801,7 +803,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
                 style={quickBtn}
               >
                 <MousePointerClick size={14} />
-                Extra
+                {t("inbox.extra")}
               </button>
             )}
 
@@ -811,8 +813,8 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
             {onOpenCatalog && !isNote && (
               <button
                 type="button"
-                aria-label="Catálogo de serviços"
-                title="Inserir serviço do catálogo"
+                aria-label={t("inbox.catalogAria")}
+                title={t("inbox.catalogHint")}
                 onClick={() => {
                   setShowEmoji(false);
                   setShowAttachMenu(false);
@@ -831,7 +833,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
                 }}
               >
                 <PackageSearch size={14} />
-                Catálogo
+                {t("inbox.catalog")}
               </button>
             )}
           </div>
@@ -847,7 +849,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
               }}
             >
               <StickyNote size={11} aria-hidden />
-              Só quem tem acesso a esta conversa vê. Não vai para o WhatsApp.
+              {t("inbox.noteHint")}
             </div>
           )}
         </div>
@@ -881,12 +883,12 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
                 whiteSpace: "nowrap",
               }}
             >
-              {replyingTo.content || "Mídia"}
+              {replyingTo.content || t("inbox.media")}
             </div>
           </div>
           <button
             type="button"
-            aria-label="Cancelar resposta"
+            aria-label={t("inbox.cancelReply")}
             onClick={onCancelReply}
             style={{
               background: "transparent",
@@ -940,7 +942,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
             data={emojiData}
             onEmojiSelect={insertEmoji}
             theme="dark"
-            locale="pt"
+            locale={locale}
             previewPosition="none"
             skinTonePosition="none"
             set="native"
@@ -973,7 +975,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
         >
           {visibleQuickReplies.length === 0 ? (
             <div style={{ padding: "10px 8px", fontSize: 12, color: "var(--text-muted)" }}>
-              Nenhuma resposta com “{slashToken?.term}”.
+              {t("inbox.noQuickReplyHit", { query: slashToken?.term ?? "" })}
             </div>
           ) : (
             visibleQuickReplies.map((qr, i) => (
@@ -1051,7 +1053,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
         >
           {visibleMentionCandidates.length === 0 ? (
             <div style={{ padding: "10px 8px", fontSize: 12, color: "var(--text-muted)" }}>
-              Nenhum membro com “{mentionToken?.term}”.
+              {t("inbox.noMemberHit", { query: mentionToken?.term ?? "" })}
             </div>
           ) : (
             visibleMentionCandidates.map((m, i) => (
@@ -1112,19 +1114,19 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
           <AttachOption
             color="#7C3AED"
             icon={<ImageIcon size={20} />}
-            label="Imagem"
+            label={t("inbox.mediaImage")}
             onClick={() => openFilePicker({ accept: "image/*", multiple: true })}
           />
           <AttachOption
             color="#3B82F6"
             icon={<FileText size={20} />}
-            label="Documento"
+            label={t("inbox.mediaDocument")}
             onClick={() => openFilePicker({ accept: ".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip", multiple: false })}
           />
           <AttachOption
             color="#EF4444"
             icon={<Camera size={20} />}
-            label="Câmera"
+            label={t("inbox.attachCamera")}
             onClick={() => openFilePicker({ accept: "image/*", multiple: false, capture: "environment" })}
           />
         </div>
@@ -1160,7 +1162,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
         >
           <button
             type="button"
-            aria-label="Emoji"
+            aria-label={t("inbox.emoji")}
             onClick={() => { setShowAttachMenu(false); setShowEmoji((v) => !v); }}
             style={iconBtn}
             onMouseEnter={(e) => (e.currentTarget.style.color = "var(--text-primary)")}
@@ -1176,7 +1178,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
             <>
               <button
                 type="button"
-                aria-label="Anexar"
+                aria-label={t("inbox.attach")}
                 onClick={() => { setShowEmoji(false); setShowAttachMenu(false); openFilePicker({ accept: "image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.rar,.csv", multiple: true }); }}
                 style={iconBtn}
                 onMouseEnter={(e) => (e.currentTarget.style.color = "var(--text-primary)")}
@@ -1230,10 +1232,10 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
             onPaste={handlePaste}
             placeholder={
               isNote
-                ? "Nota interna — o cliente não vê isto"
+                ? t("inbox.composerNoteHint")
                 : hasQuickReplies
-                  ? "Mensagem — digite / para respostas rápidas"
-                  : "Mensagem"
+                  ? t("inbox.composerHint")
+                  : t("inbox.composerPlaceholder")
             }
             rows={1}
             className="chat-input-textarea"
@@ -1259,7 +1261,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
           {!isNote && (
             <button
               type="button"
-              aria-label={isRecording ? "Parar gravação" : "Gravar áudio"}
+              aria-label={isRecording ? t("inbox.stopRecording") : t("inbox.recordAudio")}
               onPointerDown={onMicPointerDown}
               onPointerMove={onMicPointerMove}
               onPointerUp={onMicPointerUp}
@@ -1282,8 +1284,8 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
             type="button"
             onClick={hasText ? onSchedule : undefined}
             disabled={!hasText}
-            aria-label="Agendar envio"
-            title={hasText ? "Agendar envio" : "Digite uma mensagem para agendar o envio"}
+            aria-label={t("inbox.scheduleSendAria")}
+            title={hasText ? t("inbox.scheduleSendTitle") : t("inbox.scheduleSendHint")}
             style={{
               width: 32,
               height: 32,
@@ -1319,7 +1321,7 @@ export function Composer({ draft, setDraft, taRef, onSend, onClosePanel, onSendA
             mira a forma, então trocar só a cor não protege. */}
         <button
           type="button"
-          aria-label={isNote ? "Salvar nota interna" : "Enviar"}
+          aria-label={isNote ? t("inbox.saveNote") : t("inbox.send")}
           onClick={onSend}
           disabled={!hasText}
           style={{
@@ -1464,6 +1466,7 @@ function AttachmentPreviewBar({
   onCancel: () => void;
   onSend: () => void;
 }) {
+  const { t } = useLocale();
   const visible = items.slice(0, 4);
   const extra = items.length - visible.length;
   const first = items[0]?.file;
@@ -1485,7 +1488,7 @@ function AttachmentPreviewBar({
         <button
           type="button"
           onClick={onCancel}
-          aria-label="Cancelar anexo"
+          aria-label={t("inbox.cancelAttach")}
           style={{
             width: 24, height: 24, borderRadius: "var(--radius-pill)",
             background: "var(--bg-overlay)", color: "var(--text-muted)",
@@ -1538,7 +1541,7 @@ function AttachmentPreviewBar({
             {first?.name}
           </div>
           <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-            {sizeKb} KB · {first?.type || "Arquivo"}
+            {sizeKb} KB · {first?.type || t("inbox.file")}
           </div>
         </div>
       </div>
@@ -1547,7 +1550,7 @@ function AttachmentPreviewBar({
         <input
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
-          placeholder="Adicionar legenda (opcional)…"
+          placeholder={t("inbox.captionPlaceholder")}
           style={{
             flex: 1,
             background: "var(--bg-overlay)",
@@ -1562,7 +1565,7 @@ function AttachmentPreviewBar({
         <button
           type="button"
           onClick={onSend}
-          aria-label="Enviar anexo"
+          aria-label={t("inbox.sendAttach")}
           style={{
             width: 40, height: 40, borderRadius: "var(--radius-pill)",
             background: "var(--brand-400)", color: "#fff",
@@ -1580,6 +1583,7 @@ function AttachmentPreviewBar({
 function AudioPreviewPlayer({
   url, ms, onDiscard, onSend,
 }: { url: string; ms: number; onDiscard: () => void; onSend: () => void }) {
+  const { t } = useLocale();
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = React.useState(false);
   const total = Math.max(1, Math.round(ms / 1000));
@@ -1597,7 +1601,7 @@ function AudioPreviewPlayer({
       <button
         type="button"
         onClick={toggle}
-        aria-label={playing ? "Pausar" : "Reproduzir"}
+        aria-label={playing ? t("inbox.pause") : t("inbox.play")}
         style={{
           width: 40, height: 40, borderRadius: "var(--radius-pill)",
           background: "var(--bg-overlay)", color: "var(--text-primary)",
@@ -1619,7 +1623,7 @@ function AudioPreviewPlayer({
       <button
         type="button"
         onClick={onDiscard}
-        aria-label="Descartar áudio"
+        aria-label={t("inbox.discardAudio")}
         style={{
           width: 36, height: 36, borderRadius: "var(--radius-pill)",
           background: "transparent", color: "#EF4444",
@@ -1632,7 +1636,7 @@ function AudioPreviewPlayer({
       <button
         type="button"
         onClick={onSend}
-        aria-label="Enviar áudio"
+        aria-label={t("inbox.sendAudio")}
         style={{
           width: 40, height: 40, borderRadius: "var(--radius-pill)",
           background: "var(--brand-400)", color: "#fff",

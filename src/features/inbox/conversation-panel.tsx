@@ -66,15 +66,17 @@ import { useConversationPresence } from "@/hooks/use-conversation-presence";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { KanbanStageBadge } from "./kanban-stage-badge";
 import { AppointmentOutcomeBar } from "./appointment-outcome-bar";
+import { useLocale } from "@/i18n/locale-provider";
+import { localeToBcp47, parseUiLocale, t as tMsg, type MessageKey } from "@/i18n";
 
 
 type Tab = "conversation" | "contact" | "services" | "history";
 
-const TABS: Array<{ id: Tab; label: string; Icon: LucideIcon }> = [
-  { id: "conversation", label: "Conversa", Icon: MessageCircle },
-  { id: "contact", label: "Contato", Icon: User },
-  { id: "services", label: "Serviços", Icon: Tag },
-  { id: "history", label: "Histórico", Icon: ClipboardList },
+const TABS: Array<{ id: Tab; labelKey: "inbox.tabConversation" | "inbox.tabContact" | "inbox.tabServices" | "inbox.tabHistory"; Icon: LucideIcon }> = [
+  { id: "conversation", labelKey: "inbox.tabConversation", Icon: MessageCircle },
+  { id: "contact", labelKey: "inbox.tabContact", Icon: User },
+  { id: "services", labelKey: "inbox.tabServices", Icon: Tag },
+  { id: "history", labelKey: "inbox.tabHistory", Icon: ClipboardList },
 ];
 
 interface Message {
@@ -229,7 +231,13 @@ const MAX_CHARS = 4096;
  * acontecer, avisamos que ficou parcial.
  */
 const EXPORT_MAX_ROWS = 5000;
-async function exportConversationTranscript(contact: Contact, _panelMessages: Message[]) {
+async function exportConversationTranscript(
+  contact: Contact,
+  _panelMessages: Message[],
+  locale: string,
+) {
+  const tx = (key: MessageKey, vars?: Record<string, string | number>) => tMsg(locale, key, vars);
+  const bcp = localeToBcp47(parseUiLocale(locale));
   try {
     // Ordenação cronológica: a transcrição lida como um diálogo.
     let query = supabase
@@ -252,46 +260,45 @@ async function exportConversationTranscript(contact: Contact, _panelMessages: Me
       error = retry.error;
     }
     if (error) {
-      toast.error("Falha ao exportar: " + error.message);
+      toast.error(tx("inbox.exportFailDetail", { error: error.message }));
       return;
     }
     const rows = (data ?? []) as any[];
     if (rows.length === 0) {
-      toast.info("Sem mensagens para exportar.");
+      toast.info(tx("inbox.exportEmpty"));
       return;
     }
 
     const cols: CsvColumn<any>[] = [
       {
-        header: "Data",
-        value: (r) => new Date(r.created_at).toLocaleString("pt-BR"),
+        header: tx("inbox.exportCsvDate"),
+        value: (r) => new Date(r.created_at).toLocaleString(bcp),
       },
       {
-        header: "Autor",
+        header: tx("inbox.exportCsvAuthor"),
         value: (r) => {
-          if (r.is_internal) return "Nota interna";
+          if (r.is_internal) return tx("inbox.internalNote");
           if (r.direction === "inbound") return contact.name;
-          if (r.is_ai) return "IA";
-          return "Atendente";
+          if (r.is_ai) return tx("inbox.exportAuthorAi");
+          return tx("inbox.exportAuthorAgent");
         },
       },
-      { header: "Tipo", value: (r) => r.message_type ?? "text" },
-      { header: "Conteúdo", value: (r) => r.content ?? "" },
-      { header: "Mídia", value: (r) => r.media_url ?? "" },
-      { header: "Status", value: (r) => r.status ?? "" },
+      { header: tx("inbox.exportCsvType"), value: (r) => r.message_type ?? "text" },
+      { header: tx("inbox.exportCsvContent"), value: (r) => r.content ?? "" },
+      { header: tx("inbox.exportCsvMedia"), value: (r) => r.media_url ?? "" },
+      { header: tx("inbox.exportCsvStatus"), value: (r) => r.status ?? "" },
     ];
     const csv = toCsv(rows, cols);
-    const safeName = contact.name.replace(/[^\w\-]+/g, "_").slice(0, 30) || "conversa";
-    downloadCsv(`conversa-${safeName}-${csvTimestamp()}`, csv);
+    const safeName =
+      contact.name.replace(/[^\w\-]+/g, "_").slice(0, 30) || tx("inbox.exportFileFallback");
+    downloadCsv(`${tx("inbox.exportFileFallback")}-${safeName}-${csvTimestamp()}`, csv);
     if (rows.length >= EXPORT_MAX_ROWS) {
-      toast.success(
-        `Exportadas as primeiras ${EXPORT_MAX_ROWS} mensagens (limite de segurança).`,
-      );
+      toast.success(tx("inbox.exportedPartial", { n: EXPORT_MAX_ROWS }));
     } else {
-      toast.success(`Exportadas ${rows.length} mensagens.`);
+      toast.success(tx("inbox.exportedCount", { n: rows.length }));
     }
   } catch (e: any) {
-    toast.error(e?.message ?? "Falha ao exportar.");
+    toast.error(e?.message ?? tx("inbox.exportFail"));
   }
 }
 
@@ -366,6 +373,7 @@ export function ConversationPanel({
   variant?: "drawer" | "inline";
   headerExtra?: React.ReactNode;
 }) {
+  const { t, locale } = useLocale();
   const { user } = useAuth();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const sendViaEvolution = useServerFn(sendWhatsAppMessage);
@@ -475,9 +483,9 @@ export function ConversationPanel({
     try {
       await assignFn({ data: { contactId: contact.id, agentUserId: null } });
       onContactUpdate?.(contact.id, { assignedAgent: null, kanban_column: "waiting" });
-      toast.success("Conversa devolvida para a IA");
+      toast.success(t("inbox.releasedToAi"));
     } catch (e: unknown) {
-      toast.error("Não foi possível devolver para a IA", {
+      toast.error(t("inbox.releaseToAiFail"), {
         description: e instanceof Error ? e.message : String(e),
       });
     } finally {
@@ -750,7 +758,7 @@ export function ConversationPanel({
       if (ok) {
         setNoteDraft("");
         if (taRef.current) taRef.current.style.height = "auto";
-        toast.success("Nota salva — só a equipe vê");
+        toast.success(t("inbox.noteSaved"));
       }
       return;
     }
@@ -794,9 +802,9 @@ export function ConversationPanel({
           await supabase.from("contacts").update({ kanban_column: nextCol }).eq("id", contact.id);
           onContactUpdate?.(contact.id, { kanban_column: nextCol });
         }
-        toast.warning("WhatsApp não conectado — mensagem salva localmente.");
+        toast.warning(t("inbox.waDisconnectedSaved"));
       } else {
-        toast.error(msg || "Falha ao enviar");
+        toast.error(msg || t("inbox.sendFail"));
       }
     }
   };
@@ -821,7 +829,7 @@ export function ConversationPanel({
           },
         });
       } catch (e: any) {
-        toast.error(e?.message ?? "Falha no envio.");
+        toast.error(e?.message ?? t("inbox.sendFailGeneric"));
       }
     }
   };
@@ -840,7 +848,7 @@ export function ConversationPanel({
         ext = "wav";
         mimeType = "audio/wav";
       } catch (e: any) {
-        toast.error("Não foi possível converter o áudio para envio no Instagram.");
+        toast.error(t("inbox.audioConvertFail"));
         console.error("[audio] conversão WAV falhou:", e?.message ?? e);
         return;
       }
@@ -925,7 +933,7 @@ export function ConversationPanel({
                       texto — mais informativo que o telefone estático. */}
                   {presence.typingPeer ? (
                     <span style={{ color: "var(--brand-400)" }}>
-                      {presence.typingPeer.name} está digitando…
+                      {t("inbox.typing", { name: presence.typingPeer.name })}
                     </span>
                   ) : (
                     <span className="font-mono">{formatPhone(contact.phone)}</span>
@@ -1002,19 +1010,19 @@ export function ConversationPanel({
               }}
             >
               <div className="flex items-center" style={{ height: "100%" }}>
-                {TABS.map((t) => (
+                {TABS.map((tabDef) => (
                   <button
-                    key={t.id}
-                    onClick={() => setTab(t.id)}
+                    key={tabDef.id}
+                    onClick={() => setTab(tabDef.id)}
                     style={{
                       padding: "0 12px",
                       height: 40,
                       fontSize: 12,
                       fontWeight: 500,
                       background: "transparent",
-                      color: tab === t.id ? "var(--brand-400)" : "var(--text-muted)",
+                      color: tab === tabDef.id ? "var(--brand-400)" : "var(--text-muted)",
                       borderBottom:
-                        tab === t.id
+                        tab === tabDef.id
                           ? "2px solid var(--brand-400)"
                           : "2px solid transparent",
                       marginBottom: -1,
@@ -1024,8 +1032,8 @@ export function ConversationPanel({
                       flexShrink: 0,
                     }}
                   >
-                    <t.Icon size={13} aria-hidden />
-                    {t.label}
+                    <tabDef.Icon size={13} aria-hidden />
+                    {t(tabDef.labelKey)}
                   </button>
                 ))}
               </div>
@@ -1033,26 +1041,26 @@ export function ConversationPanel({
               <div className="flex items-center" style={{ gap: 6, flexShrink: 0 }}>
                 {contact.assignedAgent && (
                   <HeaderButton onClick={() => void releaseToAi()} disabled={releasingAi}>
-                    {releasingAi ? "Devolvendo…" : "Devolver para a IA"}
+                    {releasingAi ? t("inbox.releasing") : t("inbox.releaseToAi")}
                   </HeaderButton>
                 )}
                 {contact.kanban_column !== "resolved" && (
                   <HeaderButton onClick={() => void actions.resolveContact(contact.id)}>
-                    Resolver
+                    {t("inbox.resolve")}
                   </HeaderButton>
                 )}
                 <HeaderButton onClick={() => setTransferOpen(true)}>
-                  Transferir
+                  {t("inbox.transfer")}
                 </HeaderButton>
                 <HeaderButton primary onClick={() => openSchedule()}>
                   <span className="inline-flex items-center" style={{ gap: 4 }}>
-                    <CalendarPlus size={13} /> Agendar
+                    <CalendarPlus size={13} /> {t("inbox.book")}
                   </span>
                 </HeaderButton>
-                <IconBtn label="Mais ações" onClick={() => setMenuOpen((v) => !v)}>
+                <IconBtn label={t("inbox.moreActions")} onClick={() => setMenuOpen((v) => !v)}>
                   <MoreVertical size={15} />
                 </IconBtn>
-                <IconBtn label="Fechar" onClick={onClose}>
+                <IconBtn label={t("common.close")} onClick={onClose}>
                   <X size={15} />
                 </IconBtn>
               </div>
@@ -1080,41 +1088,41 @@ export function ConversationPanel({
                       onClick={() => { setMenuOpen(false); void releaseToAi(); }}
                       disabled={releasingAi}
                     >
-                      Devolver para a IA
+                      {t("inbox.releaseToAi")}
                     </MenuItem>
                   )}
                   <MenuItem
                     icon={<AlertOctagon size={14} style={{ color: contact.priority === "urgent" ? "var(--text-muted)" : "#EF4444" }} />}
                     onClick={() => { setMenuOpen(false); void actions.toggleUrgent(contact.id, contact.priority); }}
                   >
-                    {contact.priority === "urgent" ? "Remover urgência" : "Marcar como urgente"}
+                    {contact.priority === "urgent" ? t("inbox.removeUrgent") : t("inbox.markUrgent")}
                   </MenuItem>
                   <MenuItem icon={<Tag size={14} />} onClick={() => { setMenuOpen(false); setTab("contact"); }}>
-                    Adicionar tag
+                    {t("inbox.addTag")}
                   </MenuItem>
                   <MenuItem
                     icon={<Ban size={14} style={{ color: "#EF4444" }} />}
                     onClick={() => {
                       setMenuOpen(false);
                       const blocked = !!contact.is_blocked;
-                      if (confirm(`${blocked ? "Desbloquear" : "Bloquear"} ${contact.name}?`)) {
+                      if (confirm(t("inbox.blockConfirm", { action: blocked ? t("inbox.unblock") : t("inbox.block"), name: contact.name }))) {
                         void actions.toggleBlock(contact.id, blocked);
                       }
                     }}
                   >
-                    {contact.is_blocked ? "Desbloquear contato" : "Bloquear contato"}
+                    {contact.is_blocked ? t("inbox.unblockContact") : t("inbox.blockContact")}
                   </MenuItem>
                   <MenuItem icon={<ExternalLink size={14} />} onClick={() => { setMenuOpen(false); setTab("contact"); }}>
-                    Ver perfil completo
+                    {t("inbox.viewProfile")}
                   </MenuItem>
                   <MenuItem
                     icon={<Download size={14} />}
                     onClick={() => {
                       setMenuOpen(false);
-                      void exportConversationTranscript(contact, messages);
+                      void exportConversationTranscript(contact, messages, locale);
                     }}
                   >
-                    Exportar conversa (CSV)
+                    {t("inbox.exportCsv")}
                   </MenuItem>
                 </div>
               )}
@@ -1143,7 +1151,7 @@ export function ConversationPanel({
                       className="flex items-center justify-center"
                       style={{ padding: "4px 0 12px", fontSize: 12, color: "var(--text-muted)" }}
                     >
-                      {loadingOlder ? "Carregando mensagens anteriores…" : "Role para ver mais"}
+                      {loadingOlder ? t("inbox.loadingOlder") : t("inbox.scrollForMore")}
                     </div>
                   )}
                   <div className="flex flex-col" style={{ gap: 8 }}>
@@ -1181,7 +1189,7 @@ export function ConversationPanel({
                           try {
                             await reactFn({ data: { messageId: msg.id, reaction: emoji } });
                           } catch (e: any) {
-                            toast.error(e?.message ?? "Falha ao reagir");
+                            toast.error(e?.message ?? t("inbox.reactFail"));
                           }
                         }}
                         editing={editingId === m.id}
@@ -1200,7 +1208,7 @@ export function ConversationPanel({
                           try {
                             await editFn({ data: { messageId: m.id, text: trimmed } });
                           } catch (e: any) {
-                            toast.error(e?.message ?? "Falha ao editar");
+                            toast.error(e?.message ?? t("inbox.editFail"));
                             setMessages((prev) =>
                               prev.map((x) => (x.id === m.id ? { ...x, content: prevContent } : x)),
                             );
@@ -1212,19 +1220,19 @@ export function ConversationPanel({
                           // não "apagar para todos" via Evolution — que nem
                           // aceitaria, por não haver whatsapp_message_id.
                           if (m.is_internal) {
-                            if (!confirm("Apagar esta nota interna?")) return;
+                            if (!confirm(t("inbox.deleteNoteConfirm"))) return;
                             const { error } = await supabase
                               .from("messages")
                               .delete()
                               .eq("id", m.id);
                             if (error) {
-                              toast.error(error.message ?? "Falha ao apagar a nota");
+                              toast.error(error.message ?? t("inbox.deleteNoteFail"));
                               return;
                             }
                             setMessages((prev) => prev.filter((x) => x.id !== m.id));
                             return;
                           }
-                          if (!confirm("Apagar esta mensagem para todos?")) return;
+                          if (!confirm(t("inbox.deleteForEveryoneConfirm"))) return;
                           try {
                             await deleteFn({ data: { messageId: m.id } });
                             setMessages((prev) =>
@@ -1233,7 +1241,7 @@ export function ConversationPanel({
                               ),
                             );
                           } catch (e: any) {
-                            toast.error(e?.message ?? "Falha ao apagar");
+                            toast.error(e?.message ?? t("inbox.deleteFail"));
                           }
                         }}
                         onForward={(msg) =>
@@ -1290,8 +1298,8 @@ export function ConversationPanel({
                   replyingTo={
                     replyingTo
                       ? {
-                          author: replyingTo.direction === "outbound" ? "Você" : contact.name,
-                          content: replyingTo.content || replyingTo.media_name || "Mídia",
+                          author: replyingTo.direction === "outbound" ? t("inbox.you") : contact.name,
+                          content: replyingTo.content || replyingTo.media_name || t("inbox.media"),
                           isMe: replyingTo.direction === "outbound",
                         }
                       : null
@@ -1440,6 +1448,7 @@ function MessageBubble({
   onDelete?: () => void;
   onForward?: (m: Message) => void;
 }) {
+  const { t, locale } = useLocale();
   // Nota interna ANTES do branch de "system": a nota também é message_type
   // "system" (para falhar seguro em quem não conhece is_internal), então se a
   // ordem invertesse ela renderizaria como aviso genérico do sistema.
@@ -1471,9 +1480,9 @@ function MessageBubble({
           }}
         >
           <StickyNote size={11} aria-hidden />
-          Nota interna
+          {t("inbox.internalNote")}
           <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>
-            · {m.created_at.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+            · {fmtClock(m.created_at, locale)}
           </span>
         </div>
         <div style={{ fontSize: 13.5, color: "var(--text-primary)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
@@ -1530,8 +1539,8 @@ function MessageBubble({
         }}
       >
         <Trash2 size={13} />
-        <span>Esta mensagem foi apagada</span>
-        <span style={{ marginLeft: 6, fontSize: 11 }}>{fmtClock(m.created_at)}</span>
+        <span>{t("inbox.deletedMessage")}</span>
+        <span style={{ marginLeft: 6, fontSize: 11 }}>{fmtClock(m.created_at, locale)}</span>
       </div>
     );
   }
@@ -1560,7 +1569,7 @@ function MessageBubble({
         {m.quoted_preview && <QuotedPreview preview={m.quoted_preview} isMe={isMe} />}
         {m.is_ai && isMe && (
           <div className="inline-flex items-center" style={{ gap: 4, fontSize: 10, fontWeight: 600, background: "color-mix(in oklab, var(--brand-400) 20%, transparent)", color: "var(--brand-400)", padding: "1px 6px", borderRadius: "var(--radius-pill)", marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-            <Bot size={10} /> IA
+            <Bot size={10} /> {t("inbox.exportAuthorAi")}
           </div>
         )}
         <AudioPlayerWithMe
@@ -1581,7 +1590,7 @@ function MessageBubble({
             float: "right",
           }}
         >
-          {fmtClock(m.created_at)}
+          {fmtClock(m.created_at, locale)}
           {isMe && <StatusTicks status={displayStatus} />}
         </div>
         <div style={{ clear: "both" }} />
@@ -1616,14 +1625,14 @@ function MessageBubble({
       {m.quoted_preview && <QuotedPreview preview={m.quoted_preview} isMe={isMe} />}
       {m.is_ai && isMe && (
         <div className="inline-flex items-center" style={{ gap: 4, fontSize: 10, fontWeight: 600, background: "color-mix(in oklab, var(--brand-400) 20%, transparent)", color: "var(--brand-400)", padding: "1px 6px", borderRadius: "var(--radius-pill)", marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-          <Bot size={10} /> IA
+          <Bot size={10} /> {t("inbox.exportAuthorAi")}
         </div>
       )}
       {m.media_url && m.message_type === "image" && (
         <a href={m.media_url} target="_blank" rel="noreferrer" style={{ display: "block", marginBottom: m.content ? 6 : 0 }}>
           <img
             src={m.media_url}
-            alt={m.media_name ?? "imagem"}
+            alt={m.media_name ?? t("inbox.mediaImage")}
             style={{ display: "block", maxWidth: 260, maxHeight: 320, width: "100%", borderRadius: "var(--radius-card)", objectFit: "cover" }}
           />
         </a>
@@ -1652,7 +1661,7 @@ function MessageBubble({
           }}
         >
           <ExternalLink size={16} style={{ flexShrink: 0 }} />
-          Conteúdo compartilhado
+          {t("inbox.sharedContent")}
         </a>
       )}
       {m.media_url && m.message_type === "document" && (
@@ -1672,7 +1681,7 @@ function MessageBubble({
         >
           <FileText size={18} style={{ flexShrink: 0, color: "var(--brand-400)" }} />
           <span style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {m.media_name ?? "Documento"}
+            {m.media_name ?? t("inbox.mediaDocument")}
           </span>
           <Download size={14} style={{ flexShrink: 0, color: "var(--text-muted)" }} />
         </a>
@@ -1700,7 +1709,7 @@ function MessageBubble({
             <div style={{ position: "relative" }}>
               <img
                 src={m.link_preview.thumbnail}
-                alt="Prévia do conteúdo compartilhado"
+                alt={t("inbox.sharedPreviewAlt")}
                 style={{ display: "block", width: "100%", maxHeight: 300, objectFit: "cover" }}
               />
               {/* Overlay de "play" — sinaliza que é reel/vídeo publicado. */}
@@ -1731,7 +1740,7 @@ function MessageBubble({
                 overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
               }}
             >
-              {m.link_preview.title?.trim() || "Ver no Instagram"}
+              {m.link_preview.title?.trim() || t("inbox.viewOnInstagram")}
             </span>
             <ExternalLink size={13} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
           </div>
@@ -1768,8 +1777,8 @@ function MessageBubble({
           marginLeft: 8,
         }}
       >
-        {m.edited_at && <span style={{ fontStyle: "italic" }}>editada</span>}
-        {fmtClock(m.created_at)}
+        {m.edited_at && <span style={{ fontStyle: "italic" }}>{t("inbox.edited")}</span>}
+        {fmtClock(m.created_at, locale)}
         {isMe && <StatusTicks status={displayStatus} />}
       </div>
       <div style={{ clear: "both" }} />
@@ -1782,8 +1791,11 @@ function getVisualMessageStatus(message: Message): Message["status"] {
   return message.status;
 }
 
-function fmtClock(date: Date): string {
-  return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+function fmtClock(date: Date, locale?: string | null): string {
+  return date.toLocaleTimeString(localeToBcp47(parseUiLocale(locale)), {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function ReactionsRow({
@@ -1844,6 +1856,7 @@ function QuotedPreview({
   preview: { content?: string; author?: string; message_type?: string };
   isMe: boolean;
 }) {
+  const { t, locale } = useLocale();
   const accent = isMe ? "var(--brand-400)" : "#9aa3af";
   const previewKind =
     preview.message_type === "image" ||
@@ -1853,7 +1866,7 @@ function QuotedPreview({
       ? (preview.message_type as MediaKind)
       : null;
   const TypeIcon = previewKind ? mediaTypeIcon(previewKind) : null;
-  const typeLabel = previewKind ? mediaKindLabel(previewKind) : null;
+  const typeLabel = previewKind ? mediaKindLabel(previewKind, locale) : null;
   return (
     <div
       style={{
@@ -1867,7 +1880,7 @@ function QuotedPreview({
       }}
     >
       <div style={{ fontWeight: 600, color: accent, marginBottom: 2 }}>
-        {preview.author || (isMe ? "Você" : "")}
+        {preview.author || (isMe ? t("inbox.you") : "")}
       </div>
       <div
         className="flex items-center"
@@ -1938,6 +1951,7 @@ function InlineEditor({
   onCancel: () => void;
   onSave: (text: string) => void;
 }) {
+  const { t } = useLocale();
   const [val, setVal] = React.useState(initial);
   const ref = React.useRef<HTMLTextAreaElement | null>(null);
   React.useEffect(() => {
@@ -1987,7 +2001,7 @@ function InlineEditor({
             fontSize: 12,
           }}
         >
-          Cancelar
+          {t("common.cancel")}
         </button>
         <button
           type="button"
@@ -2004,7 +2018,7 @@ function InlineEditor({
             opacity: val.trim() ? 1 : 0.6,
           }}
         >
-          Salvar
+          {t("inbox.saveShort")}
         </button>
       </div>
     </div>
@@ -2131,6 +2145,7 @@ function MenuItem({
 }
 
 function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => void }) {
+  const { t } = useLocale();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const [catalog, setCatalog] = React.useState<Service[]>([]);
   const [loaded, setLoaded] = React.useState(false);
@@ -2174,11 +2189,11 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
   return (
     <div className="flex flex-col" style={{ gap: 8, paddingBottom: 80 }}>
       <p style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>
-        Marque os serviços de interesse do cliente. Eles serão pré-selecionados ao agendar.
+        {t("inbox.servicesHint")}
       </p>
       {loaded && catalog.length === 0 && (
         <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-          Nenhum serviço ativo cadastrado. Cadastre em Serviços no menu lateral.
+          {t("inbox.noServices")}
         </p>
       )}
       {catalog.map((s) => {
@@ -2224,7 +2239,7 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
                 </div>
                 {s.kind === "consultation" && (
                   <span style={{ fontSize: 10, fontWeight: 600, color: "var(--brand-400)" }}>
-                    Consulta
+                    {t("inbox.consultation")}
                   </span>
                 )}
               </div>
@@ -2257,7 +2272,10 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
       >
         <div className="flex-1">
           <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-            {sel.length} selecionado{sel.length === 1 ? "" : "s"} · {formatDuration(totalMin)}
+            {t(sel.length === 1 ? "inbox.selectedCountOne" : "inbox.selectedCountMany", {
+              n: sel.length,
+              duration: formatDuration(totalMin),
+            })}
           </div>
           <div className="font-mono" style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
             {formatCurrencyBRL(totalCents)}
@@ -2282,7 +2300,7 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
             cursor: sel.length === 0 ? "not-allowed" : "pointer",
           }}
         >
-          <CalendarPlus size={14} /> Agendar serviços selecionados
+          <CalendarPlus size={14} /> {t("inbox.bookSelected")}
         </button>
       </div>
     </div>
@@ -2298,21 +2316,31 @@ interface HistoryEvent {
   service_name: string | null;
 }
 
-const EVENT_LABEL: Record<HistoryEvent["kind"], { label: string; color: string }> = {
-  created: { label: "Agendado", color: "#3B82F6" },
-  rescheduled: { label: "Reagendado", color: "#F59E0B" },
-  cancelled: { label: "Cancelado", color: "#EF4444" },
-  completed: { label: "Compareceu", color: "#25C880" },
-  no_show: { label: "Faltou", color: "#F59E0B" },
+const EVENT_KIND_KEY: Record<HistoryEvent["kind"], MessageKey> = {
+  created: "inbox.histCreated",
+  rescheduled: "inbox.histRescheduled",
+  cancelled: "inbox.histCancelled",
+  completed: "schedule.statusCompleted",
+  no_show: "schedule.statusNoShow",
 };
 
-function fmtDT(d: Date) {
-  const dt = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
-  const tm = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const EVENT_COLOR: Record<HistoryEvent["kind"], string> = {
+  created: "#3B82F6",
+  rescheduled: "#F59E0B",
+  cancelled: "#EF4444",
+  completed: "#25C880",
+  no_show: "#F59E0B",
+};
+
+function fmtDT(d: Date, locale?: string | null) {
+  const bcp = localeToBcp47(parseUiLocale(locale));
+  const dt = d.toLocaleDateString(bcp, { day: "2-digit", month: "2-digit", year: "2-digit" });
+  const tm = d.toLocaleTimeString(bcp, { hour: "2-digit", minute: "2-digit" });
   return `${dt} · ${tm}`;
 }
 
 function HistoryTab({ contactId }: { contactId: string }) {
+  const { t, locale } = useLocale();
   const [items, setItems] = React.useState<HistoryEvent[]>([]);
   const [loading, setLoading] = React.useState(true);
 
@@ -2348,7 +2376,7 @@ function HistoryTab({ contactId }: { contactId: string }) {
   }, [contactId]);
 
   if (loading) {
-    return <div style={{ fontSize: 12, color: "var(--text-muted)", padding: 12 }}>Carregando…</div>;
+    return <div style={{ fontSize: 12, color: "var(--text-muted)", padding: 12 }}>{t("common.loading")}</div>;
   }
 
   if (items.length === 0) {
@@ -2363,7 +2391,7 @@ function HistoryTab({ contactId }: { contactId: string }) {
           borderRadius: "var(--radius-card)",
         }}
       >
-        Nenhum histórico para este contato.
+        {t("inbox.noHistory")}
       </div>
     );
   }
@@ -2371,7 +2399,10 @@ function HistoryTab({ contactId }: { contactId: string }) {
   return (
     <div className="flex flex-col" style={{ gap: 10 }}>
       {items.map((it) => {
-        const meta = EVENT_LABEL[it.kind] ?? { label: it.kind, color: "#6B7280" };
+        const color = EVENT_COLOR[it.kind] ?? "#6B7280";
+        const label = EVENT_KIND_KEY[it.kind]
+          ? t(EVENT_KIND_KEY[it.kind])
+          : it.kind;
         return (
           <div
             key={it.id}
@@ -2384,33 +2415,33 @@ function HistoryTab({ contactId }: { contactId: string }) {
           >
             <div className="flex items-center justify-between" style={{ gap: 8 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>
-                {fmtDT(it.created_at)}
+                {fmtDT(it.created_at, locale)}
               </div>
               <span
                 style={{
                   fontSize: 11,
                   padding: "2px 8px",
                   borderRadius: "var(--radius-pill)",
-                  border: `1px solid ${meta.color}`,
-                  color: meta.color,
+                  border: `1px solid ${color}`,
+                  color: color,
                 }}
               >
-                {meta.label}
+                {label}
               </span>
             </div>
             {it.kind === "rescheduled" && it.previous_starts_at && it.starts_at && (
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>
-                {fmtDT(it.previous_starts_at)} → {fmtDT(it.starts_at)}
+                {fmtDT(it.previous_starts_at, locale)} → {fmtDT(it.starts_at, locale)}
               </div>
             )}
             {it.kind !== "rescheduled" && it.starts_at && (
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>
-                Horário: {fmtDT(it.starts_at)}
+                {t("inbox.histTime", { when: fmtDT(it.starts_at, locale) })}
               </div>
             )}
             {it.service_name && (
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
-                Serviço: {it.service_name}
+                {t("inbox.histService", { name: it.service_name })}
               </div>
             )}
           </div>

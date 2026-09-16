@@ -10,6 +10,7 @@ import {
 import { socialEditPolicy } from "@/lib/social-edit-policy";
 import { resolveTargetMedia, type StoredMediaItem } from "@/lib/social-post-validation";
 import { MediaDropzone } from "@/features/social-compose/media-dropzone";
+import { useLocale } from "@/i18n/locale-provider";
 
 export function SocialPostEdit({
   post,
@@ -20,6 +21,7 @@ export function SocialPostEdit({
   ownerUserId: string | null;
   alwaysOpen?: boolean;
 }) {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const saveDraftFn = useServerFn(updateUnpublishedSocialContent);
   const saveCaptionFn = useServerFn(editPublishedSocialCaption);
@@ -41,12 +43,12 @@ export function SocialPostEdit({
         },
       }),
     onSuccess: () => {
-      toast.success("Alterações salvas.");
+      toast.success(t("social.changesSaved"));
       qc.invalidateQueries({ queryKey: ["social-posts"] });
       qc.invalidateQueries({ queryKey: ["social-post", post.id] });
       if (!alwaysOpen) setOpen(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao salvar"),
+    onError: (e: any) => toast.error(e?.message ?? t("content.saveFail")),
   });
 
   const captionM = useMutation({
@@ -60,19 +62,19 @@ export function SocialPostEdit({
         },
       }),
     onSuccess: () => {
-      toast.success("Texto atualizado na rede.");
+      toast.success(t("social.updatedOnNetwork"));
       qc.invalidateQueries({ queryKey: ["social-posts"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao editar publicado"),
+    onError: (e: any) => toast.error(e?.message ?? t("social.editPublishedFail")),
   });
   const unpubM = useMutation({
     mutationFn: (platform: "facebook" | "youtube") =>
       unpubFn({ data: { postId: post.id, platform } }),
     onSuccess: () => {
-      toast.success("Tirado do ar.");
+      toast.success(t("social.takenDown"));
       qc.invalidateQueries({ queryKey: ["social-posts"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao despublicar"),
+    onError: (e: any) => toast.error(e?.message ?? t("social.unpublishFail")),
   });
 
   if (
@@ -120,7 +122,7 @@ export function SocialPostEdit({
           cursor: "pointer",
         }}
       >
-        {open ? "Fechar edição" : "Editar"}
+        {open ? t("social.closeEdit") : t("common.edit")}
       </button>
       )}
       {open && (
@@ -138,7 +140,7 @@ export function SocialPostEdit({
                 disabled={draftM.isPending}
                 onClick={() => draftM.mutate()}
               >
-                {draftM.isPending ? "Salvando…" : "Salvar nos agendados"}
+                {draftM.isPending ? t("common.saving") : t("social.saveScheduled")}
               </button>
             </>
           ) : (
@@ -156,7 +158,7 @@ export function SocialPostEdit({
                     <input
                       value={ytTitle}
                       onChange={(e) => setYtTitle(e.target.value)}
-                      placeholder="Título do YouTube (opcional)"
+                      placeholder={t("social.ytTitleOptional")}
                       style={field}
                     />
                   )}

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { MESSAGE_DEFAULTS, type MessageKey } from "@/lib/message-defaults";
+import { defaultMessageText } from "@/lib/message-defaults-i18n";
+import { loadOwnerI18n } from "@/lib/workspace-i18n.server";
 
 const TEMPLATE_COLUMNS = [
   "welcome_message",
@@ -98,9 +100,18 @@ export const getMessageTemplates = createServerFn({ method: "POST" })
       .select(TEMPLATE_COLUMNS)
       .eq("id", context.userId)
       .maybeSingle();
+    const { resolveWorkspaceOwnerId } = await import("@/lib/workspace.server");
+    const ownerId = await resolveWorkspaceOwnerId(context.userId);
+    const i18n = await loadOwnerI18n(ownerId);
+    const defaults = Object.fromEntries(
+      (Object.keys(MESSAGE_DEFAULTS) as MessageKey[]).map((key) => [
+        key,
+        { ...MESSAGE_DEFAULTS[key], default: defaultMessageText(key, i18n.chatLocale) },
+      ]),
+    ) as typeof MESSAGE_DEFAULTS;
     return {
       templates: rowToTemplates(data as Row | null),
-      defaults: MESSAGE_DEFAULTS,
+      defaults,
       reminderHours: {
         hours1:
           typeof (data as Row | null)?.msg_booking_reminder_hours_1 === "number"

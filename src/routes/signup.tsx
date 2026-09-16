@@ -22,12 +22,14 @@ import {
   shouldSignInAfterSignupError,
 } from "@/lib/auth-errors";
 import { persistReferralFromSearch } from "@/lib/affiliate-commission";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
 });
 
 function SignupPage() {
+  const { t } = useLocale();
   const { signUp, signIn, user } = useAuth();
   const continueTo =
     typeof window === "undefined"
@@ -61,17 +63,17 @@ function SignupPage() {
   }, [user, continueTo]);
 
   const validateName = () => {
-    if (!fullName.trim()) return "Informe seu nome.";
+    if (!fullName.trim()) return t("auth.nameRequired");
     return undefined;
   };
   const validateEmail = () => {
-    if (!email) return "Informe seu email.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Email inválido.";
+    if (!email) return t("auth.emailRequired");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return t("auth.emailInvalid");
     return undefined;
   };
   const validatePassword = () => {
-    if (password.length < 8) return "A senha precisa ter pelo menos 8 caracteres.";
-    if (scorePassword(password) < 1) return "Fortaleça a senha com letras e números.";
+    if (password.length < 8) return t("auth.passwordMin8");
+    if (scorePassword(password) < 1) return t("auth.passwordWeak");
     return undefined;
   };
 
@@ -95,7 +97,7 @@ function SignupPage() {
     try {
       const { error } = await signUp(email, password, { fullName: fullName.trim() });
       if (!error) {
-        toast.success("Conta criada. Se pedir confirmação, veja seu email.");
+        toast.success(t("auth.accountCreated"));
         return;
       }
       if (shouldSignInAfterSignupError(error.message)) {
@@ -113,13 +115,13 @@ function SignupPage() {
 
   return (
     <AuthLayout
-      title="Crie sua conta"
-      subtitle="Depois disso vamos ao pagamento do plano escolhido."
+      title={t("auth.signupTitle")}
+      subtitle={t("auth.signupSubtitle")}
       footer={
         <>
-          Já tem conta?{" "}
+          {t("auth.hasAccount")}{" "}
           <a href={loginHref} style={{ color: "var(--brand-400)", fontWeight: 500 }}>
-            Entrar
+            {t("auth.enter")}
           </a>
         </>
       }
@@ -127,7 +129,7 @@ function SignupPage() {
       <form onSubmit={onSubmit} className="space-y-3" noValidate>
         <div className="space-y-1.5">
           <Label htmlFor="fullName" style={{ fontSize: 12 }}>
-            Seu nome
+            {t("auth.fullName")}
           </Label>
           <Input
             ref={nameRef}
@@ -135,7 +137,7 @@ function SignupPage() {
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             onBlur={() => setErrors((p) => ({ ...p, fullName: validateName() }))}
-            placeholder="Maria Silva"
+            placeholder={t("auth.placeholderName")}
             autoComplete="name"
             aria-invalid={!!errors.fullName}
           />
@@ -146,7 +148,7 @@ function SignupPage() {
 
         <div className="space-y-1.5">
           <Label htmlFor="email" style={{ fontSize: 12 }}>
-            Email
+            {t("auth.email")}
           </Label>
           <Input
             id="email"
@@ -154,7 +156,7 @@ function SignupPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             onBlur={() => setErrors((p) => ({ ...p, email: validateEmail() }))}
-            placeholder="voce@empresa.com"
+            placeholder={t("auth.placeholderEmail")}
             autoComplete="email"
             aria-invalid={!!errors.email}
           />
@@ -165,14 +167,14 @@ function SignupPage() {
 
         <div className="space-y-1.5">
           <Label htmlFor="password" style={{ fontSize: 12 }}>
-            Senha
+            {t("auth.password")}
           </Label>
           <PasswordInput
             id="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             onBlur={() => setErrors((p) => ({ ...p, password: validatePassword() }))}
-            placeholder="Mínimo 8 caracteres"
+            placeholder={t("auth.placeholderPassword")}
             autoComplete="new-password"
             aria-invalid={!!errors.password}
           />
@@ -184,7 +186,7 @@ function SignupPage() {
 
         <Button type="submit" className="w-full" disabled={loading}>
           {loading && <Loader2 size={14} className="animate-spin" />}
-          {loading ? "Criando…" : "Criar conta"}
+          {loading ? t("auth.creating") : t("auth.createCta")}
         </Button>
       </form>
 
@@ -202,10 +204,10 @@ function SignupPage() {
             }}
           >
             <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
-            ou
+            {t("common.or")}
             <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
           </div>
-          <GoogleButton label="Continuar com Google" />
+          <GoogleButton label={t("auth.googleSignup")} />
         </>
       )}
     </AuthLayout>

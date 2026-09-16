@@ -3,11 +3,12 @@ import { Card } from "@/components/ui/card";
 import {
   compatibleCrossPosts,
   PLATFORM_LABELS,
-  POST_TYPE_LABELS,
+  postTypeLabel,
   type PostType,
   type SocialPlatform,
   type StoredMediaItem,
 } from "@/lib/social-post-validation";
+import { useLocale } from "@/i18n/locale-provider";
 
 export type TargetDraft = {
   connectionId: string;
@@ -43,6 +44,7 @@ export function AlsoPublishPicker({
   selected,
   onChange,
 }: Props) {
+  const { t, locale } = useLocale();
   const mediaItems = media.map((m) => ({
     type: m.type,
     mime: m.mime,
@@ -91,10 +93,10 @@ export function AlsoPublishPicker({
           letterSpacing: "0.04em",
         }}
       >
-        Também em
+        {t("social.alsoOn")}
       </div>
       <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
-        Só aparece a rede que aceita este mesmo arquivo.
+        {t("social.compatibleFileHint")}
       </p>
       <div className="flex flex-col" style={{ gap: 8 }}>
       {rows.map(({ account, opt }) => {
@@ -109,13 +111,13 @@ export function AlsoPublishPicker({
             />
             <span style={{ fontSize: 13 }}>
               <span style={{ fontWeight: 500 }}>
-                Também no {PLATFORM_LABELS[account.platform]}
+                {t("social.alsoOnNetwork", { network: PLATFORM_LABELS[account.platform] })}
                 {account.account_name ? ` (${account.account_name})` : ""}
               </span>
               <span style={{ color: "var(--text-muted)" }}>
                 {" · "}
-                {POST_TYPE_LABELS[opt.postType]}
-                {opt.usesFirstMediaOnly ? " (só a primeira mídia)" : ""}
+                {postTypeLabel(opt.postType, locale)}
+                {opt.usesFirstMediaOnly ? t("social.firstMediaOnly") : ""}
               </span>
             </span>
           </label>

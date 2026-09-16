@@ -12,17 +12,15 @@ import {
   extractBrandFromWebsite,
 } from "@/lib/brand-kit.functions";
 import { listSocialAccounts } from "@/lib/social-publishing.functions";
-import {
-  DISPLAY_FONTS,
-  BODY_FONTS,
-  SCRIPT_FONTS,
-} from "@/features/content-generation/fonts/whitelist";
+import { DISPLAY_FONTS, BODY_FONTS, SCRIPT_FONTS } from "@/features/content-generation/fonts/whitelist";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/_authenticated/content/brand")({
   component: BrandKitPage,
 });
 
 function BrandKitPage() {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const getFn = useServerFn(getBrandKit);
   const saveFn = useServerFn(upsertBrandKit);
@@ -91,10 +89,10 @@ function BrandKitPage() {
         },
       }),
     onSuccess: () => {
-      toast.success("Identidade salva");
+      toast.success(t("content.saved"));
       qc.invalidateQueries({ queryKey: ["brand-kit"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao salvar"),
+    onError: (e: any) => toast.error(e?.message ?? t("content.saveFail")),
   });
 
   const extractIg = useMutation({
@@ -110,7 +108,7 @@ function BrandKitPage() {
         logoUrl: ex.logoUrl ?? f.logoUrl,
       }));
       if (ex.confidence !== "low") {
-        toast.success("Cores extraídas do seu Instagram");
+        toast.success(t("content.colorsFromIg"));
       }
     },
     onError: () => {
@@ -130,9 +128,9 @@ function BrandKitPage() {
         supportColor: ex.supportColor ?? f.supportColor,
         logoUrl: ex.logoUrl ?? f.logoUrl,
       }));
-      toast.success("Cores extraídas do site");
+      toast.success(t("content.colorsFromSite"));
     },
-    onError: () => toast.error("Falha ao extrair do site"),
+    onError: () => toast.error(t("content.extractSiteFail")),
   });
 
   // Auto-extração silenciosa quando Brand Kit vazio + IG conectado.
@@ -181,14 +179,13 @@ function BrandKitPage() {
                   }}
                 >
                   <Check size={12} />
-                  conectado
+                  {t("content.connected")}
                 </span>
               </div>
               <div
                 style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3 }}
               >
-                Cores e logo detectados automaticamente do seu perfil. Ajuste
-                abaixo se quiser.
+                {t("content.igColorsHint")}
               </div>
             </div>
             <button
@@ -199,16 +196,16 @@ function BrandKitPage() {
               {extractIg.isPending ? (
                 <Loader2 size={13} className="animate-spin" />
               ) : (
-                "Reanalisar"
+                t("content.reanalyze")
               )}
             </button>
           </div>
         </Card>
       ) : (
         <Card style={{ padding: 20 }}>
-          <div style={sectionLabel}>Detectar identidade automaticamente</div>
+          <div style={sectionLabel}>{t("content.detectAuto")}</div>
           <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 12 }}>
-            Informe o site da sua empresa que extraímos cores e logo pra você.
+            {t("content.siteHint")}
           </div>
           <div className="flex" style={{ gap: 8 }}>
             <div
@@ -220,7 +217,7 @@ function BrandKitPage() {
             <input
               value={websiteUrl}
               onChange={(e) => setWebsiteUrl(e.target.value)}
-              placeholder="https://seusite.com.br"
+              placeholder={t("content.sitePh")}
               style={{ ...input, flex: 1 }}
             />
             <button
@@ -231,7 +228,7 @@ function BrandKitPage() {
               {extractSite.isPending ? (
                 <Loader2 size={13} className="animate-spin" />
               ) : (
-                "Detectar"
+                t("content.detect")
               )}
             </button>
           </div>
@@ -240,20 +237,20 @@ function BrandKitPage() {
 
       {/* Cores */}
       <Card style={{ padding: 20 }}>
-        <div style={sectionLabel}>Cores da marca</div>
+        <div style={sectionLabel}>{t("content.brandColors")}</div>
         <div className="grid" style={{ gridTemplateColumns: "repeat(3, 1fr)", gap: 14 }}>
           <ColorField
-            label="Primária"
+            label={t("content.primary")}
             value={form.primaryColor}
             onChange={(v) => setForm((f) => ({ ...f, primaryColor: v }))}
           />
           <ColorField
-            label="Secundária"
+            label={t("content.secondary")}
             value={form.secondaryColor}
             onChange={(v) => setForm((f) => ({ ...f, secondaryColor: v }))}
           />
           <ColorField
-            label="Apoio"
+            label={t("content.support")}
             value={form.supportColor}
             onChange={(v) => setForm((f) => ({ ...f, supportColor: v }))}
           />
@@ -262,10 +259,10 @@ function BrandKitPage() {
 
       {/* Tipografia */}
       <Card style={{ padding: 20 }}>
-        <div style={sectionLabel}>Tipografia</div>
+        <div style={sectionLabel}>{t("content.typography")}</div>
         <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 14 }}>
           <div>
-            <label style={fieldLabel}>Fonte de destaque</label>
+            <label style={fieldLabel}>{t("content.displayFont")}</label>
             <select
               value={form.displayFont}
               onChange={(e) => setForm((f) => ({ ...f, displayFont: e.target.value }))}
@@ -279,20 +276,20 @@ function BrandKitPage() {
             </select>
           </div>
           <div>
-            <label style={fieldLabel}>Fonte de texto</label>
+            <label style={fieldLabel}>{t("content.bodyFont")}</label>
             <select
               value={form.bodyFont}
               onChange={(e) => setForm((f) => ({ ...f, bodyFont: e.target.value }))}
               style={input}
             >
-              <optgroup label="Corpo">
+              <optgroup label={t("content.bodyGroup")}>
                 {BODY_FONTS.map((n) => (
                   <option key={n} value={n}>
                     {n}
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="Manuscritas">
+              <optgroup label={t("content.scriptFonts")}>
                 {SCRIPT_FONTS.map((n) => (
                   <option key={n} value={n}>
                     {n}
@@ -306,17 +303,17 @@ function BrandKitPage() {
 
       {/* Identidade verbal — puxada do workspace, editável aqui como override */}
       <Card style={{ padding: 20 }}>
-        <div style={sectionLabel}>Assinatura nos posts</div>
+        <div style={sectionLabel}>{t("content.postSignature")}</div>
         <div style={{ marginBottom: 14 }}>
-          <label style={fieldLabel}>Nome que aparece nos posts</label>
+          <label style={fieldLabel}>{t("content.nameOnPosts")}</label>
           <input
             value={form.defaultSignature}
             onChange={(e) => setForm((f) => ({ ...f, defaultSignature: e.target.value }))}
-            placeholder="Nome da sua marca"
+            placeholder={t("content.brandNamePh")}
             style={input}
           />
           <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>
-            Puxado do nome do negócio nas Configurações. Edite aqui se quiser diferente.
+            {t("content.signatureHint")}
           </div>
         </div>
       </Card>
@@ -333,7 +330,7 @@ function BrandKitPage() {
           ) : (
             <Save size={13} />
           )}
-          Salvar
+            {t("inbox.saveShort")}
         </button>
       </div>
     </div>

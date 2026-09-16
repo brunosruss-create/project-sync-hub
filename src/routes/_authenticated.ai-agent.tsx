@@ -26,6 +26,9 @@ import { getFollowupStats } from "@/lib/lead-followup.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { FIELD_LABELS } from "@/lib/field-labels";
 import { ToggleRow, SmallToggle } from "@/components/toggle-row";
+import { BUSINESS_TIMEZONES } from "@/i18n/timezones";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 export const Route = createFileRoute("/_authenticated/ai-agent")({
   component: () => (
@@ -40,13 +43,13 @@ type Tone = (typeof TONES)[number];
 
 // UI key (Seg/Ter/...) ↔ chave persistida no banco (monday/tuesday/...)
 const DAYS = [
-  { key: "monday", label: "Seg" },
-  { key: "tuesday", label: "Ter" },
-  { key: "wednesday", label: "Qua" },
-  { key: "thursday", label: "Qui" },
-  { key: "friday", label: "Sex" },
-  { key: "saturday", label: "Sáb" },
-  { key: "sunday", label: "Dom" },
+  { key: "monday", labelKey: "days.monShort" as const },
+  { key: "tuesday", labelKey: "days.tueShort" as const },
+  { key: "wednesday", labelKey: "days.wedShort" as const },
+  { key: "thursday", labelKey: "days.thuShort" as const },
+  { key: "friday", labelKey: "days.friShort" as const },
+  { key: "saturday", labelKey: "days.satShort" as const },
+  { key: "sunday", labelKey: "days.sunShort" as const },
 ] as const;
 
 type DayCfg = { enabled: boolean; start: string; end: string };
@@ -71,6 +74,7 @@ function isAlwaysOpen(h: WorkingHours): boolean {
 }
 
 function AIAgentPage() {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const getConfigFn = useServerFn(getWorkspaceAiConfig);
   const updateConfigFn = useServerFn(updateWorkspaceAiConfig);
@@ -260,9 +264,9 @@ function AIAgentPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["workspace-ai-config"] });
       qc.invalidateQueries({ queryKey: ["workspace-profile"] });
-      toast.success("Configuração do agente salva");
+      toast.success(t("aiAgent.saved"));
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Erro ao salvar"),
+    onError: (e) => toast.error(e instanceof Error ? e.message : t("aiAgent.saveFail")),
   });
 
   // Sugestões do segmento + qualquer campo já marcado antes (segmento pode ter
@@ -274,9 +278,9 @@ function AIAgentPage() {
   );
 
   const stats = [
-    { label: "Atendimentos hoje", value: String(statsQ.data?.messages_today ?? 0) },
-    { label: "Transferências", value: String(statsQ.data?.transfers_today ?? 0) },
-    { label: "Erros", value: String(statsQ.data?.errors_today ?? 0) },
+    { label: t("aiAgent.kpiToday"), value: String(statsQ.data?.messages_today ?? 0) },
+    { label: t("aiAgent.kpiTransfers"), value: String(statsQ.data?.transfers_today ?? 0) },
+    { label: t("aiAgent.kpiErrors"), value: String(statsQ.data?.errors_today ?? 0) },
   ];
 
   const addKeyword = () => {
@@ -301,8 +305,8 @@ function AIAgentPage() {
   return (
     <>
     <SettingsLayout
-      title="Agente IA"
-      description="Configure como o assistente atende seus clientes automaticamente."
+      title={t("aiAgent.title")}
+      description={t("aiAgent.description")}
       footer={
         <>
           <button
@@ -312,14 +316,14 @@ function AIAgentPage() {
               qc.invalidateQueries({ queryKey: ["workspace-ai-config"] });
             }}
           >
-            Cancelar
+            {t("common.cancel")}
           </button>
           <button
             style={btnPrimary}
             disabled={saveMutation.isPending}
             onClick={() => saveMutation.mutate()}
           >
-            {saveMutation.isPending ? "Salvando…" : "Salvar alterações"}
+            {saveMutation.isPending ? t("common.saving") : t("common.save")}
           </button>
         </>
       }
@@ -347,7 +351,7 @@ function AIAgentPage() {
             </div>
             <div>
               <div style={{ fontSize: 15, fontWeight: 600 }}>
-                {active ? "Agente IA ativo" : "Agente IA pausado"}
+                {active ? t("aiAgent.active") : t("aiAgent.paused")}
               </div>
               <div className="flex items-center gap-2" style={{ marginTop: 4 }}>
                 <span
@@ -361,7 +365,7 @@ function AIAgentPage() {
                   }}
                 />
                 <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  {active ? "Respondendo em tempo real" : "Aguardando ativação"}
+                  {active ? t("aiAgent.answeringLive") : t("aiAgent.waiting")}
                 </span>
               </div>
             </div>
@@ -394,30 +398,30 @@ function AIAgentPage() {
       </Card>
 
       {/* PERSONALIDADE */}
-      <Section title="Personalidade do agente">
+      <Section title={t("aiAgent.personality")}>
         <Card style={{ padding: 20 }}>
           <div className="grid gap-3 md:grid-cols-2">
-            <Field label="Nome do assistente">
+            <Field label={t("aiAgent.assistantName")}>
               <input
                 style={input}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </Field>
-            <Field label="Tom de voz">
+            <Field label={t("aiAgent.tone")}>
               <select
                 style={input}
                 value={tone}
                 onChange={(e) => setTone(e.target.value as Tone)}
               >
-                {TONES.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
+                <option value="Formal">{t("aiAgent.toneFormal")}</option>
+                <option value="Amigável">{t("aiAgent.toneFriendly")}</option>
+                <option value="Casual">{t("aiAgent.toneCasual")}</option>
               </select>
             </Field>
           </div>
           <div style={{ marginTop: 12 }}>
-            <Field label="Instruções específicas (opcional)">
+            <Field label={t("aiAgent.extraInstructions")}>
               <textarea
                 style={{
                   ...input,
@@ -430,7 +434,7 @@ function AIAgentPage() {
                 }}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Use para regras específicas do seu negócio. O prompt base e o do segmento são aplicados automaticamente."
+                placeholder={t("aiAgent.extraPh")}
               />
           </Field>
           </div>
@@ -447,35 +451,35 @@ function AIAgentPage() {
       </Section>
 
       {/* COMPORTAMENTO DO AGENTE */}
-      <Section title="Comportamento do agente">
+      <Section title={t("aiAgent.behavior")}>
         <Card style={{ padding: 20 }}>
           <ToggleRow
-            label="A IA se apresenta pelo nome ao cliente?"
+            label={t("aiAgent.introduceByName")}
             value={introduceByName}
             onChange={setIntroduceByName}
           />
           <ToggleRow
-            label="A IA menciona o nome do negócio na apresentação?"
+            label={t("aiAgent.mentionBusiness")}
             value={mentionBusiness}
             onChange={setMentionBusiness}
           />
           <ToggleRow
-            label="A IA se declara como agente virtual se perguntada?"
+            label={t("aiAgent.declareVirtual")}
             value={declareAsAi}
             onChange={setDeclareAsAi}
-            hint="Quando desligado, a IA evita confirmar espontaneamente que é uma IA."
+            hint={t("aiAgent.declareHint")}
           />
           <ToggleRow
-            label="Forçar a IA a perguntar a preferência de profissional?"
+            label={t("aiAgent.askPro")}
             value={multipleProfs}
             onChange={setMultipleProfs}
-            hint="Com 1 profissional ativo a IA já assume sozinha. Com 2+, ligue se quiser que a IA pergunte 'com qual profissional?' quando o cliente não citar nome. Desligado, a IA só responde sobre profissional quando o cliente perguntar pelo nome."
+            hint={t("aiAgent.askProHint")}
           />
           <ToggleRow
-            label="A IA pode informar dados do negócio quando perguntada?"
+            label={t("aiAgent.shareBusiness")}
             value={shareContactInfo}
             onChange={setShareContactInfo}
-            hint="Quando ligado, a IA usa os dados de Configurações → Negócio para responder perguntas tipo 'onde fica?', 'qual o telefone?', 'tem site?', 'tem estacionamento?', 'aceita PIX?'. Desligue se preferir que esses dados não sejam divulgados pelo WhatsApp."
+            hint={t("aiAgent.shareBusinessHint")}
           />
           <div
             style={{
@@ -489,7 +493,7 @@ function AIAgentPage() {
             editar — cada um tem sua própria regra.
           </div>
           <div className="grid gap-3 md:grid-cols-2" style={{ marginTop: 12 }}>
-            <Field label="Máximo de perguntas por mensagem (recomendado: 1)">
+            <Field label={t("aiAgent.maxQuestions")}>
               <input
                 style={input}
                 type="number"
@@ -506,9 +510,9 @@ function AIAgentPage() {
       </Section>
 
       {/* INFORMAÇÕES A COLETAR */}
-      <Section title="Informações a coletar antes de agendar">
+      <Section title={t("aiAgent.collectTitle")}>
         <Card style={{ padding: 20 }}>
-          <Field label="Informações que a IA deve coletar antes de orçar/agendar">
+          <Field label={t("aiAgent.collectLabel")}>
             {visibleFieldKeys.length > 0 ? (
               <div>
                 {visibleFieldKeys.map((key) => (
@@ -546,7 +550,7 @@ function AIAgentPage() {
           </Field>
 
           <div style={{ marginTop: 16 }}>
-            <Field label="Perguntas personalizadas">
+            <Field label={t("aiAgent.customQuestions")}>
               <div
                 className="flex flex-wrap gap-1"
                 style={{
@@ -617,11 +621,11 @@ function AIAgentPage() {
       </Section>
 
       {/* FLUXO */}
-      <Section title="Fluxo de atendimento">
+      <Section title={t("aiAgent.flow")}>
         <Card style={{ padding: 20 }}>
           <FlowDiagram />
           <div className="grid gap-3 md:grid-cols-2" style={{ marginTop: 20 }}>
-            <Field label="Transferir após N mensagens sem resolução">
+            <Field label={t("aiAgent.transferAfter")}>
               <input
                 style={input}
                 type="number"
@@ -631,7 +635,7 @@ function AIAgentPage() {
                 onChange={(e) => setMaxMessages(Number(e.target.value))}
               />
             </Field>
-            <Field label="Palavras-chave que disparam transferência">
+            <Field label={t("aiAgent.keywords")}>
               <div
                 className="flex flex-wrap gap-1"
                 style={{
@@ -695,18 +699,18 @@ function AIAgentPage() {
       </Section>
 
       {/* RESGATE DE LEADS */}
-      <Section title="Resgate de leads (follow-up)">
+      <Section title={t("aiAgent.followupTitle")}>
         <Card style={{ padding: 20 }}>
           <ToggleRow
-            label="Ativar resgate de leads com IA"
+            label={t("aiAgent.followupEnable")}
             value={followupEnabled}
             onChange={setFollowupEnabled}
-            hint="Quando um lead com interesse real some ou não comparece, a IA volta a puxar a conversa de forma automática. Só persegue quem demonstrou interesse — quem só tirou dúvida, cliente antigo ou quem pediu para não ser contatado fica de fora. Mensagem proativa: nasce desligado."
+            hint={t("aiAgent.followupHint")}
           />
           {followupEnabled && (
             <>
               <div className="grid gap-3 md:grid-cols-2" style={{ marginTop: 12 }}>
-                <Field label="Número de tentativas (1 a 5)">
+                <Field label={t("aiAgent.attempts")}>
                   <input
                     style={input}
                     type="number"
@@ -718,7 +722,7 @@ function AIAgentPage() {
                     }
                   />
                 </Field>
-                <Field label="Horas de silêncio até considerar o lead frio">
+                <Field label={t("aiAgent.silenceHours")}>
                   <input
                     style={input}
                     type="number"
@@ -730,7 +734,7 @@ function AIAgentPage() {
                     }
                   />
                 </Field>
-                <Field label="Horas após a falta para o primeiro contato">
+                <Field label={t("aiAgent.noShowHours")}>
                   <input
                     style={input}
                     type="number"
@@ -745,20 +749,20 @@ function AIAgentPage() {
               </div>
               <div style={{ marginTop: 8 }}>
                 <ToggleRow
-                  label="Resgatar quem sumiu no meio da conversa"
+                  label={t("aiAgent.rescueGhost")}
                   value={followupOnGhost}
                   onChange={setFollowupOnGhost}
                 />
                 <ToggleRow
-                  label="Resgatar quem faltou ao horário agendado"
+                  label={t("aiAgent.rescueNoShow")}
                   value={followupOnNoShow}
                   onChange={setFollowupOnNoShow}
                 />
                 <ToggleRow
-                  label="Só enviar dentro do horário de atendimento da IA"
+                  label={t("aiAgent.onlyAiHours")}
                   value={followupRespectAiHours}
                   onChange={setFollowupRespectAiHours}
-                  hint="Evita mensagem de madrugada: se a hora calculada cair fora do horário, o envio é empurrado para o próximo horário aberto."
+                  hint={t("aiAgent.onlyAiHoursHint")}
                 />
               </div>
               <div
@@ -780,10 +784,10 @@ function AIAgentPage() {
                 >
                   {(
                     [
-                      { label: "Recuperados", value: followupStatsQ.data.stats.won },
-                      { label: "Em andamento", value: followupStatsQ.data.stats.active },
-                      { label: "Esgotados", value: followupStatsQ.data.stats.exhausted },
-                      { label: "Encerrados", value: followupStatsQ.data.stats.stopped },
+                      { label: t("aiAgent.recovered"), value: followupStatsQ.data.stats.won },
+                      { label: t("aiAgent.inProgress"), value: followupStatsQ.data.stats.active },
+                      { label: t("aiAgent.exhausted"), value: followupStatsQ.data.stats.exhausted },
+                      { label: t("aiAgent.stopped"), value: followupStatsQ.data.stats.stopped },
                     ] as const
                   ).map((s) => (
                     <div
@@ -810,7 +814,7 @@ function AIAgentPage() {
       </Section>
 
       {/* AGENDAMENTO */}
-      <Section title="Agendamento automático">
+      <Section title={t("aiAgent.autoBook")}>
         <Card style={{ padding: 20 }}>
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -827,7 +831,7 @@ function AIAgentPage() {
           {autoSchedule && (
             <>
               <div style={{ marginTop: 16 }}>
-                <Field label="Instrução de agendamento">
+                <Field label={t("aiAgent.bookInstruction")}>
                   <textarea
                     style={{ ...input, height: 80, padding: 10, resize: "vertical" }}
                     value={scheduleInstr}
@@ -836,7 +840,7 @@ function AIAgentPage() {
                 </Field>
               </div>
               <div style={{ marginTop: 12 }}>
-                <Field label="Antecedência mínima para agendamento (horas)">
+                <Field label={t("aiAgent.minLeadHours")}>
                   <input
                     style={input}
                     type="number"
@@ -851,18 +855,18 @@ function AIAgentPage() {
               </div>
               <div style={{ marginTop: 12 }}>
                 <ToggleRow
-                  label="A IA pode reagendar horários já marcados?"
+                  label={t("aiAgent.canReschedule")}
                   value={canReschedule}
                   onChange={setCanReschedule}
                 />
                 <ToggleRow
-                  label="A IA pode cancelar agendamentos?"
+                  label={t("aiAgent.canCancel")}
                   value={canCancel}
                   onChange={setCanCancel}
                 />
               </div>
               <div style={{ marginTop: 16 }}>
-                <Field label="Serviços que o agente pode agendar">
+                <Field label={t("aiAgent.bookableServices")}>
                   {servicesQ.isLoading ? (
                     <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       Carregando serviços…
@@ -909,7 +913,7 @@ function AIAgentPage() {
       </Section>
 
       {/* HORÁRIO IA */}
-      <Section title="Horário de atendimento da IA">
+      <Section title={t("aiAgent.aiHours")}>
         <Card style={{ padding: 20 }}>
           <label
             className="flex items-center gap-2"
@@ -946,7 +950,7 @@ function AIAgentPage() {
                         })
                       }
                     />
-                    {d.label}
+                    {t(d.labelKey)}
                   </label>
                   <TimeSelect
                     value={h.start}
@@ -966,19 +970,17 @@ function AIAgentPage() {
           </div>
 
           <div style={{ marginTop: 16 }}>
-            <Field label="Fuso horário">
+            <Field label={t("workspace.timezone")}>
               <select
                 style={input}
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
               >
-                <option value="America/Sao_Paulo">America/Sao_Paulo (GMT-3)</option>
-                <option value="America/Manaus">America/Manaus (GMT-4)</option>
-                <option value="America/Belem">America/Belem (GMT-3)</option>
-                <option value="America/Fortaleza">America/Fortaleza (GMT-3)</option>
-                <option value="America/Recife">America/Recife (GMT-3)</option>
-                <option value="America/Cuiaba">America/Cuiaba (GMT-4)</option>
-                <option value="America/Rio_Branco">America/Rio_Branco (GMT-5)</option>
+                {BUSINESS_TIMEZONES.map((z) => (
+                  <option key={z.id} value={z.id}>
+                    {t(z.labelKey)}
+                  </option>
+                ))}
               </select>
             </Field>
           </div>
@@ -992,7 +994,7 @@ function AIAgentPage() {
               />
               Enviar mensagem fora do horário
             </label>
-            <Field label="Mensagem fora do horário">
+            <Field label={t("aiAgent.awayMessage")}>
               <textarea
                 style={{ ...input, height: 80, padding: 10, resize: "vertical" }}
                 value={offHoursMsg}
@@ -1082,6 +1084,7 @@ function TesterModal({
   aiRespondFn: ReturnType<typeof useServerFn<typeof aiRespond>>;
   onClose: () => void;
 }) {
+  const { t } = useLocale();
   const [messages, setMessages] = React.useState<Msg[]>([
     { role: "bot", text: `Olá! Sou ${name}. Como posso te ajudar hoje?` },
   ]);
@@ -1096,7 +1099,7 @@ function TesterModal({
     setSending(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      if (!u.user) throw new Error("Sessão expirada");
+      if (!u.user) throw new Error(t("common.sessionExpired"));
       const history = messages.map((m) => ({
         role: m.role === "user" ? ("user" as const) : ("assistant" as const),
         content: m.text,
@@ -1207,7 +1210,7 @@ function TesterModal({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
-            placeholder="Digite uma mensagem…"
+            placeholder={t("aiAgent.typeMessage")}
             style={{ ...inputBase, flex: 1 }}
             disabled={sending}
           />

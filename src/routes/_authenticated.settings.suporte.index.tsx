@@ -15,13 +15,12 @@ import {
   textareaStyle,
 } from "@/features/settings/settings-layout";
 import {
-  CATEGORY_LABEL,
-  PRIORITY_LABEL,
   PRIORITY_VARIANT,
-  STATUS_LABEL,
   STATUS_VARIANT,
 } from "@/features/support/support-labels";
 import { createTicket, listTickets } from "@/lib/support-tickets.functions";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 import {
   SUPPORT_TICKET_CATEGORIES,
   SUPPORT_TICKET_PRIORITIES,
@@ -34,6 +33,7 @@ export const Route = createFileRoute("/_authenticated/settings/suporte/")({
 });
 
 function SupportTicketsPage() {
+  const { t, formatDate } = useLocale();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const listFn = useServerFn(listTickets);
@@ -61,45 +61,45 @@ function SupportTicketsPage() {
       setContent("");
       setCategory("outro");
       setPriority("media");
-      toast.success("Ticket aberto");
+      toast.success(t("support.opened"));
       navigate({ to: "/settings/suporte/$ticketId", params: { ticketId: res.ticket.id } });
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha ao abrir ticket"),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("support.openFail")),
   });
 
   const tickets = q.data ?? [];
 
   return (
     <SettingsLayout
-      title="Suporte"
-      description="Fale com o time ChatZen. A assistente lê e responde neste ticket. Se precisar de uma pessoa, é só escrever."
+      title={t("support.title")}
+      description={t("support.description")}
       footer={
         <Button type="button" onClick={() => setOpen(true)}>
           <Plus size={14} />
-          Novo ticket
+          {t("support.newTicket")}
         </Button>
       }
     >
       {q.isLoading ? (
-        <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando…</p>
+        <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("common.loading")}</p>
       ) : q.error ? (
         <p style={{ fontSize: 13, color: "var(--danger)" }}>
-          {(q.error as Error).message || "Não foi possível carregar os tickets."}
+          {(q.error as Error).message || t("support.loadError")}
         </p>
       ) : tickets.length === 0 ? (
         <EmptyState
           icon={<LifeBuoy size={28} />}
-          title="Nenhum ticket ainda"
-          description="Abra um ticket descrevendo a dúvida ou o problema. A assistente do ChatZen responde aqui. Se precisar de uma pessoa, é só escrever."
-          action={{ label: "Abrir ticket", onClick: () => setOpen(true) }}
+          title={t("support.emptyTitle")}
+          description={t("support.emptyBody")}
+          action={{ label: t("support.openTicket"), onClick: () => setOpen(true) }}
         />
       ) : (
         <div className="flex flex-col" style={{ gap: 8 }}>
-          {tickets.map((t) => (
+          {tickets.map((ticket) => (
             <Link
-              key={t.id}
+              key={ticket.id}
               to="/settings/suporte/$ticketId"
-              params={{ ticketId: t.id }}
+              params={{ ticketId: ticket.id }}
               style={{ textDecoration: "none", color: "inherit" }}
             >
               <div
@@ -111,19 +111,20 @@ function SupportTicketsPage() {
                 }}
               >
                 <div className="flex items-start justify-between" style={{ gap: 8 }}>
-                  <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>{t.subject}</p>
-                  <Badge variant={STATUS_VARIANT[t.status]}>{STATUS_LABEL[t.status]}</Badge>
+                  <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>{ticket.subject}</p>
+                  <Badge variant={STATUS_VARIANT[ticket.status]}>
+                    {t(`support.status.${ticket.status}` as MessageKey)}
+                  </Badge>
                 </div>
                 <div className="flex items-center" style={{ gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-                  <Badge variant={PRIORITY_VARIANT[t.priority]}>{PRIORITY_LABEL[t.priority]}</Badge>
+                  <Badge variant={PRIORITY_VARIANT[ticket.priority]}>
+                    {t(`support.priority.${ticket.priority}` as MessageKey)}
+                  </Badge>
                   <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    {CATEGORY_LABEL[t.category]}
+                    {t(`support.category.${ticket.category}` as MessageKey)}
                   </span>
                   <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    {new Date(t.updated_at).toLocaleString("pt-BR", {
-                      dateStyle: "short",
-                      timeStyle: "short",
-                    })}
+                    {formatDate(new Date(ticket.updated_at))}
                   </span>
                 </div>
               </div>
@@ -135,19 +136,19 @@ function SupportTicketsPage() {
       <Modal
         open={open}
         onOpenChange={setOpen}
-        title="Novo ticket"
-        description="Descreva o que você precisa. Um atendente do ChatZen vê o ticket na fila."
+        title={t("support.modalTitle")}
+        description={t("support.modalBody")}
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Cancelar
+              {t("common.cancel")}
             </Button>
             <Button
               type="button"
               disabled={createM.isPending || subject.trim().length < 3 || content.trim().length < 1}
               onClick={() => createM.mutate()}
             >
-              {createM.isPending ? "Abrindo…" : "Abrir ticket"}
+              {createM.isPending ? t("support.opening") : t("support.openTicket")}
             </Button>
           </>
         }
@@ -171,7 +172,7 @@ function SupportTicketsPage() {
               >
                 {SUPPORT_TICKET_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
-                    {CATEGORY_LABEL[c]}
+                    {t(`support.category.${c}` as MessageKey)}
                   </option>
                 ))}
               </select>
@@ -184,7 +185,7 @@ function SupportTicketsPage() {
               >
                 {SUPPORT_TICKET_PRIORITIES.map((p) => (
                   <option key={p} value={p}>
-                    {PRIORITY_LABEL[p]}
+                    {t(`support.priority.${p}` as MessageKey)}
                   </option>
                 ))}
               </select>

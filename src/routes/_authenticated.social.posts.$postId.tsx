@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { getSocialPost } from "@/lib/social-publishing.functions";
-import { PLATFORM_LABELS, POST_TYPE_LABELS } from "@/lib/social-post-validation";
+import { PLATFORM_LABELS, postTypeLabel } from "@/lib/social-post-validation";
 import { useProfile } from "@/hooks/use-profile";
 import { SocialPostEdit } from "@/features/social-compose/social-post-edit";
 import { AddNetworkPanel } from "@/features/social-compose/add-network-panel";
@@ -17,6 +17,8 @@ import {
   PostCommentsDrawer,
   commentableNetworks,
 } from "@/features/social-compose/post-comments-drawer";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 export const Route = createFileRoute("/_authenticated/social/posts/$postId")({
   component: SocialPostEditPage,
@@ -31,16 +33,18 @@ const STATUS_VARIANT: Record<string, BadgeVariant> = {
   partially_published: "warning",
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: "Rascunho",
-  scheduled: "Agendado",
-  publishing: "Publicando",
-  published: "Publicado",
-  failed: "Falhou",
-  partially_published: "Parcial",
-};
+function postStatusKey(status: string): MessageKey | null {
+  if (status === "draft") return "social.statusDraft";
+  if (status === "scheduled") return "social.statusScheduled";
+  if (status === "publishing") return "social.statusPublishing";
+  if (status === "published") return "social.statusPublished";
+  if (status === "failed") return "social.statusFailed";
+  if (status === "partially_published") return "social.statusPartial";
+  return null;
+}
 
 function SocialPostEditPage() {
+  const { t, locale } = useLocale();
   const { postId } = Route.useParams();
   const { data: profile } = useProfile();
   const qc = useQueryClient();
@@ -53,14 +57,14 @@ function SocialPostEditPage() {
   const [commentsOpen, setCommentsOpen] = React.useState(false);
 
   if (q.isLoading) {
-    return <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando…</p>;
+    return <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("common.loading")}</p>;
   }
   if (q.error || !post) {
     return (
       <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
-        Post não encontrado.{" "}
+        {t("social.postNotFound")}{" "}
         <Link to="/social/posts" style={{ color: "var(--brand-400)" }}>
-          Voltar aos posts
+          {t("social.backToPosts")}
         </Link>
       </p>
     );
@@ -72,7 +76,7 @@ function SocialPostEditPage() {
   return (
     <div className="flex flex-col" style={{ gap: 12, maxWidth: 560 }}>
       <Link to="/social/posts" style={{ fontSize: 13, color: "var(--brand-400)" }}>
-        ← Posts
+        ← {t("social.posts")}
       </Link>
       <Card style={{ padding: 16 }}>
         {media && (
@@ -80,14 +84,14 @@ function SocialPostEditPage() {
             <SocialPostMedia url={media.url} type={media.type} />
           </div>
         )}
-        <div style={{ fontSize: 14, whiteSpace: "pre-wrap" }}>{post.base_text || "(sem texto)"}</div>
+        <div style={{ fontSize: 14, whiteSpace: "pre-wrap" }}>{post.base_text || t("social.noText")}</div>
         <div className="flex" style={{ gap: 6, marginTop: 8, flexWrap: "wrap" }}>
           <Badge variant={STATUS_VARIANT[post.status] ?? "neutral"}>
-            {STATUS_LABEL[post.status] ?? post.status}
+            {postStatusKey(post.status) ? t(postStatusKey(post.status)!) : post.status}
           </Badge>
-          {(post.targets ?? []).map((t: any) => (
+          {(post.targets ?? []).map((target: any) => (
             <span
-              key={t.id}
+              key={target.id}
               style={{
                 fontSize: 11,
                 padding: "2px 6px",
@@ -96,8 +100,9 @@ function SocialPostEditPage() {
                 color: "var(--text-muted)",
               }}
             >
-              {(PLATFORM_LABELS as any)[t.platform] ?? t.platform} ·{" "}
-              {(POST_TYPE_LABELS as any)[t.post_type] ?? t.post_type} · {STATUS_LABEL[t.status] ?? t.status}
+              {(PLATFORM_LABELS as any)[target.platform] ?? target.platform} ·{" "}
+              {postTypeLabel(target.post_type, locale)} ·{" "}
+              {postStatusKey(target.status) ? t(postStatusKey(target.status)!) : target.status}
             </span>
           ))}
         </div>
@@ -126,7 +131,7 @@ function SocialPostEditPage() {
               padding: 0,
             }}
           >
-            Ver comentários deste post →
+            {t("social.viewPostComments")}
           </button>
         )}
       </Card>

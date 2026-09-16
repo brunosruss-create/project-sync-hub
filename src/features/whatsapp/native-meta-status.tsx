@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import type { NativeMetaTemplateUi } from "@/lib/meta-native-templates.functions";
+import { useLocale } from "@/i18n/locale-provider";
 
 /**
  * Status de um aviso automático na Meta + ação de pedir análise.
@@ -15,29 +16,30 @@ export function NativeMetaStatus({
   busy: boolean;
   onSubmit: () => void;
 }) {
+  const { t } = useLocale();
   const needsResend = cloud.sourceChanged && cloud.status !== "not_sent";
   const label =
     cloud.status === "pending" && !needsResend
-      ? "Em análise"
+      ? t("connections.reviewing")
       : cloud.status === "approved" && !needsResend
-        ? "Aprovado — já envia"
+        ? t("connections.approvedSends")
         : cloud.status === "rejected"
-          ? "Recusado"
+          ? t("connections.metaRejected")
           : cloud.status === "paused"
-            ? "Pausado"
+            ? t("connections.paused")
             : cloud.status === "not_sent"
               ? null
-              : "Texto novo";
+              : t("connections.newText");
   const action =
     cloud.status === "pending" && !needsResend
       ? null
       : cloud.status === "approved" && !needsResend
         ? null
         : needsResend
-          ? "Pedir de novo"
+          ? t("connections.askAgain")
           : cloud.status === "rejected" || cloud.status === "paused"
-            ? "Pedir de novo"
-            : "Pedir análise";
+            ? t("connections.askAgain")
+            : t("connections.askReview");
   const badgeVariant =
     cloud.status === "approved" && !needsResend
       ? "success"
@@ -72,7 +74,7 @@ export function NativeMetaStatus({
               cursor: busy ? "not-allowed" : "pointer",
             }}
           >
-            {busy ? "Enviando…" : action}
+            {busy ? t("common.sending") : action}
           </button>
         )}
       </div>

@@ -34,6 +34,7 @@ import {
   emptyWeek,
 } from "@/features/settings/working-hours-editor";
 import { normalizeHours, describeHours, type NormalizedHours } from "@/lib/working-hours";
+import { useLocale } from "@/i18n/locale-provider";
 
 const PROFESSIONAL_STATUS_VARIANT: Record<"active" | "inactive", "success" | "neutral"> = {
   active: "success",
@@ -49,6 +50,7 @@ export const Route = createFileRoute("/_authenticated/settings/professionals")({
 });
 
 function ProfessionalsPage() {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const fetchList = useServerFn(listProfessionals);
   const createFn = useServerFn(createProfessional);
@@ -74,31 +76,31 @@ function ProfessionalsPage() {
   const createM = useMutation({
     mutationFn: (input: any) => createFn({ data: input }),
     onSuccess: () => {
-      toast.success("Profissional cadastrado");
+      toast.success(t("professionals.created"));
       setOpenCreate(false);
       invalidate();
     },
-    onError: (e: Error) => toast.error("Não foi possível criar", { description: e.message }),
+    onError: (e: Error) => toast.error(t("professionals.createFail"), { description: e.message }),
   });
 
   const updateM = useMutation({
     mutationFn: (input: any) => updateFn({ data: input }),
     onSuccess: () => {
-      toast.success("Profissional atualizado");
+      toast.success(t("professionals.updated"));
       setEditing(null);
       invalidate();
     },
-    onError: (e: Error) => toast.error("Falha ao atualizar", { description: e.message }),
+    onError: (e: Error) => toast.error(t("professionals.updateFail"), { description: e.message }),
   });
 
   const removeM = useMutation({
     mutationFn: (id: string) => removeFn({ data: { id } }),
     onSuccess: () => {
-      toast.success("Profissional removido");
+      toast.success(t("professionals.removed"));
       setConfirmDelete(null);
       invalidate();
     },
-    onError: (e: Error) => toast.error("Falha ao remover", { description: e.message }),
+    onError: (e: Error) => toast.error(t("professionals.removeFail"), { description: e.message }),
   });
 
   const items = listQ.data ?? [];
@@ -106,22 +108,22 @@ function ProfessionalsPage() {
 
   return (
     <SettingsLayout
-      title="Profissionais"
-      description="Quem aparece na Agenda ao marcar horário. Não é a mesma lista de Atendentes (login e transferência de conversas)."
+      title={t("professionals.title")}
+      description={t("professionals.description")}
     >
       {items.length > 0 && (
         <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
           <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
             {listQ.isLoading
-              ? "Carregando…"
-              : `${items.length} ${items.length === 1 ? "profissional" : "profissionais"}`}
+              ? t("common.loading")
+              : t(items.length === 1 ? "professionals.countOne" : "professionals.countMany", { n: items.length })}
           </p>
           <button
             style={buttonPrimary}
             className="flex items-center gap-2"
             onClick={() => setOpenCreate(true)}
           >
-            <Plus size={14} /> Novo profissional
+            <Plus size={14} /> {t("professionals.newOne")}
           </button>
         </div>
       )}
@@ -137,9 +139,9 @@ function ProfessionalsPage() {
       {!listQ.isLoading && items.length === 0 && (
         <SharedEmptyState
           icon={<Briefcase size={40} style={{ color: "var(--brand-400)" }} aria-hidden />}
-          title="Nenhum profissional cadastrado ainda"
-          description="Adicione as pessoas que realizam os atendimentos presenciais."
-          action={{ label: "Adicionar primeiro profissional", onClick: () => setOpenCreate(true) }}
+          title={t("professionals.empty")}
+          description={t("professionals.emptyBody")}
+          action={{ label: t("professionals.addFirst"), onClick: () => setOpenCreate(true) }}
         />
       )}
 
@@ -216,9 +218,9 @@ function ProfessionalsPage() {
         onConfirm={() => {
           if (confirmDelete) void removeM.mutate(confirmDelete.id);
         }}
-        title={`Excluir ${confirmDelete?.name ?? ""}?`}
-        description="Esta ação não pode ser desfeita. Agendamentos existentes ficarão sem profissional vinculado."
-        confirmLabel="Excluir"
+        title={t("professionals.deleteTitle", { name: confirmDelete?.name ?? "" })}
+        description={t("professionals.deleteBody")}
+        confirmLabel={t("common.delete")}
         destructive
       />
     </SettingsLayout>
@@ -342,6 +344,7 @@ function ProfessionalModal({
     working_hours: NormalizedHours | null;
   }) => void;
 }) {
+  const { t } = useLocale();
   const [name, setName] = React.useState(initial?.name ?? "");
   const [role, setRole] = React.useState(initial?.role ?? "");
   const [phone, setPhone] = React.useState(initial?.phone ?? "");
@@ -377,58 +380,58 @@ function ProfessionalModal({
       onOpenChange={(o) => {
         if (!o) onClose();
       }}
-      title={initial ? "Editar Profissional" : "Novo Profissional"}
+      title={initial ? t("professionals.editOne") : t("professionals.newOne")}
       size="md"
       footer={
         <>
           <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button type="submit" form="professional-form" disabled={!canSubmit}>
             <Check size={14} />
-            Salvar
+            {t("professionals.saveBtn")}
           </Button>
         </>
       }
     >
       <form id="professional-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <div className="flex flex-col" style={{ gap: 12 }}>
-          <Field label="Nome *">
+          <Field label={t("professionals.nameRequired")}>
             <input
               style={inputStyle}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Nome completo"
+              placeholder={t("professionals.fullNamePh")}
               autoFocus
             />
           </Field>
           <Field
-            label="Cargo"
-            hint="Defina como preferir — sem restrição de área."
+            label={t("professionals.role")}
+            hint={t("professionals.roleHint")}
           >
             <input
               style={inputStyle}
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              placeholder="Ex.: Especialista, Consultor"
+              placeholder={t("professionals.rolePh")}
             />
           </Field>
-          <Field label="Telefone">
+          <Field label={t("common.phone")}>
             <input
               style={inputStyle}
               value={phone}
               onChange={(e) => setPhone(maskPhoneBR(e.target.value))}
-              placeholder="(11) 99999-9999"
+              placeholder={t("professionals.phonePh")}
               inputMode="numeric"
             />
           </Field>
-          <Field label="Email">
+          <Field label={t("common.email")}>
             <input
               style={inputStyle}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="email@exemplo.com"
+              placeholder={t("professionals.emailPh")}
             />
           </Field>
 
@@ -482,12 +485,12 @@ function ProfessionalModal({
           >
             <div>
               <div style={{ fontSize: 13, fontWeight: 500 }}>
-                {ownHours ? "Horário próprio" : "Segue o horário do negócio"}
+                {ownHours ? t("professionals.ownHours") : t("professionals.followsBusiness")}
               </div>
               <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
                 {ownHours
-                  ? "A IA e a agenda só marcam dentro destes horários."
-                  : "Ative se esta pessoa trabalha em dias ou horários diferentes."}
+                  ? t("professionals.ownHoursOn")
+                  : t("professionals.ownHoursOff")}
               </div>
             </div>
             <Toggle on={ownHours} onChange={setOwnHours} />

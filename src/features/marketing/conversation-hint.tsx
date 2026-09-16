@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import "@/features/marketing/conversation-hint.css";
+import { useLocale } from "@/i18n/locale-provider";
 
 const popStyle: CSSProperties = {
   position: "absolute",
@@ -22,6 +23,7 @@ const popStyle: CSSProperties = {
 };
 
 export function ConversationHint({ text }: { text: string }) {
+  const { t } = useLocale();
   return (
     <details
       className="mkt-conversation-hint"
@@ -33,7 +35,7 @@ export function ConversationHint({ text }: { text: string }) {
       }}
     >
       <summary
-        aria-label="O que conta como uma conversa?"
+        aria-label={t("marketing.whatIsConversation")}
         style={{
           width: 16,
           height: 16,

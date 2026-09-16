@@ -11,22 +11,24 @@ import {
   listScheduledMessages,
   cancelScheduledMessage,
 } from "@/lib/scheduled-messages.functions";
+import { useLocale } from "@/i18n/locale-provider";
+import { localeToBcp47, parseUiLocale } from "@/i18n/locales";
 
-function fmt(d: Date): string {
+function fmt(d: Date, t: (key: "inbox.now" | "inbox.inMinutes" | "inbox.inHours" | "inbox.inDays", vars?: Record<string, string | number>) => string, locale?: string | null): string {
   const now = new Date();
   const diff = d.getTime() - now.getTime();
-  if (diff < 0) return "agora";
+  if (diff < 0) return t("inbox.now");
   const min = Math.round(diff / 60000);
-  if (min < 60) return `em ${min}min`;
+  if (min < 60) return t("inbox.inMinutes", { n: min });
   const hr = Math.round(min / 60);
-  if (hr < 24) return `em ${hr}h`;
+  if (hr < 24) return t("inbox.inHours", { n: hr });
   const day = Math.round(hr / 24);
-  if (day < 7) return `em ${day}d`;
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  if (day < 7) return t("inbox.inDays", { n: day });
+  return d.toLocaleDateString(localeToBcp47(parseUiLocale(locale)), { day: "2-digit", month: "2-digit" });
 }
 
-function absoluteLabel(d: Date): string {
-  return d.toLocaleString("pt-BR", {
+function absoluteLabel(d: Date, locale?: string | null): string {
+  return d.toLocaleString(localeToBcp47(parseUiLocale(locale)), {
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -35,6 +37,7 @@ function absoluteLabel(d: Date): string {
 }
 
 export function ScheduledList({ contactId }: { contactId: string }) {
+  const { t, locale } = useLocale();
   const listFn = useServerFn(listScheduledMessages);
   const cancelFn = useServerFn(cancelScheduledMessage);
   const qc = useQueryClient();
@@ -64,9 +67,9 @@ export function ScheduledList({ contactId }: { contactId: string }) {
     mutationFn: (id: string) => cancelFn({ data: { id } }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["scheduled", contactId] });
-      toast.success("Agendamento cancelado.");
+      toast.success(t("inbox.scheduleCancelled"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao cancelar."),
+    onError: (e: any) => toast.error(e?.message ?? t("inbox.cancelFail")),
   });
 
   const items = q.data?.items ?? [];
@@ -102,10 +105,10 @@ export function ScheduledList({ contactId }: { contactId: string }) {
       >
         <CalendarClock size={14} style={{ color: "var(--brand-400)" }} />
         <span style={{ fontWeight: 500 }}>
-          {items.length} agendada{items.length === 1 ? "" : "s"}
+          {t(items.length === 1 ? "inbox.scheduledCountOne" : "inbox.scheduledCountMany", { n: items.length })}
         </span>
         <span style={{ color: "var(--text-muted)" }}>
-          · próxima {fmt(nextDate)}
+          · {t("inbox.nextIn", { when: fmt(nextDate, t, locale) })}
         </span>
         <span style={{ marginLeft: "auto", color: "var(--text-muted)" }}>
           {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -130,7 +133,7 @@ export function ScheduledList({ contactId }: { contactId: string }) {
               >
                 <div className="flex-1 min-w-0">
                   <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                    {absoluteLabel(d)} · {fmt(d)}
+                    {absoluteLabel(d, locale)} · {fmt(d, t, locale)}
                   </div>
                   <div
                     style={{
@@ -143,17 +146,17 @@ export function ScheduledList({ contactId }: { contactId: string }) {
                       WebkitLineClamp: 2,
                     }}
                   >
-                    {it.text ?? (it.mediaUrl ? "[mídia agendada]" : "—")}
+                    {it.text ?? (it.mediaUrl ? t("inbox.scheduledMedia") : t("common.emptyDash"))}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
-                    if (confirm("Cancelar este agendamento?")) cancel.mutate(it.id);
+                    if (confirm(t("inbox.cancelScheduleConfirm"))) cancel.mutate(it.id);
                   }}
                   disabled={cancel.isPending}
-                  title="Cancelar agendamento"
-                  aria-label="Cancelar agendamento"
+                  title={t("inbox.cancelSchedule")}
+                  aria-label={t("inbox.cancelSchedule")}
                   style={{
                     width: 26,
                     height: 26,

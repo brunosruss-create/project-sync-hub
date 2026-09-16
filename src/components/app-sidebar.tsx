@@ -34,6 +34,8 @@ import {
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { SETTINGS_ITEMS, isSettingsPath } from "@/features/settings/nav-items";
 import { countSocialCommentsUnread } from "@/lib/social-comments.functions";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 /** Largura recolhida (só ícones) e expandida (ícones + rótulos). */
 const RAIL_WIDTH = 64;
@@ -48,28 +50,30 @@ const SIDEBAR_PREF_KEY = "zf:sidebar-expanded";
  * de um lado sem ninguém notar.
  */
 type NavItem = {
-  label: string;
+  id: "dashboard" | "conversations" | "kanban" | "schedule" | "services" | "contacts" | "connections" | "social" | "reports" | "settings" | "super-admin";
+  labelKey: MessageKey;
   to: string;
   icon: React.ComponentType<{ size?: number }>;
   agentVisible: boolean;
 };
 
 const ALL_ITEMS: NavItem[] = [
-  { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard, agentVisible: false },
-  { label: "Conversas", to: "/conversations-chat", icon: MessageSquare, agentVisible: true },
-  { label: "Kanban", to: "/inbox", icon: Columns3, agentVisible: true },
-  { label: "Agenda", to: "/schedule", icon: Calendar, agentVisible: true },
-  { label: "Serviços", to: "/services", icon: Tag, agentVisible: false },
-  { label: "Clientes", to: "/contacts", icon: Users, agentVisible: true },
-  { label: "Integrações", to: "/connections", icon: Plug, agentVisible: false },
-  { label: "Redes", to: "/social/posts", icon: Share2, agentVisible: true },
-  { label: "Relatórios", to: "/reports", icon: BarChart3, agentVisible: false },
-  { label: "Configurações", to: "/settings/profile", icon: Settings, agentVisible: true },
-  { label: "Super Admin", to: "/super-admin/workspaces", icon: Shield, agentVisible: false },
+  { id: "dashboard", labelKey: "rail.dashboard", to: "/dashboard", icon: LayoutDashboard, agentVisible: false },
+  { id: "conversations", labelKey: "rail.conversations", to: "/conversations-chat", icon: MessageSquare, agentVisible: true },
+  { id: "kanban", labelKey: "rail.kanban", to: "/inbox", icon: Columns3, agentVisible: true },
+  { id: "schedule", labelKey: "rail.schedule", to: "/schedule", icon: Calendar, agentVisible: true },
+  { id: "services", labelKey: "rail.services", to: "/services", icon: Tag, agentVisible: false },
+  { id: "contacts", labelKey: "rail.contacts", to: "/contacts", icon: Users, agentVisible: true },
+  { id: "connections", labelKey: "rail.connections", to: "/connections", icon: Plug, agentVisible: false },
+  { id: "social", labelKey: "rail.social", to: "/social/posts", icon: Share2, agentVisible: true },
+  { id: "reports", labelKey: "rail.reports", to: "/reports", icon: BarChart3, agentVisible: false },
+  { id: "settings", labelKey: "rail.settings", to: "/settings/profile", icon: Settings, agentVisible: true },
+  { id: "super-admin", labelKey: "rail.superAdmin", to: "/super-admin/workspaces", icon: Shield, agentVisible: false },
 ];
 
 export function AppSidebar() {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const { t } = useLocale();
   const { user } = useAuth();
   const { data: profile } = useProfile();
   const { caps } = useWorkspacePlan();
@@ -90,7 +94,7 @@ export function AppSidebar() {
   });
   const commentsUnreadTotal = commentsUnread?.total ?? 0;
   const items = (isAgent ? ALL_ITEMS.filter((i) => i.agentVisible) : ALL_ITEMS).filter(
-    (i) => i.label !== "Super Admin" || isSuperAdmin,
+    (i) => i.id !== "super-admin" || isSuperAdmin,
   );
 
   /**
@@ -159,11 +163,11 @@ export function AppSidebar() {
     profile?.full_name ||
     (user?.user_metadata?.full_name as string | undefined) ||
     user?.email?.split("@")[0] ||
-    "Usuário";
+    t("chrome.fallbackUser");
   const email = profile?.email ?? user?.email ?? null;
   const avatar =
     profile?.avatar_url || (user?.user_metadata?.avatar_url as string | undefined);
-  const businessName = workspaceProfile?.business_name || "Meu Negócio";
+  const businessName = workspaceProfile?.business_name || t("chrome.fallbackBusiness");
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -237,13 +241,14 @@ export function AppSidebar() {
         <nav className="flex-1" style={{ padding: "8px 0", minHeight: 0, overflowY: "auto" }}>
           <ul className="flex flex-col" style={{ gap: 2 }}>
             {items.map((item) => {
-              const hasFlyout = item.label === "Configurações" || item.label === "Redes";
-              const flyoutKind = item.label === "Configurações" ? "settings" : item.label === "Redes" ? "redes" : null;
-              const active = hasFlyout && item.label === "Configurações"
+              const label = t(item.labelKey);
+              const hasFlyout = item.id === "settings" || item.id === "social";
+              const flyoutKind = item.id === "settings" ? "settings" : item.id === "social" ? "redes" : null;
+              const active = item.id === "settings"
                 ? isSettingsPath(path)
-                : item.to === "/dashboard"
+                : item.id === "dashboard"
                   ? path === "/dashboard"
-                  : item.label === "Redes"
+                  : item.id === "social"
                     ? path.startsWith("/social")
                     : path.startsWith(item.to);
               const Icon = item.icon;
@@ -271,13 +276,13 @@ export function AppSidebar() {
                 >
                   <Icon size={18} />
                   {expanded && (
-                    <span style={{ fontSize: 13.5, fontWeight: 500 }}>{item.label}</span>
+                    <span style={{ fontSize: 13.5, fontWeight: 500 }}>{label}</span>
                   )}
                 </Link>
               );
               return (
                 <li
-                  key={item.label}
+                  key={item.id}
                   onMouseEnter={hasFlyout && flyoutKind ? () => openFlyout(flyoutKind) : undefined}
                   onMouseLeave={hasFlyout ? scheduleClose : undefined}
                 >
@@ -289,7 +294,7 @@ export function AppSidebar() {
                   ) : (
                     <Tooltip>
                       <TooltipTrigger asChild>{linkEl}</TooltipTrigger>
-                      <TooltipContent side="right">{item.label}</TooltipContent>
+                      <TooltipContent side="right">{label}</TooltipContent>
                     </Tooltip>
                   )}
                 </li>
@@ -303,7 +308,7 @@ export function AppSidebar() {
           <button
             type="button"
             onClick={toggleExpanded}
-            aria-label={expanded ? "Recolher menu" : "Expandir menu"}
+            aria-label={expanded ? t("rail.collapse") : t("rail.expand")}
             className="flex items-center transition-colors"
             style={{
               height: 32,
@@ -350,7 +355,7 @@ export function AppSidebar() {
               />
             </svg>
             {expanded && (
-              <span style={{ fontWeight: 500, color: "var(--text-muted)" }}>Recolher</span>
+              <span style={{ fontWeight: 500, color: "var(--text-muted)" }}>{t("rail.collapse")}</span>
             )}
           </button>
         </div>
@@ -456,7 +461,7 @@ export function AppSidebar() {
               padding: "0 16px 12px",
             }}
           >
-            Configurações
+            {t("rail.settings")}
           </div>
           <ul className="flex flex-col" style={{ gap: 2 }}>
             {SETTINGS_ITEMS.map((it, idx) => {
@@ -471,7 +476,7 @@ export function AppSidebar() {
                       padding: idx === 0 ? "2px 16px 6px" : "10px 16px 6px",
                     }}
                   >
-                    {it.label}
+                    {t(it.labelKey)}
                   </li>
                 );
               }
@@ -501,7 +506,7 @@ export function AppSidebar() {
                     }}
                   >
                     <ItemIcon size={14} />
-                    <span>{it.label}</span>
+                    <span>{t(it.labelKey)}</span>
                   </Link>
                 </li>
               );
@@ -537,18 +542,18 @@ export function AppSidebar() {
               padding: "0 16px 12px",
             }}
           >
-            Redes
+            {t("rail.social")}
           </div>
           <ul className="flex flex-col" style={{ gap: 2 }}>
             {(
               [
-                { label: "Posts", to: "/social/posts", icon: FileText },
-                { label: "Novo post", to: "/social/compose", icon: Plus },
-                { label: "Comentários", to: "/social/comments", icon: MessageCircle },
+                { labelKey: "social.posts" as const, to: "/social/posts", icon: FileText },
+                { labelKey: "social.newPost" as const, to: "/social/compose", icon: Plus },
+                { labelKey: "social.comments" as const, to: "/social/comments", icon: MessageCircle },
                 ...(caps.comment_to_dm
-                  ? [{ label: "Automações", to: "/social/automations", icon: Zap }]
+                  ? [{ labelKey: "social.automations" as const, to: "/social/automations", icon: Zap }]
                   : []),
-              ] as const
+              ]
             ).map((it) => {
               const itemActive = path === it.to || (it.to !== "/social/posts" && path.startsWith(it.to));
               const postsActive = it.to === "/social/posts" && (path === "/social/posts" || path.startsWith("/social/posts/"));
@@ -578,10 +583,10 @@ export function AppSidebar() {
                     }}
                   >
                     <ItemIcon size={14} />
-                    <span>{it.label}</span>
+                    <span>{t(it.labelKey)}</span>
                     {it.to === "/social/comments" && commentsUnreadTotal > 0 && (
                       <span
-                        aria-label={`${commentsUnreadTotal} comentários não lidos`}
+                        aria-label={t("social.unreadCommentsAria", { n: commentsUnreadTotal })}
                         style={{
                           marginLeft: "auto",
                           minWidth: 18,

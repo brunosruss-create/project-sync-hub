@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { sendWhatsAppMessage, sendWhatsAppMedia, sendWhatsAppAudio } from "@/lib/evolution.functions";
 import { mediaTypeIcon, mediaKindLabel, type MediaKind } from "@/lib/media-type-icon";
+import { useLocale } from "@/i18n/locale-provider";
 
 export interface ForwardSource {
   id: string;
@@ -39,6 +40,7 @@ interface Props {
 }
 
 export function ForwardModal({ open, source, excludeContactId, onClose }: Props) {
+  const { t, locale } = useLocale();
   const { user } = useAuth();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const sendText = useServerFn(sendWhatsAppMessage);
@@ -65,7 +67,7 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
         .order("name", { ascending: true })
         .limit(500);
       if (error) {
-        toast.error("Falha ao carregar contatos");
+        toast.error(t("inbox.contactsLoadFail"));
       } else {
         setContacts((data ?? []) as ContactRow[]);
       }
@@ -108,7 +110,7 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
     // Guarda no ponto de envio, não só na UI: encaminhar nota interna colocaria
     // uma anotação privada no WhatsApp de outro cliente.
     if (source.is_internal) {
-      toast.error("Nota interna não pode ser encaminhada.");
+      toast.error(t("inbox.cannotForwardNote"));
       onClose();
       return;
     }
@@ -116,7 +118,7 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
     const total = ids.length;
     // Fecha imediatamente — envio acontece em background (áudio/mídia podem demorar)
     onClose();
-    toast.message(`Encaminhando para ${total} contato(s)…`);
+    toast.message(t("inbox.forwardingTo", { n: total }));
 
     void (async () => {
       const results = await Promise.allSettled(
@@ -152,8 +154,8 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
       );
       const ok = results.filter((r) => r.status === "fulfilled").length;
       const fail = total - ok;
-      if (ok > 0) toast.success(`Encaminhado para ${ok} contato(s)`);
-      if (fail > 0) toast.error(`Falha em ${fail} envio(s)`);
+      if (ok > 0) toast.success(t("inbox.forwardedTo", { n: ok }));
+      if (fail > 0) toast.error(t("inbox.forwardFailCount", { n: fail }));
     })();
   };
 
@@ -163,7 +165,7 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Encaminhar mensagem"
+      aria-label={t("inbox.forwardAria")}
       onClick={onClose}
       style={{
         position: "fixed",
@@ -202,10 +204,10 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
           }}
         >
           <Forward size={18} />
-          <div style={{ fontWeight: 600, fontSize: 15, flex: 1 }}>Encaminhar mensagem</div>
+          <div style={{ fontWeight: 600, fontSize: 15, flex: 1 }}>{t("inbox.forwardTitle")}</div>
           <button
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={t("common.close")}
             style={{
               background: "transparent",
               border: "none",
@@ -243,9 +245,9 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
               source.message_type === "document"
                 ? (source.message_type as MediaKind)
                 : null;
-            if (!kind) return source.content || "(vazio)";
+            if (!kind) return source.content || t("inbox.emptyPreview");
             const Icon = mediaTypeIcon(kind);
-            const label = kind === "audio" ? "Áudio" : (source.media_name ?? mediaKindLabel(kind));
+            const label = kind === "audio" ? mediaKindLabel(kind, locale) : (source.media_name ?? mediaKindLabel(kind, locale));
             return (
               <>
                 <Icon size={13} style={{ flexShrink: 0 }} />
@@ -273,7 +275,7 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar contato"
+              placeholder={t("inbox.searchContact")}
               style={{
                 flex: 1,
                 background: "transparent",
@@ -294,7 +296,7 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
             </div>
           ) : filtered.length === 0 ? (
             <div style={{ padding: 24, textAlign: "center", color: "var(--text-secondary)", fontSize: 13 }}>
-              Nenhum contato
+              {t("inbox.noContacts")}
             </div>
           ) : (
             filtered.map((c) => {
@@ -337,7 +339,7 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, color: "var(--text-primary)", fontWeight: 500 }}>
-                      {c.name ?? c.phone ?? "Sem nome"}
+                      {c.name ?? c.phone ?? t("inbox.unnamed")}
                     </div>
                     <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{c.phone}</div>
                   </div>
@@ -366,7 +368,7 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
           }}
         >
           <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-            {selected.size} selecionado(s)
+            {t("inbox.selectedCount", { n: selected.size })}
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <button
@@ -382,7 +384,7 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
                 fontSize: 13,
               }}
             >
-              Cancelar
+              {t("common.cancel")}
             </button>
             <button
               onClick={handleSend}
@@ -403,7 +405,7 @@ export function ForwardModal({ open, source, excludeContactId, onClose }: Props)
               }}
             >
               {sending && <Loader2 className="animate-spin" size={14} />}
-              Encaminhar
+              {t("inbox.forward")}
             </button>
           </div>
         </div>

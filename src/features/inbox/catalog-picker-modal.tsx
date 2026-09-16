@@ -14,6 +14,7 @@ import {
   parseServiceKind,
   type Service,
 } from "@/features/services/data";
+import { useLocale } from "@/i18n/locale-provider";
 
 type Props = {
   open: boolean;
@@ -60,6 +61,7 @@ function formatServiceText(s: CatalogService): string {
 }
 
 export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }: Props) {
+  const { t } = useLocale();
   const [loading, setLoading] = React.useState(false);
   const [services, setServices] = React.useState<CatalogService[]>([]);
   const [query, setQuery] = React.useState("");
@@ -83,7 +85,7 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
         .limit(200);
       if (cancelled) return;
       if (error) {
-        toast.error("Falha ao carregar catálogo: " + error.message);
+        toast.error(t("inbox.catalogLoadFail", { error: error.message }));
         setServices([]);
       } else {
         setServices(
@@ -127,7 +129,7 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
     if (!onSendPhoto) return;
     const photo = s.photos[0];
     if (!photo) {
-      toast.error("Este serviço não tem foto cadastrada.");
+      toast.error(t("inbox.noServicePhoto"));
       return;
     }
     setSendingId(s.id);
@@ -140,10 +142,10 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
         },
         formatServiceText(s),
       );
-      toast.success("Foto enviada.");
+      toast.success(t("inbox.photoSent"));
       onClose();
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao enviar foto.");
+      toast.error(e?.message ?? t("inbox.sendPhotoFail"));
     } finally {
       setSendingId(null);
     }
@@ -153,7 +155,7 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Catálogo de serviços"
+      aria-label={t("inbox.catalogAria")}
       onClick={onClose}
       style={{
         position: "fixed",
@@ -187,12 +189,12 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
         >
           <div className="flex items-center" style={{ gap: 8 }}>
             <PackageSearch size={18} style={{ color: "var(--brand-400)" }} />
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Catálogo</h3>
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{t("inbox.catalog")}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={t("common.close")}
             style={{
               width: 28,
               height: 28,
@@ -223,7 +225,7 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar serviço…"
+              placeholder={t("inbox.searchService")}
               style={{
                 flex: 1,
                 border: "none",
@@ -259,8 +261,8 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
               }}
             >
               {services.length === 0
-                ? "Nenhum serviço ativo cadastrado."
-                : "Nenhum serviço encontrado."}
+                ? t("inbox.noActiveServices")
+                : t("inbox.noServiceFound")}
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -360,8 +362,8 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
                       <button
                         type="button"
                         onClick={() => handleInsert(s)}
-                        title="Inserir texto no rascunho"
-                        aria-label="Inserir texto"
+                        title={t("inbox.insertDraft")}
+                        aria-label={t("inbox.insertText")}
                         style={{
                           width: 30,
                           height: 30,
@@ -384,8 +386,8 @@ export function CatalogPickerModal({ open, onClose, onInsertText, onSendPhoto }:
                           type="button"
                           onClick={() => void handleSendPhoto(s)}
                           disabled={sending}
-                          title="Enviar foto com legenda"
-                          aria-label="Enviar foto"
+                          title={t("inbox.sendPhotoCaption")}
+                          aria-label={t("inbox.sendPhoto")}
                           style={{
                             width: 30,
                             height: 30,

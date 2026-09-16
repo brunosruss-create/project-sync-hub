@@ -8,31 +8,28 @@ import { Badge } from "@/components/ui/badge";
 import { getZernioConnectUrl, listZernioAccounts } from "@/lib/zernio.functions";
 import { markOnboardingOAuthReturn } from "@/features/onboarding/onboarding-steps";
 import { buttonPrimary } from "@/features/onboarding/onboarding-styles";
+import { useLocale } from "@/i18n/locale-provider";
 
 type SocialInboxPlatform = "instagram" | "facebook";
 
-const COPY: Record<
-  SocialInboxPlatform,
-  { title: string; blurb: string; connect: string; connectedLabel: string }
-> = {
-  instagram: {
-    title: "Instagram Direct",
-    blurb: "Direct no mesmo inbox das Conversas.",
-    connect: "Conectar Instagram",
-    connectedLabel: "Instagram",
-  },
-  facebook: {
-    title: "Messenger",
-    blurb: "A Página do Facebook no mesmo inbox.",
-    connect: "Conectar Messenger",
-    connectedLabel: "Página",
-  },
-};
-
 export function SocialChannelOnboardingPanel({ platform }: { platform: SocialInboxPlatform }) {
+  const { t } = useLocale();
   const fetchZernio = useServerFn(listZernioAccounts);
   const doZernioConnect = useServerFn(getZernioConnectUrl);
-  const copy = COPY[platform];
+  const copy =
+    platform === "instagram"
+      ? {
+          title: t("onboarding.instagram"),
+          blurb: t("onboarding.igDirectBlurb"),
+          connect: t("onboarding.connectIg"),
+          connectedLabel: t("connections.username"),
+        }
+      : {
+          title: t("onboarding.messenger"),
+          blurb: t("onboarding.messengerBlurb"),
+          connect: t("onboarding.connectMessenger"),
+          connectedLabel: t("connections.page"),
+        };
 
   const zernioQ = useQuery({
     queryKey: ["zernio-accounts"],
@@ -52,9 +49,9 @@ export function SocialChannelOnboardingPanel({ platform }: { platform: SocialInb
     },
     onSuccess: (r: { authUrl?: string }) => {
       if (r?.authUrl) window.location.href = r.authUrl;
-      else toast.error("Não foi possível iniciar a conexão.");
+      else toast.error(t("connections.cannotStart"));
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha ao conectar"),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("onboarding.connectFail")),
   });
 
   return (
@@ -65,12 +62,12 @@ export function SocialChannelOnboardingPanel({ platform }: { platform: SocialInb
           <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>{copy.blurb}</div>
         </div>
         <Badge variant={connected ? "success" : "neutral"} withDot>
-          {connected ? "Conectado" : "Não conectado"}
+          {connected ? t("common.connected") : t("common.notConnected")}
         </Badge>
       </div>
       {connected ? (
         <div style={{ fontSize: 13, marginTop: 12 }}>
-          {copy.connectedLabel}: <strong>{account?.username ?? "conectado"}</strong>
+          {copy.connectedLabel}: <strong>{account?.username ?? t("onboarding.pageConnected")}</strong>
         </div>
       ) : (
         <button

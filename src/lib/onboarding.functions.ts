@@ -5,6 +5,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isValidDocument } from "@/lib/cpf-cnpj";
 import { resolveOnboardingGate } from "@/lib/onboarding-gate";
 import { isSuperAdminUser } from "@/lib/workspace-capabilities.server";
+import { parseUiLocale, type UiLocale } from "@/i18n";
+import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
 
 export type BusinessHours = Record<
   string,
@@ -319,6 +321,30 @@ export const getWorkspaceProfile = createServerFn({ method: "POST" })
         segmentGeneralInfoDefaults = (seg as any).default_general_info_fields as string[];
       }
     }
+    let uiLocale: UiLocale = "pt";
+    let chatLocale: UiLocale = "pt";
+    {
+      const ownerId = await resolveWorkspaceOwnerId(context.userId);
+      const { data: locRow, error: locErr } = await supabaseAdmin
+        .from("profiles")
+        .select("ui_locale")
+        .eq("id", ownerId)
+        .maybeSingle();
+      if (!locErr) {
+        uiLocale = parseUiLocale((locRow as { ui_locale?: unknown } | null)?.ui_locale);
+        chatLocale = uiLocale;
+      }
+      const { data: chatRow, error: chatErr } = await supabaseAdmin
+        .from("profiles")
+        .select("chat_locale")
+        .eq("id", ownerId)
+        .maybeSingle();
+      if (!chatErr) {
+        chatLocale = parseUiLocale(
+          (chatRow as { chat_locale?: unknown } | null)?.chat_locale ?? uiLocale,
+        );
+      }
+    }
     return {
       business_name: data?.business_name ?? "",
       business_description: data?.business_description ?? "",
@@ -362,6 +388,8 @@ export const getWorkspaceProfile = createServerFn({ method: "POST" })
           ? ((data as any).business_general_info_notes as Record<string, string>)
           : {},
       segment_general_info_defaults: segmentGeneralInfoDefaults,
+      ui_locale: uiLocale,
+      chat_locale: chatLocale,
     };
   });
 
@@ -419,6 +447,7 @@ export const updateWorkspaceProfile = createServerFn({ method: "POST" })
           )
           .max(20)
           .optional(),
+        ui_locale: z.enum(["pt", "en", "es"]).optional(),
       })
       .parse(input),
   )
@@ -499,6 +528,14 @@ export const updateWorkspaceProfile = createServerFn({ method: "POST" })
       }
     }
     if (error) throw new Error(error.message);
+    if (data.ui_locale !== undefined) {
+      const ownerId = await resolveWorkspaceOwnerId(context.userId);
+      const { error: locErr } = await supabaseAdmin
+        .from("profiles")
+        .update({ ui_locale: data.ui_locale })
+        .eq("id", ownerId);
+      if (locErr && !locErr.message.includes("ui_locale")) throw new Error(locErr.message);
+    }
     return { ok: true };
   });
 

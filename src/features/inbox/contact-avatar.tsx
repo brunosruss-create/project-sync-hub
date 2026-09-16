@@ -110,6 +110,7 @@ export function ContactAvatar({
             height: size,
             borderRadius: "50%",
             objectFit: "cover",
+            overflow: "hidden",
             flexShrink: 0,
             background: "var(--bg-overlay)",
           }}
@@ -138,6 +139,7 @@ export function ContactAvatar({
           fontWeight: 600,
           flexShrink: 0,
           lineHeight: 1,
+          overflow: "hidden",
         }}
       >
         {ini}

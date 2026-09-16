@@ -10,7 +10,6 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ManagerOnly } from "@/components/manager-only";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
-import { PLAN_UPSELL_COPY, upsellCopy } from "@/lib/workspace-capabilities";
 import {
   getInstance,
   connectInstance,
@@ -35,6 +34,8 @@ import {
 } from "@/features/whatsapp/evolution-qr-configure";
 import { getNativeMetaTemplateStatus } from "@/lib/meta-native-templates.functions";
 import { nativeMetaRequiredNeedsSubmit } from "@/lib/meta-automation-template";
+import { useLocale } from "@/i18n/locale-provider";
+import { localeToBcp47, parseUiLocale } from "@/i18n";
 
 export const Route = createFileRoute("/_authenticated/connections")({
   component: () => (
@@ -64,6 +65,7 @@ type ChannelDef = {
 };
 
 function ChannelCard({ ch }: { ch: ChannelDef }) {
+  const { t } = useLocale();
   const isConnected = ch.status === "connected";
   return (
     <Card style={{ padding: 20, display: "flex", flexDirection: "column", minWidth: 0, overflow: "hidden" }}>
@@ -85,12 +87,12 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
             <span className="truncate" style={{ fontSize: 14, fontWeight: 600 }}>{ch.title}</span>
             {ch.badge === "official" && (
               <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: "var(--radius-pill)", background: "color-mix(in oklab, var(--success) 14%, transparent)", color: "var(--success)", flexShrink: 0 }}>
-                OFICIAL
+                {t("common.official")}
               </span>
             )}
             {ch.badge === "qr" && (
               <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: "var(--radius-pill)", background: "color-mix(in oklab, var(--warning) 14%, transparent)", color: "#B45309", flexShrink: 0 }}>
-                QR
+                {t("common.qr")}
               </span>
             )}
           </div>
@@ -137,7 +139,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
 
       {isConnected ? (
         <div className="flex flex-wrap items-center justify-between min-w-0" style={{ marginTop: "auto", paddingTop: 8, gap: 8 }}>
-          <Badge variant="success" withDot>Conectado</Badge>
+          <Badge variant="success" withDot>{t("common.connected")}</Badge>
           <div className="flex flex-wrap items-center" style={{ gap: 8 }}>
             {ch.onConfigure && (
               <button
@@ -156,7 +158,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
                   whiteSpace: "nowrap",
                 }}
               >
-                {ch.configureLabel ?? "Configurar"}
+                {ch.configureLabel ?? t("common.configure")}
               </button>
             )}
             <button
@@ -175,7 +177,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
                 whiteSpace: "nowrap",
               }}
             >
-              Desconectar
+              {t("common.disconnect")}
             </button>
           </div>
         </div>
@@ -188,7 +190,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
             color: "var(--text-muted)",
           }}
         >
-          {ch.gateHint ?? PLAN_UPSELL_COPY}
+          {ch.gateHint ?? t("connections.planUnavailable")}
         </div>
       ) : (
         <button
@@ -213,7 +215,7 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
           }}
         >
           {ch.loading ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-          Conectar
+          {t("common.connect")}
         </button>
       )}
 
@@ -231,8 +233,9 @@ function ChannelCard({ ch }: { ch: ChannelDef }) {
         >
           <AlertTriangle size={13} style={{ color: "#B45309", flexShrink: 0, marginTop: 1 }} />
           <div className="min-w-0" style={{ fontSize: 11, color: "#92400E", lineHeight: 1.4, overflowWrap: "anywhere" }}>
-            Conexão via QR Code (não-oficial). O chatzen <strong>não se responsabiliza</strong> por bloqueios
-            ou banimentos. Para conexão estável, use o WhatsApp Oficial.
+            {t("connections.qrDisclaimerLead")}
+            <strong>{t("connections.qrDisclaimerStrong")}</strong>
+            {t("connections.qrDisclaimerTail")}
           </div>
         </div>
       )}
@@ -266,6 +269,11 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 function ConnectionsPage() {
+  const { t, locale } = useLocale();
+  const dateLoc = localeToBcp47(parseUiLocale(locale));
+  const dash = t("common.emptyDash");
+  const fmtAt = (iso?: string | null) =>
+    iso ? new Date(iso).toLocaleString(dateLoc) : dash;
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { caps, data: planData } = useWorkspacePlan();
@@ -363,20 +371,20 @@ function ConnectionsPage() {
   const connectEvo = useMutation({
     mutationFn: () => doConnect({ data: undefined as never }),
     onSuccess: () => {
-      toast.success("Escaneie o QR Code");
+      toast.success(t("connections.scanQr"));
       qc.invalidateQueries({ queryKey: ["whatsapp-instance"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha"),
+    onError: (e: any) => toast.error(e?.message ?? t("common.fail")),
   });
 
   const disconnectEvo = useMutation({
     mutationFn: () => doDisconnect({ data: undefined as never }),
     onSuccess: () => {
-      toast.success("WhatsApp QR desconectado.");
+      toast.success(t("connections.qrDisconnected"));
       setConfirmDcEvo(false);
       qc.invalidateQueries({ queryKey: ["whatsapp-instance"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha"),
+    onError: (e: any) => toast.error(e?.message ?? t("common.fail")),
   });
 
   const connectZernio = useMutation({
@@ -386,9 +394,9 @@ function ConnectionsPage() {
     },
     onSuccess: (r: any) => {
       if (r?.authUrl) window.location.href = r.authUrl;
-      else { toast.error("Não foi possível iniciar."); setLoadingZernio(null); }
+      else { toast.error(t("connections.cannotStart")); setLoadingZernio(null); }
     },
-    onError: (e: any) => { toast.error(e?.message ?? "Falha"); setLoadingZernio(null); },
+    onError: (e: any) => { toast.error(e?.message ?? t("common.fail")); setLoadingZernio(null); },
   });
 
   const disconnectZernio = useMutation({
@@ -404,11 +412,11 @@ function ConnectionsPage() {
       }
     },
     onSuccess: () => {
-      toast.success("Canal desconectado.");
+      toast.success(t("connections.channelDisconnected"));
       setConfirmDcZernio(null);
       invalidateChannels();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha"),
+    onError: (e: any) => toast.error(e?.message ?? t("common.fail")),
   });
 
   const connectSocial = useMutation({
@@ -418,44 +426,45 @@ function ConnectionsPage() {
     },
     onSuccess: (r: any) => {
       if (r?.authUrl) window.location.href = r.authUrl;
-      else { toast.error("Não foi possível iniciar."); setLoadingSocial(null); }
+      else { toast.error(t("connections.cannotStart")); setLoadingSocial(null); }
     },
-    onError: (e: any) => { toast.error(e?.message ?? "Falha"); setLoadingSocial(null); },
+    onError: (e: any) => { toast.error(e?.message ?? t("common.fail")); setLoadingSocial(null); },
   });
 
   const disconnectSocial = useMutation({
     mutationFn: (id: string) => doSocialDisconnect({ data: { connectionId: id } }),
     onSuccess: () => {
-      toast.success("Conta desconectada.");
+      toast.success(t("connections.accountDisconnected"));
       setConfirmDcSocial(null);
       invalidateChannels();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha"),
+    onError: (e: any) => toast.error(e?.message ?? t("common.fail")),
   });
 
   const igName = igDm?.username ?? igSocial?.account_name ?? "Instagram";
-  const fbName = fbMs?.username ?? fbMs?.display_name ?? fbSocial?.account_name ?? "Página";
+  const fbName = fbMs?.username ?? fbMs?.display_name ?? fbSocial?.account_name ?? t("connections.pageFallback");
   const igConnectedAt = igDm?.connected_at ?? igSocial?.connected_at;
   const fbConnectedAt = fbMs?.connected_at ?? fbSocial?.connected_at;
+  const inboxPublish = caps.publish_social ? t("connections.inboxAndPublish") : t("connections.inboxOnly");
 
   const atendimento: ChannelDef[] = [
     {
       id: "evo",
       icon: <WhatsAppIcon />,
-      title: "WhatsApp por QR",
-      subtitle: "Conexão via leitura de QR Code",
+      title: t("channels.whatsappQr"),
+      subtitle: t("connections.qrSubtitle"),
       badge: "qr",
       status: evoStatus,
       hint:
         evoStatus === "connected"
-          ? "A secretária atende neste WhatsApp."
+          ? t("connections.assistantOnThis")
           : waCloud?.status === "connected"
-            ? "Desconectado. A IA não usa este canal."
+            ? t("connections.disconnectedAiOff")
             : undefined,
       meta: evoStatus === "connected" ? [
-        { label: "Número", value: instance?.phone_number ?? "—" },
-        { label: "Perfil", value: instance?.profile_name ?? "—" },
-        { label: "Conectado em", value: instance?.last_connected_at ? new Date(instance.last_connected_at).toLocaleString("pt-BR") : "—" },
+        { label: t("connections.number"), value: instance?.phone_number ?? dash },
+        { label: t("connections.profile"), value: instance?.profile_name ?? dash },
+        { label: t("connections.connectedAt"), value: fmtAt(instance?.last_connected_at) },
       ] : undefined,
       onConnect: () => connectEvo.mutate(),
       onDisconnect: () => setConfirmDcEvo(true),
@@ -463,30 +472,30 @@ function ConnectionsPage() {
       gated: (!caps.chat_whatsapp_qr && !isSuperAdmin) || waCloud?.status === "connected",
       gateHint:
         waCloud?.status === "connected"
-          ? "Já existe WhatsApp Oficial. Só vale 1 número."
-          : upsellCopy("chat_whatsapp_qr"),
-      shortcuts: evoStatus === "connected" ? [{ label: "Conversas", to: "/conversations-chat" }] : undefined,
+          ? t("connections.officialExists")
+          : t("connections.upsellQr"),
+      shortcuts: evoStatus === "connected" ? [{ label: t("connections.inbox"), to: "/conversations-chat" }] : undefined,
       onConfigure: evoStatus === "connected" ? () => setConfigureQr(true) : undefined,
-      configureLabel: "Configurar",
+      configureLabel: t("common.configure"),
     },
     {
       id: "wa-cloud",
       icon: <WhatsAppIcon />,
-      title: "WhatsApp Oficial",
-      subtitle: waCloud?.username ?? "API da Meta, sem QR",
+      title: t("channels.whatsappOfficial"),
+      subtitle: waCloud?.username ?? t("connections.officialSubtitle"),
       badge: "official",
       status: waCloud?.status === "connected" ? "connected" : "disconnected",
       hint:
         waCloud?.status === "connected"
           ? metaNeedsSubmit
-            ? "Falta pedir análise da Meta para o lembrete — abra Gerenciar → Modelos."
-            : "A secretária atende neste WhatsApp."
+            ? t("connections.needMetaReview")
+            : t("connections.assistantOnThis")
           : evoStatus === "connected"
-            ? "Desconectado. A IA não usa este canal."
+            ? t("connections.disconnectedAiOff")
             : undefined,
       meta: waCloud?.status === "connected" ? [
-        { label: "Número", value: waCloud?.username ?? "—" },
-        { label: "Conectado em", value: waCloud?.connected_at ? new Date(waCloud.connected_at).toLocaleString("pt-BR") : "—" },
+        { label: t("connections.number"), value: waCloud?.username ?? dash },
+        { label: t("connections.connectedAt"), value: fmtAt(waCloud?.connected_at) },
       ] : undefined,
       onConnect: () => connectZernio.mutate("whatsapp"),
       onDisconnect: () => setConfirmDcZernio("whatsapp"),
@@ -494,33 +503,33 @@ function ConnectionsPage() {
       gated: (!caps.chat_whatsapp_cloud && !isSuperAdmin) || evoStatus === "connected",
       gateHint:
         evoStatus === "connected"
-          ? "Já existe WhatsApp por QR. Só vale 1 número."
-          : upsellCopy("chat_whatsapp_cloud"),
+          ? t("connections.qrExists")
+          : t("connections.upsellOfficial"),
       shortcuts:
         waCloud?.status === "connected"
           ? [
-              { label: "Conversas", to: "/conversations-chat" },
-              { label: "Mensagens", to: "/settings/messages" },
+              { label: t("connections.inbox"), to: "/conversations-chat" },
+              { label: t("connections.messages"), to: "/settings/messages" },
             ]
           : undefined,
       onConfigure:
         waCloud?.status === "connected" ? () => setConfigureCloud(true) : undefined,
-      configureLabel: "Gerenciar",
+      configureLabel: t("common.manage"),
     },
     {
       id: "ig",
       icon: <Instagram size={20} style={{ color: "#E1306C" }} />,
       title: "Instagram",
       subtitle: igConnected
-        ? `${igName} · ${caps.publish_social ? "inbox e publicações" : "inbox"}`
+        ? `${igName} · ${inboxPublish}`
         : caps.publish_social
-          ? "Inbox e publicações"
-          : "Direct no inbox",
+          ? t("connections.inboxAndPublishTitle")
+          : t("connections.igDirectInbox"),
       badge: "official",
       status: igConnected ? "connected" : "disconnected",
       meta: igConnected ? [
-        { label: "Username", value: igName },
-        { label: "Conectado em", value: igConnectedAt ? new Date(igConnectedAt).toLocaleString("pt-BR") : "—" },
+        { label: t("connections.username"), value: igName },
+        { label: t("connections.connectedAt"), value: fmtAt(igConnectedAt) },
       ] : undefined,
       onConnect: () =>
         caps.chat_instagram || isSuperAdmin
@@ -531,27 +540,27 @@ function ConnectionsPage() {
       gated: false,
       shortcuts: igConnected
         ? [
-            { label: "Conversas", to: "/conversations-chat" },
-            { label: "Publicar", to: "/social/compose", search: { channel: "instagram" } },
-            { label: "Comentários", to: "/social/comments", search: { channel: "instagram" } },
-            { label: "Automações", to: "/social/automations", search: { channel: "instagram" } },
+            { label: t("connections.inbox"), to: "/conversations-chat" },
+            { label: t("connections.publish"), to: "/social/compose", search: { channel: "instagram" } },
+            { label: t("connections.comments"), to: "/social/comments", search: { channel: "instagram" } },
+            { label: t("connections.automations"), to: "/social/automations", search: { channel: "instagram" } },
           ]
         : undefined,
     },
     {
       id: "fb",
       icon: <Facebook size={20} style={{ color: "#1877F2" }} />,
-      title: "Facebook / Messenger",
+      title: t("connections.facebookMessenger"),
       subtitle: fbConnected
-        ? `${fbName} · ${caps.publish_social ? "inbox e publicações" : "inbox"}`
+        ? `${fbName} · ${inboxPublish}`
         : caps.publish_social
-          ? "Inbox e publicações"
-          : "Messenger no inbox",
+          ? t("connections.inboxAndPublishTitle")
+          : t("connections.messengerInbox"),
       badge: "official",
       status: fbConnected ? "connected" : "disconnected",
       meta: fbConnected ? [
-        { label: "Página", value: fbName },
-        { label: "Conectado em", value: fbConnectedAt ? new Date(fbConnectedAt).toLocaleString("pt-BR") : "—" },
+        { label: t("connections.page"), value: fbName },
+        { label: t("connections.connectedAt"), value: fmtAt(fbConnectedAt) },
       ] : undefined,
       onConnect: () =>
         caps.chat_messenger || isSuperAdmin
@@ -562,10 +571,10 @@ function ConnectionsPage() {
       gated: false,
       shortcuts: fbConnected
         ? [
-            { label: "Conversas", to: "/conversations-chat" },
-            { label: "Publicar", to: "/social/compose", search: { channel: "facebook" } },
-            { label: "Comentários", to: "/social/comments", search: { channel: "facebook" } },
-            { label: "Automações", to: "/social/automations", search: { channel: "facebook" } },
+            { label: t("connections.inbox"), to: "/conversations-chat" },
+            { label: t("connections.publish"), to: "/social/compose", search: { channel: "facebook" } },
+            { label: t("connections.comments"), to: "/social/comments", search: { channel: "facebook" } },
+            { label: t("connections.automations"), to: "/social/automations", search: { channel: "facebook" } },
           ]
         : undefined,
     },
@@ -576,11 +585,11 @@ function ConnectionsPage() {
       id: "tiktok",
       icon: <Music2 size={20} />,
       title: "TikTok",
-      subtitle: ttAcc?.account_name ?? "Só publicações",
+      subtitle: ttAcc?.account_name ?? t("connections.publishOnly"),
       status: ttAcc ? "connected" : "disconnected",
       meta: ttAcc ? [
-        { label: "Conta", value: ttAcc.account_name ?? "—" },
-        { label: "Conectado em", value: ttAcc.connected_at ? new Date(ttAcc.connected_at).toLocaleString("pt-BR") : "—" },
+        { label: t("connections.account"), value: ttAcc.account_name ?? dash },
+        { label: t("connections.connectedAt"), value: fmtAt(ttAcc.connected_at) },
       ] : undefined,
       onConnect: () =>
         caps.publish_social || isSuperAdmin
@@ -589,18 +598,18 @@ function ConnectionsPage() {
       onDisconnect: () => { if (ttAcc?.id) setConfirmDcSocial(ttAcc.id); },
       loading: loadingSocial === "tiktok",
       shortcuts: ttAcc
-        ? [{ label: "Publicar", to: "/social/compose", search: { channel: "tiktok" } }]
+        ? [{ label: t("connections.publish"), to: "/social/compose", search: { channel: "tiktok" } }]
         : undefined,
     },
     {
       id: "youtube",
       icon: <Youtube size={20} style={{ color: "#FF0000" }} />,
       title: "YouTube",
-      subtitle: ytAcc?.account_name ?? "Só publicações",
+      subtitle: ytAcc?.account_name ?? t("connections.publishOnly"),
       status: ytAcc ? "connected" : "disconnected",
       meta: ytAcc ? [
-        { label: "Canal", value: ytAcc.account_name ?? "—" },
-        { label: "Conectado em", value: ytAcc.connected_at ? new Date(ytAcc.connected_at).toLocaleString("pt-BR") : "—" },
+        { label: t("connections.channel"), value: ytAcc.account_name ?? dash },
+        { label: t("connections.connectedAt"), value: fmtAt(ytAcc.connected_at) },
       ] : undefined,
       onConnect: () =>
         caps.publish_social || isSuperAdmin
@@ -610,8 +619,8 @@ function ConnectionsPage() {
       loading: loadingSocial === "youtube",
       shortcuts: ytAcc
         ? [
-            { label: "Publicar", to: "/social/compose", search: { channel: "youtube" } },
-            { label: "Comentários", to: "/social/comments", search: { channel: "youtube" } },
+            { label: t("connections.publish"), to: "/social/compose", search: { channel: "youtube" } },
+            { label: t("connections.comments"), to: "/social/comments", search: { channel: "youtube" } },
           ]
         : undefined,
     },
@@ -621,10 +630,10 @@ function ConnectionsPage() {
     <div className="flex flex-col" style={{ gap: 16 }}>
       <div>
         <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
-          Integrações
+          {t("connections.title")}
         </h1>
         <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
-          Só liga e desliga canais. Atender DM é em Conversas. Posts, comentários e regras ficam em Redes.
+          {t("connections.description")}
         </p>
       </div>
 
@@ -641,28 +650,28 @@ function ConnectionsPage() {
         >
           <AlertTriangle size={16} style={{ color: "#B45309", flexShrink: 0, marginTop: 1 }} />
           <div style={{ fontSize: 12, color: "#92400E", lineHeight: 1.4 }}>
-            Sua assinatura está ativa, mas o WhatsApp Oficial, Instagram ou Facebook foi
-            desligado. Clique em <strong>Conectar</strong> no canal desejado para reconectar —
-            é preciso refazer o login com a Meta.
+            {t("connections.paidButOffLead")}{" "}
+            <strong>{t("common.connect")}</strong>{" "}
+            {t("connections.paidButOffTail")}
           </div>
         </div>
       ) : null}
 
       <div className="flex flex-col" style={{ gap: 10 }}>
-        <SectionLabel>Atendimento</SectionLabel>
+        <SectionLabel>{t("connections.sectionInbox")}</SectionLabel>
         <ChannelGrid channels={atendimento} />
       </div>
 
       <div className="flex flex-col" style={{ gap: 10 }}>
-        <SectionLabel>Publicar</SectionLabel>
+        <SectionLabel>{t("connections.sectionPublish")}</SectionLabel>
         <ChannelGrid channels={publicar} />
       </div>
 
       <Modal
         open={configureQr}
         onOpenChange={setConfigureQr}
-        title="WhatsApp por QR"
-        description="Foto do perfil e reconectar o aparelho."
+        title={t("channels.whatsappQr")}
+        description={t("connections.qrPhotoDesc")}
         size="lg"
       >
         <EvolutionQrConfigureBody />
@@ -670,8 +679,8 @@ function ConnectionsPage() {
       <Modal
         open={showPendingQr}
         onOpenChange={setShowPendingQr}
-        title="Conectar WhatsApp por QR"
-        description="Escaneie o código no celular."
+        title={t("connections.connectQrTitle")}
+        description={t("connections.scanPhone")}
         size="md"
       >
         <EvolutionPendingQr />
@@ -679,8 +688,8 @@ function ConnectionsPage() {
       <Modal
         open={configureCloud}
         onOpenChange={setConfigureCloud}
-        title="WhatsApp Oficial"
-        description="Perfil, modelos e recursos deste número."
+        title={t("channels.whatsappOfficial")}
+        description={t("connections.cloudDesc")}
         size="xl"
       >
         <WhatsAppCloudPanel />
@@ -690,9 +699,9 @@ function ConnectionsPage() {
         open={confirmDcEvo}
         onClose={() => setConfirmDcEvo(false)}
         onConfirm={() => disconnectEvo.mutate()}
-        title="Desconectar WhatsApp QR?"
-        description="As conversas em andamento serão pausadas até reconectar."
-        confirmLabel="Desconectar"
+        title={t("connections.dcQrTitle")}
+        description={t("connections.dcQrBody")}
+        confirmLabel={t("common.disconnect")}
         destructive
       />
       <ConfirmDialog
@@ -701,13 +710,13 @@ function ConnectionsPage() {
         onConfirm={() => {
           if (confirmDcZernio) disconnectZernio.mutate(confirmDcZernio);
         }}
-        title="Desconectar este canal?"
+        title={t("connections.dcChannelTitle")}
         description={
           confirmDcZernio === "whatsapp"
-            ? "As conversas do WhatsApp oficial serão pausadas até reconectar."
-            : "Inbox e publicações desta rede param até reconectar."
+            ? t("connections.dcOfficialBody")
+            : t("connections.dcNetworkBody")
         }
-        confirmLabel="Desconectar"
+        confirmLabel={t("common.disconnect")}
         destructive
       />
       <ConfirmDialog
@@ -716,9 +725,9 @@ function ConnectionsPage() {
         onConfirm={() => {
           if (confirmDcSocial) disconnectSocial.mutate(confirmDcSocial);
         }}
-        title="Desconectar esta conta?"
-        description="Posts já publicados ficam no histórico. Novos posts não poderão usar esta conta."
-        confirmLabel="Desconectar"
+        title={t("connections.dcAccountTitle")}
+        description={t("connections.dcAccountBody")}
+        confirmLabel={t("common.disconnect")}
         destructive
       />
     </div>

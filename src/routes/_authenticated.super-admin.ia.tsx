@@ -229,7 +229,9 @@ function GeminiTab() {
       <div style={adminCard}>
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Prompt base universal</div>
         <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 8 }}>
-          Aplicado a TODOS os workspaces como camada 1.
+          Aplicado a TODOS os workspaces como camada 1. Não trave o idioma da
+          resposta (ex.: “sempre em português”) — quem manda é o idioma do chat
+          do workspace.
         </p>
         <textarea
           ref={(el) => {

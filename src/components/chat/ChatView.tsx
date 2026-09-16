@@ -25,10 +25,12 @@ import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { isInboxChannelAllowed } from "@/lib/workspace-capabilities";
 import { useInboxConnection } from "@/hooks/use-inbox-connection";
 import { inboxEmptyCopy } from "@/lib/inbox-connection";
+import { useLocale } from "@/i18n/locale-provider";
 
 const mapRow = mapContactRow;
 
 export function ChatView() {
+  const { t, locale } = useLocale();
   const { user, signOut } = useAuth();
   const { theme, toggle } = useTheme();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
@@ -45,18 +47,18 @@ export function ChatView() {
   const headerActions = (
     <div className="flex items-center" style={{ gap: 2, flexShrink: 0 }}>
       <IconAction
-        label="Buscar (Cmd+K)"
+        label={t("common.searchCmdK")}
         onClick={() =>
           window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }))
         }
       >
         <Search size={16} />
       </IconAction>
-      <IconAction label="Alternar tema" onClick={toggle}>
+      <IconAction label={t("common.theme")} onClick={toggle}>
         {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
       </IconAction>
       <IconAction
-        label="Sair"
+        label={t("common.logout")}
         onClick={() => {
           void signOut().then(() => rootNavigate({ to: "/login" }));
         }}
@@ -261,13 +263,13 @@ export function ChatView() {
                   icon={<MessageSquare size={40} style={{ color: "var(--brand-400)" }} aria-hidden />}
                   title={
                     visibleContacts.length === 0
-                      ? inboxEmptyCopy(connection).title
-                      : "Selecione uma conversa"
+                      ? inboxEmptyCopy(connection, locale).title
+                      : t("inbox.pickConversation")
                   }
                   description={
                     visibleContacts.length === 0
-                      ? inboxEmptyCopy(connection).description
-                      : "Escolha um contato à esquerda para começar a atender"
+                      ? inboxEmptyCopy(connection, locale).description
+                      : t("inbox.pickConversationBody")
                   }
                 />
               </div>

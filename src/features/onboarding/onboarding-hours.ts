@@ -15,15 +15,7 @@ export type AiWorkingHours = Record<
   { enabled: boolean; start: string; end: string }
 >;
 
-export const TIMEZONE_OPTIONS = [
-  { value: "America/Sao_Paulo", label: "Brasília / São Paulo (GMT-3)" },
-  { value: "America/Fortaleza", label: "Fortaleza (GMT-3)" },
-  { value: "America/Recife", label: "Recife (GMT-3)" },
-  { value: "America/Belem", label: "Belém (GMT-3)" },
-  { value: "America/Manaus", label: "Manaus (GMT-4)" },
-  { value: "America/Cuiaba", label: "Cuiabá (GMT-4)" },
-  { value: "America/Rio_Branco", label: "Rio Branco (GMT-5)" },
-] as const;
+export { TIMEZONE_OPTIONS } from "@/i18n/timezones";
 
 export function defaultBusinessHours(): BusinessHours {
   return Object.fromEntries(

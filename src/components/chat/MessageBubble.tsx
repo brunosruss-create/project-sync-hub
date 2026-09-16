@@ -1,5 +1,7 @@
 import { Check, CheckCheck, FileText, Bot, Ban, StickyNote } from "lucide-react";
 import { AudioPlayerWithMe } from "./AudioPlayer";
+import { useLocale } from "@/i18n/locale-provider";
+import { localeToBcp47, parseUiLocale } from "@/i18n/locales";
 
 export interface ChatMessage {
   id: string;
@@ -21,10 +23,6 @@ export interface ChatMessage {
   is_internal?: boolean;
 }
 
-function formatTime(d: Date): string {
-  return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-}
-
 function StatusTicks({ status }: { status: ChatMessage["status"] }) {
   if (status === "sent") {
     return <Check size={13} style={{ color: "var(--text-muted)" }} />;
@@ -36,6 +34,11 @@ function StatusTicks({ status }: { status: ChatMessage["status"] }) {
 }
 
 export function MessageBubble({ m }: { m: ChatMessage }) {
+  const { t, locale } = useLocale();
+  const bcp = localeToBcp47(parseUiLocale(locale));
+  const formatTime = (d: Date) =>
+    d.toLocaleTimeString(bcp, { hour: "2-digit", minute: "2-digit" });
+
   // Nota interna ANTES de "system": a nota também grava message_type "system"
   // (para falhar seguro), então invertendo a ordem ela viraria um chip de aviso
   // genérico. Largura cheia, sem lado — não é fala de ninguém na conversa.
@@ -65,7 +68,7 @@ export function MessageBubble({ m }: { m: ChatMessage }) {
           }}
         >
           <StickyNote size={11} aria-hidden />
-          Nota interna
+          {t("inbox.internalNote")}
           <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>
             · {formatTime(m.created_at)}
           </span>

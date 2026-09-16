@@ -7,6 +7,8 @@ import {
   BOOKING_CONFIRMED_BATCH_DEFAULT,
   type MessageKey,
 } from "@/lib/message-defaults";
+import { defaultMessageText } from "@/lib/message-defaults-i18n";
+import { parseUiLocale } from "@/i18n";
 import { renderTemplate } from "@/lib/message-templates";
 import {
   effectiveHours,
@@ -518,14 +520,15 @@ export async function loadTemplate(
   const cols = TEMPLATE_COLS[key];
   const { data } = await supabaseAdmin
     .from("profiles")
-    .select(`${cols.text},${cols.enabled}`)
+    .select(`${cols.text},${cols.enabled},chat_locale,ui_locale`)
     .eq("id", ownerId)
     .maybeSingle();
   const row = (data ?? {}) as Record<string, unknown>;
+  const chatLocale = parseUiLocale(row.chat_locale ?? row.ui_locale);
   const text =
     typeof row[cols.text] === "string" && (row[cols.text] as string).trim()
       ? (row[cols.text] as string)
-      : MESSAGE_DEFAULTS[key].default;
+      : defaultMessageText(key, chatLocale);
   const enabled =
     typeof row[cols.enabled] === "boolean" ? (row[cols.enabled] as boolean) : cols.defaultEnabled;
   return { enabled, text };

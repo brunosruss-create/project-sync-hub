@@ -35,6 +35,7 @@ import {
   selectionValid,
   type NetSel,
 } from "@/features/social-compose/compose-selection";
+import { useLocale } from "@/i18n/locale-provider";
 
 const ComposeSearchSchema = z.object({
   aiAssetId: z.string().optional(),
@@ -60,6 +61,7 @@ type Account = {
 };
 
 function SocialComposePage() {
+  const { t, locale } = useLocale();
   const navigate = useNavigate();
   const search = Route.useSearch();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
@@ -145,7 +147,7 @@ function SocialComposePage() {
       prev.map((n) => (n.connectionId === connectionId ? { ...n, enabled: !n.enabled } : n)),
     );
 
-  const validation = selectionValid(selections, baseText, media);
+  const validation = selectionValid(selections, baseText, media, locale);
   const enabled = enabledSelections(selections);
   const canSubmit = validation.canSubmit;
   const errorByConn = new Map(validation.errors.map((e) => [e.connectionId, e.message]));
@@ -161,17 +163,17 @@ function SocialComposePage() {
   }));
 
   const handleSubmit = async (mode: "now" | "scheduled") => {
-    const v = selectionValid(selections, baseText, media);
+    const v = selectionValid(selections, baseText, media, locale);
     if (!v.canSubmit) {
-      toast.error(v.errors[0]?.message ?? "Escolha ao menos uma rede compatível.");
+      toast.error(v.errors[0]?.message ?? t("social.pickCompatible"));
       return;
     }
     if (mode === "scheduled" && !scheduledFor) {
-      toast.error("Defina a data e hora do agendamento.");
+      toast.error(t("social.defineSchedule"));
       return;
     }
     if (mode === "scheduled" && new Date(scheduledFor).getTime() <= Date.now()) {
-      toast.error("O horário de agendamento precisa ser no futuro.");
+      toast.error(t("social.scheduleFuture"));
       return;
     }
 
@@ -229,20 +231,20 @@ function SocialComposePage() {
       if (failed.length > 0) {
         const names = failed.map((f: { targetId: string }) => {
           const m = meta.find((x) => x.targetId === f.targetId);
-          return m ? PLATFORM_LABELS[m.platform] : "rede";
+          return m ? PLATFORM_LABELS[m.platform] : t("social.network");
         });
-        toast.error(`Não publicou em: ${names.join(", ")}.`);
+        toast.error(t("social.didNotPublish", { names: names.join(", ") }));
       } else {
-        toast.success(mode === "now" ? "Publicando..." : "Post agendado!");
+        toast.success(mode === "now" ? t("social.publishing") : t("social.postScheduled"));
       }
 
       const dmPlatform = enabled.find(
         (n) => n.platform === "instagram" || n.platform === "facebook",
       )?.platform;
       if (caps.comment_to_dm && dmPlatform) {
-        toast.message("Quer uma DM automática quando comentarem uma palavra?", {
+        toast.message(t("social.dmPrompt"), {
           action: {
-            label: "Criar regra",
+            label: t("social.createRule"),
             onClick: () =>
               navigate({
                 to: "/social/automations" as any,
@@ -253,7 +255,7 @@ function SocialComposePage() {
       }
       navigate({ to: "/social/posts" as any, search: {} as any });
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao publicar.");
+      toast.error(e?.message ?? t("social.publishFail"));
     } finally {
       setSubmitting(false);
     }
@@ -262,7 +264,7 @@ function SocialComposePage() {
   if (!caps.publish_social) {
     return (
       <div className="flex flex-col" style={{ gap: 12, maxWidth: 520 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 600 }}>Novo Post</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 600 }}>{t("social.newPost")}</h1>
         <UpgradePrompt need="publish_social" />
       </div>
     );
@@ -289,9 +291,9 @@ function SocialComposePage() {
         {noAccounts ? (
           <Card style={{ padding: 14, background: "color-mix(in oklab, var(--danger, #EF4444) 8%, transparent)" }}>
             <div style={{ fontSize: 13 }}>
-              Nenhuma conta conectada.{" "}
+              {t("social.noAccountConnected")}{" "}
               <a href="/connections" style={{ color: "var(--brand-400)" }}>
-                Conecte em Integrações
+                {t("social.connectInIntegrations")}
               </a>
               .
             </div>
@@ -299,27 +301,27 @@ function SocialComposePage() {
         ) : null}
 
         <Card style={{ padding: 16 }}>
-          <div style={labelStyle}>Mídia</div>
+          <div style={labelStyle}>{t("social.media")}</div>
           <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
-            Uma mídia para todas as redes. Cada rede publica no formato que ela aceita.
+            {t("social.mediaShared")}
           </p>
           <MediaDropzone
             items={media}
             onChange={setMedia}
             ownerUserId={workspaceOwnerId}
-            helper="Foto ou vídeo. WebP vira JPEG no envio."
+            helper={t("social.mediaHelper")}
           />
         </Card>
 
         <Card style={{ padding: 16 }}>
-          <div style={labelStyle}>Redes</div>
+          <div style={labelStyle}>{t("social.title")}</div>
           {media.length === 0 ? (
             <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              Envie a mídia acima para escolher as redes e os formatos.
+              {t("social.sendMediaFirst")}
             </p>
           ) : selections.length === 0 ? (
             <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              Nenhuma conta conectada.
+              {t("social.noAccountConnected")}
             </p>
           ) : (
             <div className="flex flex-col" style={{ gap: 14 }}>
@@ -358,7 +360,7 @@ function SocialComposePage() {
 
                     {n.incompatible ? (
                       <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
-                        {n.incompatibleReason ?? "Este arquivo não serve nesta rede."}
+                        {n.incompatibleReason ?? t("social.incompatibleFile")}
                       </p>
                     ) : n.enabled ? (
                       <div style={{ marginTop: 10 }}>
@@ -374,7 +376,7 @@ function SocialComposePage() {
                             onChange={(e) =>
                               patchSel(n.connectionId, { title: e.target.value.slice(0, titleLimit) })
                             }
-                            placeholder="Título (obrigatório nesta rede)"
+                            placeholder={t("social.titleRequired")}
                             style={{ ...inputStyle, marginTop: 10 }}
                           />
                         ) : null}
@@ -382,7 +384,7 @@ function SocialComposePage() {
                           <input
                             value={n.firstComment}
                             onChange={(e) => patchSel(n.connectionId, { firstComment: e.target.value })}
-                            placeholder="Primeiro comentário na Página (opcional)"
+                            placeholder={t("social.firstCommentPh")}
                             style={{ ...inputStyle, marginTop: 10 }}
                           />
                         ) : null}
@@ -408,11 +410,11 @@ function SocialComposePage() {
         </Card>
 
         <Card style={{ padding: 16 }}>
-          <div style={labelStyle}>Texto</div>
+          <div style={labelStyle}>{t("social.caption")}</div>
           <textarea
             value={baseText}
             onChange={(e) => setBaseText(e.target.value)}
-            placeholder="Escreva a legenda…"
+            placeholder={t("social.captionPh")}
             style={{
               width: "100%",
               minHeight: 120,
@@ -459,7 +461,7 @@ function SocialComposePage() {
               className="btn-primary"
             >
               <Send size={14} />
-              {submitting ? "Publicando..." : "Publicar agora"}
+              {submitting ? t("social.publishing") : t("social.publishNow")}
             </button>
             <button
               type="button"
@@ -480,7 +482,7 @@ function SocialComposePage() {
               }}
             >
               <Clock size={14} />
-              Agendar
+              {t("social.schedule")}
             </button>
           </div>
         </Card>
@@ -528,6 +530,7 @@ function YoutubePlaylistField({
   value: string;
   onChange: (id: string) => void;
 }) {
+  const { t } = useLocale();
   const listFn = useServerFn(listYoutubePlaylists);
   const q = useQuery({
     queryKey: ["yt-playlists", accountId],
@@ -537,9 +540,9 @@ function YoutubePlaylistField({
   const playlists = q.data?.playlists ?? [];
   return (
     <label style={{ fontSize: 12, display: "block" }}>
-      Playlist YouTube
+      {t("social.ytPlaylist")}
       <select value={value} onChange={(e) => onChange(e.target.value)} style={inputStyle}>
-        <option value="">Nenhuma</option>
+        <option value="">{t("social.nonePlaylist")}</option>
         {playlists.map((p: any) => (
           <option key={p.id ?? p.playlistId} value={String(p.id ?? p.playlistId)}>
             {p.title ?? p.name ?? p.id}

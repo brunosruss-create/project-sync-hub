@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useLocale } from "@/i18n/locale-provider";
 
 export type SupportNotification = {
   id: string;
@@ -16,6 +17,7 @@ export type SupportNotification = {
 
 export function useSupportNotifier() {
   const { user } = useAuth();
+  const { t } = useLocale();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -65,7 +67,7 @@ export function useSupportNotifier() {
             description: row.body || undefined,
             action: row.ticket_id
               ? {
-                  label: "Abrir",
+                  label: t("common.open"),
                   onClick: () =>
                     isAdmin
                       ? navigate({
@@ -85,7 +87,7 @@ export function useSupportNotifier() {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [user, navigate, qc, isAdmin]);
+  }, [user, navigate, qc, isAdmin, t]);
 
   const markRead = React.useCallback(async (id: string) => {
     setUnread((prev) => prev.filter((n) => n.id !== id));

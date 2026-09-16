@@ -3,13 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { upsertCommentAutomation, toggleCommentAutomation } from "@/lib/comment-automations.functions";
-
-const STATUS_LABEL: Record<string, string> = {
-  pending: "Aguardando o Instagram publicar",
-  active: "Ligada",
-  paused: "Pausada",
-  failed: "Falhou",
-};
+import { useLocale } from "@/i18n/locale-provider";
 
 type Props = {
   postId: string;
@@ -32,6 +26,7 @@ export function CommentToDmPanel({
   igConnected,
   collapsedDefault,
 }: Props) {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const upsertFn = useServerFn(upsertCommentAutomation);
   const toggleFn = useServerFn(toggleCommentAutomation);
@@ -52,13 +47,13 @@ export function CommentToDmPanel({
     onSuccess: () => {
       toast.success(
         igPublished
-          ? "Quem comentar essa palavra recebe a DM."
-          : "Salvo. Liga sozinho quando o Instagram confirmar a publicação.",
+          ? t("social.dmOnKeyword")
+          : t("social.savedPendingIg"),
       );
       qc.invalidateQueries({ queryKey: ["social-posts"] });
       qc.invalidateQueries({ queryKey: ["comment-automations"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao salvar."),
+    onError: (e: any) => toast.error(e?.message ?? t("content.saveFail")),
   });
 
   const toggle = useMutation({
@@ -67,17 +62,17 @@ export function CommentToDmPanel({
       qc.invalidateQueries({ queryKey: ["social-posts"] });
       qc.invalidateQueries({ queryKey: ["comment-automations"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha."),
+    onError: (e: any) => toast.error(e?.message ?? t("common.fail")),
   });
 
   if (!igConnected) {
     return (
       <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-        Conecte o Instagram em{" "}
+        {t("social.connectIgLead")}
         <a href="/connections" style={{ color: "var(--brand-400)" }}>
-          Integrações
-        </a>{" "}
-        para responder comentários com DM.
+          {t("chrome.titles.connections")}
+        </a>
+        {t("social.connectIgTail")}
       </div>
     );
   }
@@ -97,32 +92,40 @@ export function CommentToDmPanel({
             padding: 0,
           }}
         >
-          {open ? "Ocultar resposta de comentário" : "Quando alguém comentar…"}
+          {open ? t("social.hideCommentReply") : t("social.whenSomeoneComments")}
         </button>
       )}
       {(!collapsedDefault || open) && (
         <div className="flex flex-col" style={{ gap: 8, marginTop: collapsedDefault ? 10 : 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 600 }}>Responder comentário com DM</div>
+          <div style={{ fontSize: 13, fontWeight: 600 }}>{t("social.replyCommentDm")}</div>
           <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            Quem comentar a palavra no Instagram recebe essa mensagem no Direct. A conversa aparece em
-            Conversas.
+            {t("social.replyCommentDmBody")}
           </p>
           {initial?.status && (
             <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              Status: {STATUS_LABEL[initial.status] ?? initial.status}
+              {t("social.statusLabel")}{" "}
+              {initial.status === "pending"
+                ? t("social.pendingPublish")
+                : initial.status === "active"
+                  ? t("social.autoOn")
+                  : initial.status === "paused"
+                    ? t("social.autoOff")
+                    : initial.status === "failed"
+                      ? t("social.statusFailed")
+                      : initial.status}
               {initial.error_message ? ` — ${initial.error_message}` : ""}
             </div>
           )}
           <input
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            placeholder="Palavra-chave (ex.: QUERO)"
+            placeholder={t("social.keywordPh")}
             style={fieldStyle}
           />
           <textarea
             value={dm}
             onChange={(e) => setDm(e.target.value)}
-            placeholder="Texto da DM"
+            placeholder={t("social.dmBodyPh")}
             style={{ ...fieldStyle, minHeight: 72, height: "auto", padding: 10 }}
           />
           <div className="flex items-center" style={{ gap: 8 }}>
@@ -132,16 +135,16 @@ export function CommentToDmPanel({
               disabled={save.isPending || !keyword.trim() || !dm.trim()}
               onClick={() => save.mutate()}
             >
-              {save.isPending ? "Salvando…" : initial?.id ? "Salvar" : "Ligar"}
+              {save.isPending ? t("common.saving") : initial?.id ? t("inbox.saveShort") : t("social.turnOn")}
             </button>
             {initial?.id && initial.status === "active" && (
               <button type="button" style={ghostBtn} onClick={() => toggle.mutate(false)}>
-                Pausar
+                {t("social.pause")}
               </button>
             )}
             {initial?.id && initial.status === "paused" && (
               <button type="button" style={ghostBtn} onClick={() => toggle.mutate(true)}>
-                Religar
+                {t("social.resume")}
               </button>
             )}
           </div>
@@ -165,6 +168,7 @@ export function DraftCommentToDm({
   igSelected: boolean;
 }) {
   const [open, setOpen] = React.useState(Boolean(keyword));
+  const { t } = useLocale();
   return (
     <div>
       <button
@@ -179,24 +183,24 @@ export function DraftCommentToDm({
           padding: 0,
         }}
       >
-        {open ? "Ocultar resposta de comentário" : "Quando alguém comentar…"}
+        {open ? t("social.hideCommentReply") : t("social.whenSomeoneComments")}
       </button>
       {open && (
         <div className="flex flex-col" style={{ gap: 8, marginTop: 10 }}>
           <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            Opcional. Não atrasa a publicação. Liga no Instagram quando o post sair.
-            {!igSelected ? " Marque o Instagram nas redes." : ""}
+            {t("social.draftDmHint")}
+            {!igSelected ? t("social.markIg") : ""}
           </p>
           <input
             value={keyword}
             onChange={(e) => onKeyword(e.target.value)}
-            placeholder="Palavra-chave (ex.: QUERO)"
+            placeholder={t("social.keywordPh")}
             style={fieldStyle}
           />
           <textarea
             value={dm}
             onChange={(e) => onDm(e.target.value)}
-            placeholder="Texto da DM"
+            placeholder={t("social.dmBodyPh")}
             style={{ ...fieldStyle, minHeight: 72, height: "auto", padding: 10 }}
           />
         </div>

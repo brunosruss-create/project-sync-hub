@@ -14,6 +14,7 @@ import {
   BOARD_COLUMNS,
   COLUMN_COLOR,
   initials,
+  kanbanColumnLabel,
   systemColumnDef,
   type ContactCard as Contact,
   type KanbanColumnId,
@@ -22,6 +23,7 @@ import { mapContactRow } from "./contact-row";
 import { SYSTEM_COLUMN_ICON } from "./kanban-column";
 import { useServerFn } from "@tanstack/react-start";
 import { createInboxContact, lookupInboxContactByPhone } from "@/lib/inbox-contact.functions";
+import { useLocale } from "@/i18n/locale-provider";
 
 interface Props {
   open: boolean;
@@ -34,10 +36,14 @@ interface Props {
 // parcial resultante fazia o formulário de CRM salvar nulls por cima dos dados
 // reais do cliente ao abrir a conversa existente.
 
-const QUICK_TEMPLATES: Array<{ label: string; Icon: LucideIcon; text: (n: string) => string }> = [
-  { label: "Saudação", Icon: Hand, text: (n) => `Olá ${n}! Tudo bem? Estou entrando em contato pelo WhatsApp.` },
-  { label: "Oferecer horário", Icon: Calendar, text: (n) => `Oi ${n}! Posso te oferecer um horário esta semana — qual o melhor dia para você?` },
-  { label: "Perguntar necessidade", Icon: MessageCircle, text: (n) => `Olá ${n}! Como posso te ajudar hoje?` },
+const QUICK_TEMPLATES: Array<{
+  labelKey: "inbox.tplGreeting" | "inbox.tplOfferSlot" | "inbox.tplAskNeed";
+  Icon: LucideIcon;
+  text: (n: string) => string;
+}> = [
+  { labelKey: "inbox.tplGreeting", Icon: Hand, text: (n) => `Olá ${n}! Tudo bem? Estou entrando em contato pelo WhatsApp.` },
+  { labelKey: "inbox.tplOfferSlot", Icon: Calendar, text: (n) => `Oi ${n}! Posso te oferecer um horário esta semana — qual o melhor dia para você?` },
+  { labelKey: "inbox.tplAskNeed", Icon: MessageCircle, text: (n) => `Olá ${n}! Como posso te ajudar hoje?` },
 ];
 
 function onlyDigits(v: string) {
@@ -91,6 +97,7 @@ function capitalizeName(s: string) {
 }
 
 export function NewContactModal({ open, onClose, onCreated }: Props) {
+  const { t, locale } = useLocale();
   const { user } = useAuth();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const { data: profile } = useProfile();
@@ -166,7 +173,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
     const normalized = normalizePhone(phoneInput);
     if (!isValidBR(normalized)) {
       setPhoneStatus("invalid");
-      setPhoneError("Número inválido. Inclua DDD + número.");
+      setPhoneError(t("inbox.invalidPhoneDdd"));
       return;
     }
     setPhoneStatus("checking");
@@ -211,7 +218,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
   function attemptClose() {
     if (submitting) return;
     if (hasDirty) {
-      const ok = window.confirm("Descartar este contato? Os dados preenchidos serão perdidos.");
+      const ok = window.confirm(t("inbox.discardContact"));
       if (!ok) return;
     }
     onClose();
@@ -234,7 +241,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
   async function handleSubmit() {
     if (submitting) return;
     if (!user?.id) {
-      notify.error("Você precisa estar logado.");
+      notify.error(t("inbox.needLogin"));
       return;
     }
     if (phoneStatus === "duplicate") {
@@ -248,7 +255,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
       setTimeout(() => setShake(false), 350);
       if (!isValidBR(normalized)) {
         setPhoneStatus("invalid");
-        setPhoneError("Número inválido.");
+        setPhoneError(t("inbox.invalidPhone"));
       }
       return;
     }
@@ -266,19 +273,19 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
         },
       });
       if (!result.contact) {
-        notify.error("Não foi possível criar o contato.");
+        notify.error(t("inbox.createContactFail"));
         setSubmitting(false);
         return;
       }
       const contact: Contact = mapContactRow(result.contact);
       if (result.existing) {
-        notify.success("Contato já existia.", "Abrindo conversa...");
+        notify.success(t("inbox.contactExisted"), t("inbox.openingChat"));
         onCreated(contact, { openExisting: true });
         onClose();
         return;
       }
 
-      notify.success("Contato criado!", "Abrindo conversa...");
+      notify.success(t("inbox.contactCreated"), t("inbox.openingChat"));
       onCreated(contact, { openExisting: false });
 
       if (createAnother) {
@@ -295,7 +302,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
         onClose();
       }
     } catch (e: any) {
-      notify.error(e?.message ?? "Erro inesperado.");
+      notify.error(e?.message ?? t("inbox.unexpectedError"));
       setSubmitting(false);
     }
   }
@@ -371,7 +378,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Novo Contato"
+          aria-label={t("inbox.newContact")}
           className={`zf-ncm-modal ${shake ? "zf-shake" : ""}`}
           style={{
             width: 480,
@@ -399,17 +406,17 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
               <MessageCircle size={18} style={{ color: "#25D366" }} />
               <div>
                 <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}>
-                  Novo Contato
+                  {t("inbox.newContact")}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 1 }}>
-                  Inicie uma conversa pelo WhatsApp
+                  {t("inbox.newContactSubtitle")}
                 </div>
               </div>
             </div>
             <button
               type="button"
               onClick={attemptClose}
-              aria-label="Fechar"
+              aria-label={t("common.close")}
               style={{
                 background: "transparent",
                 border: 0,
@@ -427,7 +434,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
           <div style={{ padding: 18, overflowY: "auto", display: "flex", flexDirection: "column", gap: 14 }}>
             {/* Telefone */}
             <div>
-              <label style={fieldLabel}>Número do WhatsApp *</label>
+              <label style={fieldLabel}>{t("inbox.whatsappNumber")}</label>
               <div style={{ position: "relative" }}>
                 <span
                   style={{
@@ -507,7 +514,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 600, color: "#F59E0B" }}>
-                  <AlertTriangle size={14} /> Este número já está cadastrado
+                  <AlertTriangle size={14} /> {t("inbox.alreadyRegistered")}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <div
@@ -526,7 +533,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                     <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{duplicate.phone}</div>
                     <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
                       <span style={{ color: systemColumnDef(duplicate.kanban_column)?.color ?? COLUMN_COLOR.waiting }}>●</span>{" "}
-                      {systemColumnDef(duplicate.kanban_column)?.label ?? "Aguardando"}
+                      {kanbanColumnLabel(duplicate.kanban_column, locale, systemColumnDef(duplicate.kanban_column)?.label) || t("inbox.colWaiting")}
                     </div>
                   </div>
                   <button
@@ -539,7 +546,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                       border: 0, fontSize: 12, fontWeight: 600, cursor: "pointer",
                     }}
                   >
-                    Abrir conversa <ExternalLink size={12} />
+                    {t("inbox.openChat")} <ExternalLink size={12} />
                   </button>
                 </div>
               </div>
@@ -547,23 +554,23 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
 
             {/* Nome */}
             <div>
-              <label style={fieldLabel}>Nome *</label>
+              <label style={fieldLabel}>{t("inbox.nameRequired")}</label>
               <input
                 ref={nameRef}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 onBlur={() => setName((v) => capitalizeName(v))}
-                placeholder="Ex: Maria Silva"
+                placeholder={t("inbox.namePlaceholder")}
                 style={textInput}
               />
               <FieldHint style={{ marginTop: 4, fontSize: 11 }}>
-                Você pode editar depois — o importante é iniciar a conversa.
+                {t("inbox.nameHint")}
               </FieldHint>
             </div>
 
             {/* Coluna inicial */}
             <div>
-              <label style={fieldLabel}>Iniciar em</label>
+              <label style={fieldLabel}>{t("inbox.startIn")}</label>
               <div
                 style={{
                   display: "grid",
@@ -595,7 +602,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                       ) : (
                         <span aria-hidden style={{ flexShrink: 0 }}>{c.emoji}</span>
                       )}
-                      <span>{c.label}</span>
+                      <span>{kanbanColumnLabel(c.slug, locale, c.label)}</span>
                     </button>
                   );
                 })}
@@ -604,7 +611,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
 
             {/* Tags */}
             <div>
-              <label style={fieldLabel}>Tag <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>(opcional)</span></label>
+              <label style={fieldLabel}>{t("inbox.tagOptional")} <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>({t("common.optional")})</span></label>
               <div
                 style={{
                   display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center",
@@ -614,10 +621,10 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                   borderRadius: "var(--radius-card)",
                 }}
               >
-                {tags.map((t) => (
-                  <span key={t} className="zf-ncm-chip">
-                    {t}
-                    <button type="button" onClick={() => setTags((prev) => prev.filter((x) => x !== t))} aria-label={`Remover ${t}`}>
+                {tags.map((tag) => (
+                  <span key={tag} className="zf-ncm-chip">
+                    {tag}
+                    <button type="button" onClick={() => setTags((prev) => prev.filter((x) => x !== tag))} aria-label={t("inbox.removeNamed", { name: tag })}>
                       <X size={11} />
                     </button>
                   </span>
@@ -637,7 +644,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                       setTags((prev) => prev.slice(0, -1));
                     }
                   }}
-                  placeholder={tags.length ? "" : "Digite e Enter"}
+                  placeholder={tags.length ? "" : t("inbox.tagEnter")}
                   style={{
                     flex: 1, minWidth: 100, height: 24, border: 0, outline: "none",
                     background: "transparent", color: "var(--text-primary)", fontSize: 12,
@@ -683,7 +690,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                   style={{ transform: showSendMessage ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform .15s" }}
                 />
                 <Send size={13} aria-hidden />
-                Enviar mensagem de abertura?
+                {t("inbox.sendOpening")}
               </button>
               <div
                 style={{
@@ -697,7 +704,9 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                     value={openingMessage}
                     onChange={(e) => setOpeningMessage(e.target.value)}
                     rows={3}
-                    placeholder={`Olá! Aqui é ${profile?.full_name ?? "[seu nome]"}. Como posso te ajudar?`}
+                    placeholder={t("inbox.openingPlaceholder", {
+                      name: profile?.full_name ?? t("inbox.yourNameFallback"),
+                    })}
                     style={{
                       width: "100%", padding: 10, fontSize: 13,
                       color: "var(--text-primary)", background: "var(--bg-base)",
@@ -708,17 +717,17 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                   <div style={{ marginTop: 6, display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {QUICK_TEMPLATES.map((q) => (
                       <button
-                        key={q.label}
+                        key={q.labelKey}
                         type="button"
                         className="zf-quick-tpl"
                         onClick={() => setOpeningMessage(q.text(name.split(" ")[0] || "tudo bem?"))}
                       >
-                        <q.Icon size={12} aria-hidden /> {q.label}
+                        <q.Icon size={12} aria-hidden /> {t(q.labelKey)}
                       </button>
                     ))}
                   </div>
                   <div style={{ marginTop: 6, fontSize: 11, color: "var(--text-muted)" }}>
-                    A mensagem será enviada assim que confirmar.
+                    {t("inbox.openingHint")}
                   </div>
                 </div>
               </div>
@@ -726,7 +735,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
 
             {/* Atribuição */}
             <div>
-              <label style={fieldLabel}>Responsável <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>(opcional)</span></label>
+              <label style={fieldLabel}>{t("inbox.assignee")} <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>({t("common.optional")})</span></label>
               <div
                 style={{
                   display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, padding: 4,
@@ -744,7 +753,9 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                   }}
                 >
                   <User size={13} aria-hidden style={{ flexShrink: 0 }} />
-                  Eu ({profile?.full_name?.split(" ")[0] ?? user?.email?.split("@")[0] ?? "agente"})
+                  {t("inbox.meAs", {
+                    name: profile?.full_name?.split(" ")[0] ?? user?.email?.split("@")[0] ?? t("inbox.agentFallback"),
+                  })}
                 </button>
                 <button
                   type="button"
@@ -756,7 +767,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                     border: !assignSelf ? "1px solid var(--border)" : "1px solid transparent",
                   }}
                 >
-                  Sem atribuição
+                  {t("inbox.noAssignment")}
                 </button>
               </div>
             </div>
@@ -770,7 +781,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                 checked={createAnother}
                 onChange={(e) => setCreateAnother(e.target.checked)}
               />
-              Criar outro após salvar
+              {t("inbox.createAnother")}
             </label>
             <div className="zf-ncm-footer-actions">
               <button
@@ -784,7 +795,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                   border: "1px solid var(--border-strong)",
                 }}
               >
-                Cancelar
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -798,7 +809,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
                   opacity: canSubmit ? 1 : 0.7,
                 }}
               >
-                {submitting ? <><Loader2 size={14} className="animate-spin" /> Criando...</> : <>Criar e Abrir Conversa →</>}
+                {submitting ? <><Loader2 size={14} className="animate-spin" /> {t("inbox.creating")}</> : <>{t("inbox.createAndOpen")}</>}
               </button>
             </div>
           </div>

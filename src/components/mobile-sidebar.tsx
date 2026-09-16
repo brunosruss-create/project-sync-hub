@@ -17,29 +17,32 @@ import {
 } from "lucide-react";
 import { useRole } from "@/hooks/use-role";
 import { BrandLockup } from "@/components/brand-mark";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 type NavItem = {
-  label: string;
+  labelKey: MessageKey;
   to: string;
   icon: React.ComponentType<{ size?: number }>;
   agentVisible: boolean;
 };
 
 const ALL_ITEMS: NavItem[] = [
-  { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard, agentVisible: false },
-  { label: "Conversas", to: "/conversations-chat", icon: MessageSquare, agentVisible: true },
-  { label: "Kanban", to: "/inbox", icon: Columns3, agentVisible: true },
-  { label: "Agenda", to: "/schedule", icon: Calendar, agentVisible: true },
-  { label: "Serviços", to: "/services", icon: Tag, agentVisible: false },
-  { label: "Clientes", to: "/contacts", icon: Users, agentVisible: true },
-  { label: "Integrações", to: "/connections", icon: Plug, agentVisible: false },
-  { label: "Redes", to: "/social/posts", icon: Share2, agentVisible: true },
-  { label: "Relatórios", to: "/reports", icon: BarChart3, agentVisible: false },
-  { label: "Configurações", to: "/settings/profile", icon: Settings, agentVisible: true },
-  { label: "Super Admin", to: "/super-admin/workspaces", icon: Shield, agentVisible: false },
+  { labelKey: "rail.dashboard", to: "/dashboard", icon: LayoutDashboard, agentVisible: false },
+  { labelKey: "rail.conversations", to: "/conversations-chat", icon: MessageSquare, agentVisible: true },
+  { labelKey: "rail.kanban", to: "/inbox", icon: Columns3, agentVisible: true },
+  { labelKey: "rail.schedule", to: "/schedule", icon: Calendar, agentVisible: true },
+  { labelKey: "rail.services", to: "/services", icon: Tag, agentVisible: false },
+  { labelKey: "rail.contacts", to: "/contacts", icon: Users, agentVisible: true },
+  { labelKey: "rail.connections", to: "/connections", icon: Plug, agentVisible: false },
+  { labelKey: "rail.social", to: "/social/posts", icon: Share2, agentVisible: true },
+  { labelKey: "rail.reports", to: "/reports", icon: BarChart3, agentVisible: false },
+  { labelKey: "rail.settings", to: "/settings/profile", icon: Settings, agentVisible: true },
+  { labelKey: "rail.superAdmin", to: "/super-admin/workspaces", icon: Shield, agentVisible: false },
 ];
 
 export function MobileSidebarTrigger() {
+  const { t } = useLocale();
   const [open, setOpen] = React.useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { isAgent } = useRole();
@@ -60,7 +63,7 @@ export function MobileSidebarTrigger() {
     <>
       <button
         type="button"
-        aria-label="Abrir menu"
+        aria-label={t("common.openMenu")}
         onClick={() => setOpen(true)}
         className="md:hidden inline-flex items-center justify-center"
         style={{
@@ -77,7 +80,7 @@ export function MobileSidebarTrigger() {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Menu de navegação"
+          aria-label={t("common.navMenu")}
           className="md:hidden fixed inset-0 z-50"
           style={{ background: "rgba(0,0,0,0.55)" }}
           onClick={() => setOpen(false)}
@@ -129,7 +132,7 @@ export function MobileSidebarTrigger() {
                         : path.startsWith(item.to);
                   const Icon = item.icon;
                   return (
-                    <li key={item.label}>
+                    <li key={item.to}>
                       <Link
                         to={item.to}
                         className="flex items-center gap-2"
@@ -145,7 +148,7 @@ export function MobileSidebarTrigger() {
                         }}
                       >
                         <Icon size={16} />
-                        <span>{item.label}</span>
+                        <span>{t(item.labelKey)}</span>
                       </Link>
                     </li>
                   );

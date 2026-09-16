@@ -36,6 +36,8 @@ import { Link } from "@tanstack/react-router";
 import { listProfessionals } from "@/lib/professionals.functions";
 import { notifyAppointmentChange } from "@/lib/appointments.functions";
 import { moveContactToScheduled } from "@/lib/kanban-scheduled";
+import { useLocale } from "@/i18n/locale-provider";
+import { localeToBcp47, parseUiLocale } from "@/i18n/locales";
 
 interface Props {
   /** Quando ausente, o modal mostra um picker de contato (uso pela Agenda). */
@@ -78,6 +80,7 @@ export function ScheduleModal({
   onScheduled,
   onSubmitted,
 }: Props) {
+  const { t } = useLocale();
   const { user } = useAuth();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const profileQ = useProfile();
@@ -370,7 +373,9 @@ export function ScheduleModal({
         .select("id,name,phone")
         .single();
       if (error || !data) {
-        toast.error(`Não foi possível criar contato: ${error?.message ?? "erro desconhecido"}`);
+        toast.error(
+          t("inbox.createContactFailDetail", { error: error?.message ?? t("inbox.unknownError") }),
+        );
         return null;
       }
       return data as any;
@@ -383,7 +388,7 @@ export function ScheduleModal({
     setSubmitting(true);
 
     if (!user?.id) {
-      toast.error("Sessão expirada. Faça login novamente.");
+      toast.error(t("inbox.sessionExpiredLogin"));
       setSubmitting(false);
       return;
     }
@@ -413,7 +418,7 @@ export function ScheduleModal({
     if (initial?.id) conflictQ = conflictQ.neq("id", initial.id);
     const { data: conflictRows } = await conflictQ;
     if (conflictRows && conflictRows.length > 0) {
-      toast.error("Esse horário ficou indisponível, escolha outro.");
+      toast.error(t("inbox.slotTaken"));
       setSubmitting(false);
       return;
     }
@@ -424,7 +429,7 @@ export function ScheduleModal({
       const existingIds = new Set((existing ?? []).map((r: any) => r.id));
       const missing = selectedIds.filter((id) => !existingIds.has(id));
       if (missing.length) {
-        toast.error("Cadastre serviços em /servicos antes de agendar.");
+        toast.error(t("inbox.registerServicesFirst"));
         setSubmitting(false);
         return;
       }
@@ -449,7 +454,7 @@ export function ScheduleModal({
         .eq("id", initial.id);
       if (updErr) {
         console.error("[schedule-modal] update falhou:", updErr);
-        toast.error(`Não foi possível atualizar: ${updErr.message}`);
+        toast.error(t("inbox.updateFailDetail", { error: updErr.message }));
         setSubmitting(false);
         return;
       }
@@ -485,7 +490,9 @@ export function ScheduleModal({
         .single();
       if (apptErr || !appt) {
         console.error("[schedule-modal] erro ao criar appointment:", apptErr);
-        toast.error(`Não foi possível agendar: ${apptErr?.message ?? "erro desconhecido"}`);
+        toast.error(
+          t("inbox.scheduleCreateFailDetail", { error: apptErr?.message ?? t("inbox.unknownError") }),
+        );
         setSubmitting(false);
         return;
       }
@@ -504,7 +511,7 @@ export function ScheduleModal({
         if (svcErr) {
           console.error("[schedule-modal] services snapshot falhou:", svcErr);
           await supabase.from("appointments").delete().eq("id", apptId);
-          toast.error(`Não foi possível salvar os serviços: ${svcErr.message}`);
+          toast.error(t("inbox.saveServicesFailDetail", { error: svcErr.message }));
           setSubmitting(false);
           return;
         }
@@ -543,8 +550,8 @@ export function ScheduleModal({
 
     toast.success(
       initial?.id
-        ? `Agendamento atualizado — ${dateStr} às ${time}`
-        : `Agendamento criado — ${dateStr} às ${time}`,
+        ? t("inbox.appointmentUpdated", { date: dateStr, time })
+        : t("inbox.appointmentCreated", { date: dateStr, time }),
     );
     if (typeof window !== "undefined") {
       window.dispatchEvent(
@@ -570,14 +577,14 @@ export function ScheduleModal({
 
   const handleCancelAppointment = async () => {
     if (!initial?.id) return;
-    if (!confirm("Cancelar este agendamento? O horário voltará a ficar disponível.")) return;
+    if (!confirm(t("inbox.cancelAppointmentConfirm"))) return;
     setSubmitting(true);
     const { error } = await supabase
       .from("appointments")
       .update({ status: "cancelled" })
       .eq("id", initial.id);
     if (error) {
-      toast.error(`Falha ao cancelar: ${error.message}`);
+      toast.error(t("inbox.cancelFailDetail", { error: error.message }));
       setSubmitting(false);
       return;
     }
@@ -585,24 +592,24 @@ export function ScheduleModal({
       console.warn("[schedule-modal] notify cancel falhou:", e),
     );
     await releaseKanbanAfterLostAppointment(initial.contact_id || contact?.id);
-    toast.success("Agendamento cancelado.");
+    toast.success(t("inbox.scheduleCancelled"));
     onSubmitted?.();
     onClose();
   };
 
   const handleDeleteAppointment = async () => {
     if (!initial?.id) return;
-    if (!confirm("Excluir este agendamento permanentemente?")) return;
+    if (!confirm(t("inbox.deleteAppointmentConfirm"))) return;
     setSubmitting(true);
     await supabase.from("appointment_services").delete().eq("appointment_id", initial.id);
     const { error } = await supabase.from("appointments").delete().eq("id", initial.id);
     if (error) {
-      toast.error(`Falha ao excluir: ${error.message}`);
+      toast.error(t("inbox.deleteFailDetail", { error: error.message }));
       setSubmitting(false);
       return;
     }
     await releaseKanbanAfterLostAppointment(initial.contact_id || contact?.id);
-    toast.success("Agendamento excluído.");
+    toast.success(t("inbox.appointmentDeleted"));
     onSubmitted?.();
     onClose();
   };
@@ -613,7 +620,7 @@ export function ScheduleModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Agendar atendimento"
+      aria-label={t("inbox.bookAria")}
       onClick={onClose}
       style={{
         position: "fixed",
@@ -660,18 +667,18 @@ export function ScheduleModal({
               }}
             >
               <CalendarDays size={12} aria-hidden />
-              {initial ? "Editar agendamento" : "Novo agendamento"}
+              {initial ? t("inbox.editAppointment") : t("schedule.newAppointment")}
             </div>
             <div
               style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)", marginTop: 2 }}
             >
-              {contact?.name ?? pickedContact?.name ?? "Selecione um contato"}
+              {contact?.name ?? pickedContact?.name ?? t("inbox.pickContact")}
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={t("common.close")}
             className="inline-flex items-center justify-center"
             style={{
               width: 30,
@@ -692,7 +699,7 @@ export function ScheduleModal({
         >
           {/* Contact picker (somente quando aberto sem contato fixo, ex: agenda) */}
           {showContactPicker && (
-            <FieldGroup label="Contato" icon={<User size={12} />}>
+            <FieldGroup label={t("inbox.contactLabel")} icon={<User size={12} />}>
               {!showAddContact ? (
                 <div style={{ position: "relative" }}>
                   <input
@@ -701,7 +708,7 @@ export function ScheduleModal({
                       setContactQuery(e.target.value);
                       setPickedContactId("");
                     }}
-                    placeholder="Buscar por nome ou telefone…"
+                    placeholder={t("inbox.searchNamePhone")}
                     style={inputStyle}
                   />
                   {contactQuery && !pickedContactId && (
@@ -722,7 +729,7 @@ export function ScheduleModal({
                     >
                       {filteredContacts.length === 0 ? (
                         <div style={{ padding: 10, fontSize: 12, color: "var(--text-muted)" }}>
-                          Nenhum contato encontrado
+                          {t("inbox.noContactFound")}
                         </div>
                       ) : (
                         filteredContacts.map((c) => (
@@ -767,7 +774,7 @@ export function ScheduleModal({
                       padding: 0,
                     }}
                   >
-                    + Adicionar novo contato
+                    {t("inbox.addNewContact")}
                   </button>
                 </div>
               ) : (
@@ -775,13 +782,13 @@ export function ScheduleModal({
                   <input
                     value={newContactName}
                     onChange={(e) => setNewContactName(e.target.value)}
-                    placeholder="Nome"
+                    placeholder={t("inbox.formName")}
                     style={inputStyle}
                   />
                   <input
                     value={newContactPhone}
                     onChange={(e) => setNewContactPhone(e.target.value)}
-                    placeholder="Telefone"
+                    placeholder={t("inbox.formPhone")}
                     style={inputStyle}
                   />
                   <button
@@ -797,7 +804,7 @@ export function ScheduleModal({
                       alignSelf: "flex-start",
                     }}
                   >
-                    ← Buscar existente
+                    {t("inbox.searchExisting")}
                   </button>
                 </div>
               )}
@@ -806,8 +813,12 @@ export function ScheduleModal({
 
           {/* Services */}
           <FieldGroup
-            label="Serviços"
-            hint={`${selectedServices.length} selecionado(s) · ${formatDuration(totalMin)} · ${formatCurrencyBRL(totalCents)}`}
+            label={t("inbox.tabServices")}
+            hint={t("inbox.selectedHint", {
+              n: selectedServices.length,
+              duration: formatDuration(totalMin),
+              price: formatCurrencyBRL(totalCents),
+            })}
           >
             {services.length === 0 ? (
               <div
@@ -824,13 +835,13 @@ export function ScheduleModal({
                   alignItems: "flex-start",
                 }}
               >
-                <span>Nenhum serviço ativo no catálogo.</span>
+                <span>{t("inbox.noActiveCatalog")}</span>
                 <Link
                   to="/services"
                   onClick={onClose}
                   style={{ color: "var(--brand-400)", fontWeight: 500, fontSize: 12 }}
                 >
-                  + Cadastrar serviço
+                  {t("inbox.addService")}
                 </Link>
               </div>
             ) : (
@@ -879,7 +890,7 @@ export function ScheduleModal({
                           </div>
                           {s.kind === "consultation" && (
                             <span style={{ fontSize: 10, fontWeight: 600, color: "var(--brand-400)" }}>
-                              Consulta
+                              {t("inbox.consultation")}
                             </span>
                           )}
                         </div>
@@ -901,12 +912,12 @@ export function ScheduleModal({
           </FieldGroup>
 
           {/* Date */}
-          <FieldGroup label="Data (DD/MM/AAAA)" icon={<CalendarDays size={12} />}>
+          <FieldGroup label={t("inbox.dateLabel")} icon={<CalendarDays size={12} />}>
             <div style={{ position: "relative" }}>
               <input
                 type="text"
                 inputMode="numeric"
-                placeholder="DD/MM/AAAA"
+                placeholder={t("inbox.datePlaceholder")}
                 value={dateInput}
                 onChange={(e) => {
                   let v = e.target.value.replace(/[^\d/]/g, "");
@@ -921,7 +932,7 @@ export function ScheduleModal({
                     setDate(iso);
                     setDateError(null);
                   } else if (v.length === 10) {
-                    setDateError("Data inválida");
+                    setDateError(t("inbox.invalidDateInline"));
                   } else {
                     setDateError(null);
                   }
@@ -934,7 +945,7 @@ export function ScheduleModal({
               />
               <button
                 type="button"
-                aria-label="Abrir calendário"
+                aria-label={t("inbox.openCalendar")}
                 onClick={() => setCalendarOpen((v) => !v)}
                 style={{
                   position: "absolute",
@@ -974,11 +985,11 @@ export function ScheduleModal({
 
           {/* Time slots */}
           <FieldGroup
-            label="Horário"
+            label={t("inbox.timeLabel")}
             icon={<Clock size={12} />}
             hint={
               busy.filter((b) => b.professional_id === professionalId).length > 0
-                ? "Riscado = ocupado"
+                ? t("inbox.busyStrikethrough")
                 : undefined
             }
           >
@@ -1001,7 +1012,7 @@ export function ScheduleModal({
                     type="button"
                     onClick={() => !disabled && setTime(slot)}
                     disabled={disabled}
-                    title={st?.busy ? "Ocupado" : st?.past ? "Horário passado" : undefined}
+                    title={st?.busy ? t("inbox.busy") : st?.past ? t("inbox.pastSlot") : undefined}
                     style={{
                       height: 28,
                       borderRadius: "var(--radius-sm)",
@@ -1033,14 +1044,14 @@ export function ScheduleModal({
           </FieldGroup>
 
           {/* Agent */}
-          <FieldGroup label="Profissional" icon={<User size={12} />}>
+          <FieldGroup label={t("inbox.professional")} icon={<User size={12} />}>
             <select
               value={professionalId}
               onChange={(e) => setProfessionalId(e.target.value)}
               style={inputStyle}
             >
               {professionals.length === 0 ? (
-                <option value="">Nenhum profissional cadastrado</option>
+                <option value="">{t("inbox.noProfessionals")}</option>
               ) : (
                 professionals.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -1052,12 +1063,12 @@ export function ScheduleModal({
           </FieldGroup>
 
           {/* Notes */}
-          <FieldGroup label="Observações">
+          <FieldGroup label={t("inbox.notesLabel")}>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
-              placeholder="Algum detalhe importante…"
+              placeholder={t("inbox.notesPlaceholder")}
               style={{ ...inputStyle, resize: "vertical", lineHeight: 1.4, fontFamily: "inherit" }}
             />
           </FieldGroup>
@@ -1074,7 +1085,7 @@ export function ScheduleModal({
                 onChange={(e) => setNotifyWa(e.target.checked)}
               />
               <MessageCircle size={14} style={{ color: "var(--brand-400)" }} />
-              Notificar pelo WhatsApp
+              {t("inbox.notifyWhatsApp")}
             </label>
             {notifyWa && (
               <div
@@ -1113,12 +1124,15 @@ export function ScheduleModal({
               aria-hidden
               style={{ display: "inline", verticalAlign: "-1px", marginRight: 5, color: "#F59E0B" }}
             />
-            Fora do horário de{" "}
+            {t("inbox.outsideHours")}{" "}
             <strong>
-              {professionals.find((p) => p.id === professionalId)?.name ?? "profissional"}
+              {professionals.find((p) => p.id === professionalId)?.name ?? t("inbox.professionalFallback")}
             </strong>
-            {describeHours(proHours) ? ` (${describeHours(proHours)})` : ""}. Dá pra salvar mesmo
-            assim — é um encaixe.
+            {t("inbox.outsideHoursNote", {
+              hours: describeHours(proHours)
+                ? t("inbox.hoursWrap", { hours: describeHours(proHours) })
+                : "",
+            })}
           </div>
         )}
 
@@ -1145,13 +1159,13 @@ export function ScheduleModal({
                     fontWeight: 500,
                   }}
                 >
-                  Cancelar agendamento
+                  {t("inbox.cancelAppointment")}
                 </button>
                 <button
                   type="button"
                   onClick={handleDeleteAppointment}
                   disabled={submitting}
-                  aria-label="Excluir"
+                  aria-label={t("common.delete")}
                   className="inline-flex items-center justify-center"
                   style={{
                     width: 34,
@@ -1182,7 +1196,7 @@ export function ScheduleModal({
                 fontWeight: 500,
               }}
             >
-              Fechar
+              {t("common.close")}
             </button>
             <button
               type="button"
@@ -1205,7 +1219,7 @@ export function ScheduleModal({
               }}
             >
               <CalendarDays size={14} aria-hidden />
-              {initial ? "Salvar alterações" : "Confirmar Agendamento"}
+              {initial ? t("common.save") : t("inbox.confirmAppointment")}
             </button>
           </div>
         </div>
@@ -1269,6 +1283,7 @@ function MiniCalendar({
   onSelect: (iso: string) => void;
   onClose: () => void;
 }) {
+  const { locale } = useLocale();
   const ref = React.useRef<HTMLDivElement>(null);
   const initial = React.useMemo(() => {
     const m = valueIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -1305,11 +1320,17 @@ function MiniCalendar({
   for (let d = 1; d <= daysInMonth; d++) cells.push(d);
   while (cells.length % 7 !== 0) cells.push(null);
 
-  const monthLabel = new Date(view.y, view.m, 1).toLocaleDateString("pt-BR", {
-    month: "long",
-    year: "numeric",
+  const monthLabel = new Date(view.y, view.m, 1).toLocaleDateString(
+    localeToBcp47(parseUiLocale(locale)),
+    {
+      month: "long",
+      year: "numeric",
+    },
+  );
+  const dows = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+    const d = new Date(2026, 5, 1 + i); // Monday-first week in June 2026
+    return d.toLocaleDateString(localeToBcp47(parseUiLocale(locale)), { weekday: "narrow" });
   });
-  const dows = ["S", "T", "Q", "Q", "S", "S", "D"];
 
   const navMonth = (delta: number) => {
     setView((v) => {

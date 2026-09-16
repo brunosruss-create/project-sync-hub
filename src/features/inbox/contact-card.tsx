@@ -14,6 +14,7 @@ import { applyAttendanceOutcome } from "./apply-attendance";
 import { canMarkAttendance } from "./appointment-outcome";
 import { markAppointmentAttendance } from "@/lib/appointments.functions";
 import type { OpenAppointmentRef } from "./use-open-appointments-by-contact";
+import { useLocale } from "@/i18n/locale-provider";
 
 // Evento global emitido ao clicar no ⋮ — escutado pelo /inbox
 export type CardMenuRequestDetail = {
@@ -55,6 +56,7 @@ function CardAttendanceButtons({
   contactId: string;
   attendance: OpenAppointmentRef;
 }) {
+  const { t } = useLocale();
   useTick(30_000);
   const markFn = useServerFn(markAppointmentAttendance);
   const [busy, setBusy] = React.useState<"completed" | "no_show" | null>(null);
@@ -90,7 +92,7 @@ function CardAttendanceButtons({
       <button
         type="button"
         disabled={!!busy}
-        aria-label="Compareceu"
+        aria-label={t("schedule.statusCompleted")}
         onClick={() => mark("completed")}
         style={{
           height: 24,
@@ -109,12 +111,12 @@ function CardAttendanceButtons({
         }}
       >
         <Check size={11} />
-        {busy === "completed" ? "…" : "Compareceu"}
+        {busy === "completed" ? "…" : t("schedule.statusCompleted")}
       </button>
       <button
         type="button"
         disabled={!!busy}
-        aria-label="Faltou"
+        aria-label={t("schedule.statusNoShow")}
         onClick={() => mark("no_show")}
         style={{
           height: 24,
@@ -133,7 +135,7 @@ function CardAttendanceButtons({
         }}
       >
         <X size={11} />
-        {busy === "no_show" ? "…" : "Faltou"}
+        {busy === "no_show" ? "…" : t("schedule.statusNoShow")}
       </button>
     </div>
   );
@@ -147,6 +149,7 @@ export function ContactCard({
   followup,
   attendance,
 }: Props) {
+  const { t, locale } = useLocale();
   useTick(60_000); // recalcula tempo relativo a cada 60s sem refetch
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: contact.id,
@@ -213,7 +216,7 @@ export function ContactCard({
       {/* Badge não lidas (canto superior direito) */}
       {showBadge && (
         <div
-          aria-label={`${unread} não lida${unread === 1 ? "" : "s"}`}
+          aria-label={t(unread === 1 ? "inbox.unreadOne" : "inbox.unreadMany", { n: unread })}
           style={{
             position: "absolute",
             top: 6,
@@ -243,7 +246,7 @@ export function ContactCard({
       {!isOverlay && (
         <button
           type="button"
-          aria-label="Opções do contato"
+          aria-label={t("inbox.contactOptions")}
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => {
@@ -296,7 +299,7 @@ export function ContactCard({
         {isBlocked && (
           <Lock
             size={12}
-            aria-label="Contato bloqueado"
+            aria-label={t("inbox.contactBlocked")}
             style={{ color: "var(--danger, #EF4444)", flexShrink: 0 }}
           />
         )}
@@ -327,7 +330,7 @@ export function ContactCard({
         }}
       >
         {(() => {
-          const preview = formatMessagePreview(contact.lastMessage, contact.lastDirection ?? null);
+          const preview = formatMessagePreview(contact.lastMessage, contact.lastDirection ?? null, locale);
           const Icon = preview.icon;
           return (
             <>
@@ -365,7 +368,7 @@ export function ContactCard({
         <div
           style={{ fontSize: 11, fontWeight: 400, color: "var(--text-muted)", opacity: 0.5, flexShrink: 0 }}
         >
-          {formatRelative(contact.lastMessageAt)}
+          {formatRelative(contact.lastMessageAt, locale)}
         </div>
       </div>
 
@@ -376,7 +379,7 @@ export function ContactCard({
 
       {followup && (
         <div
-          aria-label={`Follow-up, tentativa ${followup.attempt} de ${followup.max}`}
+          aria-label={t("inbox.followupAria", { attempt: followup.attempt, max: followup.max })}
           style={{
             marginTop: 8,
             display: "inline-flex",
@@ -392,7 +395,7 @@ export function ContactCard({
           }}
         >
           <AlertTriangle size={11} />
-          Follow-up {followup.attempt}/{followup.max}
+          {t("inbox.followupBadge", { attempt: followup.attempt, max: followup.max })}
         </div>
       )}
     </div>

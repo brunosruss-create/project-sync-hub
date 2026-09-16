@@ -3,6 +3,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, Reply, Forward, Copy, Pencil, Trash2, Download } from "lucide-react";
 import { toast } from "sonner";
 import { isZernioMessagingChannel } from "@/lib/contact-channel";
+import { useLocale } from "@/i18n/locale-provider";
 
 export type MessageActionContext = {
   id: string;
@@ -39,6 +40,7 @@ export function MessageActions({
   onEdit,
   onDelete,
 }: Props) {
+  const { t } = useLocale();
   const { isMe } = message;
 
   // Capacidades por canal (a API rejeita o resto — ver evolution.functions.ts):
@@ -53,15 +55,15 @@ export function MessageActions({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(message.content ?? "");
-      toast.success("Mensagem copiada");
+      toast.success(t("inbox.copied"));
     } catch {
-      toast.error("Não foi possível copiar");
+      toast.error(t("inbox.copyFail"));
     }
   };
 
   const handleDownload = () => {
     if (!message.mediaUrl) {
-      toast.error("Nada para baixar");
+      toast.error(t("inbox.nothingToDownload"));
       return;
     }
     const a = document.createElement("a");
@@ -82,7 +84,7 @@ export function MessageActions({
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          aria-label="Opções da mensagem"
+          aria-label={t("inbox.messageOptions")}
           onClick={(e) => e.stopPropagation()}
           className="opacity-0 group-hover/msg:opacity-100 focus:opacity-100 data-[state=open]:opacity-100"
           style={{
@@ -171,23 +173,23 @@ export function MessageActions({
           {/* Responder e Encaminhar mandam texto ao WhatsApp — fora para nota. */}
           {!message.isInternal && (
             <>
-              <Item icon={<Reply size={15} />} label="Responder" onSelect={() => onReply?.(message)} />
-              <Item icon={<Forward size={15} />} label="Encaminhar" onSelect={() => onForward?.(message)} />
+              <Item icon={<Reply size={15} />} label={t("inbox.reply")} onSelect={() => onReply?.(message)} />
+              <Item icon={<Forward size={15} />} label={t("inbox.forward")} onSelect={() => onForward?.(message)} />
             </>
           )}
-          {hasText && <Item icon={<Copy size={15} />} label="Copiar" onSelect={handleCopy} />}
+          {hasText && <Item icon={<Copy size={15} />} label={t("inbox.copy")} onSelect={handleCopy} />}
           {hasMedia && !message.isInternal && (
-            <Item icon={<Download size={15} />} label="Baixar" onSelect={handleDownload} />
+            <Item icon={<Download size={15} />} label={t("inbox.download")} onSelect={handleDownload} />
           )}
           {isMe && hasText && !message.isInternal && canEdit && (
-            <Item icon={<Pencil size={15} />} label="Editar" onSelect={() => onEdit?.(message)} />
+            <Item icon={<Pencil size={15} />} label={t("common.edit")} onSelect={() => onEdit?.(message)} />
           )}
           {((isMe && canDeleteForEveryone) || message.isInternal) && (
             <>
               <DropdownMenu.Separator style={{ height: 1, background: "var(--border)", margin: "4px 0" }} />
               <Item
                 icon={<Trash2 size={15} />}
-                label={message.isInternal ? "Apagar nota" : "Apagar para todos"}
+                label={message.isInternal ? t("inbox.deleteNote") : t("inbox.deleteForEveryone")}
                 danger
                 onSelect={() => onDelete?.(message)}
               />

@@ -71,7 +71,7 @@ export interface DashboardData {
     appointments: { value: number; delta: number };
   };
   hourly: { hour: string; msgs: number }[];
-  kanban: { name: string; value: number; color: string }[];
+  kanban: { slug: string; name: string; value: number; color: string }[];
   upcoming: { id: string; time: string; client: string; service: string }[];
   topServices: { name: string; count: number }[];
   agents: { name: string; online: boolean }[];
@@ -173,6 +173,7 @@ export async function getDashboardData(period: DashPeriod, currentUserId?: strin
       const sys = systemColumnDef(slug);
       const fb = COLUMN_FALLBACK[slug];
       return {
+        slug,
         name: sys?.label || fb?.label || slug,
         color: sys?.color || fb?.color || "#6B7280",
         value,
@@ -180,7 +181,7 @@ export async function getDashboardData(period: DashPeriod, currentUserId?: strin
       };
     })
     .sort((a, b) => a.pos - b.pos)
-    .map(({ name, value, color }) => ({ name, value, color }));
+    .map(({ slug, name, value, color }) => ({ slug, name, value, color }));
 
   // Próximos agendamentos: do agora em diante (até 6 itens), independente do período selecionado.
   // Resolve nome do serviço por duas vias explícitas (sem usar embedded join do PostgREST).

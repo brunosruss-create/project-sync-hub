@@ -11,7 +11,8 @@
 // enviar e monta o texto.
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { MESSAGE_DEFAULTS } from "@/lib/message-defaults";
+import { defaultMessageText } from "@/lib/message-defaults-i18n";
+import { loadOwnerI18n } from "@/lib/workspace-i18n.server";
 import { renderTemplate } from "@/lib/message-templates";
 
 const DEDUP_WINDOW_MS = 6 * 60 * 60 * 1000; // 6h
@@ -76,9 +77,10 @@ export async function checkAwayReply(params: {
     return { shouldSend: false, reason: "recent_outbound" };
   }
 
+  const i18n = await loadOwnerI18n(params.ownerUserId);
   const tpl =
     (typeof prof?.msg_away_text === "string" && prof.msg_away_text.trim()) ||
-    MESSAGE_DEFAULTS.away.default;
+    defaultMessageText("away", i18n.chatLocale);
   const text = renderTemplate(tpl, {
     cliente: params.clienteName ?? "",
     negocio: prof?.business_name ?? "",

@@ -12,18 +12,20 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { Toaster } from "@/components/ui/sonner";
 import { BrandFavicon, BrandFontLoader } from "@/components/brand-mark";
+import { PublicLocaleProvider, useLocale } from "@/i18n/locale-provider";
 
 const FAVICON =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0a0a'/%3E%3Cg fill='%23c8c8c8' transform='translate(8.5,7)'%3E%3Crect x='0' y='0' width='15' height='2.6'/%3E%3Crect x='0' y='15.4' width='15' height='2.6'/%3E%3Cpolygon points='12.4,2.5 15,2.5 9.2,8.2 6.6,8.2'/%3E%3Cpolygon points='8,10 10.6,10 2.6,15.5 0,15.5'/%3E%3C/g%3E%3C/svg%3E";
 
 function NotFoundComponent() {
+  const { t } = useLocale();
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-semibold text-foreground">404</h1>
-        <p className="mt-4 text-muted-foreground">Página não encontrada.</p>
+        <p className="mt-4 text-muted-foreground">{t("common.notFound")}</p>
         <Link to="/" className="mt-6 inline-block text-sm font-medium text-accent hover:underline">
-          Voltar ao início
+          {t("common.backHome")}
         </Link>
       </div>
     </div>
@@ -80,10 +82,12 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
+          <PublicLocaleProvider>
           <BrandFontLoader />
           <BrandFavicon />
           <Outlet />
           <Toaster />
+          </PublicLocaleProvider>
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

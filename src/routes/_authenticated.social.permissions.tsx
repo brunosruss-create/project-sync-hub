@@ -9,6 +9,8 @@ import {
   getPublishingPermissionsConfig,
   updatePublishingPermissions,
 } from "@/lib/social-permissions.server";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
 export const Route = createFileRoute("/_authenticated/social/permissions" )({
   component: () => (
@@ -18,16 +20,17 @@ export const Route = createFileRoute("/_authenticated/social/permissions" )({
   ),
 });
 
-const ACTION_LABELS: Record<string, string> = {
-  create_edit_draft: "Criar/editar rascunhos",
-  connect_account: "Conectar/desconectar contas",
-  schedule: "Agendar publicações",
-  publish_now: "Publicar imediatamente",
+const ACTION_KEYS: Record<string, MessageKey> = {
+  create_edit_draft: "social.createEditDraft",
+  connect_account: "social.connectDisconnect",
+  schedule: "social.schedulePosts",
+  publish_now: "social.publishImmediately",
 };
 
 const ACTIONS = ["create_edit_draft", "connect_account", "schedule", "publish_now"] as const;
 
 function SocialPermissionsPage() {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const getFn = useServerFn(getPublishingPermissionsConfig);
   const updateFn = useServerFn(updatePublishingPermissions);
@@ -67,10 +70,10 @@ function SocialPermissionsPage() {
           permissions: agentPerms as any,
         },
       });
-      toast.success("Permissões atualizadas.");
+      toast.success(t("social.permissionsUpdated"));
       qc.invalidateQueries({ queryKey: ["social-permissions"] });
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao salvar.");
+      toast.error(e?.message ?? t("content.saveFail"));
     }
   };
 
@@ -78,17 +81,17 @@ function SocialPermissionsPage() {
     <div className="flex flex-col" style={{ gap: 16 }}>
       <div>
         <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>
-          Permissões de Publicação
+          {t("social.publishPerms")}
         </h1>
         <p style={{ marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
-          Configure o que cada papel pode fazer no módulo de publicações.
+          {t("social.publishPermsHint")}
         </p>
       </div>
 
       <Card style={{ padding: 20 }}>
-        <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>Managers</div>
+        <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{t("social.managers")}</div>
         <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 12 }}>
-          Managers têm todas as permissões liberadas por padrão e não podem ter restrições nesta tela.
+          {t("social.managersHint")}
         </p>
         <div className="flex flex-wrap" style={{ gap: 8 }}>
           {ACTIONS.map((a) => (
@@ -103,16 +106,16 @@ function SocialPermissionsPage() {
                 fontWeight: 500,
               }}
             >
-              ✓ {ACTION_LABELS[a]}
+              ✓ {t(ACTION_KEYS[a])}
             </span>
           ))}
         </div>
       </Card>
 
       <Card style={{ padding: 20 }}>
-        <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>Agentes</div>
+        <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{t("social.agents")}</div>
         <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 12 }}>
-          Configure quais ações os agentes podem executar no módulo de publicações.
+          {t("social.agentsHint")}
         </p>
         {agentPerms && (
           <div className="flex flex-col" style={{ gap: 10 }}>
@@ -123,7 +126,7 @@ function SocialPermissionsPage() {
                   checked={!!agentPerms[a]}
                   onChange={(e) => setAgentPerms((prev) => prev ? { ...prev, [a]: e.target.checked } : prev)}
                 />
-                <span style={{ fontSize: 13 }}>{ACTION_LABELS[a]}</span>
+                <span style={{ fontSize: 13 }}>{t(ACTION_KEYS[a])}</span>
               </label>
             ))}
             <button
@@ -132,7 +135,7 @@ function SocialPermissionsPage() {
               className="btn-primary"
               style={{ alignSelf: "flex-start", marginTop: 8 }}
             >
-              Salvar permissões
+              {t("social.savePerms")}
             </button>
           </div>
         )}

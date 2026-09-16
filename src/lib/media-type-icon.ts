@@ -1,4 +1,5 @@
 import { Image, Mic, Video, FileText, type LucideIcon } from "lucide-react";
+import { t, type MessageKey } from "@/i18n";
 
 export type MediaKind = "image" | "audio" | "video" | "document";
 
@@ -31,13 +32,13 @@ export function detectMediaKind(text: string): MediaKind | null {
   return null;
 }
 
-const MEDIA_LABEL: Record<MediaKind, string> = {
-  image: "Imagem",
-  audio: "Mensagem de voz",
-  video: "Vídeo",
-  document: "Documento",
+const MEDIA_LABEL_KEY: Record<MediaKind, MessageKey> = {
+  image: "inbox.mediaImage",
+  audio: "inbox.mediaAudio",
+  video: "inbox.mediaVideo",
+  document: "inbox.mediaDocument",
 };
 
-export function mediaKindLabel(kind: MediaKind): string {
-  return MEDIA_LABEL[kind];
+export function mediaKindLabel(kind: MediaKind, locale?: string | null): string {
+  return t(locale, MEDIA_LABEL_KEY[kind]);
 }

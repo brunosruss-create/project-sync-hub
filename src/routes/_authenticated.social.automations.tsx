@@ -15,6 +15,7 @@ import {
 import { NewCommentAutomationWizard } from "@/features/social-compose/new-comment-automation-wizard";
 import { CHANNEL_LABELS, parseSocialChannel } from "@/features/social-compose/social-session";
 import { channelCapabilities } from "@/features/social-compose/social-channel-capabilities";
+import { useLocale } from "@/i18n/locale-provider";
 
 export const Route = createFileRoute("/_authenticated/social/automations")({
   component: SocialAutomationsPage,
@@ -27,14 +28,8 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral
   failed: "danger",
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  pending: "Aguardando publicação",
-  active: "Ligada",
-  paused: "Pausada",
-  failed: "Falhou",
-};
-
 function SocialAutomationsPage() {
+  const { t } = useLocale();
   const search = useRouterState({ select: (s) => s.location.search }) as {
     channel?: string;
     postId?: string;
@@ -55,7 +50,7 @@ function SocialAutomationsPage() {
   const toggle = useMutation({
     mutationFn: (p: { id: string; active: boolean }) => toggleFn({ data: p }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["comment-automations"] }),
-    onError: (e: any) => toast.error(e?.message ?? "Falha."),
+    onError: (e: any) => toast.error(e?.message ?? t("common.fail")),
   });
 
   if (!caps.comment_to_dm) {
@@ -65,8 +60,8 @@ function SocialAutomationsPage() {
   if (!channelCapabilities(channel).commentToDmAutomation) {
     return (
       <EmptyState
-        title={`Sem automação no ${CHANNEL_LABELS[channel]}`}
-        description="Comentário → DM automática só existe no Instagram e no Facebook. Troque o canal acima."
+        title={t("social.noAutoOn", { channel: CHANNEL_LABELS[channel] })}
+        description={t("social.commentToDmOnly")}
       />
     );
   }
@@ -78,7 +73,7 @@ function SocialAutomationsPage() {
     <div className="flex flex-col" style={{ gap: 16 }}>
       <div className="flex justify-end">
         <button type="button" onClick={() => setWizard((v) => !v)} style={primary}>
-          {wizard ? "Fechar" : "Nova regra"}
+          {wizard ? t("common.close") : t("social.newRule")}
         </button>
       </div>
 
@@ -94,10 +89,10 @@ function SocialAutomationsPage() {
 
       {rows.length === 0 && !wizard ? (
         <EmptyState
-          title={`Nenhuma regra no ${CHANNEL_LABELS[channel]}`}
-          description="Defina a palavra no comentário e o texto da DM. O sistema dispara sozinho."
+          title={t("social.noRuleOn", { channel: CHANNEL_LABELS[channel] })}
+          description={t("social.commentToDmDefine")}
           action={{
-            label: "Nova regra",
+            label: t("social.newRule"),
             onClick: () => setWizard(true),
           }}
         />
@@ -108,29 +103,37 @@ function SocialAutomationsPage() {
               <div className="flex items-start justify-between" style={{ gap: 12 }}>
                 <div>
                   <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    {CHANNEL_LABELS[channel]} · {r.trigger === "story_reply" ? "resposta ao story" : "comentário no post"}
+                    {CHANNEL_LABELS[channel]} · {r.trigger === "story_reply" ? t("social.storyReply") : t("social.commentOnPost")}
                   </div>
-                  <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>Palavra: “{r.keyword}”</div>
+                  <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{t("social.word", { keyword: r.keyword })}</div>
                   <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-                    Vale em: {r.post_preview || "qualquer post"}
+                    {t("social.appliesTo", { post: r.post_preview || t("social.anyPost") })}
                   </div>
-                  <div style={{ fontSize: 12, marginTop: 8 }}>DM automática: {r.dm_message}</div>
+                  <div style={{ fontSize: 12, marginTop: 8 }}>{t("social.autoDmLabel", { msg: r.dm_message })}</div>
                   {r.error_message && (
                     <div style={{ fontSize: 12, color: "#B45309", marginTop: 6 }}>{r.error_message}</div>
                   )}
                 </div>
                 <div className="flex flex-col items-end" style={{ gap: 8 }}>
                   <Badge variant={STATUS_VARIANT[r.status] ?? "neutral"}>
-                    {STATUS_LABEL[r.status] ?? r.status}
+                    {r.status === "pending"
+                      ? t("social.pendingPublish")
+                      : r.status === "active"
+                        ? t("social.autoOn")
+                        : r.status === "paused"
+                          ? t("social.autoOff")
+                          : r.status === "failed"
+                            ? t("social.statusFailed")
+                            : r.status}
                   </Badge>
                   {r.status === "active" && (
                     <button type="button" onClick={() => toggle.mutate({ id: r.id, active: false })} style={ghost}>
-                      Pausar
+                      {t("social.pause")}
                     </button>
                   )}
                   {(r.status === "paused" || r.status === "failed") && (
                     <button type="button" onClick={() => toggle.mutate({ id: r.id, active: true })} style={ghost}>
-                      Religar
+                      {t("social.resume")}
                     </button>
                   )}
                   <Link
@@ -138,7 +141,7 @@ function SocialAutomationsPage() {
                     search={{ channel } as any}
                     style={{ fontSize: 12, color: "var(--brand-400)" }}
                   >
-                    Posts deste canal
+                    {t("social.postsThisChannel")}
                   </Link>
                 </div>
               </div>

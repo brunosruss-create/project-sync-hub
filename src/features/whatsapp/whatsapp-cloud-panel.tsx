@@ -29,20 +29,23 @@ import { formatWhatsAppQuality, formatWhatsAppSendLimit } from "@/lib/whatsapp-o
 import { isNativeTemplateName, nativeMetaRequiredNeedsSubmit } from "@/lib/meta-automation-template";
 import { MESSAGE_DEFAULTS } from "@/lib/message-defaults";
 import { NativeMetaStatus } from "@/features/whatsapp/native-meta-status";
+import { useLocale } from "@/i18n/locale-provider";
+import type { MessageKey } from "@/i18n";
 
-const STATUS_LABEL: Record<string, string> = {
-  PENDING: "Em análise na Meta",
-  APPROVED: "Aprovado",
-  REJECTED: "Recusado",
-  IN_APPEAL: "Recurso",
-  PAUSED: "Pausado",
-  DISABLED: "Desativado",
-  PENDING_DELETION: "Excluindo",
+const META_STATUS_KEY: Record<string, MessageKey> = {
+  PENDING: "connections.metaPending",
+  APPROVED: "connections.metaApproved",
+  REJECTED: "connections.metaRejected",
+  IN_APPEAL: "connections.metaAppeal",
+  PAUSED: "connections.metaPaused",
+  DISABLED: "connections.metaDisabled",
+  PENDING_DELETION: "connections.metaDeleting",
 };
 
 type Tab = "perfil" | "modelos" | "avancado";
 
 export function WhatsAppCloudPanel() {
+  const { t } = useLocale();
   const { caps } = useWorkspacePlan();
   const qc = useQueryClient();
   const listTpl = useServerFn(listWhatsAppCloudTemplates);
@@ -114,27 +117,27 @@ export function WhatsAppCloudPanel() {
         data: { name, category, language: "pt_BR", body },
       }),
     onSuccess: () => {
-      toast.success("Enviado à Meta. Só dá para usar depois de Aprovado (pode levar horas).");
+      toast.success(t("connections.sentToMeta"));
       qc.invalidateQueries({ queryKey: ["wa-cloud-templates"] });
     },
     onError: (e: any) =>
-      toast.error(translateMetaTemplateError(e?.message ?? "Falha ao criar")),
+      toast.error(translateMetaTemplateError(e?.message ?? t("connections.createFail"))),
   });
   const importM = useMutation({
     mutationFn: () => importLib({ data: { libraryName: libName.trim(), language: "pt_BR" } }),
     onSuccess: () => {
-      toast.success("Template da biblioteca importado.");
+      toast.success(t("connections.imported"));
       qc.invalidateQueries({ queryKey: ["wa-cloud-templates"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao importar"),
+    onError: (e: any) => toast.error(e?.message ?? t("connections.importFail")),
   });
   const delM = useMutation({
     mutationFn: (p: { name: string; language?: string }) => delTpl({ data: p }),
     onSuccess: () => {
-      toast.success("Pedido de exclusão enviado à Meta.");
+      toast.success(t("connections.deleteRequested"));
       qc.invalidateQueries({ queryKey: ["wa-cloud-templates"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao excluir"),
+    onError: (e: any) => toast.error(e?.message ?? t("quickReplies.deleteFail")),
   });
   const profileM = useMutation({
     mutationFn: () =>
@@ -148,25 +151,25 @@ export function WhatsAppCloudPanel() {
             : undefined,
         },
       }),
-    onSuccess: () => toast.success("Perfil atualizado na Meta."),
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao salvar perfil"),
+    onSuccess: () => toast.success(t("connections.profileUpdatedMeta")),
+    onError: (e: any) => toast.error(e?.message ?? t("connections.profileSaveFail")),
   });
   const flowM = useMutation({
     mutationFn: () => pubFlow({ data: { name: flowName } }),
     onSuccess: () => {
-      toast.success("Flow publicado. Envie pela conversa (botão WhatsApp extra).");
+      toast.success(t("connections.flowPublished"));
       qc.invalidateQueries({ queryKey: ["wa-cloud-flows"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha no Flow"),
+    onError: (e: any) => toast.error(e?.message ?? t("connections.flowFail")),
   });
   const patchM = useMutation({
     mutationFn: () => patchTpl({ data: { name: editName, body: editBody, language: "pt_BR" } }),
     onSuccess: () => {
-      toast.success("Pedido de edição enviado à Meta.");
+      toast.success(t("connections.editRequested"));
       qc.invalidateQueries({ queryKey: ["wa-cloud-templates"] });
     },
     onError: (e: any) =>
-      toast.error(translateMetaTemplateError(e?.message ?? "Falha ao editar")),
+      toast.error(translateMetaTemplateError(e?.message ?? t("connections.editFail"))),
   });
   const submitMeta = useMutation({
     mutationFn: (keys?: NativeMetaTemplateUi["key"][]) =>
@@ -174,10 +177,10 @@ export function WhatsAppCloudPanel() {
     onSuccess: (r: any) => {
       const failed = (r?.results ?? []).filter((x: any) => !x.ok);
       qc.invalidateQueries({ queryKey: ["native-meta-templates"] });
-      if (failed.length) toast.error(failed[0]?.error ?? "A Meta recusou um dos textos.");
-      else toast.success("Pedido enviado. A análise costuma levar algumas horas.");
+      if (failed.length) toast.error(failed[0]?.error ?? t("connections.metaRefused"));
+      else toast.success(t("connections.reviewSent"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao enviar"),
+    onError: (e: any) => toast.error(e?.message ?? t("connections.sendFail")),
   });
 
   const templates = tplQ.data?.templates ?? [];
@@ -206,9 +209,9 @@ export function WhatsAppCloudPanel() {
         <Card style={{ padding: 16 }}>
           <div className="flex items-start justify-between" style={{ gap: 8 }}>
             <div>
-              <h2 style={{ fontSize: 15, fontWeight: 600 }}>Primeiros passos</h2>
+              <h2 style={{ fontSize: 15, fontWeight: 600 }}>{t("connections.firstSteps")}</h2>
               <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-                Deixe o número redondo para o cliente. Leva 2 minutos.
+                {t("connections.firstStepsBody")}
               </p>
             </div>
             <button
@@ -216,63 +219,62 @@ export function WhatsAppCloudPanel() {
               onClick={() => setGuideDismissed(true)}
               style={{ fontSize: 12, background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
             >
-              Dispensar
+              {t("connections.dismiss")}
             </button>
           </div>
           <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
             <GuideRow
               done={profileFilled}
-              label="Recado e site no perfil"
-              action={profileFilled ? undefined : "Completar"}
+              label={t("connections.recadoSite")}
+              action={profileFilled ? undefined : t("connections.complete")}
               onAction={() => setTab("perfil")}
             />
             <GuideRow
               done={!needsMetaSubmit}
-              label="Lembrete analisado pela Meta"
-              action={needsMetaSubmit ? "Ver modelos" : undefined}
+              label={t("connections.reminderReviewed")}
+              action={needsMetaSubmit ? t("connections.seeTemplates") : undefined}
               onAction={() => setTab("modelos")}
             />
             <GuideRow
               done
-              label="Recursos extras (opcional)"
-              hint="Formulário no WhatsApp fica na aba Avançado."
+              label={t("connections.extraResources")}
+              hint={t("connections.extraResourcesHint")}
             />
           </div>
         </Card>
       )}
 
       <div className="flex" style={{ gap: 4, background: "var(--bg-overlay)", padding: 4, borderRadius: "var(--radius-pill)", width: "fit-content" }}>
-        <TabButton active={tab === "perfil"} onClick={() => setTab("perfil")}>Perfil</TabButton>
-        <TabButton active={tab === "modelos"} onClick={() => setTab("modelos")}>Modelos</TabButton>
-        <TabButton active={tab === "avancado"} onClick={() => setTab("avancado")}>Avançado</TabButton>
+        <TabButton active={tab === "perfil"} onClick={() => setTab("perfil")}>{t("connections.tabProfile")}</TabButton>
+        <TabButton active={tab === "modelos"} onClick={() => setTab("modelos")}>{t("connections.tabTemplates")}</TabButton>
+        <TabButton active={tab === "avancado"} onClick={() => setTab("avancado")}>{t("connections.tabAdvanced")}</TabButton>
       </div>
 
       {tab === "perfil" && (
         <Card style={{ padding: 16 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Perfil do WhatsApp</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>{t("connections.waProfileTitle")}</h2>
           <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-            Recado, site e e-mail que o cliente vê no WhatsApp. Lembrete e pesquisa ficam em
-            Configurações → Mensagens.
+            {t("connections.waProfileBody")}
           </p>
           {phone && typeof phone === "object" && !("error" in phone) ? (
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
-              <Info label="Número" value={String(phone.display_phone_number ?? "—")} />
-              <Info label="Qualidade" value={formatWhatsAppQuality(phone.quality_rating)} />
-              <Info label="Conversas novas por dia" value={formatWhatsAppSendLimit(phone.messaging_limit_tier)} />
-              <Info label="Nome na lista" value={String(phone.verified_name ?? "—")} />
+              <Info label={t("connections.number")} value={String(phone.display_phone_number ?? "—")} />
+              <Info label={t("connections.quality")} value={formatWhatsAppQuality(phone.quality_rating)} />
+              <Info label={t("connections.newChatsPerDay")} value={formatWhatsAppSendLimit(phone.messaging_limit_tier)} />
+              <Info label={t("connections.listName")} value={String(phone.verified_name ?? "—")} />
             </div>
           ) : (
             <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
-              Qualidade e limite aparecem depois que a Meta avalia a conta.
+              {t("connections.qualityLater")}
             </p>
           )}
           <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
             <label style={{ fontSize: 12 }}>
-              Recado no perfil do WhatsApp
+              {t("connections.profileAbout")}
               <input value={about} onChange={(e) => setAbout(e.target.value)} maxLength={139} style={field} />
             </label>
             <label style={{ fontSize: 12 }}>
-              Descrição
+              {t("services.description")}
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -281,11 +283,11 @@ export function WhatsAppCloudPanel() {
               />
             </label>
             <label style={{ fontSize: 12 }}>
-              E-mail
+              {t("common.email")}
               <input value={email} onChange={(e) => setEmail(e.target.value)} style={field} />
             </label>
             <label style={{ fontSize: 12 }}>
-              Site
+              {t("workspace.website")}
               <input
                 value={website}
                 onChange={(e) => setWebsite(e.target.value)}
@@ -294,7 +296,7 @@ export function WhatsAppCloudPanel() {
               />
             </label>
             <button type="button" className="btn-primary" disabled={profileM.isPending} onClick={() => profileM.mutate()}>
-              Salvar perfil
+              {t("connections.saveProfile")}
             </button>
           </div>
         </Card>
@@ -303,19 +305,13 @@ export function WhatsAppCloudPanel() {
       {tab === "modelos" && (
         <div className="flex flex-col" style={{ gap: 16 }}>
           <Card style={{ padding: 16 }}>
-            <h2 style={{ fontSize: 16, fontWeight: 600 }}>Avisos automáticos</h2>
+            <h2 style={{ fontSize: 16, fontWeight: 600 }}>{t("connections.autoNotices")}</h2>
             <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-              Estes são os avisos do sistema. O que realmente precisa da Meta é o{" "}
-              <strong>lembrete</strong> (sai sozinho horas antes, quando o cliente já não está no
-              chat). Confirmação na conversa da IA usa texto livre. O texto vem de{" "}
-              <Link to="/settings/messages" style={{ color: "var(--brand-400)" }}>
-                Configurações → Mensagens
-              </Link>
-              .
+              {t("connections.autoNoticesBody")}
             </p>
             {!metaQ.data?.connected ? (
               <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 12 }}>
-                Conecte o WhatsApp oficial para pedir a análise.
+                {t("connections.connectOfficialReview")}
               </p>
             ) : (
               <>
@@ -327,23 +323,23 @@ export function WhatsAppCloudPanel() {
                     disabled={submitMeta.isPending}
                     onClick={() => submitMeta.mutate(undefined)}
                   >
-                    {submitMeta.isPending ? "Enviando…" : "Pedir análise do lembrete"}
+                    {submitMeta.isPending ? t("common.sending") : t("connections.askReminderReview")}
                   </button>
                 )}
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-                  {metaTemplates.map((t) => (
+                  {metaTemplates.map((tpl) => (
                     <div
-                      key={t.key}
+                      key={tpl.key}
                       style={{ padding: 10, borderRadius: 8, background: "var(--bg-overlay)" }}
                     >
                       <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                        {MESSAGE_DEFAULTS[t.key].label}
-                        {t.key === "booking_reminder" ? " — precisa da Meta" : ""}
+                        {MESSAGE_DEFAULTS[tpl.key].label}
+                        {tpl.key === "booking_reminder" ? t("connections.needMeta") : ""}
                       </div>
                       <NativeMetaStatus
-                        cloud={t}
+                        cloud={tpl}
                         busy={submitMeta.isPending}
-                        onSubmit={() => submitMeta.mutate([t.key])}
+                        onSubmit={() => submitMeta.mutate([tpl.key])}
                       />
                     </div>
                   ))}
@@ -353,10 +349,10 @@ export function WhatsAppCloudPanel() {
           </Card>
 
           <Card style={{ padding: 16 }}>
-            <h2 style={{ fontSize: 16, fontWeight: 600 }}>Modelos avulsos</h2>
+            <h2 style={{ fontSize: 16, fontWeight: 600 }}>{t("connections.extraTemplates")}</h2>
             <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
               {caps.meta_templates ? (
-                "Opcional: texto extra para disparo manual na conversa. Não substitui o lembrete automático — aquele está em Avisos automáticos, acima."
+                t("connections.extraTemplatesBody")
               ) : (
                 <>
                   {upsellCopy("meta_templates")} <UpgradeCta need="meta_templates" />
@@ -380,12 +376,12 @@ export function WhatsAppCloudPanel() {
                       cursor: "pointer",
                     }}
                   >
-                    Criar modelo avulso
+                    {t("connections.createExtra")}
                   </button>
                 ) : (
                 <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
                   <label style={{ fontSize: 12 }}>
-                    Nome interno (letras, números, _)
+                    {t("connections.internalName")}
                     <input
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -394,30 +390,29 @@ export function WhatsAppCloudPanel() {
                     />
                   </label>
                   <label style={{ fontSize: 12 }}>
-                    Categoria
+                    {t("connections.category")}
                     <select
                       value={category}
                       onChange={(e) => setCategory(e.target.value as any)}
                       style={field}
                     >
-                      <option value="UTILITY">Utilidade</option>
-                      <option value="MARKETING">Marketing</option>
-                      <option value="AUTHENTICATION">Autenticação</option>
+                      <option value="UTILITY">{t("connections.utility")}</option>
+                      <option value="MARKETING">{t("connections.marketing")}</option>
+                      <option value="AUTHENTICATION">{t("connections.authentication")}</option>
                     </select>
                   </label>
                   <label style={{ fontSize: 12 }}>
-                    Corpo (use {"{{1}}"} {"{{2}}"} para variáveis)
+                    {t("connections.extraBodyLabel")}
                     <textarea
                       value={body}
                       onChange={(e) => setBody(e.target.value)}
                       rows={3}
-                      placeholder="Oi {{1}}, temos uma novidade para você. Responda esta mensagem se quiser saber mais."
+                      placeholder={t("connections.extraBodyPh")}
                       style={field}
                     />
                   </label>
                   <p style={{ fontSize: 11, color: "var(--text-muted)", marginTop: -4 }}>
-                    Não comece nem termine com variável. Depois de {"{{2}}"} precisa de uma palavra — ponto
-                    final sozinho a Meta recusa. Lembrete e confirmação do sistema não se criam aqui.
+                    {t("connections.extraBodyHint")}
                   </p>
                   <button
                     type="button"
@@ -440,10 +435,10 @@ export function WhatsAppCloudPanel() {
                       cursor: createM.isPending || !name.trim() || !body.trim() ? "not-allowed" : "pointer",
                     }}
                   >
-                    {createM.isPending ? "Enviando…" : "Enviar avulso para a Meta"}
+                    {createM.isPending ? t("common.sending") : t("connections.sendStandalone")}
                   </button>
                   <label style={{ fontSize: 12 }}>
-                    Ou importe da biblioteca Meta (nome exato)
+                    {t("connections.importFromLib")}
                     <div className="flex" style={{ gap: 8, marginTop: 4 }}>
                       <input
                         value={libName}
@@ -463,7 +458,7 @@ export function WhatsAppCloudPanel() {
                           background: "transparent",
                         }}
                       >
-                        Importar
+                        {t("connections.importBtn")}
                       </button>
                     </div>
                   </label>
@@ -471,40 +466,42 @@ export function WhatsAppCloudPanel() {
                 )}
                 <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
                   {tplQ.isLoading ? (
-                    <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Carregando modelos…</p>
+                    <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("connections.loadingTemplates")}</p>
                   ) : avulsos.length === 0 ? (
-                    <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Nenhum modelo avulso nesta conta.</p>
+                    <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("connections.noExtraTemplates")}</p>
                   ) : (
-                    avulsos.map((t: any) => (
+                    avulsos.map((row: any) => (
                       <div
-                        key={`${t.name}:${t.language}`}
+                        key={`${row.name}:${row.language}`}
                         className="flex items-center justify-between"
                         style={{ gap: 8, padding: 8, borderRadius: 8, background: "var(--bg-overlay)" }}
                       >
                         <div>
-                          <div style={{ fontSize: 13, fontWeight: 600 }}>{t.name}</div>
-                          <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{t.language}</div>
+                          <div style={{ fontSize: 13, fontWeight: 600 }}>{row.name}</div>
+                          <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{row.language}</div>
                         </div>
                         <div className="flex items-center" style={{ gap: 8 }}>
-                          <Badge variant={String(t.status).toUpperCase() === "APPROVED" ? "success" : "warning"}>
-                            {STATUS_LABEL[String(t.status).toUpperCase()] ?? t.status ?? "—"}
+                          <Badge variant={String(row.status).toUpperCase() === "APPROVED" ? "success" : "warning"}>
+                            {META_STATUS_KEY[String(row.status).toUpperCase()]
+                              ? t(META_STATUS_KEY[String(row.status).toUpperCase()])
+                              : row.status ?? "—"}
                           </Badge>
                           <button
                             type="button"
                             onClick={() => {
-                              setEditName(t.name);
+                              setEditName(row.name);
                               setEditBody("");
                             }}
                             style={{ fontSize: 12, background: "transparent", border: "none", cursor: "pointer" }}
                           >
-                            Editar
+                            {t("common.edit")}
                           </button>
                           <button
                             type="button"
-                            onClick={() => delM.mutate({ name: t.name, language: t.language })}
+                            onClick={() => delM.mutate({ name: row.name, language: row.language })}
                             style={{ fontSize: 12, background: "transparent", border: "none", cursor: "pointer" }}
                           >
-                            Excluir
+                            {t("common.delete")}
                           </button>
                         </div>
                       </div>
@@ -512,17 +509,17 @@ export function WhatsAppCloudPanel() {
                   )}
                 </div>
                 <div style={{ marginTop: 16, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
-                  <h3 style={{ fontSize: 13, fontWeight: 600 }}>Editar um modelo avulso</h3>
+                  <h3 style={{ fontSize: 13, fontWeight: 600 }}>{t("connections.editExtra")}</h3>
                   <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-                    Nome interno e texto novo. A Meta analisa de novo.
+                    {t("connections.editExtraBody")}
                   </p>
                   <label style={{ fontSize: 12 }}>
-                    Nome + novo corpo
-                    <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="nome_do_modelo" style={field} />
+                    {t("connections.namePlusBody")}
+                    <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={t("connections.extraNamePh")} style={field} />
                     <textarea value={editBody} onChange={(e) => setEditBody(e.target.value)} rows={2} style={field} />
                   </label>
                   <button type="button" disabled={patchM.isPending || !editName.trim() || !editBody.trim()} onClick={() => patchM.mutate()}>
-                    Enviar edição à Meta
+                    {t("connections.sendEdit")}
                   </button>
                 </div>
               </>
@@ -533,15 +530,14 @@ export function WhatsAppCloudPanel() {
 
       {tab === "avancado" && (
         <Card style={{ padding: 16 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Formulário no WhatsApp</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>{t("connections.waFormTitle")}</h2>
           <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-            Um questionário curto dentro do chat (Flow). Opcional. Depois de publicado, envie pela
-            conversa.
+            {t("connections.waFormBody")}
           </p>
           <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
             <input value={flowName} onChange={(e) => setFlowName(e.target.value)} style={{ ...field, maxWidth: 220 }} />
             <button type="button" disabled={flowM.isPending} onClick={() => flowM.mutate()}>
-              Criar e publicar
+              {t("connections.createAndPublish")}
             </button>
           </div>
           <ul style={{ fontSize: 12, marginTop: 8, color: "var(--text-muted)" }}>

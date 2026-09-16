@@ -14,23 +14,26 @@ import {
 import { renderTemplate } from "@/lib/message-templates";
 import { useProfile } from "@/hooks/use-profile";
 import { buttonPrimary } from "@/features/onboarding/onboarding-styles";
-
-const STATUS_LABEL: Record<string, string> = {
-  not_sent: "Ainda não enviado",
-  pending: "Em análise",
-  approved: "Aprovado",
-  rejected: "Recusado",
-  paused: "Pausado",
-};
+import { useLocale } from "@/i18n/locale-provider";
 
 export function WhatsAppAvisosPanel() {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const statusFn = useServerFn(getNativeMetaTemplateStatus);
   const submitFn = useServerFn(submitNativeMetaTemplates);
   const { data: profile } = useProfile();
   const businessName =
     (profile as { business_name?: string | null } | null | undefined)?.business_name?.trim() ||
-    "Sua Empresa";
+    t("onboarding.yourCompany");
+
+  const statusLabel = (status: string) => {
+    if (status === "not_sent") return t("onboarding.statusNotSent");
+    if (status === "pending") return t("connections.reviewing");
+    if (status === "approved") return t("connections.metaApproved");
+    if (status === "rejected") return t("connections.metaRejected");
+    if (status === "paused") return t("connections.metaPaused");
+    return status;
+  };
 
   const q = useQuery({
     queryKey: ["native-meta-templates"],
@@ -48,8 +51,8 @@ export function WhatsAppAvisosPanel() {
       const r = await submitFn({ data: {} });
       const failed = (r.results ?? []).filter((x) => !x.ok);
       await qc.invalidateQueries({ queryKey: ["native-meta-templates"] });
-      if (failed.length) notify.error(failed[0]?.error ?? "A Meta recusou um dos textos.");
-      else notify.success("Pedido enviado. A análise costuma levar algumas horas.");
+      if (failed.length) notify.error(failed[0]?.error ?? t("connections.metaRefused"));
+      else notify.success(t("connections.reviewSent"));
     } catch (e) {
       notify.error(e);
     } finally {
@@ -60,22 +63,20 @@ export function WhatsAppAvisosPanel() {
   return (
     <div className="flex flex-col" style={{ gap: 12 }}>
       <HintCallout>
-        {allApproved
-          ? "A Meta já aprovou o lembrete. Ele sai mesmo quando o cliente não falou recentemente."
-          : "O lembrete (horas antes do horário) só sai fora do chat depois da Meta aprovar. Confirmação na conversa da IA não precisa disso. Você pode pular e pedir depois em Integrações → Gerenciar."}
+        {allApproved ? t("onboarding.avisosApproved") : t("onboarding.avisosPending")}
       </HintCallout>
       {NATIVE_META_REQUIRED_KEYS.map((key) => {
         const meta = MESSAGE_DEFAULTS[key];
-        const row = templates.find((t) => t.key === key);
+        const row = templates.find((tpl) => tpl.key === key);
         const text = row?.currentText?.trim() || meta.default;
         const preview = renderTemplate(text, { ...meta.preview, negocio: businessName });
         const status = row?.status ?? "not_sent";
         return (
           <Card key={key} style={{ padding: 14 }}>
             <div className="flex items-center justify-between" style={{ gap: 8 }}>
-              <div style={{ fontSize: 14, fontWeight: 600 }}>{meta.label}</div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>{t("onboarding.reminderLabel")}</div>
               <Badge variant={status === "approved" ? "success" : status === "pending" ? "warning" : "neutral"}>
-                {STATUS_LABEL[status] ?? status}
+                {statusLabel(status)}
               </Badge>
             </div>
             <p
@@ -93,7 +94,7 @@ export function WhatsAppAvisosPanel() {
       })}
       {needsSubmit && (
         <button type="button" style={buttonPrimary} disabled={busy} onClick={() => void submit()}>
-          {busy ? "Enviando…" : "Pedir análise do lembrete"}
+          {busy ? t("common.sending") : t("connections.askReminderReview")}
         </button>
       )}
     </div>

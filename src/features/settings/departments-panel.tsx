@@ -18,6 +18,7 @@ import {
 } from "@/lib/departments.functions";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { UpgradeCta } from "@/features/settings/upgrade-cta";
+import { useLocale } from "@/i18n/locale-provider";
 
 /** Cores sugeridas — mesma paleta dos rótulos do Kanban. */
 const CORES = ["#3654FF", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#64748B"];
@@ -26,6 +27,7 @@ type Editing = { mode: "create" } | { mode: "edit"; dept: Department } | null;
 
 /** CRUD de departamentos — fica na página Equipe (transferência e rodízio). */
 export function DepartmentsPanel() {
+  const { t } = useLocale();
   const { caps } = useWorkspacePlan();
   const qc = useQueryClient();
   const listFn = useServerFn(listDepartments);
@@ -52,9 +54,9 @@ export function DepartmentsPanel() {
     onSuccess: () => {
       invalidate();
       setEditing(null);
-      toast.success("Departamento criado");
+      toast.success(t("team.deptCreated"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao criar"),
+    onError: (e: any) => toast.error(e?.message ?? t("team.deptCreateFail")),
   });
 
   const updateM = useMutation({
@@ -63,9 +65,9 @@ export function DepartmentsPanel() {
     onSuccess: () => {
       invalidate();
       setEditing(null);
-      toast.success("Departamento atualizado");
+      toast.success(t("team.deptUpdated"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao atualizar"),
+    onError: (e: any) => toast.error(e?.message ?? t("team.deptUpdateFail")),
   });
 
   const deleteM = useMutation({
@@ -73,9 +75,9 @@ export function DepartmentsPanel() {
     onSuccess: () => {
       invalidate();
       setConfirmDelete(null);
-      toast.success("Departamento excluído");
+      toast.success(t("team.deptDeleted"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao excluir"),
+    onError: (e: any) => toast.error(e?.message ?? t("team.deptDeleteFail")),
   });
 
   const departments = data ?? [];
@@ -84,15 +86,14 @@ export function DepartmentsPanel() {
     <section id="departamentos" style={{ marginTop: 28 }}>
       <div className="flex items-start justify-between" style={{ marginBottom: 12, gap: 12 }}>
         <div>
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Departamentos</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>{t("chrome.titles.departments")}</h2>
           <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-            Agrupam a equipe por área. Ao transferir uma conversa, escolhe-se o departamento — e o
-            rodízio dele decide quem atende.
+            {t("team.deptHint")}
           </p>
         </div>
         {caps.departments ? (
           <Button onClick={() => setEditing({ mode: "create" })}>
-            <Plus size={14} /> Novo departamento
+            <Plus size={14} /> {t("team.newDept")}
           </Button>
         ) : (
           <div style={{ maxWidth: 280, textAlign: "right" }}>
@@ -104,23 +105,25 @@ export function DepartmentsPanel() {
       <div className="flex items-center" style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
           {isLoading
-            ? "Carregando…"
-            : `${departments.length} departamento${departments.length === 1 ? "" : "s"}`}
+            ? t("common.loading")
+            : departments.length === 1
+              ? t("team.deptCountOne", { n: departments.length })
+              : t("team.deptCountMany", { n: departments.length })}
         </div>
       </div>
 
       {error ? (
         <div style={{ ...card, borderColor: "#EF4444", color: "#EF4444", fontSize: 13 }}>
-          {(error as any)?.message ?? "Falha ao carregar."}
+          {(error as any)?.message ?? t("reports.loadFail")}
         </div>
       ) : isLoading ? null : departments.length === 0 ? (
         <SharedEmptyState
           icon={<Building2 size={40} style={{ color: "var(--brand-400)" }} aria-hidden />}
-          title="Nenhum departamento ainda"
-          description="Crie áreas como Vendas, Suporte ou Financeiro e distribua a equipe entre elas. Sem nenhum departamento, a transferência continua sendo direto para uma pessoa."
+          title={t("team.deptEmpty")}
+          description={t("team.deptEmptyBody")}
           action={
             caps.departments
-              ? { label: "Criar departamento", onClick: () => setEditing({ mode: "create" }) }
+              ? { label: t("team.createDept"), onClick: () => setEditing({ mode: "create" }) }
               : undefined
           }
         />
@@ -149,15 +152,16 @@ export function DepartmentsPanel() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center" style={{ gap: 8 }}>
                   <span style={{ fontSize: 14, fontWeight: 500 }}>{d.name}</span>
-                  {!d.is_active && <Badge variant="neutral">Inativo</Badge>}
+                  {!d.is_active && <Badge variant="neutral">{t("team.inactive")}</Badge>}
                 </div>
                 <div
                   className="flex items-center"
                   style={{ gap: 4, marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}
                 >
                   <Users size={12} aria-hidden />
-                  {d.member_count ?? 0}{" "}
-                  {(d.member_count ?? 0) === 1 ? "pessoa" : "pessoas"}
+                  {(d.member_count ?? 0) === 1
+                    ? t("team.personOne", { n: d.member_count ?? 0 })
+                    : t("team.personMany", { n: d.member_count ?? 0 })}
                 </div>
               </div>
 
@@ -177,7 +181,7 @@ export function DepartmentsPanel() {
                   cursor: "pointer",
                 }}
               >
-                {d.is_active ? "Desativar" : "Reativar"}
+                {d.is_active ? t("team.deactivate") : t("team.reactivate")}
               </button>
               <button
                 type="button"
@@ -193,11 +197,11 @@ export function DepartmentsPanel() {
                   cursor: "pointer",
                 }}
               >
-                Editar
+                {t("common.edit")}
               </button>
               <button
                 type="button"
-                aria-label={`Excluir ${d.name}`}
+                aria-label={t("team.deleteDept", { name: d.name })}
                 onClick={() => setConfirmDelete(d)}
                 className="inline-flex items-center justify-center"
                 style={{
@@ -234,9 +238,9 @@ export function DepartmentsPanel() {
 
       <ConfirmDialog
         open={!!confirmDelete}
-        title={`Excluir ${confirmDelete?.name ?? ""}?`}
-        description="A equipe e as conversas deste departamento voltam para “sem departamento”. Ninguém é removido e nenhuma conversa é perdida."
-        confirmLabel="Excluir"
+        title={t("team.deleteDeptTitle", { name: confirmDelete?.name ?? "" })}
+        description={t("team.deleteDeptBody")}
+        confirmLabel={t("common.delete")}
         destructive
         onConfirm={() => {
           if (confirmDelete) deleteM.mutate(confirmDelete.id);
@@ -258,6 +262,7 @@ function DepartmentModal({
   onClose: () => void;
   onSubmit: (v: { name: string; color: string | null }) => void;
 }) {
+  const { t } = useLocale();
   const inicial = editing.mode === "edit" ? editing.dept : null;
   const [name, setName] = React.useState(inicial?.name ?? "");
   const [color, setColor] = React.useState<string | null>(inicial?.color ?? CORES[0]);
@@ -265,7 +270,7 @@ function DepartmentModal({
   const submit = () => {
     const limpo = name.trim();
     if (!limpo) {
-      toast.error("Dê um nome ao departamento.");
+      toast.error(t("team.deptNameRequired"));
       return;
     }
     onSubmit({ name: limpo, color });
@@ -277,19 +282,19 @@ function DepartmentModal({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title={editing.mode === "create" ? "Novo departamento" : "Editar departamento"}
+      title={editing.mode === "create" ? t("team.newDept") : t("team.editDept")}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button onClick={submit} disabled={saving}>
-            {saving ? "Salvando…" : "Salvar"}
+            {saving ? t("common.saving") : t("inbox.saveShort")}
           </Button>
         </>
       }
     >
-      <Field label="Nome">
+      <Field label={t("common.name")}>
         <input
           autoFocus
           style={inputStyle}
@@ -299,17 +304,17 @@ function DepartmentModal({
           onKeyDown={(e) => {
             if (e.key === "Enter") submit();
           }}
-          placeholder="Vendas"
+          placeholder={t("team.salesPh")}
         />
       </Field>
 
-      <Field label="Cor">
+      <Field label={t("team.color")}>
         <div className="flex flex-wrap items-center" style={{ gap: 8 }}>
           {CORES.map((c) => (
             <button
               key={c}
               type="button"
-              aria-label={`Cor ${c}`}
+              aria-label={t("team.colorOf", { c })}
               onClick={() => setColor(c)}
               style={{
                 width: 26,
