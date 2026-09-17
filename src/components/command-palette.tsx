@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
+import { useRole } from "@/hooks/use-role";
 import { useLocale } from "@/i18n/locale-provider";
 import {
   MIN_SEARCH_LEN,
@@ -54,6 +55,7 @@ export function CommandPalette() {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
+  const { isManager } = useRole();
 
   const close = React.useCallback(() => {
     setOpen(false);
@@ -65,7 +67,9 @@ export function CommandPalette() {
     () => [
       { id: "go-dashboard", group: t("chrome.groupNavigate"), label: t("chrome.goDashboard"), icon: LayoutDashboard, perform: () => navigate({ to: "/dashboard" }) },
       { id: "go-inbox", group: t("chrome.groupNavigate"), label: t("chrome.goInbox"), icon: MessageSquare, perform: () => navigate({ to: "/conversations-chat" }) },
-      { id: "go-broadcast", group: t("chrome.groupNavigate"), label: t("chrome.goBroadcast"), icon: Megaphone, keywords: "broadcast massa dm", perform: () => navigate({ to: "/conversations/broadcast" }) },
+      ...(isManager
+        ? [{ id: "go-broadcast", group: t("chrome.groupNavigate"), label: t("chrome.goBroadcast"), icon: Megaphone, keywords: "broadcast massa dm", perform: () => navigate({ to: "/conversations/broadcast" }) } satisfies Action]
+        : []),
       { id: "go-kanban", group: t("chrome.groupNavigate"), label: t("chrome.goKanban"), icon: Columns3, perform: () => navigate({ to: "/inbox" }) },
       { id: "go-schedule", group: t("chrome.groupNavigate"), label: t("chrome.goSchedule"), icon: Calendar, perform: () => navigate({ to: "/schedule" }) },
       { id: "go-services", group: t("chrome.groupNavigate"), label: t("chrome.goServices"), icon: Tag, perform: () => navigate({ to: "/services" }) },
@@ -81,7 +85,7 @@ export function CommandPalette() {
       { id: "new-appointment", group: t("chrome.groupActions"), label: t("chrome.newAppointment"), icon: Plus, keywords: "criar agendar", perform: () => { navigate({ to: "/schedule" }); window.dispatchEvent(new CustomEvent("zf:new-appointment")); } },
       { id: "new-service", group: t("chrome.groupActions"), label: t("chrome.newService"), icon: Plus, perform: () => { navigate({ to: "/services" }); window.dispatchEvent(new CustomEvent("zf:new-service")); } },
     ],
-    [navigate, t],
+    [navigate, t, isManager],
   );
 
   /**

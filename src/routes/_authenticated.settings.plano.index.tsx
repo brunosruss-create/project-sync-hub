@@ -27,11 +27,8 @@ import {
   type MarketingPlanId,
 } from "@/features/marketing/plans";
 import { landingMetaNote, landingPlans } from "@/features/marketing/landing-i18n";
-import {
-  formatPlanPrice,
-  readPersistedBillingCurrency,
-  type BillingCurrency,
-} from "@/lib/billing-pricing";
+import { getSuggestedBillingCurrency } from "@/lib/billing-currency.functions";
+import { formatPlanPrice } from "@/lib/billing-pricing";
 import {
   isPlanAbove,
   nextPlan,
@@ -61,6 +58,7 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/_authenticated/settings/plano/")({
   validateSearch: zodValidator(searchSchema),
+  loader: () => getSuggestedBillingCurrency(),
   component: () => (
     <ManagerOnly>
       <PlanoPage />
@@ -156,6 +154,7 @@ function ConversationUsageCard({
 
 function PlanoPage() {
   const { t, locale } = useLocale();
+  const { currency } = Route.useLoaderData();
   const { need, ok, sid } = Route.useSearch();
   const { plan: current, planLabel, data } = useWorkspacePlan();
   const unpaid = data?.paid === false;
@@ -169,15 +168,6 @@ function PlanoPage() {
   const [portalBusy, setPortalBusy] = React.useState(false);
   const [cancelBusy, setCancelBusy] = React.useState(false);
   const [confirmCancel, setConfirmCancel] = React.useState(false);
-  // Mesma moeda que ele viu na landing: ver R$ aqui depois de pagar em euro
-  // parece cobrança errada. O cookie só existe no browser, então entra depois
-  // da hidratação — ler direto no render faria o SSR e o cliente divergirem.
-  const [currency, setCurrency] = React.useState<BillingCurrency>("brl");
-  React.useEffect(() => {
-    const saved = readPersistedBillingCurrency();
-    if (saved) setCurrency(saved);
-  }, []);
-
   React.useEffect(() => {
     if (ok) toast.success(t("plans.updated"));
   }, [ok]);

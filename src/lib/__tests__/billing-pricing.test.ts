@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  billingCurrencyFromCookie,
   billingCurrencyForCountry,
   formatPlanPrice,
   parseBillingCurrency,
@@ -30,11 +29,5 @@ describe("billing-pricing", () => {
     expect(formatPlanPrice("comecar", "brl", "pt")).toContain("197");
     expect(formatPlanPrice("recepcao", "usd", "es")).toContain("69");
     expect(formatPlanPrice("operacao", "eur", "en")).toContain("119");
-  });
-
-  it("recupera somente moeda válida do cookie", () => {
-    expect(billingCurrencyFromCookie("foo=1; chatzen_currency=eur")).toBe("eur");
-    expect(billingCurrencyFromCookie("chatzen_currency=cad")).toBeNull();
-    expect(billingCurrencyFromCookie("chatzen_currency=%E0%A4%A")).toBeNull();
   });
 });

@@ -1,9 +1,10 @@
 import * as React from "react";
 import {
   X, Check, Loader2, MessageCircle, ExternalLink, AlertTriangle, ChevronDown,
-  Hand, Calendar, Send, User, Phone,
+  Hand, Calendar, Send, User,
   type LucideIcon,
 } from "lucide-react";
+import { PhoneNumberField } from "@/components/phone-number-field";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspaceOwnerId } from "@/hooks/use-workspace-owner";
@@ -24,7 +25,8 @@ import { SYSTEM_COLUMN_ICON } from "./kanban-column";
 import { useServerFn } from "@tanstack/react-start";
 import { createInboxContact, lookupInboxContactByPhone } from "@/lib/inbox-contact.functions";
 import { useLocale } from "@/i18n/locale-provider";
-import { formatPhoneAsYouType, phonePlaceholder, toE164 } from "@/lib/phone";
+import { parseBusinessCountry } from "@/lib/business-country";
+import { toE164 } from "@/lib/phone";
 
 interface Props {
   open: boolean;
@@ -62,13 +64,8 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
   const { workspaceOwnerId } = useWorkspaceOwnerId();
   const { data: profile } = useProfile();
 
+  const [phoneCountry, setPhoneCountry] = React.useState(() => parseBusinessCountry(country));
   const [phoneInput, setPhoneInput] = React.useState("");
-  // Formata enquanto digita, no padrão do país — e respeita DDI explícito,
-  // porque cliente de fora do país do negócio é normal.
-  const phoneDisplay = React.useMemo(
-    () => formatPhoneAsYouType(phoneInput, country),
-    [phoneInput, country],
-  );
   const [name, setName] = React.useState("");
   const [column, setColumn] = React.useState<KanbanColumnId>("in_progress");
   const [tags, setTags] = React.useState<string[]>([]);
@@ -97,6 +94,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
   // reset on open
   React.useEffect(() => {
     if (!open) return;
+    setPhoneCountry(parseBusinessCountry(country));
     setPhoneInput("");
     setName("");
     setColumn("in_progress");
@@ -136,7 +134,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
       setPhoneStatus("idle");
       return;
     }
-    const normalized = toE164(phoneInput, country);
+    const normalized = toE164(phoneInput, phoneCountry);
     if (!normalized) {
       setPhoneStatus("invalid");
       setPhoneError(t("inbox.invalidPhoneDdd"));
@@ -160,7 +158,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
     return () => {
       if (checkTimer.current) window.clearTimeout(checkTimer.current);
     };
-  }, [phoneInput, user?.id]);
+  }, [phoneInput, phoneCountry, user?.id]);
 
   // Esc to close, Cmd+Enter submit
   React.useEffect(() => {
@@ -214,7 +212,7 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
       // tratado no painel especial; ignorar submit
       return;
     }
-    const normalized = toE164(phoneInput, country);
+    const normalized = toE164(phoneInput, phoneCountry);
     const finalName = capitalizeName(name);
     if (!normalized || !finalName) {
       setShake(true);
@@ -401,65 +399,26 @@ export function NewContactModal({ open, onClose, onCreated }: Props) {
             {/* Telefone */}
             <div>
               <label style={fieldLabel}>{t("inbox.whatsappNumber")}</label>
-              <div style={{ position: "relative" }}>
-                <span
-                  style={{
-                    position: "absolute",
-                    left: 10,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: "var(--text-muted)",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    pointerEvents: "none",
-                  }}
-                  aria-hidden
-                >
-                  <Phone size={13} aria-hidden />
-                </span>
-                <input
-                  ref={phoneRef}
-                  value={phoneDisplay}
-                  onChange={(e) => setPhoneInput(e.target.value)}
-                  onPaste={(e) => {
-                    const txt = e.clipboardData.getData("text");
-                    if (txt) {
-                      e.preventDefault();
-                      setPhoneInput(txt);
-                    }
-                  }}
-                  placeholder={phonePlaceholder(country)}
-                  inputMode="tel"
-                  style={{
-                    width: "100%",
-                    height: 38,
-                    padding: "0 36px 0 34px",
-                    fontSize: 14,
-                    color: "var(--text-primary)",
-                    background: "var(--bg-base)",
-                    border: `1px solid ${phoneBorder}`,
-                    borderRadius: "var(--radius-card)",
-                    outline: "none",
-                    transition: "border-color .15s",
-                  }}
-                />
-                <span
-                  style={{
-                    position: "absolute",
-                    right: 10,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                  }}
-                >
-                  {phoneStatus === "checking" && <Loader2 size={14} className="animate-spin" style={{ color: "var(--text-muted)" }} />}
-                  {phoneStatus === "valid" && <Check size={16} style={{ color: "#25C880" }} />}
-                  {phoneStatus === "invalid" && <X size={16} style={{ color: "#EF4444" }} />}
-                  {phoneStatus === "duplicate" && <AlertTriangle size={14} style={{ color: "#F59E0B" }} />}
-                </span>
-              </div>
+              <PhoneNumberField
+                phoneCountry={phoneCountry}
+                onPhoneCountryChange={setPhoneCountry}
+                value={phoneInput}
+                onChange={setPhoneInput}
+                inputRef={phoneRef}
+                borderColor={phoneBorder}
+                trailing={
+                  <>
+                    {phoneStatus === "checking" && (
+                      <Loader2 size={14} className="animate-spin" style={{ color: "var(--text-muted)" }} />
+                    )}
+                    {phoneStatus === "valid" && <Check size={16} style={{ color: "#25C880" }} />}
+                    {phoneStatus === "invalid" && <X size={16} style={{ color: "#EF4444" }} />}
+                    {phoneStatus === "duplicate" && (
+                      <AlertTriangle size={14} style={{ color: "#F59E0B" }} />
+                    )}
+                  </>
+                }
+              />
               {phoneError && (
                 <div style={{ marginTop: 6, fontSize: 11, color: "#EF4444" }}>{phoneError}</div>
               )}

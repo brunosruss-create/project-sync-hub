@@ -13,7 +13,17 @@ Textos canônicos no código: `src/lib/chatzen-atendimento.ts`.
 - Transferência: humano, atendente, bruno, reclamação
 - Campos obrigatórios e informações gerais: vazios
 
-Prompt do segmento: ver `CHATZEN_SEGMENT_PROMPT`.
+Prompt do segmento: ver `CHATZEN_SEGMENT_PROMPT`. A Sofia responde em **português, inglês ou espanhol** (idioma da última mensagem do lead). Depois de mudar o prompt no código, reaplique o segmento em Super Admin → IA se o banco ainda tiver texto antigo.
+
+## WhatsApp público (landing)
+
+Botão flutuante na LP e no cadastro/login. Número, nesta ordem:
+
+1. `global_settings.chatzen_sales_whatsapp_e164`
+2. env `CHATZEN_SALES_WHATSAPP` (Vercel/Railway)
+3. `CHATZEN_DEFAULT_SALES_WHATSAPP_E164` no código (`+5511993597968`, WhatsApp Oficial do produto)
+
+Não usamos o Zernio do super_admin para adivinhar — muitas vezes é número pessoal, não o da conta ChatZen.
 
 ## Workspace
 

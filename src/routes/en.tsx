@@ -6,6 +6,7 @@ import { persistReferralFromSearch } from "@/lib/affiliate-commission";
 import { getSuggestedBillingCurrency } from "@/lib/billing-currency.functions";
 import { getPublicMetaPixel } from "@/lib/meta-ads-public.functions";
 import { getPlatformBrand } from "@/lib/platform-brand.functions";
+import { getPublicChatzenSalesWhatsApp } from "@/lib/chatzen-sales-whatsapp.functions";
 import { persistPublicLocale } from "@/i18n/public-locale";
 
 export const Route = createFileRoute("/en")({
@@ -16,21 +17,34 @@ export const Route = createFileRoute("/en")({
     };
   },
   loader: async () => {
-    const [brand, meta, billing] = await Promise.all([
+    const [brand, meta, billing, salesWa] = await Promise.all([
       getPlatformBrand(),
       getPublicMetaPixel(),
       getSuggestedBillingCurrency(),
+      getPublicChatzenSalesWhatsApp(),
     ]);
-    return { brand, pixelId: meta.pixelId, suggestedCurrency: billing.currency };
+    return {
+      brand,
+      pixelId: meta.pixelId,
+      suggestedCurrency: billing.currency,
+      salesWhatsAppE164: salesWa.e164,
+    };
   },
   component: EnHome,
 });
 
 function EnHome() {
-  const { brand, pixelId, suggestedCurrency } = Route.useLoaderData();
+  const { brand, pixelId, suggestedCurrency, salesWhatsAppE164 } = Route.useLoaderData();
   React.useEffect(() => {
     persistPublicLocale("en");
     persistReferralFromSearch(new URLSearchParams(window.location.search));
   }, []);
-  return <LandingPage brand={brand} pixelId={pixelId} suggestedCurrency={suggestedCurrency} />;
+  return (
+    <LandingPage
+      brand={brand}
+      pixelId={pixelId}
+      suggestedCurrency={suggestedCurrency}
+      salesWhatsAppE164={salesWhatsAppE164}
+    />
+  );
 }

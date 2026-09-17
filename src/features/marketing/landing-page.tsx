@@ -23,27 +23,25 @@ import {
   onLandingCheckoutClick,
   useLandingMeta,
 } from "@/features/marketing/landing-meta";
-import {
-  BILLING_CURRENCIES,
-  formatPlanPrice,
-  persistBillingCurrency,
-  type BillingCurrency,
-} from "@/lib/billing-pricing";
+import { formatPlanPrice, type BillingCurrency } from "@/lib/billing-pricing";
 import { marketingPlanToProductId } from "@/lib/meta-ads";
 import "@/features/marketing/marketing.css";
 import { useLocale } from "@/i18n/locale-provider";
+import { WhatsAppFloatButton } from "@/features/marketing/whatsapp-float-button";
 
 export function LandingPage({
   brand,
   pixelId,
   suggestedCurrency = "brl",
+  salesWhatsAppE164 = null,
 }: {
   brand?: PlatformBrand;
   pixelId?: string | null;
   suggestedCurrency?: BillingCurrency;
+  salesWhatsAppE164?: string | null;
 }) {
   const { t, locale } = useLocale();
-  const [currency, setCurrency] = React.useState<BillingCurrency>(suggestedCurrency);
+  const currency = suggestedCurrency;
   const benefits = landingBenefits(locale);
   const results = landingResults(locale);
   const assurances = landingAssurances(locale);
@@ -54,11 +52,6 @@ export function LandingPage({
   const metaNote = landingMetaNote(locale);
   React.useEffect(() => bindMarketingAnchors(), []);
   useLandingMeta(pixelId, currency);
-
-  const changeCurrency = (next: BillingCurrency) => {
-    setCurrency(next);
-    persistBillingCurrency(next);
-  };
 
   return (
     <div className="mkt-page">
@@ -160,20 +153,6 @@ export function LandingPage({
                 <h2 className="mkt-section-title">{t("marketing.plansTitle")}</h2>
                 <p className="mkt-plan-quota-lead">{t("marketing.plansLead")}</p>
               </div>
-              <label className="mkt-currency-picker">
-                <span>{t("marketing.currencyLabel")}</span>
-                <select
-                  aria-label={t("marketing.currencyLabel")}
-                  value={currency}
-                  onChange={(event) => changeCurrency(event.target.value as BillingCurrency)}
-                >
-                  {BILLING_CURRENCIES.map((item) => (
-                    <option value={item} key={item}>
-                      {item === "brl" ? "R$ BRL" : item === "usd" ? "$ USD" : "€ EUR"}
-                    </option>
-                  ))}
-                </select>
-              </label>
             </div>
 
             <div className="mkt-plan-grid">
@@ -222,7 +201,7 @@ export function LandingPage({
                   </div>
                   <a
                     className="mkt-plan-cta"
-                    href={landingCheckoutHref(plan.id, currency)}
+                    href={landingCheckoutHref(plan.id)}
                     onClick={(event) => onLandingCheckoutClick(event, plan.id, pixelId, currency)}
                   >
                     {plan.cta}
@@ -264,6 +243,7 @@ export function LandingPage({
       </main>
 
       <MarketingFooter brand={brand} />
+      <WhatsAppFloatButton salesWhatsAppE164={salesWhatsAppE164} />
     </div>
   );
 }

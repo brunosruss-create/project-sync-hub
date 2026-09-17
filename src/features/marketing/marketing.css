@@ -1395,29 +1395,6 @@
   font-size: 16px;
   line-height: 1.5;
 }
-.mkt-currency-picker {
-  display: grid;
-  gap: 6px;
-  color: var(--mkt-muted);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.mkt-currency-picker select {
-  min-width: 112px;
-  padding: 9px 30px 9px 11px;
-  border: 1px solid var(--mkt-line);
-  border-radius: 8px;
-  background: var(--mkt-surface);
-  color: var(--mkt-copy);
-  font: inherit;
-  letter-spacing: 0.02em;
-  text-transform: none;
-}
-.mkt-currency-picker select:focus-visible {
-  outline: 2px solid var(--mkt-blue);
-  outline-offset: 2px;
-}
 .mkt-guarantee {
   padding: 11px 15px;
   display: flex;

@@ -4,7 +4,8 @@ import { conversionCustomData, conversionEventId } from "@/lib/meta-ads";
 import { reportCheckoutConversion } from "@/lib/meta-ads.functions";
 import { getPublicMetaPixel } from "@/lib/meta-ads-public.functions";
 import { ensureMetaPixel, newMetaEventId, readMetaCookies, trackMetaPixel } from "@/lib/meta-pixel";
-import { readPersistedBillingCurrency } from "@/lib/billing-pricing";
+import { getSuggestedBillingCurrency } from "@/lib/billing-currency.functions";
+import { useMarketingConsent } from "@/hooks/use-marketing-consent";
 import type { ProductPlanId } from "@/lib/workspace-plan";
 
 const fired = new Set<string>();
@@ -14,10 +15,13 @@ function storageKey(sid: string | undefined) {
 }
 
 export function CheckoutMetaConversion({ sid, plan }: { sid?: string; plan: ProductPlanId }) {
+  const allowed = useMarketingConsent();
   const getPixel = useServerFn(getPublicMetaPixel);
   const report = useServerFn(reportCheckoutConversion);
+  const suggestCurrency = useServerFn(getSuggestedBillingCurrency);
 
   React.useEffect(() => {
+    if (!allowed) return;
     const key = storageKey(sid);
     if (fired.has(key)) return;
     try {
@@ -33,7 +37,8 @@ export function CheckoutMetaConversion({ sid, plan }: { sid?: string; plan: Prod
       const eventBase = sid?.trim() || newMetaEventId();
       const cookies = readMetaCookies();
       ensureMetaPixel(pixelId);
-      const params = conversionCustomData(plan, readPersistedBillingCurrency() ?? "brl");
+      const { currency } = await suggestCurrency();
+      const params = conversionCustomData(plan, currency);
       trackMetaPixel("Purchase", params, conversionEventId(eventBase, "Purchase"));
       trackMetaPixel("Subscribe", params, conversionEventId(eventBase, "Subscribe"));
       try {
@@ -55,7 +60,7 @@ export function CheckoutMetaConversion({ sid, plan }: { sid?: string; plan: Prod
         /* webhook ainda é a fonte da verdade */
       }
     })();
-  }, [sid, plan, getPixel, report]);
+  }, [allowed, sid, plan, getPixel, report, suggestCurrency]);
 
   return null;
 }

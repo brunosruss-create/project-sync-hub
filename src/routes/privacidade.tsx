@@ -129,13 +129,21 @@ function Privacidade() {
 
       <LegalH>11. Cookies e anúncios</LegalH>
       <LegalP>
-        Cookies e armazenamento local essenciais à sessão (login, tema). Na página inicial e no
-        retorno do pagamento no Stripe, se o anúncio estiver ligado, usamos o pixel da Meta e a
-        Conversions API para medir PageView, interesse em plano (ViewContent), clique em assinar
-        (InitiateCheckout) e assinatura concluída (Purchase e Subscribe), com o valor do plano em
-        reais. O e-mail, quando existe, vai só em hash SHA-256 para casar o evento. Cookies{" "}
-        <code>_fbp</code> e <code>_fbc</code> ajudam essa correspondência. Não disparamos esses
-        eventos no inbox, no kanban nem no restante do app.
+        Cookies e armazenamento local essenciais à sessão (login, tema, idioma e o próprio
+        registro de consentimento) rodam sem pedir um clique extra — sem eles a conta não
+        funciona. Cookies de medição e anúncio — de qualquer plataforma que usarmos para isso —
+        só sobem depois que você aceita no aviso da página. Dá para ficar só com o essencial:
+        nesse caso não medimos visita nem anúncio. O aceite vale por até um ano e pode mudar
+        limpando o cookie <code>chatzen_consent</code> no navegador.
+      </LegalP>
+      <LegalP>
+        Na página inicial e no retorno do pagamento no Stripe, se o anúncio estiver ligado e
+        você tiver aceitado, usamos o pixel da Meta e a Conversions API para medir PageView,
+        interesse em plano (ViewContent), clique em assinar (InitiateCheckout) e assinatura
+        concluída (Purchase e Subscribe), com o valor do plano na moeda da cobrança. O e-mail,
+        quando existe, vai só em hash SHA-256 para casar o evento. Cookies <code>_fbp</code> e{" "}
+        <code>_fbc</code> ajudam essa correspondência. Não disparamos esses eventos no inbox,
+        no kanban nem no restante do app.
       </LegalP>
 
       <LegalH>12. Fora do Brasil</LegalH>

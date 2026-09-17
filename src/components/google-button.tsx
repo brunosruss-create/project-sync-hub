@@ -5,7 +5,13 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { rememberAuthRedirect, resolveAuthContinuePath } from "@/lib/auth-redirect";
 
-export function GoogleButton({ label }: { label: string }) {
+export function GoogleButton({
+  label,
+  disabled = false,
+}: {
+  label: string;
+  disabled?: boolean;
+}) {
   const { signInWithGoogle } = useAuth();
   const [loading, setLoading] = React.useState(false);
 
@@ -31,7 +37,7 @@ export function GoogleButton({ label }: { label: string }) {
       variant="outline"
       className="w-full"
       onClick={handleClick}
-      disabled={loading}
+      disabled={loading || disabled}
     >
       {loading ? (
         <Loader2 size={14} className="animate-spin" />

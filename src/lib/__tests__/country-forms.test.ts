@@ -25,6 +25,8 @@ function source(rel: string): string {
 
 const WORKSPACE = "src/routes/_authenticated.settings.workspace.tsx";
 const ONBOARDING = "src/features/onboarding/onboarding-wizard.tsx";
+const NEW_CONTACT = "src/features/inbox/new-contact-modal.tsx";
+const SCHEDULE = "src/features/inbox/schedule-modal.tsx";
 
 describe("campos brasileiros ficam atrás do país", () => {
   it("settings do workspace condiciona CEP, UF e CPF/CNPJ", () => {
@@ -55,6 +57,14 @@ describe("campos brasileiros ficam atrás do país", () => {
       expect(code).toContain("phonePlaceholder(country)");
       expect(code).not.toContain('placeholder="(11)');
       expect(code).not.toContain("+55 (");
+    }
+  });
+
+  it("novo contato e agenda permitem escolher o país do número", () => {
+    for (const rel of [NEW_CONTACT, SCHEDULE]) {
+      const code = source(rel);
+      expect(code).toContain("PhoneNumberField");
+      expect(code).toContain("phoneCountry");
     }
   });
 });

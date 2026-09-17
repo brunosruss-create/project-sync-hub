@@ -18,6 +18,7 @@ import {
   Plus,
   MessageCircle,
   Zap,
+  Megaphone,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/use-profile";
@@ -50,7 +51,7 @@ const SIDEBAR_PREF_KEY = "zf:sidebar-expanded";
  * de um lado sem ninguém notar.
  */
 type NavItem = {
-  id: "dashboard" | "conversations" | "kanban" | "schedule" | "services" | "contacts" | "connections" | "social" | "reports" | "settings" | "super-admin";
+  id: "dashboard" | "conversations" | "broadcast" | "kanban" | "schedule" | "services" | "contacts" | "connections" | "social" | "reports" | "settings" | "super-admin";
   labelKey: MessageKey;
   to: string;
   icon: React.ComponentType<{ size?: number }>;
@@ -60,6 +61,7 @@ type NavItem = {
 const ALL_ITEMS: NavItem[] = [
   { id: "dashboard", labelKey: "rail.dashboard", to: "/dashboard", icon: LayoutDashboard, agentVisible: false },
   { id: "conversations", labelKey: "rail.conversations", to: "/conversations-chat", icon: MessageSquare, agentVisible: true },
+  { id: "broadcast", labelKey: "rail.broadcast", to: "/conversations/broadcast", icon: Megaphone, agentVisible: false },
   { id: "kanban", labelKey: "rail.kanban", to: "/inbox", icon: Columns3, agentVisible: true },
   { id: "schedule", labelKey: "rail.schedule", to: "/schedule", icon: Calendar, agentVisible: true },
   { id: "services", labelKey: "rail.services", to: "/services", icon: Tag, agentVisible: false },
@@ -250,7 +252,9 @@ export function AppSidebar() {
                   ? path === "/dashboard"
                   : item.id === "social"
                     ? path.startsWith("/social")
-                    : path.startsWith(item.to);
+                    : item.id === "broadcast"
+                      ? path.startsWith("/conversations/broadcast")
+                      : path.startsWith(item.to);
               const Icon = item.icon;
               const highlighted = active || (flyoutKind !== null && flyout === flyoutKind);
               const linkEl = (

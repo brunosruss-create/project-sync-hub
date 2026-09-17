@@ -1,5 +1,4 @@
 import { isBillingPath } from "@/lib/app-access-gate";
-import { parseBillingCurrency, type BillingCurrency } from "@/lib/billing-pricing";
 import { PRODUCT_PLAN_IDS, type ProductPlanId } from "@/lib/workspace-plan";
 
 export const AUTH_REDIRECT_STORAGE_KEY = "zf:auth-redirect";
@@ -14,11 +13,8 @@ export function isProductPlanId(raw: string | null | undefined): raw is ProductP
   return typeof raw === "string" && (PRODUCT_PLAN_IDS as readonly string[]).includes(raw);
 }
 
-export function checkoutPathForPlan(
-  plan: ProductPlanId,
-  currency?: BillingCurrency | null,
-): string {
-  return `/settings/plano/checkout?plan=${plan}${currency ? `&currency=${currency}` : ""}`;
+export function checkoutPathForPlan(plan: ProductPlanId): string {
+  return `/settings/plano/checkout?plan=${plan}`;
 }
 
 export function rememberAuthRedirect(path: string | null | undefined): void {
@@ -76,7 +72,7 @@ export function resolveAuthContinuePath(
   if (!opts.login) {
     const plan = search.get("plan");
     if (isProductPlanId(plan)) {
-      return checkoutPathForPlan(plan, parseBillingCurrency(search.get("currency")));
+      return checkoutPathForPlan(plan);
     }
   }
   const peeked = peekAuthRedirect();

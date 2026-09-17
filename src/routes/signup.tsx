@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
@@ -23,12 +23,15 @@ import {
 } from "@/lib/auth-errors";
 import { persistReferralFromSearch } from "@/lib/affiliate-commission";
 import { useLocale } from "@/i18n/locale-provider";
+import { getPublicChatzenSalesWhatsApp } from "@/lib/chatzen-sales-whatsapp.functions";
 
 export const Route = createFileRoute("/signup")({
+  loader: () => getPublicChatzenSalesWhatsApp(),
   component: SignupPage,
 });
 
 function SignupPage() {
+  const { e164: salesWhatsAppE164 } = Route.useLoaderData();
   const { t } = useLocale();
   const { signUp, signIn, user } = useAuth();
   const continueTo =
@@ -41,10 +44,12 @@ function SignupPage() {
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [acceptedTerms, setAcceptedTerms] = React.useState(false);
   const [errors, setErrors] = React.useState<{
     fullName?: string;
     email?: string;
     password?: string;
+    terms?: string;
   }>({});
   const [loading, setLoading] = React.useState(false);
 
@@ -88,6 +93,7 @@ function SignupPage() {
       fullName: validateName(),
       email: validateEmail(),
       password: validatePassword(),
+      terms: acceptedTerms ? undefined : t("auth.agreeRequired"),
     };
     setErrors(next);
     if (Object.values(next).some(Boolean)) return;
@@ -117,6 +123,7 @@ function SignupPage() {
     <AuthLayout
       title={t("auth.signupTitle")}
       subtitle={t("auth.signupSubtitle")}
+      salesWhatsAppE164={salesWhatsAppE164}
       footer={
         <>
           {t("auth.hasAccount")}{" "}
@@ -184,6 +191,32 @@ function SignupPage() {
           )}
         </div>
 
+        <label
+          className="flex items-start"
+          style={{ gap: 8, fontSize: 12, lineHeight: 1.45, color: "var(--text-muted)" }}
+        >
+          <input
+            type="checkbox"
+            checked={acceptedTerms}
+            onChange={(e) => {
+              setAcceptedTerms(e.target.checked);
+              setErrors((p) => ({ ...p, terms: undefined }));
+            }}
+            style={{ marginTop: 2 }}
+          />
+          <span>
+            {t("auth.agreeBefore")}{" "}
+            <Link to="/termos" style={{ color: "var(--brand-400)", fontWeight: 500 }}>
+              {t("marketing.terms")}
+            </Link>{" "}
+            {t("auth.agreeAnd")}{" "}
+            <Link to="/privacidade" style={{ color: "var(--brand-400)", fontWeight: 500 }}>
+              {t("marketing.privacy")}
+            </Link>.
+          </span>
+        </label>
+        {errors.terms && <p style={{ fontSize: 11, color: "var(--danger)" }}>{errors.terms}</p>}
+
         <Button type="submit" className="w-full" disabled={loading}>
           {loading && <Loader2 size={14} className="animate-spin" />}
           {loading ? t("auth.creating") : t("auth.createCta")}
@@ -207,7 +240,12 @@ function SignupPage() {
             {t("common.or")}
             <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
           </div>
-          <GoogleButton label={t("auth.googleSignup")} />
+          <GoogleButton label={t("auth.googleSignup")} disabled={!acceptedTerms} />
+          {!acceptedTerms ? (
+            <p style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 8 }}>
+              {t("auth.agreeRequired")}
+            </p>
+          ) : null}
         </>
       )}
     </AuthLayout>

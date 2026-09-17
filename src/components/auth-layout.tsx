@@ -3,15 +3,17 @@ import { Link } from "@tanstack/react-router";
 import { MessageSquare, Zap, ShieldCheck, Sparkles } from "lucide-react";
 import { BrandLockup } from "@/components/brand-mark";
 import { useLocale } from "@/i18n/locale-provider";
+import { WhatsAppFloatButton } from "@/features/marketing/whatsapp-float-button";
 
 type Props = {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  salesWhatsAppE164?: string | null;
 };
 
-export function AuthLayout({ title, subtitle, children, footer }: Props) {
+export function AuthLayout({ title, subtitle, children, footer, salesWhatsAppE164 }: Props) {
   const { t } = useLocale();
   return (
     <div
@@ -148,6 +150,7 @@ export function AuthLayout({ title, subtitle, children, footer }: Props) {
           </div>
         </div>
       </div>
+      <WhatsAppFloatButton salesWhatsAppE164={salesWhatsAppE164} />
     </div>
   );
 }

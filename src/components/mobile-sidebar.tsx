@@ -14,6 +14,7 @@ import {
   Menu,
   Plug,
   Share2,
+  Megaphone,
 } from "lucide-react";
 import { useRole } from "@/hooks/use-role";
 import { BrandLockup } from "@/components/brand-mark";
@@ -30,6 +31,7 @@ type NavItem = {
 const ALL_ITEMS: NavItem[] = [
   { labelKey: "rail.dashboard", to: "/dashboard", icon: LayoutDashboard, agentVisible: false },
   { labelKey: "rail.conversations", to: "/conversations-chat", icon: MessageSquare, agentVisible: true },
+  { labelKey: "rail.broadcast", to: "/conversations/broadcast", icon: Megaphone, agentVisible: false },
   { labelKey: "rail.kanban", to: "/inbox", icon: Columns3, agentVisible: true },
   { labelKey: "rail.schedule", to: "/schedule", icon: Calendar, agentVisible: true },
   { labelKey: "rail.services", to: "/services", icon: Tag, agentVisible: false },

@@ -42,6 +42,9 @@ import { notifyAppointmentChange } from "@/lib/appointments.functions";
 import { moveContactToScheduled } from "@/lib/kanban-scheduled";
 import { useLocale } from "@/i18n/locale-provider";
 import { localeToBcp47, parseUiLocale } from "@/i18n/locales";
+import { PhoneNumberField } from "@/components/phone-number-field";
+import { parseBusinessCountry } from "@/lib/business-country";
+import { isValidPhone, toE164 } from "@/lib/phone";
 
 interface Props {
   /** Quando ausente, o modal mostra um picker de contato (uso pela Agenda). */
@@ -84,7 +87,7 @@ export function ScheduleModal({
   onScheduled,
   onSubmitted,
 }: Props) {
-  const { t } = useLocale();
+  const { t, country: workspaceCountry } = useLocale();
   const { format: formatPrice } = useServicePrice();
   const { user } = useAuth();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
@@ -133,6 +136,7 @@ export function ScheduleModal({
   const [showAddContact, setShowAddContact] = React.useState(false);
   const [newContactName, setNewContactName] = React.useState("");
   const [newContactPhone, setNewContactPhone] = React.useState("");
+  const [newContactPhoneCountry, setNewContactPhoneCountry] = React.useState("BR");
 
   React.useEffect(() => {
     if (!open || !showContactPicker) return;
@@ -208,6 +212,7 @@ export function ScheduleModal({
     setDateError(null);
     setNewContactName("");
     setNewContactPhone("");
+    setNewContactPhoneCountry(parseBusinessCountry(workspaceCountry));
     setShowAddContact(false);
 
     if (initial) {
@@ -359,7 +364,10 @@ export function ScheduleModal({
     !!date &&
     !!time &&
     !!professionalId &&
-    (!!pickedContact || (showAddContact && !!newContactName.trim())) &&
+    (!!pickedContact ||
+      (showAddContact &&
+        !!newContactName.trim() &&
+        (!newContactPhone.trim() || isValidPhone(newContactPhone, newContactPhoneCountry)))) &&
     !submitting &&
     !dateError &&
     !slotUnavailable;
@@ -367,12 +375,14 @@ export function ScheduleModal({
   const ensureContact = async (): Promise<{ id: string; name: string; phone: string } | null> => {
     if (pickedContact) return pickedContact;
     if (showAddContact && newContactName.trim()) {
+      const phoneE164 =
+        toE164(newContactPhone, newContactPhoneCountry) ?? newContactPhone.trim() || null;
       const { data, error } = await supabase
         .from("contacts")
         .insert({
           owner_user_id: workspaceOwnerId,
           name: newContactName.trim(),
-          phone: newContactPhone.trim(),
+          phone: phoneE164,
           kanban_column: "scheduled",
         })
         .select("id,name,phone")
@@ -792,11 +802,11 @@ export function ScheduleModal({
                     placeholder={t("inbox.formName")}
                     style={inputStyle}
                   />
-                  <input
+                  <PhoneNumberField
+                    phoneCountry={newContactPhoneCountry}
+                    onPhoneCountryChange={setNewContactPhoneCountry}
                     value={newContactPhone}
-                    onChange={(e) => setNewContactPhone(e.target.value)}
-                    placeholder={t("inbox.formPhone")}
-                    style={inputStyle}
+                    onChange={setNewContactPhone}
                   />
                   <button
                     type="button"

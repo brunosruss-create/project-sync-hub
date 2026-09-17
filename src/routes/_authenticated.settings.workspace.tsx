@@ -41,7 +41,7 @@ import {
   parseBusinessCountry,
   timezoneForCountry,
 } from "@/lib/business-country";
-import { formatPhoneAsYouType, phonePlaceholder } from "@/lib/phone";
+import { applyPhoneAsYouType, phonePlaceholder } from "@/lib/phone";
 import {
   DEFAULT_SERVICE_CURRENCY,
   parseServiceCurrency,
@@ -751,8 +751,8 @@ function WorkspacePage() {
         <Field label={t("workspace.phone")}>
           <input
             style={inputStyle}
-            value={formatPhoneAsYouType(phone, country)}
-            onChange={(e) => setPhone(e.target.value)}
+            value={phone}
+            onChange={(e) => setPhone(applyPhoneAsYouType(e.target.value, country))}
             placeholder={phonePlaceholder(country)}
             inputMode="tel"
           />

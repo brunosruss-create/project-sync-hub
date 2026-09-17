@@ -6,8 +6,10 @@ import {
   sendWhatsAppCloudInteractive,
   listWhatsAppCloudFlows,
 } from "@/lib/whatsapp-cloud.functions";
+import { PhoneNumberField } from "@/components/phone-number-field";
 import { useLocale } from "@/i18n/locale-provider";
-import { phonePlaceholder } from "@/lib/phone";
+import { parseBusinessCountry } from "@/lib/business-country";
+import { phoneToWhatsapp, toE164 } from "@/lib/phone";
 
 type Kind =
   | "buttons"
@@ -32,7 +34,7 @@ export function WhatsAppInteractiveModal({
   onClose: () => void;
   onSent?: () => void;
 }) {
-  const { t, country } = useLocale();
+  const { t, country: workspaceCountry } = useLocale();
   const sendFn = useServerFn(sendWhatsAppCloudInteractive);
   const flowsFn = useServerFn(listWhatsAppCloudFlows);
   const [kind, setKind] = React.useState<Kind>("buttons");
@@ -49,6 +51,9 @@ export function WhatsAppInteractiveModal({
   const [flowId, setFlowId] = React.useState("");
   const [contactName, setContactName] = React.useState("");
   const [contactPhone, setContactPhone] = React.useState("");
+  const [contactPhoneCountry, setContactPhoneCountry] = React.useState(() =>
+    parseBusinessCountry(workspaceCountry),
+  );
   const [catalogId, setCatalogId] = React.useState("");
   const [productId, setProductId] = React.useState("");
   const [productIds, setProductIds] = React.useState("");
@@ -79,7 +84,10 @@ export function WhatsAppInteractiveModal({
           locationName: locName || undefined,
           flowId: flowId || undefined,
           contactName: kind === "contact" ? contactName : undefined,
-          contactPhone: kind === "contact" ? contactPhone : undefined,
+          contactPhone:
+            kind === "contact"
+              ? phoneToWhatsapp(toE164(contactPhone, contactPhoneCountry) ?? contactPhone)
+              : undefined,
           catalogId: catalogId || undefined,
           productRetailerId: kind === "product" ? productId : undefined,
           productRetailerIds:
@@ -226,12 +234,14 @@ export function WhatsAppInteractiveModal({
               placeholder={t("inbox.formName")}
               style={field}
             />
-            <input
-              value={contactPhone}
-              onChange={(e) => setContactPhone(e.target.value)}
-              placeholder={phonePlaceholder(country)}
-              style={field}
-            />
+            <div style={{ marginTop: 4 }}>
+              <PhoneNumberField
+                phoneCountry={contactPhoneCountry}
+                onPhoneCountryChange={setContactPhoneCountry}
+                value={contactPhone}
+                onChange={setContactPhone}
+              />
+            </div>
           </div>
         )}
         {kind === "catalog" && (

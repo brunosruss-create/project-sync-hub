@@ -70,6 +70,7 @@ describe("catálogo da LP = planos do produto", () => {
       .find((item) => item.text.includes("500 conversas"));
     expect(conversationItem?.hint).toBe(CONVERSATION_EXPLAIN);
     expect(faq?.a).toBe(CONVERSATION_EXPLAIN);
+    expect(MARKETING_FAQ.find((item) => item.id === "envio-massa")?.a).toMatch(/API oficial da Meta/);
   });
 
   it("canais da LP batem com as capabilities", () => {
@@ -116,6 +117,9 @@ describe("catálogo da LP = planos do produto", () => {
     expect(included("recepcao", "Departamentos")).toBe(true);
     expect(included("recepcao", "Rodízio")).toBe(true);
     expect(included("recepcao", "Templates")).toBe(true);
+    expect(included("recepcao", "Envio em massa")).toBe(true);
+    expect(included("clinica", "Envio em massa")).toBe(true);
+    expect(included("comecar", "Envio em massa")).toBe(true);
     expect(recepcao.departments).toBe(true);
     expect(recepcao.rotation).toBe(true);
     expect(recepcao.meta_templates).toBe(true);

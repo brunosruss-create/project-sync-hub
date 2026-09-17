@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  applyPhoneAsYouType,
   formatPhoneForWorkspace,
   formatPhoneNational,
   isValidPhone,
@@ -39,6 +40,22 @@ describe("toE164", () => {
     // Era o bloqueio do modal de novo contato: só `+55` passava.
     expect(isValidPhone("+351 912 345 678", "BR")).toBe(true);
     expect(isValidPhone("+52 55 1234 5678", "BR")).toBe(true);
+  });
+});
+
+describe("applyPhoneAsYouType", () => {
+  it("formata uma vez e permite apagar", () => {
+    let v = applyPhoneAsYouType("11993597968", "BR");
+    expect(v).toContain("99359");
+    v = applyPhoneAsYouType(v.slice(0, -1), "BR");
+    expect(v.length).toBeLessThan(applyPhoneAsYouType("11993597968", "BR").length);
+    expect(applyPhoneAsYouType("", "BR")).toBe("");
+  });
+
+  it("não quebra com formatação dupla no value", () => {
+    const once = applyPhoneAsYouType("(11) 99359-796", "BR");
+    const twice = applyPhoneAsYouType(once, "BR");
+    expect(twice).toBe(once);
   });
 });
 

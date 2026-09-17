@@ -17,12 +17,15 @@ import {
   resolveAuthContinuePath,
 } from "@/lib/auth-redirect";
 import { persistReferralFromSearch } from "@/lib/affiliate-commission";
+import { getPublicChatzenSalesWhatsApp } from "@/lib/chatzen-sales-whatsapp.functions";
 
 export const Route = createFileRoute("/login")({
+  loader: () => getPublicChatzenSalesWhatsApp(),
   component: LoginPage,
 });
 
 function LoginPage() {
+  const { e164: salesWhatsAppE164 } = Route.useLoaderData();
   const { t } = useLocale();
   const { signIn, user } = useAuth();
   const afterLogin =
@@ -84,6 +87,7 @@ function LoginPage() {
     <AuthLayout
       title={t("auth.loginTitle")}
       subtitle={t("auth.loginSubtitle")}
+      salesWhatsAppE164={salesWhatsAppE164}
       footer={
         <>
           {t("auth.newHere")}{" "}

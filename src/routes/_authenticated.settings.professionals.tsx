@@ -35,7 +35,7 @@ import {
 } from "@/features/settings/working-hours-editor";
 import { normalizeHours, describeHours, type NormalizedHours } from "@/lib/working-hours";
 import { useLocale } from "@/i18n/locale-provider";
-import { formatPhoneAsYouType, phonePlaceholder } from "@/lib/phone";
+import { applyPhoneAsYouType, phonePlaceholder } from "@/lib/phone";
 
 const PROFESSIONAL_STATUS_VARIANT: Record<"active" | "inactive", "success" | "neutral"> = {
   active: "success",
@@ -420,8 +420,8 @@ function ProfessionalModal({
           <Field label={t("common.phone")}>
             <input
               style={inputStyle}
-              value={formatPhoneAsYouType(phone, country)}
-              onChange={(e) => setPhone(e.target.value)}
+              value={phone}
+              onChange={(e) => setPhone(applyPhoneAsYouType(e.target.value, country))}
               placeholder={phonePlaceholder(country)}
               inputMode="tel"
             />

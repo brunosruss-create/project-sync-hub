@@ -2,6 +2,7 @@ import * as React from "react";
 import { marketingPlanToProductId, viewContentCustomData } from "@/lib/meta-ads";
 import { ensureMetaPixel, newMetaEventId, trackLandingEvent } from "@/lib/meta-pixel";
 import type { BillingCurrency } from "@/lib/billing-pricing";
+import { useMarketingConsent } from "@/hooks/use-marketing-consent";
 
 let landingPageViewSent = false;
 const landingViewedPlans = new Set<string>();
@@ -10,17 +11,19 @@ export function useLandingMeta(
   pixelId: string | null | undefined,
   currency: BillingCurrency = "brl",
 ) {
-  React.useEffect(() => {
-    const id = pixelId?.trim() ?? "";
-    if (!id || landingPageViewSent) return;
-    landingPageViewSent = true;
-    ensureMetaPixel(id);
-    trackLandingEvent("PageView", {}, newMetaEventId());
-  }, [pixelId]);
+  const allowed = useMarketingConsent();
 
   React.useEffect(() => {
     const id = pixelId?.trim() ?? "";
-    if (!id || typeof IntersectionObserver === "undefined") return;
+    if (!id || !allowed || landingPageViewSent) return;
+    landingPageViewSent = true;
+    ensureMetaPixel(id);
+    trackLandingEvent("PageView", {}, newMetaEventId());
+  }, [pixelId, allowed]);
+
+  React.useEffect(() => {
+    const id = pixelId?.trim() ?? "";
+    if (!id || !allowed || typeof IntersectionObserver === "undefined") return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -39,12 +42,12 @@ export function useLandingMeta(
     const cards = document.querySelectorAll<HTMLElement>("[data-meta-plan]");
     cards.forEach((card) => observer.observe(card));
     return () => observer.disconnect();
-  }, [pixelId, currency]);
+  }, [pixelId, currency, allowed]);
 }
 
-export function landingCheckoutHref(planId: string, currency?: BillingCurrency): string {
+export function landingCheckoutHref(planId: string): string {
   const plan = planId === "clinica" ? "operacao" : planId;
-  return `/signup?plan=${plan}${currency ? `&currency=${currency}` : ""}`;
+  return `/signup?plan=${plan}`;
 }
 
 export function onLandingCheckoutClick(
@@ -57,5 +60,5 @@ export function onLandingCheckoutClick(
   event.preventDefault();
   const plan = marketingPlanToProductId(planId);
   trackLandingEvent("InitiateCheckout", viewContentCustomData(plan, currency), newMetaEventId());
-  window.location.href = landingCheckoutHref(planId, currency);
+  window.location.href = landingCheckoutHref(planId);
 }

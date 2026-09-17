@@ -3,6 +3,7 @@ import {
   parseMetaCookies,
   type MetaStandardEvent,
 } from "@/lib/meta-ads";
+import { hasMarketingConsent } from "@/lib/cookie-consent";
 
 declare global {
   interface Window {
@@ -33,6 +34,7 @@ export function readMetaCookies(): { fbp?: string; fbc?: string } {
 }
 
 export function ensureMetaPixel(pixelId: string): void {
+  if (!hasMarketingConsent()) return;
   if (typeof window === "undefined" || typeof document === "undefined") return;
   const id = pixelId.trim();
   if (!id) return;
@@ -75,6 +77,7 @@ export function trackMetaPixel(
   params: Record<string, unknown>,
   eventId: string,
 ): void {
+  if (!hasMarketingConsent()) return;
   if (typeof window === "undefined" || !window.fbq) return;
   window.fbq("track", event, params, { eventID: eventId });
 }
@@ -87,7 +90,7 @@ export function sendPublicMetaCapi(payload: {
   fbp?: string;
   fbc?: string;
 }): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !hasMarketingConsent()) return;
   void fetch("/api/public/meta", {
     method: "POST",
     headers: { "content-type": "application/json" },

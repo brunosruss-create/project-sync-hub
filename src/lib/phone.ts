@@ -161,6 +161,16 @@ export function formatPhoneAsYouType(raw: string, country?: string | null): stri
   return new AsYouType(parseBusinessCountry(country) as never).input(text);
 }
 
+/**
+ * Use no `onChange` do input — grava o valor já formatado uma vez.
+ * Reformatar no `value={…}` quebra backspace/delete (formatação em cima de formatação).
+ */
+export function applyPhoneAsYouType(raw: string, country?: string | null): string {
+  const text = String(raw ?? "");
+  if (!text) return "";
+  return new AsYouType(parseBusinessCountry(country) as never).input(text);
+}
+
 /** Placeholder do campo, no formato de quem vai preencher. */
 /**
  * Exemplo de celular do próprio país, tirado dos metadados da lib — uma lista

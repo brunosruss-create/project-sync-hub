@@ -36,9 +36,9 @@ describe("meta-ads", () => {
     expect(marketingPlanToProductId("comecar")).toBe("comecar");
   });
 
-  it("leva a moeda selecionada da landing para o cadastro", () => {
-    expect(landingCheckoutHref("comecar", "usd")).toBe("/signup?plan=comecar&currency=usd");
-    expect(landingCheckoutHref("clinica", "eur")).toBe("/signup?plan=operacao&currency=eur");
+  it("o cadastro não aceita moeda na URL — o servidor decide pelo IP", () => {
+    expect(landingCheckoutHref("comecar")).toBe("/signup?plan=comecar");
+    expect(landingCheckoutHref("clinica")).toBe("/signup?plan=operacao");
   });
 
   it("só aceita eventos públicos do funil da landing", () => {
@@ -119,10 +119,24 @@ describe("landing CTA", () => {
 });
 
 describe("pixel stub", () => {
+  it("não sobe o pixel sem aceite de anúncio", () => {
+    const fbWindow = {} as Window & typeof globalThis;
+    (globalThis as { window?: unknown }).window = fbWindow;
+    (globalThis as { document?: unknown }).document = { cookie: "" };
+
+    ensureMetaPixel("123456789012345");
+    trackMetaPixel("PageView", {}, "evt-pageview-1");
+    expect(fbWindow.fbq).toBeUndefined();
+
+    delete (globalThis as { window?: unknown }).window;
+    delete (globalThis as { document?: unknown }).document;
+  });
+
   it("enfileira init e track no formato que o fbevents.js espera", () => {
     const scripts: string[] = [];
     const fbWindow = {} as Window & typeof globalThis;
     const fakeDoc = {
+      cookie: "chatzen_consent=all",
       querySelector: () => null,
       createElement: () => ({ async: false, src: "" }),
       head: { appendChild: (el: { src: string }) => scripts.push(el.src) },

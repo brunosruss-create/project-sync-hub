@@ -27,6 +27,7 @@ import {
   PLAN_PRICE_MINOR,
 } from "@/lib/billing-pricing";
 import { PRODUCT_PLAN_IDS } from "@/lib/workspace-plan";
+import { landingCheckoutHref } from "@/features/marketing/landing-meta";
 
 /** Diacrítico que só existe em português — denuncia texto não traduzido. */
 const PT_ONLY_CHAR = /[ãõêÃÕÊç]/;
@@ -183,6 +184,11 @@ describe("prontidão mundial — preço, moeda e checkout", () => {
     expect(stripeCheckoutLocale("pt")).toBe("pt-BR");
     expect(stripeCheckoutLocale("en")).toBe("en");
     expect(stripeCheckoutLocale("es")).toBe("es");
+  });
+
+  it("a landing não oferece troca de moeda", () => {
+    expect(landingCheckoutHref("comecar")).toBe("/signup?plan=comecar");
+    expect(landingCheckoutHref("comecar")).not.toContain("currency=");
   });
 });
 

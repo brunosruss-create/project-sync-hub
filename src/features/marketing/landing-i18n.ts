@@ -11,6 +11,11 @@ import {
   type MarketingPlan,
 } from "@/features/marketing/plans";
 
+const MASS_HINT_EN =
+  "Needs WhatsApp connected through Meta's official API; a QR link cannot send mass messages.";
+const MASS_HINT_ES =
+  "Requiere WhatsApp conectado por la API oficial de Meta; la conexión por QR no permite el envío masivo.";
+
 const EXPLAIN_EN =
   "A conversation is one person who wrote to you that month, on one channel — not each message. If the same person sends 20 WhatsApp notes in September, that is 1 conversation. If they also write on Instagram, that is 2. A reminder you send that they don't reply to does not count. The counter resets on the 1st. That is the plan limit. Official WhatsApp 24-hour window fees are billed by Meta on the business number.";
 
@@ -49,6 +54,11 @@ const FAQ_EN: typeof MARKETING_FAQ = [
     a: "Yes. Every plan accepts Official WhatsApp (Meta API) or a QR connection. Official is the more stable path — approved templates, no “linked device” risk. QR is for testing on the phone. One number per workspace.",
   },
   {
+    id: "envio-massa",
+    q: "Can I send a message to several people at once?",
+    a: "Yes. Mass messaging uses Meta's official API — Official WhatsApp and, on plans with social inbox, Instagram and Messenger. A QR link on the phone is not part of this: Meta only allows blasts through the official API, with approved WhatsApp templates.",
+  },
+  {
     id: "numero",
     q: "Do I need to change numbers?",
     a: "Not necessarily. Using your current number depends on how it is set up at Meta. The connection flow itself tells you what is needed in each case.",
@@ -81,7 +91,7 @@ const FAQ_EN: typeof MARKETING_FAQ = [
   {
     id: "privacidade",
     q: "Are my data and customer chats protected?",
-    a: "Each company runs in an isolated workspace. Access follows team permissions and data handling is described in the Privacy policy, in line with Brazil's LGPD.",
+    a: "Each company runs in an isolated workspace. Access follows team permissions and data handling is described in the Privacy policy (Brazil's LGPD and, when the account is in Europe, the GDPR).",
   },
 ];
 
@@ -117,6 +127,11 @@ const FAQ_ES: typeof MARKETING_FAQ = [
     a: "Sí. Todos los planes aceptan WhatsApp Oficial (API de Meta) o conexión por QR. El Oficial es el más estable — plantillas aprobadas y sin el riesgo de “dispositivo vinculado”. El QR sirve para probar en el celular. Vale 1 número por workspace.",
   },
   {
+    id: "envio-massa",
+    q: "¿Puedo enviar un mensaje a varias personas a la vez?",
+    a: "Sí. El envío masivo usa la API oficial de Meta — WhatsApp Oficial y, en los planes con redes, Instagram y Messenger. La conexión por QR en el celular no entra: Meta solo autoriza disparos masivos por la API oficial, con plantillas aprobadas en WhatsApp.",
+  },
+  {
     id: "numero",
     q: "¿Necesito cambiar de número?",
     a: "No necesariamente. Usar el número actual depende de cómo esté configurado en Meta. El propio flujo de conexión indica lo que hace falta en cada caso.",
@@ -129,7 +144,7 @@ const FAQ_ES: typeof MARKETING_FAQ = [
   {
     id: "equipe",
     q: "¿Mi equipo puede tomar una conversación?",
-    a: "Sí. La asistente cubre el inicio y la conversación puede pasar a una persona o departamento cuando hace falta gente, con todo el historial.",
+    a: "Sí. La asistente cubre el inicio y la conversación puede pasar a una persona o departamento cuando se necesita a alguien, con todo el historial.",
   },
   {
     id: "controle",
@@ -144,12 +159,12 @@ const FAQ_ES: typeof MARKETING_FAQ = [
   {
     id: "garantia",
     q: "¿Cómo funciona la garantía de 7 días?",
-    a: "En los primeros 7 días, cancela en Ajustes → Planes. La primera mensualidad vuelve y el acceso termina en el acto. Si no cancelas, el cobro sigue mes a mes.",
+    a: "En los primeros 7 días, cancela en Ajustes → Planes. Te reembolsamos la primera mensualidad y el acceso termina de inmediato. Si no cancelas, el cobro sigue mes a mes.",
   },
   {
     id: "privacidade",
     q: "¿Mis datos y las conversaciones de los clientes están protegidos?",
-    a: "Cada empresa opera en un workspace aislado. El acceso sigue los permisos del equipo y el tratamiento de datos está en la Política de privacidad, alineado con la LGPD de Brasil.",
+    a: "Cada empresa opera en un workspace aislado. El acceso sigue los permisos del equipo y el tratamiento de datos está en la Política de privacidad (LGPD de Brasil y, si la cuenta es de Europa, el RGPD).",
   },
 ];
 
@@ -157,8 +172,8 @@ const BENEFITS_EN = [
   {
     ...MARKETING_BENEFITS[0],
     eyebrow: "Inbox",
-    title: "She replies in seconds, even away from the desk",
-    text: "The message lands on WhatsApp and the assistant already replies: she understands the ask, explains service, duration and price from what you registered. Your team is not glued to the phone. From Front desk she also covers Instagram Direct and Facebook Messenger, in the same inbox.",
+    title: "Replies in seconds, even outside business hours",
+    text: "The message lands on WhatsApp and the assistant already replies: she understands the ask, explains service, duration and price from what you registered. Your team is no longer tied to the phone. From Front desk she also covers Instagram Direct and Facebook Messenger, in the same inbox.",
     result: "No customer waiting for a reply.",
   },
   {
@@ -172,7 +187,7 @@ const BENEFITS_EN = [
     ...MARKETING_BENEFITS[2],
     eyebrow: "Team",
     title: "When a person is needed, the chat arrives ready",
-    text: "Odd request, upset customer or a decision: the chat goes to the right person or department, with the full history. Rotation spreads work across agents and the board shows what is still waiting.",
+    text: "Odd request, upset customer or a decision: the chat goes to the right person or department, with the full history. Round-robin routing automatically distributes conversations across agents, and the Kanban board shows what is still waiting.",
     result: "Handoff with context, no duplicated reply.",
   },
   {
@@ -186,7 +201,7 @@ const BENEFITS_EN = [
     ...MARKETING_BENEFITS[4],
     eyebrow: "Control",
     title: "You define what she is allowed to say",
-    text: "Services, staff, hours, departments, business facts and tone are yours. The hours she replies are separate from shop hours, and you decide when she calls the team.",
+    text: "Services, staff, hours, departments and brand voice are fully customizable to your business rules. The hours she replies are separate from shop hours, and you decide when she calls the team.",
     result: "Automatic without leaving your way of serving.",
   },
 ] as const;
@@ -195,8 +210,8 @@ const BENEFITS_ES = [
   {
     ...MARKETING_BENEFITS[0],
     eyebrow: "Atención",
-    title: "Responde en segundos, aunque no estés en el mostrador",
-    text: "El mensaje llega a WhatsApp y la asistente ya responde: entiende el pedido, explica servicio, duración y precio a partir de lo que cargaste. Tu equipo no queda pegado al celular. Desde Recepción también atiende Instagram Direct y Facebook Messenger, en el mismo inbox.",
+    title: "Responde en segundos, aunque no estés en el local",
+    text: "El mensaje llega a WhatsApp y la asistente ya responde: entiende el pedido, explica servicio, duración y precio a partir de lo que cargaste. Tu equipo ya no está atado al teléfono. Desde Recepción también atiende Instagram Direct y Facebook Messenger, en el mismo inbox.",
     result: "Ningún cliente esperando respuesta.",
   },
   {
@@ -209,15 +224,15 @@ const BENEFITS_ES = [
   {
     ...MARKETING_BENEFITS[2],
     eyebrow: "Equipo",
-    title: "Cuando hace falta gente, la conversación llega lista",
-    text: "Pedido fuera de lo común, cliente molesto o un tema que pide decisión: la conversación va a la persona o el departamento correcto, con todo el historial. El rodizio reparte entre agentes y el Kanban muestra lo que sigue esperando.",
+    title: "Cuando se necesita al equipo, la conversación llega lista",
+    text: "Pedido fuera de lo común, cliente molesto o un tema que pide decisión: la conversación va a la persona o el departamento correcto, con todo el historial. La rotación automática reparte los chats entre los agentes y el Kanban muestra lo que sigue en espera.",
     result: "Transferencia con contexto, sin respuesta duplicada.",
   },
   {
     ...MARKETING_BENEFITS[3],
     eyebrow: "Relación",
     title: "Recordatorio antes, encuesta de satisfacción después",
-    text: "En cuanto se marca el horario, sale la confirmación y el recordatorio queda programado para antes de la visita. Cuando la conversación se resuelve, la encuesta de satisfacción sale sola por WhatsApp.",
+    text: "En cuanto se marca el horario, sale la confirmación y el recordatorio queda programado para antes de la visita. Cuando se cierra la conversación, la encuesta de satisfacción sale sola por WhatsApp.",
     result: "Menos faltas, sin que nadie repita el mensaje.",
   },
   {
@@ -246,7 +261,7 @@ const RESULTS_ES = [
 const ASSURANCES_EN = [
   {
     title: "7-day guarantee",
-    text: "Try it with real customers. If it does not fit, the first month comes back.",
+    text: "Try it with real customers. We offer a 100% money-back guarantee on your first month.",
   },
   {
     title: "Monthly subscription",
@@ -265,7 +280,7 @@ const ASSURANCES_EN = [
 const ASSURANCES_ES = [
   {
     title: "7 días de garantía",
-    text: "Prueba con clientes reales. Si no encaja, la primera mensualidad vuelve.",
+    text: "Prueba con clientes reales. Si no te convence, te reembolsamos el 100% del primer mes.",
   },
   { title: "Suscripción mensual", text: "Cobro mes a mes, con los recursos del plan que elijas." },
   {
@@ -285,7 +300,7 @@ const SEAL_EN = {
 
 const SEAL_ES = {
   title: "Garantía de 7 días",
-  text: "Devolvemos el 100% de la primera mensualidad si no quedas satisfecho.",
+  text: "Te reembolsamos el 100% de la primera mensualidad si no quedas satisfecho.",
 } as const;
 
 const PLANS_EN: MarketingPlan[] = [
@@ -300,6 +315,7 @@ const PLANS_EN: MarketingPlan[] = [
         label: "Inbox channels",
         items: [
           { text: "1 WhatsApp number (QR or Official)" },
+          { text: "Mass messaging on Official WhatsApp", hint: MASS_HINT_EN },
           { text: "Instagram and Facebook", included: false },
         ],
       },
@@ -323,7 +339,7 @@ const PLANS_EN: MarketingPlan[] = [
         items: [{ text: "Access for 2 people" }],
       },
     ],
-    cta: "I want this plan",
+    cta: "Select plan",
   },
   {
     ...MARKETING_PLANS[1],
@@ -339,6 +355,7 @@ const PLANS_EN: MarketingPlan[] = [
           { text: "1 WhatsApp number (QR or Official)" },
           { text: "Instagram Direct and Facebook Messenger in the same inbox" },
           { text: "The AI assistant covers all three" },
+          { text: "Mass messaging (WhatsApp, Instagram and Messenger)", hint: MASS_HINT_EN },
         ],
       },
       {
@@ -354,7 +371,7 @@ const PLANS_EN: MarketingPlan[] = [
         items: [
           { text: "Access for 5 people" },
           { text: "Departments and handoff with history" },
-          { text: "Automatic rotation across agents" },
+          { text: "Round-robin routing across agents" },
         ],
       },
       {
@@ -362,7 +379,7 @@ const PLANS_EN: MarketingPlan[] = [
         items: [{ text: "Publish to Facebook, Instagram, TikTok and YouTube", included: false }],
       },
     ],
-    cta: "I want this plan",
+    cta: "Select plan",
   },
   {
     ...MARKETING_PLANS[2],
@@ -376,6 +393,7 @@ const PLANS_EN: MarketingPlan[] = [
         items: [
           { text: "WhatsApp, Instagram Direct and Facebook Messenger in the same inbox" },
           { text: "The AI assistant covers all three" },
+          { text: "Mass messaging (WhatsApp, Instagram and Messenger)", hint: MASS_HINT_EN },
         ],
       },
       {
@@ -402,7 +420,7 @@ const PLANS_EN: MarketingPlan[] = [
         ],
       },
     ],
-    cta: "I want this plan",
+    cta: "Select plan",
   },
 ];
 
@@ -418,6 +436,7 @@ const PLANS_ES: MarketingPlan[] = [
         label: "Canales de atención",
         items: [
           { text: "1 número de WhatsApp (QR u Oficial)" },
+          { text: "Envío masivo en WhatsApp Oficial", hint: MASS_HINT_ES },
           { text: "Instagram y Facebook", included: false },
         ],
       },
@@ -457,6 +476,7 @@ const PLANS_ES: MarketingPlan[] = [
           { text: "1 número de WhatsApp (QR u Oficial)" },
           { text: "Instagram Direct y Facebook Messenger en el mismo inbox" },
           { text: "La asistente de IA atiende en los tres" },
+          { text: "Envío masivo (WhatsApp, Instagram y Messenger)", hint: MASS_HINT_ES },
         ],
       },
       {
@@ -472,7 +492,7 @@ const PLANS_ES: MarketingPlan[] = [
         items: [
           { text: "Acceso para 5 personas" },
           { text: "Departamentos y transferencia con historial" },
-          { text: "Rodizio automático entre agentes" },
+          { text: "Rotación automática entre agentes" },
         ],
       },
       {
@@ -494,6 +514,7 @@ const PLANS_ES: MarketingPlan[] = [
         items: [
           { text: "WhatsApp, Instagram Direct y Facebook Messenger en el mismo inbox" },
           { text: "La asistente de IA atiende en los tres" },
+          { text: "Envío masivo (WhatsApp, Instagram y Messenger)", hint: MASS_HINT_ES },
         ],
       },
       {

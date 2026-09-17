@@ -122,24 +122,52 @@ export function PrivacidadeEn() {
         <em>{LEGAL_REVIEW_BANNER.en}</em>
       </LegalP>
       <LegalP>
-        This policy describes how {e.operator} (tax id {e.taxId}) handles personal data in {e.product},
-        in line with Brazil's LGPD. Contact: {e.email}. Site: {e.site}.
+        This policy describes how {e.operator} (tax id {e.taxId}) handles personal data in {e.product}.
+        We follow Brazil's LGPD (Law 13.709/2018). When we offer the service to someone in the EEA
+        or the UK, we also apply the GDPR (Regulation (EU) 2016/679) and UK GDPR. Contact: {e.email}.
+        Site: {e.site}.
       </LegalP>
       <LegalH>1. Two roles</LegalH>
       <LegalP>
         For account data (login, team, billing, support), chatzen is controller. For people who talk
         to your company on WhatsApp, Instagram or Facebook — name, phone, messages, bookings — your
-        company is controller and chatzen processes as operator, only to provide the service.
+        company is controller and chatzen processes as processor, only to provide the service.
       </LegalP>
       <LegalH>2. Data we process</LegalH>
       <LegalP>
         Account, workspace, contact cards you fill, inbox messages and media, calendar, billing via
         Stripe, and in-app support tickets. We do not sell personal data.
       </LegalP>
-      <LegalH>3. Rights and contact</LegalH>
+      <LegalH>3. Legal bases</LegalH>
       <LegalP>
-        People who chatted with your company ask that company for access, correction or deletion.
-        chatzen account holders write to {e.email}.
+        Contract (GDPR art. 6(1)(b)): creating and running the account, inbox, calendar and
+        subscription. Legitimate interest (art. 6(1)(f)): security, abuse prevention and keeping the
+        product working. Legal duty (art. 6(1)(c)): tax and valid orders. Consent (art. 6(1)(a) and
+        ePrivacy): measurement and advertising cookies from any platform — only after you accept
+        the banner.
+      </LegalP>
+      <LegalH>4. Cookies and ads</LegalH>
+      <LegalP>
+        Essential cookies keep the session, language and this consent. Measurement and advertising
+        cookies, from any platform we use for that, run only after you click Accept. You can choose
+        essential only; then we do not measure visits or ads. The choice lasts up to one year. To
+        change it, clear the <code>chatzen_consent</code> cookie. We do not fire these events in the
+        inbox or the rest of the app.
+      </LegalP>
+      <LegalH>5. Transfers</LegalH>
+      <LegalP>
+        Hosting (Vercel), database and auth (Supabase), queue and QR (Railway), official channels
+        (Zernio / Meta), models (Google Gemini) and billing (Stripe) may process data outside Brazil
+        and, when you are in the EEA or UK, outside that territory. We rely on those providers'
+        contractual safeguards (including Standard Contractual Clauses where they publish them).
+      </LegalP>
+      <LegalH>6. Rights and incidents</LegalH>
+      <LegalP>
+        Account holders may ask for access, correction, deletion, portability or objection at{" "}
+        {e.email}. People who chatted with your company ask that company. If a breach is likely to
+        affect rights, we notify without undue delay — and, where GDPR applies, aim to inform the
+        competent authority within 72 hours when the law requires it. Brazilian law and venue still
+        apply until a human legal review says otherwise.
       </LegalP>
     </>
   );
@@ -153,7 +181,9 @@ export function PrivacidadeEs() {
       </LegalP>
       <LegalP>
         Esta política describe cómo {e.operator} (CNPJ {e.taxId}) trata datos personales en{" "}
-        {e.product}, conforme a la LGPD de Brasil. Contacto: {e.email}. Sitio: {e.site}.
+        {e.product}. Seguimos la LGPD de Brasil (Ley 13.709/2018). Cuando ofrecemos el servicio a
+        alguien en el EEE o el Reino Unido, también aplicamos el RGPD (Reglamento (UE) 2016/679) y
+        el UK GDPR. Contacto: {e.email}. Sitio: {e.site}.
       </LegalP>
       <LegalH>1. Dos papeles</LegalH>
       <LegalP>
@@ -166,10 +196,37 @@ export function PrivacidadeEs() {
         Cuenta, workspace, fichas que ustedes cargan, mensajes y medias del inbox, agenda, cobro vía
         Stripe y tickets de soporte. No vendemos datos personales.
       </LegalP>
-      <LegalH>3. Derechos y contacto</LegalH>
+      <LegalH>3. Bases legales</LegalH>
       <LegalP>
-        Quien conversó con su empresa pide acceso, corrección o exclusión a ella. Quien tiene cuenta
-        en chatzen escribe a {e.email}.
+        Contrato (RGPD art. 6(1)(b)): crear y operar la cuenta, el inbox, la agenda y la
+        suscripción. Interés legítimo (art. 6(1)(f)): seguridad, abuso y funcionamiento del
+        producto. Deber legal (art. 6(1)(c)): fiscal y órdenes válidas. Consentimiento (art. 6(1)(a)
+        y ePrivacy): cookies de medición y anuncio de cualquier plataforma, solo después de aceptar
+        el aviso.
+      </LegalP>
+      <LegalH>4. Cookies y anuncios</LegalH>
+      <LegalP>
+        Las cookies esenciales mantienen la sesión, el idioma y este consentimiento. Las de medición
+        y anuncio, de cualquier plataforma que usemos para eso, solo corren si pulsas Aceptar.
+        Puedes quedarte solo con lo esencial; entonces no medimos visitas ni anuncios. La elección
+        dura hasta un año. Para cambiarla, borra la cookie <code>chatzen_consent</code>. No
+        disparamos estos eventos en el inbox ni en el resto de la app.
+      </LegalP>
+      <LegalH>5. Transferencias</LegalH>
+      <LegalP>
+        Alojamiento (Vercel), base y autenticación (Supabase), cola y QR (Railway), canales
+        oficiales (Zernio / Meta), modelos (Google Gemini) y cobro (Stripe) pueden tratar datos
+        fuera de Brasil y, si estás en el EEE o el Reino Unido, fuera de ese territorio. Usamos las
+        salvaguardas contractuales de esos proveedores (incluidas las Cláusulas Contractuales Tipo
+        cuando las publican).
+      </LegalP>
+      <LegalH>6. Derechos e incidentes</LegalH>
+      <LegalP>
+        Quien tiene cuenta puede pedir acceso, corrección, exclusión, portabilidad u oposición a{" "}
+        {e.email}. Quien conversó con su empresa pide a ella. Si un incidente puede afectar
+        derechos, avisamos sin demora injustificada y, donde aplica el RGPD, procuramos informar a
+        la autoridad en 72 horas cuando la ley lo exige. Siguen la ley y el foro de Brasil hasta
+        que una revisión legal humana diga lo contrario.
       </LegalP>
     </>
   );

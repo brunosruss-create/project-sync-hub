@@ -6,7 +6,8 @@ import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { ManagerOnly } from "@/components/manager-only";
 import { SettingsLayout, buttonSecondary, card } from "@/features/settings/settings-layout";
-import { BILLING_CURRENCIES, formatPlanPrice } from "@/lib/billing-pricing";
+import { getSuggestedBillingCurrency } from "@/lib/billing-currency.functions";
+import { formatPlanPrice } from "@/lib/billing-pricing";
 import { PRODUCT_PLAN_IDS, PRODUCT_PLAN_LABELS } from "@/lib/workspace-plan";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
@@ -15,11 +16,11 @@ import { useLocale } from "@/i18n/locale-provider";
 
 const SearchSchema = z.object({
   plan: z.enum(PRODUCT_PLAN_IDS).catch("recepcao"),
-  currency: z.enum(BILLING_CURRENCIES).optional(),
 });
 
 export const Route = createFileRoute("/_authenticated/settings/plano/checkout")({
   validateSearch: zodValidator(SearchSchema),
+  loader: () => getSuggestedBillingCurrency(),
   component: () => (
     <ManagerOnly>
       <CheckoutPage />
@@ -29,7 +30,8 @@ export const Route = createFileRoute("/_authenticated/settings/plano/checkout")(
 
 function CheckoutPage() {
   const { t, locale } = useLocale();
-  const { plan, currency } = Route.useSearch();
+  const { plan } = Route.useSearch();
+  const { currency } = Route.useLoaderData();
   const navigate = useNavigate();
   const { planLabel, data } = useWorkspacePlan();
   const { isSuperAdmin, loading: superAdminLoading } = useIsSuperAdmin();
@@ -43,7 +45,7 @@ function CheckoutPage() {
       return;
     }
     let cancelled = false;
-    void startCheckout({ data: { plan, currency } })
+    void startCheckout({ data: { plan } })
       .then((result) => {
         if (cancelled) return;
         if ("url" in result && result.url) {
@@ -59,7 +61,7 @@ function CheckoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [plan, currency, startCheckout, navigate, isSuperAdmin, superAdminLoading]);
+  }, [plan, startCheckout, navigate, isSuperAdmin, superAdminLoading]);
 
   return (
     <SettingsLayout

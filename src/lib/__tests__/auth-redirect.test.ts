@@ -20,9 +20,6 @@ describe("auth-redirect", () => {
     expect(isProductPlanId("recepcao")).toBe(true);
     expect(isProductPlanId("clinica")).toBe(false);
     expect(checkoutPathForPlan("operacao")).toBe("/settings/plano/checkout?plan=operacao");
-    expect(checkoutPathForPlan("operacao", "eur")).toBe(
-      "/settings/plano/checkout?plan=operacao&currency=eur",
-    );
   });
 
   it("next do convite de afiliado", () => {
@@ -42,9 +39,6 @@ describe("auth-redirect", () => {
       "/settings/plano/checkout?plan=comecar",
     );
     expect(resolveAuthContinuePath(new URLSearchParams("plan=comecar&currency=usd"))).toBe(
-      "/settings/plano/checkout?plan=comecar&currency=usd",
-    );
-    expect(resolveAuthContinuePath(new URLSearchParams("plan=comecar&currency=invalid"))).toBe(
       "/settings/plano/checkout?plan=comecar",
     );
   });

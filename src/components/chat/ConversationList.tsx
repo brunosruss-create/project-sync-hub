@@ -27,6 +27,7 @@ import {
 } from "@/lib/workspace-capabilities";
 import { inboxEmptyCopy, type InboxConnectionDetail } from "@/lib/inbox-connection";
 import { useLocale } from "@/i18n/locale-provider";
+import { useRole } from "@/hooks/use-role";
 
 type Filter = "all" | "mine" | "unassigned" | "resolved";
 
@@ -52,6 +53,7 @@ export function ConversationList({
   connection?: InboxConnectionDetail;
 }) {
   const { t, locale } = useLocale();
+  const { isManager } = useRole();
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
   const [onlyUnread, setOnlyUnread] = React.useState(false);
@@ -201,6 +203,7 @@ export function ConversationList({
           {t("inbox.title")}
         </h2>
         <div className="flex items-center" style={{ gap: 6 }}>
+        {isManager ? (
         <Link
           to="/conversations/broadcast"
           aria-label={t("inbox.broadcast")}
@@ -218,6 +221,7 @@ export function ConversationList({
         >
           <Megaphone size={14} />
         </Link>
+        ) : null}
         <button
           type="button"
           onClick={onNewContact}

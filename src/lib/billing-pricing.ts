@@ -4,8 +4,6 @@ import type { ProductPlanId } from "@/lib/workspace-plan";
 export const BILLING_CURRENCIES = ["brl", "usd", "eur"] as const;
 export type BillingCurrency = (typeof BILLING_CURRENCIES)[number];
 
-export const BILLING_CURRENCY_COOKIE = "chatzen_currency";
-
 export const PLAN_PRICE_MINOR: Record<ProductPlanId, Record<BillingCurrency, number>> = {
   comecar: { brl: 19_700, usd: 3_900, eur: 4_500 },
   recepcao: { brl: 29_700, usd: 6_900, eur: 7_900 },
@@ -62,29 +60,4 @@ export function formatPlanPrice(
     currencyDisplay: "narrowSymbol",
     maximumFractionDigits: 0,
   }).format(PLAN_PRICE_MINOR[plan][currency] / 100);
-}
-
-export function persistBillingCurrency(currency: BillingCurrency): void {
-  if (typeof document === "undefined") return;
-  document.cookie = `${BILLING_CURRENCY_COOKIE}=${currency}; Max-Age=31536000; Path=/; SameSite=Lax`;
-}
-
-export function billingCurrencyFromCookie(
-  cookieHeader: string | null | undefined,
-): BillingCurrency | null {
-  if (!cookieHeader) return null;
-  for (const part of cookieHeader.split(";")) {
-    const [key, ...value] = part.trim().split("=");
-    if (key !== BILLING_CURRENCY_COOKIE) continue;
-    try {
-      return parseBillingCurrency(decodeURIComponent(value.join("=")));
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-export function readPersistedBillingCurrency(): BillingCurrency | null {
-  return typeof document === "undefined" ? null : billingCurrencyFromCookie(document.cookie);
 }
