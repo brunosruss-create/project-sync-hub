@@ -376,7 +376,7 @@ export function ScheduleModal({
     if (pickedContact) return pickedContact;
     if (showAddContact && newContactName.trim()) {
       const phoneE164 =
-        toE164(newContactPhone, newContactPhoneCountry) ?? newContactPhone.trim() || null;
+        (toE164(newContactPhone, newContactPhoneCountry) ?? newContactPhone.trim()) || null;
       const { data, error } = await supabase
         .from("contacts")
         .insert({
