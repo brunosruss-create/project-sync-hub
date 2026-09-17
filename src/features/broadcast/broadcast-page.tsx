@@ -161,15 +161,20 @@ export function BroadcastPage() {
   }, [accountId, channels]);
 
   const recQ = useQuery({
-    queryKey: ["broadcast-recipients", accountId, platform, search],
-    queryFn: () => recipientsFn({ data: { accountId, platform, search } }),
+    queryKey: ["broadcast-recipients", accountId, platform, search, tagFilter],
+    queryFn: () =>
+      recipientsFn({
+        data: {
+          accountId,
+          platform,
+          search,
+          tag: tagFilter.trim() || undefined,
+        },
+      }),
     enabled: Boolean(accountId) && Boolean(stateQ.data?.canSend),
   });
 
-  const recipients = React.useMemo(() => {
-    const rows = (recQ.data?.recipients ?? []) as Recipient[];
-    return tagFilter ? rows.filter((r) => r.tags?.includes(tagFilter)) : rows;
-  }, [recQ.data?.recipients, tagFilter]);
+  const recipients = (recQ.data?.recipients ?? []) as Recipient[];
 
   const visibleIds = React.useMemo(() => visibleRecipientIds(recipients), [recipients]);
   const visibleKey = visibleIds.join(",");
@@ -179,7 +184,7 @@ export function BroadcastPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visibleKey]);
 
-  const tags = [...new Set((recQ.data?.recipients ?? []).flatMap((r) => r.tags ?? []))].sort();
+  const tags = recQ.data?.availableTags ?? [];
   const templates = (tplQ.data?.templates ?? []) as WaTemplate[];
   const approvedTemplates = templates.filter((tpl) =>
     isApprovedMetaTemplateStatus(typeof tpl.status === "string" ? tpl.status : null),
@@ -353,6 +358,7 @@ export function BroadcastPage() {
                   setPlatform(p as Platform);
                   setAccountId(id);
                   setSelected(new Set());
+                  setTagFilter("");
                   setTemplateName("");
                   setTemplateLang("");
                 }}
@@ -596,12 +602,17 @@ export function BroadcastPage() {
               disabled={disabled}
               style={{ ...input, flex: 1, minWidth: 160 }}
             />
-            {tags.length > 0 && (
+            <div style={{ ...label, flex: 1, minWidth: 160 }}>
+              <span>{t("broadcast.filterByTag")}</span>
               <select
                 value={tagFilter}
-                onChange={(e) => setTagFilter(e.target.value)}
-                disabled={disabled}
+                onChange={(e) => {
+                  setTagFilter(e.target.value);
+                  setSelected(new Set());
+                }}
+                disabled={disabled || tags.length === 0}
                 style={input}
+                aria-label={t("broadcast.filterByTag")}
               >
                 <option value="">{t("broadcast.allTags")}</option>
                 {tags.map((tag) => (
@@ -610,7 +621,7 @@ export function BroadcastPage() {
                   </option>
                 ))}
               </select>
-            )}
+            </div>
           </div>
           {platform !== "whatsapp" ? (
             <p style={{ fontSize: 11, color: "var(--text-muted)", margin: 0 }}>
@@ -662,7 +673,12 @@ export function BroadcastPage() {
                     checked={selected.has(r.id)}
                     onChange={() => setSelected((prev) => toggleRecipientId(prev, r.id))}
                   />
-                  <span style={{ fontWeight: 500 }}>{r.name}</span>
+                  <span style={{ fontWeight: 500, flex: 1, minWidth: 0 }}>{r.name || r.identifier}</span>
+                  {r.tags.length > 0 ? (
+                    <span style={{ color: "var(--text-muted)", fontSize: 11 }}>
+                      {r.tags.join(", ")}
+                    </span>
+                  ) : null}
                   <span style={{ color: "var(--text-muted)" }}>{r.identifier}</span>
                 </label>
               ))

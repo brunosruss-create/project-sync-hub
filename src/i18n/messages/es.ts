@@ -27,6 +27,7 @@ export const es: Messages = {
     internalName: "Nombre interno",
     message: "Mensaje",
     searchRecipient: "Buscar destinatario",
+    filterByTag: "Etiqueta del contacto",
     allTags: "Todas las etiquetas",
     selectedCount: "{n} seleccionado(s) de {total}",
     nobody: "Nadie en esta lista.",

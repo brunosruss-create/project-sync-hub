@@ -7,7 +7,13 @@ import {
   loadBroadcastWorkspaceState,
   requireOfficialWhatsAppForBroadcast,
 } from "@/lib/broadcast.server";
-import { BROADCAST_RECIPIENT_LIMIT, mapWhatsAppCloudRecipients } from "@/lib/broadcast-logic";
+import {
+  BROADCAST_RECIPIENT_LIMIT,
+  collectRecipientTags,
+  collectWhatsAppBroadcastTags,
+  mapWhatsAppCloudRecipients,
+  normalizeContactTags,
+} from "@/lib/broadcast-logic";
 import { zernio, ensureZernioProfile } from "@/lib/zernio.server";
 import { requireZernioInboxAccountOfWorkspace } from "@/lib/zernio-tenant.server";
 import { resolveWorkspaceOwnerId } from "@/lib/workspace.server";
@@ -38,6 +44,7 @@ export const listBroadcastRecipients = createServerFn({ method: "POST" })
         accountId: z.string().min(1),
         platform: z.enum(["whatsapp", "instagram", "facebook"]),
         search: z.string().optional(),
+        tag: z.string().max(40).optional(),
       })
       .parse(input),
   )
@@ -54,16 +61,31 @@ export const listBroadcastRecipients = createServerFn({ method: "POST" })
       if (acc.platform !== "whatsapp") {
         throw new Error("Canal não bate com a conta deste workspace.");
       }
-      const { data: contacts, error } = await supabaseAdmin
+      const tag = data.tag?.trim() || undefined;
+
+      const tagsQuery = supabaseAdmin
+        .from("contacts")
+        .select("tags,phone,channel")
+        .eq("owner_user_id", ownerId)
+        .eq("is_archived", false);
+      const tagsResult = await tagsQuery;
+      if (tagsResult.error) throw new Error(tagsResult.error.message);
+      const availableTags = collectWhatsAppBroadcastTags(tagsResult.data ?? []);
+
+      let recipientsQuery = supabaseAdmin
         .from("contacts")
         .select("id,name,phone,channel,tags,kanban_column")
         .eq("owner_user_id", ownerId)
-        .eq("is_archived", false)
-        .eq("channel", "whatsapp_cloud")
+        .eq("is_archived", false);
+      if (tag) recipientsQuery = recipientsQuery.contains("tags", [tag]);
+      const { data: contacts, error } = await recipientsQuery
         .order("name")
         .limit(BROADCAST_RECIPIENT_LIMIT);
       if (error) throw new Error(error.message);
-      return { recipients: mapWhatsAppCloudRecipients(contacts ?? [], data.search) };
+      return {
+        recipients: mapWhatsAppCloudRecipients(contacts ?? [], data.search, tag),
+        availableTags,
+      };
     }
 
     const raw = await zernio.listContacts({
@@ -74,15 +96,21 @@ export const listBroadcastRecipients = createServerFn({ method: "POST" })
       limit: BROADCAST_RECIPIENT_LIMIT,
     });
     const list = Array.isArray(raw?.contacts) ? raw.contacts : [];
+    const mapped = list.map((c: Record<string, unknown>) => ({
+      id: String(c.id),
+      name: String(c.name ?? c.displayIdentifier ?? "Contato"),
+      identifier: String(c.displayIdentifier ?? c.platformIdentifier ?? ""),
+      kind: "contactId" as const,
+      tags: normalizeContactTags(c.tags),
+      stage: null as string | null,
+    }));
+    const tag = data.tag?.trim() || undefined;
+    const recipients = tag
+      ? mapped.filter((r) => r.tags.includes(tag))
+      : mapped;
     return {
-      recipients: list.map((c: Record<string, unknown>) => ({
-        id: String(c.id),
-        name: String(c.name ?? c.displayIdentifier ?? "Contato"),
-        identifier: String(c.displayIdentifier ?? c.platformIdentifier ?? ""),
-        kind: "contactId" as const,
-        tags: (Array.isArray(c.tags) ? c.tags : []) as string[],
-        stage: null as string | null,
-      })),
+      recipients,
+      availableTags: collectRecipientTags(mapped),
     };
   });
 

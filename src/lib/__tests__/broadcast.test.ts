@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyBroadcastWorkspace,
+  collectRecipientTags,
   isApprovedMetaTemplateStatus,
   isWhatsAppCloudBroadcastContact,
   evolutionChannelLabel,
+  mapWhatsAppCloudRecipients,
+  normalizeContactTags,
 } from "@/lib/broadcast-logic";
-import { mapWhatsAppCloudRecipients } from "@/lib/broadcast-logic";
 import {
   allVisibleSelected,
   deselectAllVisible,
@@ -77,27 +79,58 @@ describe("classifyBroadcastWorkspace", () => {
 });
 
 describe("filtro de destinatários WhatsApp", () => {
-  it("só whatsapp_cloud entra", () => {
+  it("WhatsApp com telefone entra; redes sociais não", () => {
     expect(isWhatsAppCloudBroadcastContact({ channel: "whatsapp_cloud", phone: "+5511" })).toBe(true);
     expect(isWhatsAppCloudBroadcastContact({ channel: "whatsapp_evolution", phone: "+5511" })).toBe(
-      false,
+      true,
     );
-    expect(isWhatsAppCloudBroadcastContact({ channel: null, phone: "+5511" })).toBe(false);
+    expect(isWhatsAppCloudBroadcastContact({ channel: null, phone: "+5511" })).toBe(true);
+    expect(isWhatsAppCloudBroadcastContact({ channel: "instagram", phone: "+5511" })).toBe(false);
     expect(isWhatsAppCloudBroadcastContact({ channel: "whatsapp_cloud", phone: "" })).toBe(false);
   });
 
-  it("map descendente ignora Evolution e busca por nome", () => {
+  it("map inclui QR/evolution, ignora IG e busca por nome", () => {
     const rows = mapWhatsAppCloudRecipients(
       [
         { id: "a", name: "Ana", phone: "5511", channel: "whatsapp_cloud", tags: ["vip"] },
-        { id: "b", name: "Bruno", phone: "5522", channel: "whatsapp_evolution" },
+        { id: "b", name: "Bruno", phone: "5522", channel: "whatsapp_evolution", tags: ["vip"] },
         { id: "c", name: "Cida", phone: "5533", channel: "instagram" },
       ],
-      "ana",
+      "bruno",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].id).toBe("b");
+    expect(rows[0].tags).toEqual(["vip"]);
+  });
+
+  it("filtra por tag e normaliza espaços", () => {
+    const rows = mapWhatsAppCloudRecipients(
+      [
+        { id: "a", name: "Ana", phone: "5511", channel: "whatsapp_cloud", tags: [" VIP "] },
+        { id: "b", name: "Bruno", phone: "5522", channel: "whatsapp_cloud", tags: ["outro"] },
+      ],
+      undefined,
+      "VIP",
     );
     expect(rows).toHaveLength(1);
     expect(rows[0].id).toBe("a");
-    expect(rows[0].kind).toBe("phone");
+  });
+});
+
+describe("tags de contato", () => {
+  it("normaliza array e JSON em string", () => {
+    expect(normalizeContactTags(["vip", ""])).toEqual(["vip"]);
+    expect(normalizeContactTags('["a","b"]')).toEqual(["a", "b"]);
+    expect(normalizeContactTags(null)).toEqual([]);
+  });
+
+  it("agrega tags únicas da lista", () => {
+    expect(
+      collectRecipientTags([
+        { tags: ["b", "a"] },
+        { tags: ["a", "c"] },
+      ]),
+    ).toEqual(["a", "b", "c"]);
   });
 });
 

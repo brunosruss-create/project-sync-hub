@@ -25,6 +25,7 @@ export const pt = {
     internalName: "Nome interno",
     message: "Mensagem",
     searchRecipient: "Buscar destinatário",
+    filterByTag: "Tag do contato",
     allTags: "Todas as tags",
     selectedCount: "{n} selecionado(s) de {total}",
     nobody: "Ninguém nesta lista.",

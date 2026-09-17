@@ -27,6 +27,7 @@ export const en: Messages = {
     internalName: "Internal name",
     message: "Message",
     searchRecipient: "Search recipient",
+    filterByTag: "Contact tag",
     allTags: "All tags",
     selectedCount: "{n} selected of {total}",
     nobody: "Nobody in this list.",

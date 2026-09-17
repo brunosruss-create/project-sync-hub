@@ -19,6 +19,7 @@ describe("página de envio em massa sem copy PT solta", () => {
     const page = fs.readFileSync(path.join(ROOT, "src/features/broadcast/broadcast-page.tsx"), "utf8");
     expect(page).toContain('t("broadcast.title")');
     expect(page).toContain('t("broadcast.selectAll")');
+    expect(page).toContain('t("broadcast.filterByTag")');
     expect(page).toContain('t("broadcast.manageTemplates")');
     expect(page).not.toContain('to="/connections"');
     expect(page).not.toContain("Enviar para vários");
