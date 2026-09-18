@@ -361,7 +361,7 @@
 
 /* YouTube Short — LP ES (#produto) */
 .mkt-youtube-short {
-  width: min(340px, calc(100% - 32px));
+  width: min(420px, calc(100% - 32px));
   margin: 0 auto;
   aspect-ratio: 9 / 16;
   border-radius: 20px;
@@ -371,7 +371,26 @@
     0 0 0 1px color-mix(in oklab, var(--mkt-line) 80%, transparent);
   background: #0a0a0a;
 }
-.mkt-youtube-short-frame,
+.mkt-youtube-short-clip {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  background: #000;
+}
+/* Recorte do rodapé “Shorts” (link + progresso) — iframe não permite esconder via API. */
+.mkt-youtube-short-frame {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 100%;
+  height: 118%;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  transform: translateX(-50%);
+  transform-origin: top center;
+}
 .mkt-youtube-short-poster {
   display: block;
   width: 100%;
