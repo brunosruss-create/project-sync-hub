@@ -122,7 +122,11 @@ export function LandingPage({
             <div className="mkt-story">
               {benefits.map((benefit) => (
                 <article
-                  className="mkt-story-row"
+                  className={
+                    locale === "es" && benefit.scene === "conversation"
+                      ? "mkt-story-row is-es-atencion-demo"
+                      : "mkt-story-row"
+                  }
                   id={`beneficio-${benefit.scene}`}
                   key={benefit.title}
                 >
@@ -137,8 +141,8 @@ export function LandingPage({
                   </div>
                   <div className="mkt-story-visual">
                     {locale === "es" && benefit.scene === "conversation" ? (
-                      <div className="mkt-story-demo-embed">
-                        <LiveProductDemo brand={brand} layout="story" />
+                      <div className="mkt-story-product-embed">
+                        <LiveProductDemo brand={brand} />
                       </div>
                     ) : (
                       <BenefitScene scene={benefit.scene} />

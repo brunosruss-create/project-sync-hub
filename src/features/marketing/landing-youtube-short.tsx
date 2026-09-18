@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Play } from "lucide-react";
+import { Play, Volume2 } from "lucide-react";
 import { useLocale } from "@/i18n/locale-provider";
 
 /** Short da LP em espanhol (YouTube). */
@@ -10,10 +10,9 @@ function embedSrc(videoId: string, opts: { autoplay: boolean; mute: boolean }) {
     playsinline: "1",
     rel: "0",
     modestbranding: "1",
-    /** Menos chrome do player; a faixa “Shorts” no rodapé só some com crop ou vídeo self-hosted. */
-    controls: "0",
+    enablejsapi: "1",
+    controls: "1",
     fs: "0",
-    disablekb: "1",
   });
   if (opts.autoplay) params.set("autoplay", "1");
   if (opts.mute) params.set("mute", "1");
@@ -33,6 +32,7 @@ export function LandingYoutubeShort({ videoId }: { videoId: string }) {
   const { t } = useLocale();
   const wrapRef = React.useRef<HTMLDivElement>(null);
   const [embed, setEmbed] = React.useState<EmbedMode>(false);
+  const [soundOn, setSoundOn] = React.useState(false);
 
   React.useEffect(() => {
     const node = wrapRef.current;
@@ -51,27 +51,43 @@ export function LandingYoutubeShort({ videoId }: { videoId: string }) {
   }, [embed]);
 
   const [poster, setPoster] = React.useState(() => posterSrc(videoId));
-  const src =
-    embed === "play"
-      ? embedSrc(videoId, { autoplay: true, mute: false })
-      : embedSrc(videoId, { autoplay: true, mute: true });
+
+  const withSound = soundOn || embed === "play";
+  const src = embedSrc(videoId, { autoplay: true, mute: !withSound });
+  const iframeKey = withSound ? "sound" : "muted";
+
+  const startWithSound = () => {
+    setSoundOn(true);
+    setEmbed("play");
+  };
 
   return (
     <div ref={wrapRef} className="mkt-youtube-short">
       {embed ? (
         <div className="mkt-youtube-short-clip">
           <iframe
+            key={iframeKey}
             className="mkt-youtube-short-frame"
             title={t("marketing.landingVideoTitle")}
             src={src}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           />
+          {!withSound ? (
+            <button
+              type="button"
+              className="mkt-youtube-short-unmute"
+              onClick={() => setSoundOn(true)}
+            >
+              <Volume2 size={18} aria-hidden />
+              {t("marketing.landingVideoUnmute")}
+            </button>
+          ) : null}
         </div>
       ) : (
         <button
           type="button"
           className="mkt-youtube-short-poster"
-          onClick={() => setEmbed("play")}
+          onClick={startWithSound}
           aria-label={t("marketing.landingVideoPlay")}
         >
           <img

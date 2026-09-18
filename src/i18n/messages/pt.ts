@@ -2446,6 +2446,7 @@ export const pt = {
     demoCaption: "Inbox de WhatsApp, Instagram e Facebook — incluído a partir do plano Recepção.",
     landingVideoTitle: "Demonstração da secretária no WhatsApp",
     landingVideoPlay: "Reproduzir vídeo de demonstração",
+    landingVideoUnmute: "Ativar som",
     landingVideoCaption:
       "Veja como ela atende, agenda e confirma no WhatsApp — Instagram e Facebook no mesmo inbox a partir da Recepção.",
     storyKicker: "Da mensagem ao horário confirmado",
