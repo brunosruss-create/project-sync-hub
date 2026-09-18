@@ -63,7 +63,7 @@ function useHtmlLang(locale: UiLocale) {
   }, [locale]);
 }
 
-/** Landing, login, termos — URL canônica, cookie ou idioma do workspace se logado. */
+/** Landing, login, termos — `resolved` manda no idioma (URL/cookie/workspace); logado só herda fuso/moeda do negócio. */
 export function PublicLocaleProvider({
   children,
   forceLocale,
@@ -99,7 +99,7 @@ export function PublicLocaleProvider({
   const value = React.useMemo(() => {
     if (user && wsQ.data) {
       return apiFor(
-        wsQ.data.locale,
+        resolved,
         wsQ.data.timezone,
         wsQ.data.country,
         wsQ.data.serviceCurrency,

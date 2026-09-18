@@ -50,6 +50,8 @@ describe("i18n", () => {
 
   it("resolvePublicLocale: path > workspace > home pt > cookie > query", () => {
     expect(resolvePublicLocale({ search: "?lang=es", pathname: "/en", cookie: "pt" })).toBe("en");
+    expect(resolvePublicLocale({ search: "", pathname: "/es", workspaceLocale: "pt" })).toBe("es");
+    expect(resolvePublicLocale({ search: "", pathname: "/en", workspaceLocale: "pt" })).toBe("en");
     expect(resolvePublicLocale({ search: "?lang=es", pathname: "/", cookie: "pt" })).toBe("pt");
     expect(resolvePublicLocale({ search: "?lang=es", pathname: "/", cookie: null })).toBe("pt");
     expect(resolvePublicLocale({ search: "?lang=es", pathname: "/login", cookie: null })).toBe("es");
