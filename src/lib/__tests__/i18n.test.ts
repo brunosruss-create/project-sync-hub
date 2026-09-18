@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { catalogKeyDiff, formatDate, formatRelative, parseUiLocale, t } from "@/i18n";
-import { publicLocaleHref, resolvePublicLocale } from "@/i18n/public-locale";
+import {
+  publicLocaleHref,
+  redirectHrefForLegacyLangQuery,
+  resolvePublicLocale,
+} from "@/i18n/public-locale";
 import { parseBusinessTimezone, DEFAULT_BUSINESS_TIMEZONE } from "@/i18n/timezones";
 import { defaultMessageText } from "@/lib/message-defaults-i18n";
 import { chatIntroExample, chatLanguageInstruction } from "@/lib/workspace-i18n.server";
@@ -44,19 +48,23 @@ describe("i18n", () => {
     expect(sp).not.toBe(ny);
   });
 
-  it("resolvePublicLocale: path > cookie > query > país > browser", () => {
+  it("resolvePublicLocale: path > workspace > home pt > cookie > query", () => {
     expect(resolvePublicLocale({ search: "?lang=es", pathname: "/en", cookie: "pt" })).toBe("en");
     expect(resolvePublicLocale({ search: "?lang=es", pathname: "/", cookie: "pt" })).toBe("pt");
-    expect(resolvePublicLocale({ search: "?lang=es", pathname: "/", cookie: null })).toBe("es");
-    expect(
-      resolvePublicLocale({ search: "", pathname: "/", cookie: null, geoCountry: "BR" }),
-    ).toBe("pt");
-    expect(resolvePublicLocale({ search: "", pathname: "/", cookie: "es" })).toBe("es");
+    expect(resolvePublicLocale({ search: "?lang=es", pathname: "/", cookie: null })).toBe("pt");
+    expect(resolvePublicLocale({ search: "?lang=es", pathname: "/login", cookie: null })).toBe("es");
+    expect(resolvePublicLocale({ search: "", pathname: "/", cookie: "en" })).toBe("pt");
+    expect(resolvePublicLocale({ search: "", pathname: "/", workspaceLocale: "en" })).toBe("en");
   });
 
   it("publicLocaleHref tira ?lang= e mantém o resto", () => {
     expect(publicLocaleHref("pt", "?lang=en&plan=comecar")).toBe("/?plan=comecar");
     expect(publicLocaleHref("en", "")).toBe("/en");
+  });
+
+  it("redirectHrefForLegacyLangQuery manda ?lang= para /en ou /es", () => {
+    expect(redirectHrefForLegacyLangQuery("/", "?lang=en&plan=comecar")).toBe("/en?plan=comecar");
+    expect(redirectHrefForLegacyLangQuery("/", "?lang=pt")).toBe("/");
   });
 
   it("fuso inválido cai em São Paulo", () => {

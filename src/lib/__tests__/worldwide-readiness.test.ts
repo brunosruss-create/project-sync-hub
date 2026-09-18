@@ -193,17 +193,13 @@ describe("prontidão mundial — preço, moeda e checkout", () => {
 });
 
 describe("prontidão mundial — idioma da landing", () => {
-  it("path /en|/es manda; cookie vence ?lang=; país ajuda 1ª visita", () => {
+  it("home / estável em pt; workspace logado manda; /en /es explícitos", () => {
     expect(resolvePublicLocale({ search: "?lang=es", pathname: "/en", cookie: "pt" })).toBe("en");
     expect(resolvePublicLocale({ search: "?lang=en", pathname: "/", cookie: "pt" })).toBe("pt");
     expect(resolvePublicLocale({ search: "", pathname: "/en", cookie: "pt" })).toBe("en");
-    expect(resolvePublicLocale({ search: "", pathname: "/", cookie: "es" })).toBe("es");
-    expect(
-      resolvePublicLocale({ search: "?lang=en", pathname: "/", cookie: null, geoCountry: "BR" }),
-    ).toBe("en");
-    expect(
-      resolvePublicLocale({ search: "", pathname: "/", cookie: null, geoCountry: "BR" }),
-    ).toBe("pt");
+    expect(resolvePublicLocale({ search: "", pathname: "/", cookie: "es" })).toBe("pt");
+    expect(resolvePublicLocale({ search: "?lang=en", pathname: "/", cookie: null })).toBe("pt");
+    expect(resolvePublicLocale({ search: "", pathname: "/", workspaceLocale: "en" })).toBe("en");
   });
 
   it("idioma desconhecido cai no português em vez de quebrar", () => {

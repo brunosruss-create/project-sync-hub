@@ -113,14 +113,14 @@ export function localeFromCountry(country: string | null | undefined): UiLocale 
 }
 
 /**
- * path /en|/es > cookie (escolha salva) > ?lang= (link de campanha) >
- * país (1ª visita) > idioma do browser > pt.
+ * Anônimo: /en|/es > home `/` = pt > cookie > ?lang= > pt.
+ * Logado: /en|/es > workspaceLocale > home `/` = pt > cookie > ?lang= > pt.
  */
 export function resolvePublicLocale(input?: {
   search?: string;
   cookie?: string | null;
   pathname?: string;
-  geoCountry?: string | null;
+  workspaceLocale?: UiLocale | null;
 }): UiLocale {
   const search =
     input?.search ?? (typeof window === "undefined" ? "" : window.location.search);
@@ -134,17 +134,33 @@ export function resolvePublicLocale(input?: {
   const fromPath = localeFromPathname(pathname);
   if (fromPath) return fromPath;
 
+  const ws = input?.workspaceLocale;
+  if (ws && isUiLocale(ws)) return ws;
+
+  if (pathname === "/" || pathname === "") return "pt";
+
   if (isUiLocale(cookie)) return cookie;
 
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   const fromQuery = params.get(PUBLIC_LOCALE_QUERY);
   if (isUiLocale(fromQuery)) return fromQuery;
 
-  const geo = input?.geoCountry !== undefined ? input.geoCountry : readGeoCountryHint();
-  const fromCountry = localeFromCountry(geo);
-  if (fromCountry) return fromCountry;
+  return "pt";
+}
 
-  return detectBrowserLocale();
+/** Campanhas legadas `/?lang=en` → `/en` (preserva plan, afiliado, etc.). */
+export function redirectHrefForLegacyLangQuery(pathname: string, search: string): string | null {
+  if (pathname !== "/" && pathname !== "") return null;
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const lang = params.get(PUBLIC_LOCALE_QUERY);
+  if (!lang) return null;
+  params.delete(PUBLIC_LOCALE_QUERY);
+  const rest = params.toString();
+  if (lang === "pt" || !isUiLocale(lang)) {
+    return rest ? `/?${rest}` : "/";
+  }
+  const base = publicHomePath(lang);
+  return rest ? `${base}?${rest}` : base;
 }
 
 export function persistPublicLocale(locale: UiLocale) {

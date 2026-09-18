@@ -19,6 +19,8 @@ import {
 } from "@/lib/service-currency";
 import { getWorkspaceUiLocale } from "@/i18n/i18n.functions";
 import { resolvePublicLocale } from "@/i18n/public-locale";
+import { useAuth } from "@/hooks/use-auth";
+import { usePublicHomeRedirects } from "@/features/marketing/use-public-home-redirects";
 
 export type LocaleApi = {
   locale: UiLocale;
@@ -61,7 +63,7 @@ function useHtmlLang(locale: UiLocale) {
   }, [locale]);
 }
 
-/** Landing, login, termos — cookie / URL / browser. Sem workspace. */
+/** Landing, login, termos — URL canônica, cookie ou idioma do workspace se logado. */
 export function PublicLocaleProvider({
   children,
   forceLocale,
@@ -71,34 +73,41 @@ export function PublicLocaleProvider({
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const searchStr = useRouterState({ select: (s) => s.location.searchStr ?? "" });
-  const [geoTick, setGeoTick] = React.useState(0);
-  React.useEffect(() => {
-    const onHint = () => setGeoTick((n) => n + 1);
-    window.addEventListener("chatzen:geo-country-hint", onHint);
-    return () => window.removeEventListener("chatzen:geo-country-hint", onHint);
-  }, []);
-  const [locale, setLocale] = React.useState<UiLocale>(
-    () =>
-      forceLocale ??
-      resolvePublicLocale({
-        pathname,
-        search: searchStr ? `?${searchStr.replace(/^\?/, "")}` : "",
-      }),
-  );
+  const search = searchStr ? `?${searchStr.replace(/^\?/, "")}` : "";
+  const { user, loading: authLoading } = useAuth();
+  const fetchFn = useServerFn(getWorkspaceUiLocale);
+  const wsQ = useQuery({
+    queryKey: ["workspace-ui-locale-public"],
+    queryFn: () => fetchFn(),
+    enabled: Boolean(user) && !authLoading,
+    staleTime: 30_000,
+  });
 
-  React.useEffect(() => {
-    const next =
-      forceLocale ??
-      resolvePublicLocale({
-        pathname,
-        search: searchStr ? `?${searchStr.replace(/^\?/, "")}` : "",
-      });
-    setLocale(next);
-  }, [forceLocale, pathname, searchStr, geoTick]);
+  const workspaceLocale = user ? wsQ.data?.locale : null;
+  usePublicHomeRedirects(user ? workspaceLocale : null);
 
-  useHtmlLang(locale);
+  const resolved =
+    forceLocale ??
+    resolvePublicLocale({
+      pathname,
+      search,
+      workspaceLocale,
+    });
 
-  const value = React.useMemo(() => apiFor(locale, DEFAULT_BUSINESS_TIMEZONE), [locale]);
+  useHtmlLang(resolved);
+
+  const value = React.useMemo(() => {
+    if (user && wsQ.data) {
+      return apiFor(
+        wsQ.data.locale,
+        wsQ.data.timezone,
+        wsQ.data.country,
+        wsQ.data.serviceCurrency,
+      );
+    }
+    return apiFor(resolved, DEFAULT_BUSINESS_TIMEZONE);
+  }, [user, wsQ.data, resolved]);
+
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 

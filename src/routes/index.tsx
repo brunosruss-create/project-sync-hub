@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { LandingPage } from "@/features/marketing/landing-page";
+import { landingSeo } from "@/features/marketing/landing-i18n";
 import { persistReferralFromSearch } from "@/lib/affiliate-commission";
 import { getSuggestedBillingCurrency } from "@/lib/billing-currency.functions";
 import { getPublicMetaPixel } from "@/lib/meta-ads-public.functions";
@@ -8,6 +9,12 @@ import { getPlatformBrand } from "@/lib/platform-brand.functions";
 import { getPublicChatzenSalesWhatsApp } from "@/lib/chatzen-sales-whatsapp.functions";
 
 export const Route = createFileRoute("/")({
+  head: () => {
+    const seo = landingSeo("pt");
+    return {
+      meta: [{ title: seo.title }, { name: "description", content: seo.description }],
+    };
+  },
   loader: async () => {
     const [brand, meta, billing, salesWa] = await Promise.all([
       getPlatformBrand(),
