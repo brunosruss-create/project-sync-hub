@@ -45,6 +45,7 @@ import { Route as AuthenticatedContentComposeRouteImport } from './routes/_authe
 import { Route as AuthenticatedConversationsBroadcastRouteImport } from './routes/_authenticated.conversations.broadcast'
 import { Route as AuthenticatedSettingsBillingRouteImport } from './routes/_authenticated.settings.billing'
 import { Route as AuthenticatedSettingsDepartmentsRouteImport } from './routes/_authenticated.settings.departments'
+import { Route as AuthenticatedSettingsKnowledgeRouteImport } from './routes/_authenticated.settings.knowledge'
 import { Route as AuthenticatedSettingsMessagesRouteImport } from './routes/_authenticated.settings.messages'
 import { Route as AuthenticatedSettingsPlanoRouteImport } from './routes/_authenticated.settings.plano'
 import { Route as AuthenticatedSettingsProfessionalsRouteImport } from './routes/_authenticated.settings.professionals'
@@ -273,6 +274,12 @@ const AuthenticatedSettingsDepartmentsRoute =
   AuthenticatedSettingsDepartmentsRouteImport.update({
     id: '/settings/departments',
     path: '/settings/departments',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSettingsKnowledgeRoute =
+  AuthenticatedSettingsKnowledgeRouteImport.update({
+    id: '/settings/knowledge',
+    path: '/settings/knowledge',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedSettingsMessagesRoute =
@@ -546,6 +553,7 @@ export interface FileRoutesByFullPath {
   '/conversations/broadcast': typeof AuthenticatedConversationsBroadcastRoute
   '/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/settings/departments': typeof AuthenticatedSettingsDepartmentsRoute
+  '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/settings/messages': typeof AuthenticatedSettingsMessagesRoute
   '/settings/plano': typeof AuthenticatedSettingsPlanoRouteWithChildren
   '/settings/professionals': typeof AuthenticatedSettingsProfessionalsRoute
@@ -621,6 +629,7 @@ export interface FileRoutesByTo {
   '/conversations/broadcast': typeof AuthenticatedConversationsBroadcastRoute
   '/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/settings/departments': typeof AuthenticatedSettingsDepartmentsRoute
+  '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/settings/messages': typeof AuthenticatedSettingsMessagesRoute
   '/settings/professionals': typeof AuthenticatedSettingsProfessionalsRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -696,6 +705,7 @@ export interface FileRoutesById {
   '/_authenticated/conversations/broadcast': typeof AuthenticatedConversationsBroadcastRoute
   '/_authenticated/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/_authenticated/settings/departments': typeof AuthenticatedSettingsDepartmentsRoute
+  '/_authenticated/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/_authenticated/settings/messages': typeof AuthenticatedSettingsMessagesRoute
   '/_authenticated/settings/plano': typeof AuthenticatedSettingsPlanoRouteWithChildren
   '/_authenticated/settings/professionals': typeof AuthenticatedSettingsProfessionalsRoute
@@ -775,6 +785,7 @@ export interface FileRouteTypes {
     | '/conversations/broadcast'
     | '/settings/billing'
     | '/settings/departments'
+    | '/settings/knowledge'
     | '/settings/messages'
     | '/settings/plano'
     | '/settings/professionals'
@@ -850,6 +861,7 @@ export interface FileRouteTypes {
     | '/conversations/broadcast'
     | '/settings/billing'
     | '/settings/departments'
+    | '/settings/knowledge'
     | '/settings/messages'
     | '/settings/professionals'
     | '/settings/profile'
@@ -924,6 +936,7 @@ export interface FileRouteTypes {
     | '/_authenticated/conversations/broadcast'
     | '/_authenticated/settings/billing'
     | '/_authenticated/settings/departments'
+    | '/_authenticated/settings/knowledge'
     | '/_authenticated/settings/messages'
     | '/_authenticated/settings/plano'
     | '/_authenticated/settings/professionals'
@@ -1243,6 +1256,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/departments'
       fullPath: '/settings/departments'
       preLoaderRoute: typeof AuthenticatedSettingsDepartmentsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/settings/knowledge': {
+      id: '/_authenticated/settings/knowledge'
+      path: '/settings/knowledge'
+      fullPath: '/settings/knowledge'
+      preLoaderRoute: typeof AuthenticatedSettingsKnowledgeRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/settings/messages': {
@@ -1702,6 +1722,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedConversationsBroadcastRoute: typeof AuthenticatedConversationsBroadcastRoute
   AuthenticatedSettingsBillingRoute: typeof AuthenticatedSettingsBillingRoute
   AuthenticatedSettingsDepartmentsRoute: typeof AuthenticatedSettingsDepartmentsRoute
+  AuthenticatedSettingsKnowledgeRoute: typeof AuthenticatedSettingsKnowledgeRoute
   AuthenticatedSettingsMessagesRoute: typeof AuthenticatedSettingsMessagesRoute
   AuthenticatedSettingsPlanoRoute: typeof AuthenticatedSettingsPlanoRouteWithChildren
   AuthenticatedSettingsProfessionalsRoute: typeof AuthenticatedSettingsProfessionalsRoute
@@ -1732,6 +1753,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedConversationsBroadcastRoute,
   AuthenticatedSettingsBillingRoute: AuthenticatedSettingsBillingRoute,
   AuthenticatedSettingsDepartmentsRoute: AuthenticatedSettingsDepartmentsRoute,
+  AuthenticatedSettingsKnowledgeRoute: AuthenticatedSettingsKnowledgeRoute,
   AuthenticatedSettingsMessagesRoute: AuthenticatedSettingsMessagesRoute,
   AuthenticatedSettingsPlanoRoute: AuthenticatedSettingsPlanoRouteWithChildren,
   AuthenticatedSettingsProfessionalsRoute:

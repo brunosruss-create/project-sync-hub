@@ -22,6 +22,7 @@ const TITLE_KEYS: Record<string, MessageKey> = {
   "super-admin": "chrome.titles.superAdmin",
   profile: "chrome.titles.profile",
   workspace: "chrome.titles.workspace",
+  knowledge: "chrome.titles.knowledge",
   team: "chrome.titles.team",
   departments: "chrome.titles.departments",
   whatsapp: "chrome.titles.whatsapp",

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 
 import { ManagerOnly } from "@/components/manager-only";
+import { HintCallout } from "@/components/field-hint";
+import { MAX_AI_CUSTOM_QUESTIONS } from "@/features/settings/workspace/workspace-types";
 import { SettingsLayout } from "@/features/settings/settings-layout";
 import { TimeSelect } from "@/components/time-select";
 import { Card } from "@/components/ui/card";
@@ -225,8 +227,11 @@ function AIAgentPage() {
   };
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      updateConfigFn({
+    mutationFn: () => {
+      if (customQuestions.length > MAX_AI_CUSTOM_QUESTIONS) {
+        throw new Error(t("aiAgent.customQuestionsLimit"));
+      }
+      return updateConfigFn({
         data: {
           ai_enabled: active,
           ai_assistant_name: name,
@@ -260,7 +265,8 @@ function AIAgentPage() {
           followup_on_no_show: followupOnNoShow,
           followup_respect_ai_hours: followupRespectAiHours,
         },
-      }),
+      });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["workspace-ai-config"] });
       qc.invalidateQueries({ queryKey: ["workspace-profile"] });
@@ -291,11 +297,23 @@ function AIAgentPage() {
   };
 
   const addCustomQuestion = () => {
+    if (customQuestions.length >= MAX_AI_CUSTOM_QUESTIONS) {
+      toast.error(t("aiAgent.customQuestionsLimit"));
+      return;
+    }
     const v = cqInput.trim();
     if (!v) return;
     if (!customQuestions.includes(v)) setCustomQuestions([...customQuestions, v]);
     setCqInput("");
   };
+
+  const customQuestionsAtLimit = customQuestions.length >= MAX_AI_CUSTOM_QUESTIONS;
+
+  const linkStyle = {
+    fontWeight: 600,
+    color: "var(--brand-400)",
+    textDecoration: "none",
+  } as const;
 
   const toggleService = (id: string) =>
     setEnabledServices((arr) =>
@@ -396,6 +414,14 @@ function AIAgentPage() {
           ))}
         </div>
       </Card>
+
+      <HintCallout>
+        {t("aiAgent.faqCalloutBefore")}{" "}
+        <Link to="/settings/knowledge" style={linkStyle}>
+          {t("aiAgent.faqCalloutLink")}
+        </Link>
+        {t("aiAgent.faqCalloutAfter")}
+      </HintCallout>
 
       {/* PERSONALIDADE */}
       <Section title={t("aiAgent.personality")}>
@@ -551,6 +577,22 @@ function AIAgentPage() {
 
           <div style={{ marginTop: 16 }}>
             <Field label={t("aiAgent.customQuestions")}>
+              <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 8, fontWeight: 400 }}>
+                {t("aiAgent.customQuestionsHint")}
+              </p>
+              <div
+                style={{
+                  fontSize: 12,
+                  color: "var(--text-muted)",
+                  marginBottom: 8,
+                  fontWeight: 400,
+                }}
+              >
+                {t("aiAgent.customQuestionsCounter", {
+                  current: customQuestions.length,
+                  max: MAX_AI_CUSTOM_QUESTIONS,
+                })}
+              </div>
               <div
                 className="flex flex-wrap gap-1"
                 style={{
@@ -589,6 +631,7 @@ function AIAgentPage() {
                 ))}
                 <input
                   value={cqInput}
+                  disabled={customQuestionsAtLimit}
                   onChange={(e) => setCqInput(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -596,7 +639,7 @@ function AIAgentPage() {
                       addCustomQuestion();
                     }
                   }}
-                  placeholder="ex.: como prefere ser chamado?"
+                  placeholder={t("aiAgent.customPh")}
                   style={{
                     flex: 1,
                     minWidth: 120,
@@ -608,12 +651,27 @@ function AIAgentPage() {
                   }}
                 />
               </div>
+              {customQuestionsAtLimit && (
+                <p style={{ fontSize: 12, color: "var(--danger)", marginTop: 8 }}>
+                  {t("aiAgent.customQuestionsLimit")}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={addCustomQuestion}
-                style={{ ...btnSecondary, height: 30, padding: "0 10px", fontSize: 12, marginTop: 8, alignSelf: "flex-start" }}
+                disabled={customQuestionsAtLimit}
+                style={{
+                  ...btnSecondary,
+                  height: 30,
+                  padding: "0 10px",
+                  fontSize: 12,
+                  marginTop: 8,
+                  alignSelf: "flex-start",
+                  opacity: customQuestionsAtLimit ? 0.5 : 1,
+                  cursor: customQuestionsAtLimit ? "not-allowed" : "pointer",
+                }}
               >
-                + Adicionar
+                + {t("common.add")}
               </button>
             </Field>
           </div>

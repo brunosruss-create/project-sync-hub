@@ -94,6 +94,7 @@ export const en: Messages = {
     account: "Account",
     profile: "Profile",
     workspace: "Business",
+    knowledge: "Business FAQ",
     aiAgent: "AI agent",
     people: "People",
     team: "Agents",
@@ -318,6 +319,7 @@ export const en: Messages = {
       superAdmin: "Super Admin",
       profile: "Profile",
       workspace: "Business",
+      knowledge: "Business FAQ",
       team: "Agents",
       departments: "Departments",
       whatsapp: "WhatsApp",
@@ -361,7 +363,10 @@ export const en: Messages = {
   },
   workspace: {
     title: "Business",
-    description: "Identity, hours and automatic messages for your workspace.",
+    description: "Identity, region, contact and opening hours for your workspace.",
+    regionAndLocale: "Region & language",
+    regionAndLocaleHint:
+      "Country, currency and time zone affect phone, scheduling and prices. Panel and assistant languages save instantly.",
     localeLabel: "Panel language",
     localeHint:
       "Applies to the whole workspace. Changes immediately — you don't need to save the rest of the form.",
@@ -379,7 +384,9 @@ export const en: Messages = {
     changeLogo: "Change logo",
     contact: "Contact",
     contactHint:
-      "The assistant can share this when a customer asks (address, website, phone, and the general facts below). Keep it current — you control whether she may share it in AI agent → Behavior.",
+      "Address, website and phone can be shared when a customer asks. Keep them current — Business FAQ defines what the assistant may claim; AI agent → Behavior controls whether she may share contact details.",
+    welcomeMessagesHintBefore: "CSAT, reminders and other automatic copy live under",
+    welcomeMessagesHintAfter: ". The message below is only for the first contact.",
     cep: "Postal code",
     postalCode: "Postal code",
     region: "State / region",
@@ -408,7 +415,7 @@ export const en: Messages = {
     generalInfoHint:
       "The assistant answers these when a customer asks (e.g. “do you have parking?”). Leave blank or remove (×) what doesn't apply — she never invents or denies what you didn't tell her.",
     generalInfoEmpty: "No suggested facts for your segment yet — add from the catalog below.",
-    customInfo: "Custom facts",
+    customInfo: "Your yes/no questions",
     customInfoEmpty: "No custom facts yet.",
     customInfoPlaceholder: "e.g. Do you have a storefront?",
     customInfoNote: "Optional detail (the assistant uses this in the reply)",
@@ -431,6 +438,27 @@ export const en: Messages = {
       en: "English",
       es: "Español",
     },
+  },
+  settingsKnowledge: {
+    title: "Business FAQ",
+    description:
+      "Ready answers when customers ask on WhatsApp — the assistant won't make up what you didn't add.",
+    introBefore: "Address, phone and website come from",
+    introMiddle: "To allow or block sharing contact details and these answers, use",
+    introAfter: ".",
+    aiBehaviorLink: "AI agent → Behavior",
+    compareTitle: "This screen vs AI agent",
+    compareFaq:
+      "Business FAQ: what to say when customers ask (parking, warranty, plans…).",
+    compareAgent:
+      "AI agent: turn the assistant on or off, tone, when she replies, what to ask before booking, and handoffs.",
+    compareAgentLink: "Open AI agent",
+    saved: "Business FAQ saved",
+    saveNeedsBusiness: "Set business name and segment under Business before saving.",
+    customFactsLimit:
+      "You can add up to 20 custom questions. Remove one to add another.",
+    customFactsCounter: "{current} of {max} custom questions",
+    customFactsLimitHint: "Limit of 20 custom questions (in addition to the catalog above).",
   },
   profile: {
     title: "Profile",
@@ -1225,7 +1253,15 @@ export const en: Messages = {
       "With 1 active staff member the AI already assumes. With 2+, turn on if you want the AI to ask 'with which staff member?' when the customer doesn't name anyone. Off, the AI only talks about staff when the customer asks by name.",
     shareBusiness: "Can the AI share business details when asked?",
     shareBusinessHint:
-      "When on, the AI uses Settings → Business to answer questions like 'where are you?', 'what's the phone?', 'do you have a site?', 'is there parking?', 'do you take PIX?'. Turn off if you'd rather those details not go out on WhatsApp.",
+      "When on, the assistant uses Business (address, phone, website) and Business FAQ (parking, warranty, payment methods…) when customers ask. Turn off if you'd rather those details not go out on WhatsApp.",
+    faqCalloutBefore: "Add facts about your business under",
+    faqCalloutLink: "Business FAQ",
+    faqCalloutAfter:
+      ". The toggle above controls whether address, phone, website and those answers can be shared on WhatsApp.",
+    customQuestionsHint:
+      "Questions the assistant asks the customer (before quoting or booking) — not the same as Business FAQ, which answers when they ask.",
+    customQuestionsLimit: "You can add up to 20 questions. Remove one to add another.",
+    customQuestionsCounter: "{current} of {max} questions to the customer",
     maxQuestions: "Max questions per message (recommended: 1)",
     collectTitle: "Information to collect before booking",
     collectLabel: "Information the AI should collect before quoting/booking",

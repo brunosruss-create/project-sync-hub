@@ -95,6 +95,7 @@ export const es: Messages = {
     account: "Cuenta",
     profile: "Perfil",
     workspace: "Negocio",
+    knowledge: "FAQ del negocio",
     aiAgent: "Agente de IA",
     people: "Personas",
     team: "Agentes",
@@ -319,6 +320,7 @@ export const es: Messages = {
       superAdmin: "Super Admin",
       profile: "Perfil",
       workspace: "Negocio",
+      knowledge: "FAQ del negocio",
       team: "Agentes",
       departments: "Departamentos",
       whatsapp: "WhatsApp",
@@ -362,7 +364,10 @@ export const es: Messages = {
   },
   workspace: {
     title: "Negocio",
-    description: "Identidad, horarios y mensajes automáticos de tu workspace.",
+    description: "Identidad, región, contacto y horario de atención del workspace.",
+    regionAndLocale: "Región e idioma",
+    regionAndLocaleHint:
+      "País, moneda y zona horaria afectan teléfono, agenda y precios. Los idiomas del panel y de la asistente se guardan al instante.",
     localeLabel: "Idioma del panel",
     localeHint:
       "Vale para todo el workspace. Cambia al instante — no hace falta guardar el resto del formulario.",
@@ -380,7 +385,9 @@ export const es: Messages = {
     changeLogo: "Cambiar logo",
     contact: "Contacto",
     contactHint:
-      "La asistente puede dar estos datos cuando el cliente pregunte (dirección, sitio, teléfono y los datos generales abajo). Mantenlos al día — tú decides si ella puede compartirlos en Agente de IA → Comportamiento.",
+      "Dirección, sitio y teléfono pueden darse cuando el cliente pregunte. Mantenlos al día — en FAQ del negocio defines qué puede afirmar la asistente; en Agente de IA → Comportamiento, si puede divulgar contacto.",
+    welcomeMessagesHintBefore: "CSAT, recordatorios y otros textos automáticos están en",
+    welcomeMessagesHintAfter: ". El mensaje de abajo es solo el del primer contacto.",
     cep: "Código postal",
     postalCode: "Código postal",
     region: "Estado / región",
@@ -409,7 +416,7 @@ export const es: Messages = {
     generalInfoHint:
       "La asistente responde esto cuando el cliente pregunta (ej.: “¿tienen estacionamiento?”). Déjalo en blanco o quita (×) lo que no aplique — ella no inventa ni niega lo que no le dijiste.",
     generalInfoEmpty: "Aún no hay datos sugeridos para tu segmento — agrégalos del catálogo abajo.",
-    customInfo: "Datos personalizados",
+    customInfo: "Tus preguntas (sí/no)",
     customInfoEmpty: "Aún no hay datos personalizados.",
     customInfoPlaceholder: "Ej.: ¿Tienen local físico?",
     customInfoNote: "Detalle opcional (la asistente lo usa en la respuesta)",
@@ -432,6 +439,27 @@ export const es: Messages = {
       en: "English",
       es: "Español",
     },
+  },
+  settingsKnowledge: {
+    title: "FAQ del negocio",
+    description:
+      "Respuestas cuando el cliente pregunta por WhatsApp — la asistente no inventa lo que no cargaste.",
+    introBefore: "Dirección, teléfono y sitio vienen de",
+    introMiddle: "Para permitir o bloquear divulgar contacto y estas respuestas, usa",
+    introAfter: ".",
+    aiBehaviorLink: "Agente de IA → Comportamiento",
+    compareTitle: "Esta pantalla vs Agente de IA",
+    compareFaq:
+      "FAQ del negocio: qué responder cuando el cliente pregunta (estacionamiento, garantía, planes…).",
+    compareAgent:
+      "Agente de IA: activar o pausar la asistente, tono, horario en que responde, qué preguntar antes de agendar y transferencias.",
+    compareAgentLink: "Abrir Agente de IA",
+    saved: "FAQ del negocio guardada",
+    saveNeedsBusiness: "Completa nombre y segmento en Negocio antes de guardar.",
+    customFactsLimit:
+      "Puedes cargar hasta 20 preguntas personalizadas. Quita una para agregar otra.",
+    customFactsCounter: "{current} de {max} preguntas personalizadas",
+    customFactsLimitHint: "Límite de 20 preguntas personalizadas (además del catálogo de arriba).",
   },
   profile: {
     title: "Perfil",
@@ -1229,7 +1257,15 @@ export const es: Messages = {
       "Con 1 profesional activo la IA ya asume sola. Con 2+, actívalo si quieres que pregunte '¿con qué profesional?' cuando el cliente no cite nombre. Apagada, la IA solo habla de profesional cuando el cliente pregunta por el nombre.",
     shareBusiness: "¿La IA puede informar datos del negocio cuando le preguntan?",
     shareBusinessHint:
-      "Cuando está encendida, la IA usa Configuración → Negocio para responder preguntas tipo '¿dónde queda?', '¿cuál es el teléfono?', '¿tienen sitio?', '¿hay estacionamiento?', '¿aceptan PIX?'. Apágala si prefieres que esos datos no salgan por WhatsApp.",
+      "Cuando está encendida, la asistente usa Negocio (dirección, teléfono, sitio) y FAQ del negocio (estacionamiento, garantía, formas de pago…) cuando el cliente pregunta. Apágala si prefieres que esos datos no salgan por WhatsApp.",
+    faqCalloutBefore: "Carga datos del negocio en",
+    faqCalloutLink: "FAQ del negocio",
+    faqCalloutAfter:
+      ". El interruptor de arriba controla si dirección, teléfono, sitio y estas respuestas pueden compartirse por WhatsApp.",
+    customQuestionsHint:
+      "Preguntas que la asistente hace al cliente (antes de cotizar o agendar) — no confundir con FAQ del negocio, que son respuestas cuando el cliente pregunta.",
+    customQuestionsLimit: "Puedes cargar hasta 20 preguntas. Quita una para agregar otra.",
+    customQuestionsCounter: "{current} de {max} preguntas al cliente",
     maxQuestions: "Máximo de preguntas por mensaje (recomendado: 1)",
     collectTitle: "Información a recolectar antes de agendar",
     collectLabel: "Información que la IA debe recolectar antes de cotizar/agendar",

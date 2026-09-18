@@ -23,17 +23,19 @@ function source(rel: string): string {
   return fs.readFileSync(path.join(ROOT, rel), "utf8");
 }
 
-const WORKSPACE = "src/routes/_authenticated.settings.workspace.tsx";
+const WORKSPACE_FORM = "src/features/settings/workspace/workspace-business-form.tsx";
+const WORKSPACE_HOOK = "src/features/settings/workspace/use-workspace-business.ts";
 const ONBOARDING = "src/features/onboarding/onboarding-wizard.tsx";
 const NEW_CONTACT = "src/features/inbox/new-contact-modal.tsx";
 const SCHEDULE = "src/features/inbox/schedule-modal.tsx";
 
 describe("campos brasileiros ficam atrás do país", () => {
   it("settings do workspace condiciona CEP, UF e CPF/CNPJ", () => {
-    const code = source(WORKSPACE);
-    expect(code).toContain("isBrazil");
+    const code = source(WORKSPACE_FORM);
+    const hook = source(WORKSPACE_HOOK);
+    expect(code).toContain("brazil");
     // CEP (autocompletado pelo ViaCEP), documento e UF de 2 letras só no Brasil.
-    expect(code).toContain("viacep.com.br");
+    expect(hook).toContain("viacep.com.br");
     expect(code).toMatch(
       /\{brazil \? \([\s\S]{0,300}workspace\.cep[\s\S]{0,800}workspace\.postalCode/,
     );
@@ -52,7 +54,7 @@ describe("campos brasileiros ficam atrás do país", () => {
   });
 
   it("os dois formulários pedem telefone sem máscara fixa do Brasil", () => {
-    for (const rel of [WORKSPACE, ONBOARDING]) {
+    for (const rel of [WORKSPACE_FORM, ONBOARDING]) {
       const code = source(rel);
       expect(code).toContain("phonePlaceholder(country)");
       expect(code).not.toContain('placeholder="(11)');

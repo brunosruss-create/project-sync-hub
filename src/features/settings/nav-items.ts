@@ -9,6 +9,7 @@ import {
   Zap,
   CreditCard,
   LifeBuoy,
+  BookOpen,
 } from "lucide-react";
 import type { MessageKey } from "@/i18n";
 
@@ -25,6 +26,7 @@ export const SETTINGS_ITEMS: SettingsEntry[] = [
   { kind: "section", labelKey: "settingsNav.account" },
   { kind: "item", labelKey: "settingsNav.profile", to: "/settings/profile", icon: UserIcon },
   { kind: "item", labelKey: "settingsNav.workspace", to: "/settings/workspace", icon: Building2 },
+  { kind: "item", labelKey: "settingsNav.knowledge", to: "/settings/knowledge", icon: BookOpen },
   { kind: "item", labelKey: "settingsNav.aiAgent", to: "/ai-agent", icon: Bot },
   { kind: "section", labelKey: "settingsNav.people" },
   { kind: "item", labelKey: "settingsNav.team", to: "/settings/team", icon: Users },
