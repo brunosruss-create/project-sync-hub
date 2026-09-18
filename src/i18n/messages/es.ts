@@ -2451,6 +2451,10 @@ export const es: Messages = {
     proof3: "Confirma y recuerda",
     proof4: "Pasa a tu equipo",
     demoCaption: "Inbox de WhatsApp, Instagram y Facebook — incluido desde Recepción.",
+    landingVideoTitle: "Demostración de la asistente en WhatsApp",
+    landingVideoPlay: "Reproducir video de demostración",
+    landingVideoCaption:
+      "Así atiende, agenda y confirma en WhatsApp — Instagram y Facebook en el mismo inbox desde Recepción.",
     storyKicker: "Del mensaje al horario confirmado",
     storyTitle: "Lo que hace sola, del “hola” al recordatorio.",
     storyLead:

@@ -14,6 +14,10 @@ import {
 } from "@/features/marketing/landing-i18n";
 import { BenefitScene, LiveProductDemo } from "@/features/marketing/live-product-demo";
 import {
+  LandingYoutubeShort,
+  LANDING_YOUTUBE_SHORT_ES,
+} from "@/features/marketing/landing-youtube-short";
+import {
   bindMarketingAnchors,
   MarketingFooter,
   MarketingHeader,
@@ -94,8 +98,17 @@ export function LandingPage({
         </section>
 
         <section id="produto" className="mkt-product-wrap">
-          <LiveProductDemo brand={brand} />
-          <p className="mkt-demo-caption">{t("marketing.demoCaption")}</p>
+          {locale === "es" ? (
+            <>
+              <LandingYoutubeShort videoId={LANDING_YOUTUBE_SHORT_ES} />
+              <p className="mkt-demo-caption">{t("marketing.landingVideoCaption")}</p>
+            </>
+          ) : (
+            <>
+              <LiveProductDemo brand={brand} />
+              <p className="mkt-demo-caption">{t("marketing.demoCaption")}</p>
+            </>
+          )}
         </section>
 
         <section id="como-funciona" className="mkt-section">
@@ -123,7 +136,13 @@ export function LandingPage({
                     </div>
                   </div>
                   <div className="mkt-story-visual">
-                    <BenefitScene scene={benefit.scene} />
+                    {locale === "es" && benefit.scene === "conversation" ? (
+                      <div className="mkt-story-demo-embed">
+                        <LiveProductDemo brand={brand} layout="story" />
+                      </div>
+                    ) : (
+                      <BenefitScene scene={benefit.scene} />
+                    )}
                   </div>
                 </article>
               ))}

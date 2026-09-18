@@ -2442,6 +2442,10 @@ export const en: Messages = {
     proof3: "Confirms and reminds",
     proof4: "Hands off to your team",
     demoCaption: "WhatsApp, Instagram and Facebook inbox — included from Front desk.",
+    landingVideoTitle: "Assistant demo on WhatsApp",
+    landingVideoPlay: "Play demo video",
+    landingVideoCaption:
+      "See how she answers, books and confirms on WhatsApp — Instagram and Facebook in the same inbox from Front desk.",
     storyKicker: "From the message to a confirmed slot",
     storyTitle: "What she does on her own, from “hi” to the reminder.",
     storyLead:

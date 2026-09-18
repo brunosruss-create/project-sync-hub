@@ -2444,6 +2444,10 @@ export const pt = {
     proof3: "Confirma e lembra",
     proof4: "Transfere para a equipe",
     demoCaption: "Inbox de WhatsApp, Instagram e Facebook — incluído a partir do plano Recepção.",
+    landingVideoTitle: "Demonstração da secretária no WhatsApp",
+    landingVideoPlay: "Reproduzir vídeo de demonstração",
+    landingVideoCaption:
+      "Veja como ela atende, agenda e confirma no WhatsApp — Instagram e Facebook no mesmo inbox a partir da Recepção.",
     storyKicker: "Da mensagem ao horário confirmado",
     storyTitle: "O que a secretária faz sozinha, do “oi” até o lembrete.",
     storyLead:

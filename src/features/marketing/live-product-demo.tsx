@@ -159,14 +159,21 @@ function DemoAppMark({ brand }: { brand?: PlatformBrand }) {
   );
 }
 
-export function LiveProductDemo({ brand }: { brand?: PlatformBrand }) {
+export function LiveProductDemo({
+  brand,
+  layout = "hero",
+}: {
+  brand?: PlatformBrand;
+  /** `story` — escala para a coluna de benefícios (LP ES). */
+  layout?: "hero" | "story";
+}) {
   const { t } = useLocale();
   const { ref, stage } = useDemoStage(4, 2100);
 
   return (
     <div
       ref={ref}
-      className="mkt-product-stage"
+      className={`mkt-product-stage${layout === "story" ? " is-story-compact" : ""}`}
       aria-label={t("marketing.demo.aria")}
     >
       <div className="mkt-product-glow" aria-hidden />
