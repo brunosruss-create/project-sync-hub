@@ -19,6 +19,7 @@ export const Route = createFileRoute("/")({
       brand,
       pixelId: meta.pixelId,
       suggestedCurrency: billing.currency,
+      detectedCountry: billing.country ?? null,
       salesWhatsAppE164: salesWa.e164,
     };
   },
@@ -26,7 +27,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const { brand, pixelId, suggestedCurrency, salesWhatsAppE164 } = Route.useLoaderData();
+  const { brand, pixelId, suggestedCurrency, detectedCountry, salesWhatsAppE164 } =
+    Route.useLoaderData();
   React.useEffect(() => {
     persistReferralFromSearch(new URLSearchParams(window.location.search));
   }, []);
@@ -35,6 +37,7 @@ function Home() {
       brand={brand}
       pixelId={pixelId}
       suggestedCurrency={suggestedCurrency}
+      detectedCountry={detectedCountry}
       salesWhatsAppE164={salesWhatsAppE164}
     />
   );

@@ -2,6 +2,8 @@ import { isUiLocale, parseUiLocale, type UiLocale } from "./locales";
 
 export const PUBLIC_LOCALE_COOKIE = "chatzen_lang";
 export const PUBLIC_LOCALE_QUERY = "lang";
+/** Preenchido na landing a partir do país da Vercel — só 1ª visita, sem cookie. */
+export const PUBLIC_GEO_COUNTRY_KEY = "chatzen_geo_country";
 
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
@@ -46,11 +48,79 @@ export function publicHomePath(locale: UiLocale): string {
   return "/";
 }
 
-/** query > path /en|/es > cookie > idioma do browser > pt. */
+/** URL da home pública sem ?lang= (evita travar o seletor). */
+export function publicLocaleHref(locale: UiLocale, search = ""): string {
+  const path = publicHomePath(locale);
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  params.delete(PUBLIC_LOCALE_QUERY);
+  const q = params.toString();
+  return q ? `${path}?${q}` : path;
+}
+
+function readGeoCountryHint(): string | null {
+  if (typeof sessionStorage === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(PUBLIC_GEO_COUNTRY_KEY);
+    return raw?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+export function persistGeoCountryHint(country: string | null | undefined) {
+  if (typeof sessionStorage === "undefined" || !country?.trim()) return;
+  try {
+    sessionStorage.setItem(PUBLIC_GEO_COUNTRY_KEY, country.trim().toUpperCase());
+    window.dispatchEvent(new Event("chatzen:geo-country-hint"));
+  } catch {
+    /* quota / modo privado */
+  }
+}
+
+/** País da borda (Vercel) → idioma provável quando não há cookie nem ?lang=. */
+export function localeFromCountry(country: string | null | undefined): UiLocale | null {
+  if (!country?.trim()) return null;
+  const c = country.trim().toUpperCase();
+  if (c === "BR") return "pt";
+  if (c === "PT") return "pt";
+  if (
+    [
+      "MX",
+      "AR",
+      "CL",
+      "CO",
+      "PE",
+      "ES",
+      "UY",
+      "PY",
+      "BO",
+      "EC",
+      "VE",
+      "CR",
+      "PA",
+      "GT",
+      "HN",
+      "SV",
+      "NI",
+      "DO",
+      "PR",
+    ].includes(c)
+  ) {
+    return "es";
+  }
+  if (["US", "GB", "CA", "AU", "NZ", "IE"].includes(c)) return "en";
+  return null;
+}
+
+/**
+ * path /en|/es > cookie (escolha salva) > ?lang= (link de campanha) >
+ * país (1ª visita) > idioma do browser > pt.
+ */
 export function resolvePublicLocale(input?: {
   search?: string;
-  pathname?: string;
   cookie?: string | null;
+  pathname?: string;
+  geoCountry?: string | null;
 }): UiLocale {
   const search =
     input?.search ?? (typeof window === "undefined" ? "" : window.location.search);
@@ -61,14 +131,18 @@ export function resolvePublicLocale(input?: {
       ? input.cookie
       : readCookie(PUBLIC_LOCALE_COOKIE);
 
-  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
-  const fromQuery = params.get(PUBLIC_LOCALE_QUERY);
-  if (isUiLocale(fromQuery)) return fromQuery;
-
   const fromPath = localeFromPathname(pathname);
   if (fromPath) return fromPath;
 
   if (isUiLocale(cookie)) return cookie;
+
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const fromQuery = params.get(PUBLIC_LOCALE_QUERY);
+  if (isUiLocale(fromQuery)) return fromQuery;
+
+  const geo = input?.geoCountry !== undefined ? input.geoCountry : readGeoCountryHint();
+  const fromCountry = localeFromCountry(geo);
+  if (fromCountry) return fromCountry;
 
   return detectBrowserLocale();
 }

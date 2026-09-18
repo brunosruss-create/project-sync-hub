@@ -18,7 +18,7 @@ import {
   type ServiceCurrency,
 } from "@/lib/service-currency";
 import { getWorkspaceUiLocale } from "@/i18n/i18n.functions";
-import { persistPublicLocale, resolvePublicLocale } from "@/i18n/public-locale";
+import { resolvePublicLocale } from "@/i18n/public-locale";
 
 export type LocaleApi = {
   locale: UiLocale;
@@ -70,15 +70,31 @@ export function PublicLocaleProvider({
   forceLocale?: UiLocale;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const searchStr = useRouterState({ select: (s) => s.location.searchStr ?? "" });
+  const [geoTick, setGeoTick] = React.useState(0);
+  React.useEffect(() => {
+    const onHint = () => setGeoTick((n) => n + 1);
+    window.addEventListener("chatzen:geo-country-hint", onHint);
+    return () => window.removeEventListener("chatzen:geo-country-hint", onHint);
+  }, []);
   const [locale, setLocale] = React.useState<UiLocale>(
-    () => forceLocale ?? resolvePublicLocale({ pathname }),
+    () =>
+      forceLocale ??
+      resolvePublicLocale({
+        pathname,
+        search: searchStr ? `?${searchStr.replace(/^\?/, "")}` : "",
+      }),
   );
 
   React.useEffect(() => {
-    const next = forceLocale ?? resolvePublicLocale({ pathname });
+    const next =
+      forceLocale ??
+      resolvePublicLocale({
+        pathname,
+        search: searchStr ? `?${searchStr.replace(/^\?/, "")}` : "",
+      });
     setLocale(next);
-    persistPublicLocale(next);
-  }, [forceLocale, pathname]);
+  }, [forceLocale, pathname, searchStr, geoTick]);
 
   useHtmlLang(locale);
 

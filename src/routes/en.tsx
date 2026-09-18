@@ -27,6 +27,7 @@ export const Route = createFileRoute("/en")({
       brand,
       pixelId: meta.pixelId,
       suggestedCurrency: billing.currency,
+      detectedCountry: billing.country ?? null,
       salesWhatsAppE164: salesWa.e164,
     };
   },
@@ -34,7 +35,8 @@ export const Route = createFileRoute("/en")({
 });
 
 function EnHome() {
-  const { brand, pixelId, suggestedCurrency, salesWhatsAppE164 } = Route.useLoaderData();
+  const { brand, pixelId, suggestedCurrency, detectedCountry, salesWhatsAppE164 } =
+    Route.useLoaderData();
   React.useEffect(() => {
     persistPublicLocale("en");
     persistReferralFromSearch(new URLSearchParams(window.location.search));
@@ -44,6 +46,7 @@ function EnHome() {
       brand={brand}
       pixelId={pixelId}
       suggestedCurrency={suggestedCurrency}
+      detectedCountry={detectedCountry}
       salesWhatsAppE164={salesWhatsAppE164}
     />
   );

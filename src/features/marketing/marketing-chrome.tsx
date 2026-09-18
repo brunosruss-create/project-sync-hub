@@ -7,7 +7,7 @@ import { formatPlanPrice, type BillingCurrency } from "@/lib/billing-pricing";
 import { marketingPlanToProductId } from "@/lib/meta-ads";
 import { landingBenefits, landingFaq, landingPlans } from "@/features/marketing/landing-i18n";
 import { useLocale } from "@/i18n/locale-provider";
-import { persistPublicLocale, publicHomePath } from "@/i18n/public-locale";
+import { persistPublicLocale, publicLocaleHref } from "@/i18n/public-locale";
 import { UI_LOCALES, type UiLocale } from "@/i18n";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -181,7 +181,8 @@ function LanguageSwitcher() {
         onChange={(e) => {
           const next = e.target.value as UiLocale;
           persistPublicLocale(next);
-          void navigate({ to: publicHomePath(next) as "/" });
+          const href = publicLocaleHref(next, window.location.search);
+          void navigate({ href, replace: true });
         }}
         style={{
           background: "transparent",

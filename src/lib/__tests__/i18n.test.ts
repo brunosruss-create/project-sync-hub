@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogKeyDiff, formatDate, formatRelative, parseUiLocale, t } from "@/i18n";
-import { resolvePublicLocale } from "@/i18n/public-locale";
+import { publicLocaleHref, resolvePublicLocale } from "@/i18n/public-locale";
 import { parseBusinessTimezone, DEFAULT_BUSINESS_TIMEZONE } from "@/i18n/timezones";
 import { defaultMessageText } from "@/lib/message-defaults-i18n";
 import { chatIntroExample, chatLanguageInstruction } from "@/lib/workspace-i18n.server";
@@ -44,10 +44,19 @@ describe("i18n", () => {
     expect(sp).not.toBe(ny);
   });
 
-  it("resolvePublicLocale: query > path > cookie > pt", () => {
-    expect(resolvePublicLocale({ search: "?lang=es", pathname: "/", cookie: "en" })).toBe("es");
-    expect(resolvePublicLocale({ search: "", pathname: "/en", cookie: null })).toBe("en");
+  it("resolvePublicLocale: path > cookie > query > país > browser", () => {
+    expect(resolvePublicLocale({ search: "?lang=es", pathname: "/en", cookie: "pt" })).toBe("en");
+    expect(resolvePublicLocale({ search: "?lang=es", pathname: "/", cookie: "pt" })).toBe("pt");
+    expect(resolvePublicLocale({ search: "?lang=es", pathname: "/", cookie: null })).toBe("es");
+    expect(
+      resolvePublicLocale({ search: "", pathname: "/", cookie: null, geoCountry: "BR" }),
+    ).toBe("pt");
     expect(resolvePublicLocale({ search: "", pathname: "/", cookie: "es" })).toBe("es");
+  });
+
+  it("publicLocaleHref tira ?lang= e mantém o resto", () => {
+    expect(publicLocaleHref("pt", "?lang=en&plan=comecar")).toBe("/?plan=comecar");
+    expect(publicLocaleHref("en", "")).toBe("/en");
   });
 
   it("fuso inválido cai em São Paulo", () => {

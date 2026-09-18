@@ -27,20 +27,26 @@ import { formatPlanPrice, type BillingCurrency } from "@/lib/billing-pricing";
 import { marketingPlanToProductId } from "@/lib/meta-ads";
 import "@/features/marketing/marketing.css";
 import { useLocale } from "@/i18n/locale-provider";
+import { persistGeoCountryHint } from "@/i18n/public-locale";
 import { WhatsAppFloatButton } from "@/features/marketing/whatsapp-float-button";
 
 export function LandingPage({
   brand,
   pixelId,
   suggestedCurrency = "brl",
+  detectedCountry = null,
   salesWhatsAppE164 = null,
 }: {
   brand?: PlatformBrand;
   pixelId?: string | null;
   suggestedCurrency?: BillingCurrency;
+  detectedCountry?: string | null;
   salesWhatsAppE164?: string | null;
 }) {
   const { t, locale } = useLocale();
+  React.useEffect(() => {
+    persistGeoCountryHint(detectedCountry);
+  }, [detectedCountry]);
   const currency = suggestedCurrency;
   const benefits = landingBenefits(locale);
   const results = landingResults(locale);
