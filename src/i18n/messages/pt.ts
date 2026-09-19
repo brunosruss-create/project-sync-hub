@@ -2447,6 +2447,7 @@ export const pt = {
     landingVideoTitle: "Demonstração da secretária no WhatsApp",
     landingVideoPlay: "Reproduzir vídeo de demonstração",
     landingVideoUnmute: "Ativar som",
+    landingVideoPlansCta: "Ver planos",
     landingVideoCaption:
       "Veja como ela atende, agenda e confirma no WhatsApp — Instagram e Facebook no mesmo inbox a partir da Recepção.",
     storyKicker: "Da mensagem ao horário confirmado",

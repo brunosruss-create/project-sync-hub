@@ -101,6 +101,11 @@ export function LandingPage({
           {locale === "es" ? (
             <>
               <LandingYoutubeShort videoId={LANDING_YOUTUBE_SHORT_ES} />
+              <div className="mkt-youtube-plans-cta-wrap">
+                <a className="mkt-primary mkt-youtube-plans-cta" href="#planos">
+                  {t("marketing.landingVideoPlansCta")}
+                </a>
+              </div>
               <p className="mkt-demo-caption">{t("marketing.landingVideoCaption")}</p>
             </>
           ) : (

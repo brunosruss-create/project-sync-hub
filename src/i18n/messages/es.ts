@@ -2454,6 +2454,7 @@ export const es: Messages = {
     landingVideoTitle: "Demostración de la asistente en WhatsApp",
     landingVideoPlay: "Reproducir video de demostración",
     landingVideoUnmute: "Activar sonido",
+    landingVideoPlansCta: "Ver planes",
     landingVideoCaption:
       "Así atiende, agenda y confirma en WhatsApp — Instagram y Facebook en el mismo inbox desde Recepción.",
     storyKicker: "Del mensaje al horario confirmado",
