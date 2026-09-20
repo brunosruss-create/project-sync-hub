@@ -67,6 +67,8 @@ export function LandingPage({
   const vslSrc = landingSelfHostedVslSrc(locale);
   const youtubeShortId = landingYoutubeShortId(locale);
   const heroVideo = Boolean(vslSrc || youtubeShortId);
+  /** LP PT/ES: vídeo no hero → inbox completo na seção Atendimento (como antes no ES). */
+  const atencionLiveDemoInStory = heroVideo;
   React.useEffect(() => bindMarketingAnchors(), []);
   useLandingMeta(pixelId, currency);
 
@@ -150,7 +152,7 @@ export function LandingPage({
               {benefits.map((benefit) => (
                 <article
                   className={
-                    youtubeShortId && benefit.scene === "conversation"
+                    atencionLiveDemoInStory && benefit.scene === "conversation"
                       ? "mkt-story-row is-es-atencion-demo"
                       : "mkt-story-row"
                   }
@@ -167,7 +169,7 @@ export function LandingPage({
                     </div>
                   </div>
                   <div className="mkt-story-visual">
-                    {youtubeShortId && benefit.scene === "conversation" ? (
+                    {atencionLiveDemoInStory && benefit.scene === "conversation" ? (
                       <div className="mkt-story-product-embed">
                         <LiveProductDemo brand={brand} />
                       </div>

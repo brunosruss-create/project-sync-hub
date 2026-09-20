@@ -556,7 +556,7 @@
   transition: width 0.12s linear;
 }
 
-/* LP ES: mesmo mock de #produto (PT/EN), abaixo do texto “Atención” */
+/* LP PT/ES (VSL no hero): inbox completo na seção Atendimento — mesma largura do #produto EN */
 .mkt-story-row.is-es-atencion-demo {
   grid-template-columns: minmax(0, 1fr);
   gap: clamp(36px, 6vw, 64px);
