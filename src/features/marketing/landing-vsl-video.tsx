@@ -12,8 +12,13 @@ export function landingSelfHostedVslSrc(locale: string): string | null {
   return null;
 }
 
+function vslPosterFromSrc(src: string) {
+  return src.replace(/\.mp4$/i, "-poster.jpg");
+}
+
 export function LandingVslVideo({ src }: { src: string }) {
   const { t } = useLocale();
+  const poster = vslPosterFromSrc(src);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const hideUiTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const [playing, setPlaying] = React.useState(false);
@@ -119,8 +124,9 @@ export function LandingVslVideo({ src }: { src: string }) {
           ref={videoRef}
           className="mkt-vsl-video-media"
           src={src}
+          poster={poster}
           playsInline
-          preload="metadata"
+          preload="none"
           aria-hidden
         />
 

@@ -443,11 +443,15 @@
   padding: 24px;
   background: linear-gradient(
     180deg,
-    rgba(11, 18, 32, 0.35) 0%,
-    rgba(11, 18, 32, 0.55) 45%,
-    rgba(11, 18, 32, 0.72) 100%
+    rgba(11, 18, 32, 0.06) 0%,
+    rgba(11, 18, 32, 0.1) 55%,
+    rgba(11, 18, 32, 0.38) 100%
   );
   z-index: 2;
+  pointer-events: none;
+}
+.mkt-vsl-idle-layer .mkt-vsl-play-btn {
+  pointer-events: auto;
 }
 .mkt-vsl-play-btn {
   position: relative;
