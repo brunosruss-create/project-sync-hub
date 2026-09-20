@@ -15,7 +15,7 @@ import {
 import { BenefitScene, LiveProductDemo } from "@/features/marketing/live-product-demo";
 import {
   LandingYoutubeShort,
-  LANDING_YOUTUBE_SHORT_ES,
+  landingYoutubeShortId,
 } from "@/features/marketing/landing-youtube-short";
 import {
   bindMarketingAnchors,
@@ -60,6 +60,7 @@ export function LandingPage({
   const seal = landingSeal(locale);
   const quotaNote = landingQuotaNote(locale);
   const metaNote = landingMetaNote(locale);
+  const youtubeShortId = landingYoutubeShortId(locale);
   React.useEffect(() => bindMarketingAnchors(), []);
   useLandingMeta(pixelId, currency);
 
@@ -97,10 +98,15 @@ export function LandingPage({
           </div>
         </section>
 
-        <section id="produto" className="mkt-product-wrap">
-          {locale === "es" ? (
+        <section
+          id="produto"
+          className={
+            youtubeShortId ? "mkt-product-wrap is-youtube-hero" : "mkt-product-wrap is-live-demo"
+          }
+        >
+          {youtubeShortId ? (
             <>
-              <LandingYoutubeShort videoId={LANDING_YOUTUBE_SHORT_ES} />
+              <LandingYoutubeShort videoId={youtubeShortId} />
               <div className="mkt-youtube-plans-cta-wrap">
                 <a className="mkt-primary mkt-youtube-plans-cta" href="#planos">
                   {t("marketing.landingVideoPlansCta")}
@@ -128,7 +134,7 @@ export function LandingPage({
               {benefits.map((benefit) => (
                 <article
                   className={
-                    locale === "es" && benefit.scene === "conversation"
+                    youtubeShortId && benefit.scene === "conversation"
                       ? "mkt-story-row is-es-atencion-demo"
                       : "mkt-story-row"
                   }
@@ -145,7 +151,7 @@ export function LandingPage({
                     </div>
                   </div>
                   <div className="mkt-story-visual">
-                    {locale === "es" && benefit.scene === "conversation" ? (
+                    {youtubeShortId && benefit.scene === "conversation" ? (
                       <div className="mkt-story-product-embed">
                         <LiveProductDemo brand={brand} />
                       </div>

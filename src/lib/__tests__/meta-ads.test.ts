@@ -13,7 +13,11 @@ import {
   PLAN_PRICE_BRL,
   shouldSendInvoicePaidConversion,
 } from "@/lib/meta-ads";
-import { ensureMetaPixel, trackMetaPixel } from "@/lib/meta-pixel";
+import {
+  ensureMetaPixel,
+  resetMetaPixelConsentStateForTests,
+  trackMetaPixel,
+} from "@/lib/meta-pixel";
 
 describe("meta-ads", () => {
   it("preços batem com Começar / Recepção / Operação", () => {
@@ -120,6 +124,7 @@ describe("landing CTA", () => {
 
 describe("pixel stub", () => {
   it("não sobe o pixel sem aceite de anúncio", () => {
+    resetMetaPixelConsentStateForTests();
     const fbWindow = {} as Window & typeof globalThis;
     (globalThis as { window?: unknown }).window = fbWindow;
     (globalThis as { document?: unknown }).document = { cookie: "" };
@@ -133,6 +138,7 @@ describe("pixel stub", () => {
   });
 
   it("enfileira init e track no formato que o fbevents.js espera", () => {
+    resetMetaPixelConsentStateForTests();
     const scripts: string[] = [];
     const fbWindow = {} as Window & typeof globalThis;
     const fakeDoc = {
@@ -158,6 +164,7 @@ describe("pixel stub", () => {
     expect(fbq.version).toBe("2.0");
     expect(fbq.queue).toEqual([
       ["init", "123456789012345"],
+      ["consent", "grant"],
       ["track", "PageView", {}, { eventID: "evt-pageview-1" }],
       ["track", "InitiateCheckout", { value: 297, currency: "BRL" }, { eventID: "evt-checkout-1" }],
     ]);

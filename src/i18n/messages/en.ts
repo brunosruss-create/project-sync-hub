@@ -2540,7 +2540,7 @@ export const en: Messages = {
     },
     cookieTitle: "Cookies",
     cookieBody:
-      "We use necessary cookies for your account. Measurement and advertising cookies, from any platform, only run if you accept. Details in the",
+      "We use necessary cookies for your account. Measurement and advertising cookies, from any platform, only run if you accept. Outside Europe this notice may show Accept only. Details in the",
     cookieAccept: "Accept",
     cookieNecessary: "Essential only",
     whatsappFloatLabel: "Chat on WhatsApp",

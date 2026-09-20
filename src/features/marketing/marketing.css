@@ -351,6 +351,15 @@
 .mkt-product-wrap {
   padding: 20px 0 110px;
 }
+.mkt-product-wrap.is-youtube-hero {
+  padding-bottom: 28px;
+}
+.mkt-product-wrap.is-youtube-hero + .mkt-section {
+  padding-top: 72px;
+}
+.mkt-product-wrap.is-live-demo {
+  padding-bottom: 110px;
+}
 .mkt-demo-caption {
   width: min(1240px, calc(100% - 32px));
   margin: 22px auto 0;
@@ -359,7 +368,7 @@
   text-align: center;
 }
 
-/* YouTube Short — LP ES (#produto); zoom corta letterbox do player */
+/* YouTube Short — LP ES (#produto); clip 9:16, zoom uniforme (sem scaleY — distorce) */
 .mkt-youtube-short {
   width: min(420px, calc(100% - 32px));
   margin: 0 auto;
@@ -382,7 +391,7 @@
   border: 0;
   padding: 0;
   margin: 0;
-  transform: translate(-50%, -50%) scaleY(1.2);
+  transform: translate(-50%, -50%) scale(1.06);
   transform-origin: center center;
 }
 .mkt-youtube-plans-cta-wrap {
@@ -1847,8 +1856,14 @@
   .mkt-offer {
     grid-template-columns: 1fr;
   }
-  .mkt-product-wrap {
+  .mkt-product-wrap.is-live-demo {
     padding-bottom: 75px;
+  }
+  .mkt-product-wrap.is-youtube-hero {
+    padding-bottom: 24px;
+  }
+  .mkt-product-wrap.is-youtube-hero + .mkt-section {
+    padding-top: 56px;
   }
   .mkt-app-body {
     height: 520px;

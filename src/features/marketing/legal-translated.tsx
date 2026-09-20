@@ -149,10 +149,11 @@ export function PrivacidadeEn() {
       <LegalH>4. Cookies and ads</LegalH>
       <LegalP>
         Essential cookies keep the session, language and this consent. Measurement and advertising
-        cookies, from any platform we use for that, run only after you click Accept. You can choose
-        essential only; then we do not measure visits or ads. The choice lasts up to one year. To
-        change it, clear the <code>chatzen_consent</code> cookie. We do not fire these events in the
-        inbox or the rest of the app.
+        cookies, from any platform we use for that, run only after you click Accept. In the EEA and
+        UK the banner offers Accept or essential only; elsewhere it may show Accept only — until you
+        accept, we do not measure visits or ads. The choice lasts up to one year. To change it,
+        clear the <code>chatzen_consent</code> cookie. We do not fire these events in the inbox or
+        the rest of the app.
       </LegalP>
       <LegalH>5. Transfers</LegalH>
       <LegalP>
@@ -207,10 +208,11 @@ export function PrivacidadeEs() {
       <LegalH>4. Cookies y anuncios</LegalH>
       <LegalP>
         Las cookies esenciales mantienen la sesión, el idioma y este consentimiento. Las de medición
-        y anuncio, de cualquier plataforma que usemos para eso, solo corren si pulsas Aceptar.
-        Puedes quedarte solo con lo esencial; entonces no medimos visitas ni anuncios. La elección
-        dura hasta un año. Para cambiarla, borra la cookie <code>chatzen_consent</code>. No
-        disparamos estos eventos en el inbox ni en el resto de la app.
+        y anuncio, de cualquier plataforma que usemos para eso, solo corren si pulsas Aceptar. En el
+        EEE y el Reino Unido el aviso ofrece Aceptar o solo esenciales; fuera de esa región puede
+        mostrar solo Aceptar — hasta aceptar, no medimos visitas ni anuncios. La elección dura
+        hasta un año. Para cambiarla, borra la cookie <code>chatzen_consent</code>. No disparamos
+        estos eventos en el inbox ni en el resto de la app.
       </LegalP>
       <LegalH>5. Transferencias</LegalH>
       <LegalP>

@@ -2542,7 +2542,7 @@ export const pt = {
     },
     cookieTitle: "Cookies",
     cookieBody:
-      "Usamos cookies necessários para a conta. Cookies de medição e anúncio, de qualquer plataforma, só entram se você aceitar. Detalhes na",
+      "Usamos cookies necessários para a conta. Cookies de medição e anúncio, de qualquer plataforma, só entram se você aceitar. Fora da Europa, este aviso pode ter só o botão Aceitar. Detalhes na",
     cookieAccept: "Aceitar",
     cookieNecessary: "Só essenciais",
     whatsappFloatLabel: "Falar no WhatsApp",

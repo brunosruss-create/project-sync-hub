@@ -132,9 +132,10 @@ function Privacidade() {
         Cookies e armazenamento local essenciais à sessão (login, tema, idioma e o próprio
         registro de consentimento) rodam sem pedir um clique extra — sem eles a conta não
         funciona. Cookies de medição e anúncio — de qualquer plataforma que usarmos para isso —
-        só sobem depois que você aceita no aviso da página. Dá para ficar só com o essencial:
-        nesse caso não medimos visita nem anúncio. O aceite vale por até um ano e pode mudar
-        limpando o cookie <code>chatzen_consent</code> no navegador.
+        só sobem depois que você aceita no aviso da página. Na União Europeia, Reino Unido e
+        EEE, o aviso oferece aceitar ou ficar só com o essencial; fora dessa região o aviso pode
+        mostrar apenas o botão de aceitar — até aceitar, não medimos visita nem anúncio. O aceite
+        vale por até um ano e pode mudar limpando o cookie <code>chatzen_consent</code> no navegador.
       </LegalP>
       <LegalP>
         Na página inicial e no retorno do pagamento no Stripe, se o anúncio estiver ligado e

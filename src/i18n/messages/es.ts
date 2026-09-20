@@ -2549,7 +2549,7 @@ export const es: Messages = {
     },
     cookieTitle: "Cookies",
     cookieBody:
-      "Usamos cookies necesarias para la cuenta. Las de medición y anuncios, de cualquier plataforma, solo entran si aceptas. Detalles en la",
+      "Usamos cookies necesarias para la cuenta. Las de medición y anuncios, de cualquier plataforma, solo entran si aceptas. Fuera de Europa este aviso puede tener solo Aceptar. Detalles en la",
     cookieAccept: "Aceptar",
     cookieNecessary: "Solo esenciales",
     whatsappFloatLabel: "Hablar por WhatsApp",

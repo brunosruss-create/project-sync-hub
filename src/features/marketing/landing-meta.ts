@@ -1,10 +1,9 @@
 import * as React from "react";
 import { marketingPlanToProductId, viewContentCustomData } from "@/lib/meta-ads";
-import { ensureMetaPixel, newMetaEventId, trackLandingEvent } from "@/lib/meta-pixel";
+import { fireLandingPageViewIfNeeded, newMetaEventId, trackLandingEvent } from "@/lib/meta-pixel";
 import type { BillingCurrency } from "@/lib/billing-pricing";
 import { useMarketingConsent } from "@/hooks/use-marketing-consent";
 
-let landingPageViewSent = false;
 const landingViewedPlans = new Set<string>();
 
 export function useLandingMeta(
@@ -14,11 +13,8 @@ export function useLandingMeta(
   const allowed = useMarketingConsent();
 
   React.useEffect(() => {
-    const id = pixelId?.trim() ?? "";
-    if (!id || !allowed || landingPageViewSent) return;
-    landingPageViewSent = true;
-    ensureMetaPixel(id);
-    trackLandingEvent("PageView", {}, newMetaEventId());
+    if (!allowed) return;
+    fireLandingPageViewIfNeeded(pixelId);
   }, [pixelId, allowed]);
 
   React.useEffect(() => {

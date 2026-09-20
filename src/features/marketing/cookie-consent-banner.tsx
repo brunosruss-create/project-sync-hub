@@ -6,8 +6,13 @@ import {
   readCookieConsent,
   type CookieConsent,
 } from "@/lib/cookie-consent";
+import { grantMetaMarketingConsent } from "@/lib/meta-pixel";
 
-export function CookieConsentBanner() {
+export function CookieConsentBanner({
+  showEssentialOnlyButton = true,
+}: {
+  showEssentialOnlyButton?: boolean;
+}) {
   const { t } = useLocale();
   const [visible, setVisible] = React.useState(false);
 
@@ -17,6 +22,7 @@ export function CookieConsentBanner() {
 
   const choose = (value: CookieConsent) => {
     persistCookieConsent(value);
+    if (value === "all") grantMetaMarketingConsent();
     setVisible(false);
   };
 
@@ -59,9 +65,11 @@ export function CookieConsentBanner() {
           justifyContent: "flex-end",
         }}
       >
-        <button type="button" onClick={() => choose("necessary")} style={secondaryBtn}>
-          {t("marketing.cookieNecessary")}
-        </button>
+        {showEssentialOnlyButton && (
+          <button type="button" onClick={() => choose("necessary")} style={secondaryBtn}>
+            {t("marketing.cookieNecessary")}
+          </button>
+        )}
         <button type="button" onClick={() => choose("all")} style={primaryBtn}>
           {t("marketing.cookieAccept")}
         </button>

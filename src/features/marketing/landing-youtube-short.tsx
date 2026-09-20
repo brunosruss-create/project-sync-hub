@@ -3,6 +3,14 @@ import { useLocale } from "@/i18n/locale-provider";
 
 /** Short da LP em espanhol (YouTube). */
 export const LANDING_YOUTUBE_SHORT_ES = "g80sgS3fKQM";
+/** Mesmo criativo, versão em português (YouTube). */
+export const LANDING_YOUTUBE_SHORT_PT = "egudHozT3i0";
+
+export function landingYoutubeShortId(locale: string): string | null {
+  if (locale === "es") return LANDING_YOUTUBE_SHORT_ES;
+  if (locale === "pt") return LANDING_YOUTUBE_SHORT_PT;
+  return null;
+}
 
 function embedSrc(videoId: string) {
   const params = new URLSearchParams({

@@ -14,6 +14,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { BrandFavicon, BrandFontLoader } from "@/components/brand-mark";
 import { PublicLocaleProvider, useLocale } from "@/i18n/locale-provider";
 import { CookieConsentBanner } from "@/features/marketing/cookie-consent-banner";
+import { buildMetaPixelBootstrapScript } from "@/lib/meta-pixel-bootstrap";
+import { getPublicRootShell } from "@/lib/public-root-shell.functions";
 
 const FAVICON =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0a0a'/%3E%3Cg fill='%23c8c8c8' transform='translate(8.5,7)'%3E%3Crect x='0' y='0' width='15' height='2.6'/%3E%3Crect x='0' y='15.4' width='15' height='2.6'/%3E%3Cpolygon points='12.4,2.5 15,2.5 9.2,8.2 6.6,8.2'/%3E%3Cpolygon points='8,10 10.6,10 2.6,15.5 0,15.5'/%3E%3C/g%3E%3C/svg%3E";
@@ -33,35 +35,48 @@ function NotFoundComponent() {
   );
 }
 
+const ROOT_HEAD_META = [
+  { charSet: "utf-8" },
+  { name: "viewport", content: "width=device-width, initial-scale=1" },
+  { title: "chatzen — Sistema operacional do seu WhatsApp" },
+  {
+    name: "description",
+    content:
+      "chatzen centraliza conversas, agenda e equipe num único painel inteligente para o seu WhatsApp comercial.",
+  },
+] as const;
+
+const ROOT_HEAD_LINKS = [
+  { rel: "stylesheet", href: appCss },
+  { rel: "icon", href: FAVICON },
+  { rel: "preconnect", href: "https://fonts.googleapis.com" },
+  { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" as const },
+  {
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&display=swap",
+  },
+  {
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Bebas+Neue&family=Montserrat:wght@400;700&family=Poppins:wght@400;700&family=Oswald:wght@400;700&family=Inter:wght@400;700&family=DM+Sans:wght@400;700&family=Lato:wght@400;700&family=Nunito:wght@400;700&family=Dancing+Script:wght@400;700&family=Caveat:wght@400;700&display=swap",
+  },
+];
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "chatzen — Sistema operacional do seu WhatsApp" },
-      {
-        name: "description",
-        content:
-          "chatzen centraliza conversas, agenda e equipe num único painel inteligente para o seu WhatsApp comercial.",
-      },
-    ],
-    links: [
-      { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: FAVICON },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&display=swap",
-      },
-      {
-        // Fontes de design usadas nos criativos — carregadas no navegador pra
-        // o preview do editor bater com o PNG final (Satori usa as mesmas).
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Bebas+Neue&family=Montserrat:wght@400;700&family=Poppins:wght@400;700&family=Oswald:wght@400;700&family=Inter:wght@400;700&family=DM+Sans:wght@400;700&family=Lato:wght@400;700&family=Nunito:wght@400;700&family=Dancing+Script:wght@400;700&family=Caveat:wght@400;700&display=swap",
-      },
-    ],
-  }),
+  loader: () => getPublicRootShell(),
+  head: ({ loaderData }) => {
+    const pixelBootstrap = loaderData?.metaPixelId
+      ? buildMetaPixelBootstrapScript(loaderData.metaPixelId)
+      : "";
+    return {
+      meta: [...ROOT_HEAD_META],
+      links: [...ROOT_HEAD_LINKS],
+      ...(pixelBootstrap
+        ? {
+            scripts: [{ type: "text/javascript", children: pixelBootstrap }],
+          }
+        : {}),
+    };
+  },
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   shellComponent: RootDocument,
@@ -79,6 +94,7 @@ const queryClient = new QueryClient({
 });
 
 function RootComponent() {
+  const { gdprCookieUi } = Route.useLoaderData();
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
@@ -87,7 +103,7 @@ function RootComponent() {
           <BrandFontLoader />
           <BrandFavicon />
           <Outlet />
-          <CookieConsentBanner />
+          <CookieConsentBanner showEssentialOnlyButton={gdprCookieUi} />
           <Toaster />
           </PublicLocaleProvider>
         </AuthProvider>
