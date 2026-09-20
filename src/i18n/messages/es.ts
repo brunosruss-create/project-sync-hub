@@ -2453,6 +2453,8 @@ export const es: Messages = {
     demoCaption: "Inbox de WhatsApp, Instagram y Facebook — incluido desde Recepción.",
     landingVideoTitle: "Demostración de la asistente en WhatsApp",
     landingVideoPlay: "Reproducir video de demostración",
+    landingVideoPlayHint: "Ver la demostración",
+    landingVideoPause: "Pausar video",
     landingVideoUnmute: "Activar sonido",
     landingVideoPlansCta: "Ver planes",
     landingVideoCaption:

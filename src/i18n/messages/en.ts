@@ -2444,6 +2444,8 @@ export const en: Messages = {
     demoCaption: "WhatsApp, Instagram and Facebook inbox — included from Front desk.",
     landingVideoTitle: "Assistant demo on WhatsApp",
     landingVideoPlay: "Play demo video",
+    landingVideoPlayHint: "Watch the demo",
+    landingVideoPause: "Pause video",
     landingVideoUnmute: "Turn sound on",
     landingVideoPlansCta: "See plans",
     landingVideoCaption:

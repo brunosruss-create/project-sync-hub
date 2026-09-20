@@ -14,6 +14,10 @@ import {
 } from "@/features/marketing/landing-i18n";
 import { BenefitScene, LiveProductDemo } from "@/features/marketing/live-product-demo";
 import {
+  LandingVslVideo,
+  landingSelfHostedVslSrc,
+} from "@/features/marketing/landing-vsl-video";
+import {
   LandingYoutubeShort,
   landingYoutubeShortId,
 } from "@/features/marketing/landing-youtube-short";
@@ -60,7 +64,9 @@ export function LandingPage({
   const seal = landingSeal(locale);
   const quotaNote = landingQuotaNote(locale);
   const metaNote = landingMetaNote(locale);
+  const vslSrc = landingSelfHostedVslSrc(locale);
   const youtubeShortId = landingYoutubeShortId(locale);
+  const heroVideo = Boolean(vslSrc || youtubeShortId);
   React.useEffect(() => bindMarketingAnchors(), []);
   useLandingMeta(pixelId, currency);
 
@@ -101,10 +107,20 @@ export function LandingPage({
         <section
           id="produto"
           className={
-            youtubeShortId ? "mkt-product-wrap is-youtube-hero" : "mkt-product-wrap is-live-demo"
+            heroVideo ? "mkt-product-wrap is-youtube-hero" : "mkt-product-wrap is-live-demo"
           }
         >
-          {youtubeShortId ? (
+          {vslSrc ? (
+            <>
+              <LandingVslVideo src={vslSrc} />
+              <div className="mkt-youtube-plans-cta-wrap">
+                <a className="mkt-primary mkt-youtube-plans-cta" href="#planos">
+                  {t("marketing.landingVideoPlansCta")}
+                </a>
+              </div>
+              <p className="mkt-demo-caption">{t("marketing.landingVideoCaption")}</p>
+            </>
+          ) : youtubeShortId ? (
             <>
               <LandingYoutubeShort videoId={youtubeShortId} />
               <div className="mkt-youtube-plans-cta-wrap">
