@@ -7,7 +7,7 @@ import { formatPlanPrice, type BillingCurrency } from "@/lib/billing-pricing";
 import { marketingPlanToProductId } from "@/lib/meta-ads";
 import { landingBenefits, landingFaq, landingPlans } from "@/features/marketing/landing-i18n";
 import { useLocale } from "@/i18n/locale-provider";
-import { persistPublicLocale, publicLocaleHref } from "@/i18n/public-locale";
+import { persistPublicLocale, publicHomePath, publicLocaleHref } from "@/i18n/public-locale";
 import { UI_LOCALES, type UiLocale } from "@/i18n";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -81,6 +81,12 @@ function hashFromHref(href: string): string | null {
   const index = href.indexOf("#");
   if (index === -1) return null;
   return href.slice(index + 1) || null;
+}
+
+/** Âncoras da LP na home do idioma atual (`/`, `/en`, `/es`). */
+function marketingHashHref(locale: UiLocale, hash: string): string {
+  const id = hash.replace(/^#/, "");
+  return `${publicHomePath(locale)}#${id}`;
 }
 
 export function scrollMarketingTo(id: string, instant = false) {
@@ -212,7 +218,8 @@ export function MarketingHeader({
   showNav?: boolean;
   currency?: BillingCurrency;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const homePath = publicHomePath(locale);
   const navGroups = useNavGroups(currency);
   const active = useActiveSection();
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -233,7 +240,7 @@ export function MarketingHeader({
   return (
     <header className={`mkt-header ${mobileOpen ? "is-menu-open" : ""}`}>
       <div className="mkt-container mkt-header-inner">
-        <Link to="/" className="mkt-logo" aria-label={t("marketing.homeAria")} onClick={closeAll}>
+        <Link to={homePath} className="mkt-logo" aria-label={t("marketing.homeAria")} onClick={closeAll}>
           <BrandLockup markSize={25} wordHeight={16} brand={brand} forceTheme="dark" />
         </Link>
         {showNav && (
@@ -306,17 +313,18 @@ export function MarketingHeader({
 }
 
 export function MarketingFooter({ brand }: { brand?: PlatformBrand }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const homePath = publicHomePath(locale);
   return (
     <footer className="mkt-footer">
       <div className="mkt-container">
         <div className="mkt-footer-top">
-          <Link to="/" className="mkt-logo" aria-label={t("marketing.homeAria")}>
+          <Link to={homePath} className="mkt-logo" aria-label={t("marketing.homeAria")}>
             <BrandLockup markSize={23} wordHeight={15} brand={brand} forceTheme="dark" />
           </Link>
           <div className="mkt-footer-links">
-            <a href="/#produto">{t("marketing.navProduct")}</a>
-            <a href="/#planos">{t("marketing.navPlans")}</a>
+            <a href={marketingHashHref(locale, "produto")}>{t("marketing.navProduct")}</a>
+            <a href={marketingHashHref(locale, "planos")}>{t("marketing.navPlans")}</a>
             <Link to="/termos">{t("marketing.terms")}</Link>
             <Link to="/privacidade">{t("marketing.privacy")}</Link>
             <Link to="/login">{t("marketing.login")}</Link>
