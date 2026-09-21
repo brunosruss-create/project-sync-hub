@@ -525,7 +525,11 @@ export const en: Messages = {
     agreeRequired: "Accept the terms to create an account.",
     turnstileRequired: "Complete the security check before continuing.",
     turnstileLoadFail:
-      "Cloudflare verification did not load. Check the Site Key in Vercel or disable ad blockers.",
+      "Could not load the security check. Reload the page.",
+    turnstileDomainFail:
+      "This domain is not authorized on the widget. In Cloudflare Turnstile → Settings → Hostname management, add chatzen.online.",
+    turnstileKeyFail:
+      "The Turnstile Site Key is invalid. Copy it in Cloudflare and paste it into Vercel without changing the text.",
     forgotTitle: "Reset password",
     forgotSubtitle: "We'll send a link if this email has an account.",
     sendLink: "Send link",
@@ -2439,8 +2443,47 @@ export const en: Messages = {
     heroTitle: "Your assistant answers on WhatsApp and books the slot herself.",
     heroLead:
       "She understands the request, checks your services, staff and free slots, books it and confirms with the customer. Your team steps in only when a person is needed.",
-    seeWorking: "See the assistant at work",
+    seeWorking: "Watch the video",
     seePlans: "See plans",
+    choosePlan: "Choose a plan",
+    talkWhatsApp: "Chat on WhatsApp",
+    heroGuarantee: "7-day guarantee on the first month",
+    heroSpeed:
+      "After signup, onboarding takes about 5 minutes: connect WhatsApp and she starts answering.",
+    nicheAria: "Types of business",
+    niche1: "Aesthetics",
+    niche2: "Clinics",
+    niche3: "Salon",
+    niche4: "Practice",
+    socialProofAria: "Current operation",
+    socialProofKicker: "Current operation",
+    statBusinessesValue: "+20",
+    statBusinessesLabel: "businesses we work with",
+    statBookingsValue: "+240",
+    statBookingsLabel: "slots booked by the assistant last month",
+    quotesAria: "What business owners say",
+    quotesTitle: "What they say day to day",
+    quote1Text:
+      "Someone still replies after hours. The customer confirms the slot on their own.",
+    quote1Who: "Carla, aesthetics, Campinas",
+    quote2Text:
+      "I don't copy times into a notebook anymore. She offers the slot and books it when they accept.",
+    quote2Who: "Rafael, barbershop, Belo Horizonte",
+    quote3Text:
+      "When it goes off-script, the chat lands with the team and the history. No duplicated reply.",
+    quote3Who: "Fernanda, clinic, Curitiba",
+    startKicker: "How it starts",
+    startTitle: "In about 5 minutes she is already answering.",
+    startLead:
+      "Connect WhatsApp, add services and hours, and the assistant replies on the business number.",
+    startStep1Title: "Connect WhatsApp",
+    startStep1Text: "QR on the phone, or Official WhatsApp if the Meta account is already ready.",
+    startStep2Title: "Add the essentials",
+    startStep2Text: "Services, staff, hours and how she talks.",
+    startStep3Title: "She starts answering",
+    startStep3Text: "She replies, offers a slot and books it when the customer confirms.",
+    startNote:
+      "Billing is monthly. In the first 7 days you cancel in Settings and the first month is refunded.",
     heroNote: "Instagram and Facebook in the inbox: from Front desk. Publishing: Operations.",
     proofAria: "What the assistant does",
     proof1: "Replies in seconds",
@@ -2453,7 +2496,7 @@ export const en: Messages = {
     landingVideoPlayHint: "Watch the demo",
     landingVideoPause: "Pause video",
     landingVideoUnmute: "Turn sound on",
-    landingVideoPlansCta: "See plans",
+    landingVideoPlansCta: "Choose a plan",
     landingVideoCaption:
       "See how she answers, books and confirms on WhatsApp — Instagram and Facebook in the same inbox from Front desk.",
     storyKicker: "From the message to a confirmed slot",
@@ -2474,10 +2517,10 @@ export const en: Messages = {
     plansLead: "The plan limits people who wrote to you this month — not every message.",
     faqKicker: "FAQ",
     faqTitle: "Everything you need to know to get started.",
-    finalTitle: "Put the assistant to work today.",
+    finalTitle: "Put the assistant to work in about 5 minutes.",
     finalLead:
-      "Connect WhatsApp, add services and hours, and let the calendar fill itself — with a 7-day guarantee on the first month.",
-    finalCta: "See the plans",
+      "Connect WhatsApp, add the essentials and she already replies on the business number — with a 7-day guarantee on the first month.",
+    finalCta: "Choose a plan",
     notIncluded: " — not included",
     whatIsConversation: "What counts as a conversation?",
     demo: {
@@ -2552,7 +2595,9 @@ export const en: Messages = {
     cookieAccept: "Accept",
     cookieNecessary: "Essential only",
     whatsappFloatLabel: "Chat on WhatsApp",
-    whatsappPrefill: "Hi! I'd like to learn more about chatzen.",
+    whatsappFloatText: "WhatsApp",
+    whatsappPrefill:
+      "Hi! I want to see if the assistant fits my kind of business.",
   },
   errors: {
     connectFailed: "Couldn't connect.",

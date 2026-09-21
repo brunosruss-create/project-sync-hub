@@ -525,7 +525,11 @@ export const pt = {
     agreeRequired: "Aceite os termos para criar a conta.",
     turnstileRequired: "Confirme a verificação de segurança antes de continuar.",
     turnstileLoadFail:
-      "Não carregou a verificação Cloudflare. Confira a Site Key na Vercel ou desative bloqueador de anúncios.",
+      "Não foi possível carregar a verificação de segurança. Recarregue a página.",
+    turnstileDomainFail:
+      "Este domínio não está autorizado no widget. No Cloudflare Turnstile → Settings → Hostname management, adicione chatzen.online.",
+    turnstileKeyFail:
+      "A Site Key do Turnstile está inválida. Use Copiar no Cloudflare e cole na Vercel sem alterar o texto.",
     forgotTitle: "Recuperar senha",
     forgotSubtitle: "Enviamos um link se o email existir na conta.",
     sendLink: "Enviar link",
@@ -2440,8 +2444,46 @@ export const pt = {
     heroTitle: "Sua secretária atende no WhatsApp e marca o horário sozinha.",
     heroLead:
       "Ela entende o pedido, consulta seus serviços, seus profissionais e os horários livres, marca na agenda e confirma com o cliente. Sua equipe entra só quando precisa de gente.",
-    seeWorking: "Ver a secretária trabalhando",
+    seeWorking: "Assistir o vídeo",
     seePlans: "Ver planos",
+    choosePlan: "Escolher plano",
+    talkWhatsApp: "Falar no WhatsApp",
+    heroGuarantee: "7 dias de garantia na primeira mensalidade",
+    heroSpeed: "Depois do cadastro, o onboarding leva cerca de 5 minutos: conecta o WhatsApp e ela já atende.",
+    nicheAria: "Tipos de negócio",
+    niche1: "Estética",
+    niche2: "Clínicas",
+    niche3: "Salão",
+    niche4: "Consultório",
+    socialProofAria: "Números da operação",
+    socialProofKicker: "Operação atual",
+    statBusinessesValue: "+20",
+    statBusinessesLabel: "negócios acompanhados",
+    statBookingsValue: "+240",
+    statBookingsLabel: "horários marcados pela secretária no último mês",
+    quotesAria: "O que donos de negócio relatam",
+    quotesTitle: "O que relatam no dia a dia",
+    quote1Text:
+      "Fora do horário ainda alguém responde. O cliente confirma o horário sozinho.",
+    quote1Who: "Carla, estética, Campinas",
+    quote2Text:
+      "Eu não fico mais copiando horário no caderno. Ela oferece a vaga e grava quando a pessoa aceita.",
+    quote2Who: "Rafael, barbearia, BH",
+    quote3Text:
+      "Quando o assunto foge do padrão, a conversa cai na equipe com o histórico. Isso evita retrabalho.",
+    quote3Who: "Fernanda, clínica, Curitiba",
+    startKicker: "Como começa",
+    startTitle: "Em cerca de 5 minutos ela já atende.",
+    startLead:
+      "Conecta o WhatsApp, cadastra serviços e horários, e a secretária responde no número do negócio.",
+    startStep1Title: "Conecta o WhatsApp",
+    startStep1Text: "QR no celular, ou WhatsApp Oficial se a conta na Meta já estiver pronta.",
+    startStep2Title: "Cadastra o essencial",
+    startStep2Text: "Serviços, profissionais, horários e o jeito de falar.",
+    startStep3Title: "Ela começa a atender",
+    startStep3Text: "Responde, oferece vaga e marca quando o cliente confirma.",
+    startNote:
+      "A cobrança é mensal. Nos 7 primeiros dias você cancela no painel e a primeira mensalidade volta.",
     heroNote:
       "Instagram e Facebook no inbox: a partir do Recepção. Publicação nas redes: Operação.",
     proofAria: "O que a secretária faz",
@@ -2455,7 +2497,7 @@ export const pt = {
     landingVideoPlayHint: "Assistir a demonstração",
     landingVideoPause: "Pausar vídeo",
     landingVideoUnmute: "Ativar som",
-    landingVideoPlansCta: "Ver planos",
+    landingVideoPlansCta: "Escolher plano",
     landingVideoCaption:
       "Veja como ela atende, agenda e confirma no WhatsApp — Instagram e Facebook no mesmo inbox a partir da Recepção.",
     storyKicker: "Da mensagem ao horário confirmado",
@@ -2476,10 +2518,10 @@ export const pt = {
     plansLead: "O plano limita pessoas que te escreveram no mês — não cada mensagem.",
     faqKicker: "Dúvidas frequentes",
     faqTitle: "Tudo o que você precisa saber para começar.",
-    finalTitle: "Coloque a secretária para atender ainda hoje.",
+    finalTitle: "Coloque a secretária para atender em cerca de 5 minutos.",
     finalLead:
-      "Conecte o WhatsApp, cadastre serviços e horários e deixe a agenda encher sozinha — com 7 dias de garantia na primeira mensalidade.",
-    finalCta: "Conhecer os planos",
+      "Conecte o WhatsApp, cadastre o essencial e ela já responde no número do negócio — com 7 dias de garantia na primeira mensalidade.",
+    finalCta: "Escolher plano",
     notIncluded: " — não incluído",
     whatIsConversation: "O que conta como uma conversa?",
     demo: {
@@ -2554,7 +2596,9 @@ export const pt = {
     cookieAccept: "Aceitar",
     cookieNecessary: "Só essenciais",
     whatsappFloatLabel: "Falar no WhatsApp",
-    whatsappPrefill: "Olá! Quero saber mais sobre o chatzen.",
+    whatsappFloatText: "WhatsApp",
+    whatsappPrefill:
+      "Olá! Quero entender se a secretária serve para o meu tipo de negócio.",
   },
   errors: {
     connectFailed: "Não foi possível conectar.",

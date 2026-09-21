@@ -325,6 +325,44 @@
   color: #9ca5b5;
   font-size: 12px;
 }
+.mkt-hero-guarantee {
+  margin: 14px auto 0;
+  color: var(--mkt-blue-bright);
+  font-size: 13px;
+  font-weight: 500;
+}
+.mkt-hero-speed {
+  margin: 8px auto 0;
+  max-width: 540px;
+  color: #c5cbd6;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.mkt-niche-chips {
+  margin: 14px auto 0;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mkt-niche-chips span {
+  padding: 5px 12px;
+  border: 1px solid var(--mkt-line);
+  border-radius: 999px;
+  color: #c5cbd6;
+  font-size: 12px;
+}
+.mkt-whatsapp-text {
+  color: #9ecf9a;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 8px 6px;
+}
+.mkt-whatsapp-text:hover {
+  color: #b8e0b4;
+}
 .mkt-proofline {
   margin-top: 24px;
   display: flex;
@@ -397,6 +435,9 @@
 .mkt-youtube-plans-cta-wrap {
   display: flex;
   justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-top: 22px;
   padding-inline: 16px;
 }
@@ -1573,7 +1614,7 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
-  margin-bottom: 52px;
+  margin-top: 42px;
 }
 .mkt-offer-item {
   display: flex;
@@ -1887,6 +1928,162 @@
   font-size: 16px;
   line-height: 1.55;
 }
+.mkt-final-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.mkt-social-band {
+  padding-top: 56px;
+  padding-bottom: 28px;
+}
+.mkt-social-band .mkt-kicker {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.mkt-stats {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 720px;
+  margin-inline: auto;
+}
+.mkt-stats div {
+  padding: 22px 18px;
+  border: 1px solid var(--mkt-line);
+  border-radius: 16px;
+  background: var(--mkt-surface);
+  text-align: center;
+}
+.mkt-stats strong {
+  display: block;
+  font-size: clamp(32px, 5vw, 44px);
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.mkt-stats span {
+  display: block;
+  margin-top: 8px;
+  color: var(--mkt-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.mkt-quotes-block {
+  margin-top: 40px;
+}
+.mkt-quotes-title {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(22px, 3vw, 32px);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+.mkt-quotes {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.mkt-quotes blockquote {
+  margin: 0;
+  padding: 22px 18px 20px;
+  border: 1px solid var(--mkt-line);
+  border-left: 3px solid var(--mkt-blue-bright);
+  border-radius: 16px;
+  background: var(--mkt-surface);
+}
+.mkt-quotes p {
+  margin: 0;
+  color: #e6e9f0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.mkt-quotes cite {
+  display: block;
+  margin-top: 12px;
+  color: #9ca5b5;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+}
+.mkt-start-steps {
+  padding-top: 48px;
+}
+.mkt-steps {
+  margin: 28px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  list-style: none;
+  counter-reset: mkt-step;
+}
+.mkt-steps li {
+  counter-increment: mkt-step;
+  padding: 20px 18px 20px 18px;
+  border: 1px solid var(--mkt-line);
+  border-radius: 16px;
+  background: var(--mkt-surface);
+}
+.mkt-steps li::before {
+  content: counter(mkt-step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: rgba(102, 130, 255, 0.16);
+  color: var(--mkt-blue-bright);
+  font-size: 12px;
+  font-weight: 700;
+}
+.mkt-steps strong {
+  display: block;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.mkt-steps span {
+  display: block;
+  margin-top: 6px;
+  color: var(--mkt-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.mkt-start-note {
+  max-width: 640px;
+  margin: 20px 0 0;
+  color: #8b93a3;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.mkt-wa-float {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 79;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 16px 0 14px;
+  border-radius: 999px;
+  background: #25d366;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease;
+}
+.mkt-wa-float:hover {
+  transform: scale(1.04);
+}
 
 @keyframes mktTyping {
   to {
@@ -2003,6 +2200,23 @@
   }
   .mkt-proofline {
     gap: 10px 16px;
+  }
+  .mkt-quotes,
+  .mkt-steps {
+    grid-template-columns: 1fr;
+  }
+  .mkt-stats {
+    grid-template-columns: 1fr;
+  }
+  .mkt-wa-float span {
+    display: none;
+  }
+  .mkt-wa-float {
+    width: 56px;
+    height: 56px;
+    min-height: 56px;
+    padding: 0;
+    justify-content: center;
   }
   .mkt-offer {
     grid-template-columns: 1fr;

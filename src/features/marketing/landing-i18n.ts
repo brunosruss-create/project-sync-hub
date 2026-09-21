@@ -31,7 +31,7 @@ const FAQ_EN: typeof MARKETING_FAQ = [
   {
     id: "tempo",
     q: "How long until the inbox is working?",
-    a: "After you connect the number and fill in the essential business data, you can already test the assistant. The setup guide walks through services, staff, hours and how she should talk.",
+    a: "Onboarding takes about 5 minutes: connect WhatsApp (QR on the phone) and add services, staff and hours. The assistant then starts answering. Official WhatsApp follows the same flow if the Meta account is already ready; Meta approval, when it is still pending, is not part of those 5 minutes.",
   },
   {
     id: "o-que-e-conversa",
@@ -104,7 +104,7 @@ const FAQ_ES: typeof MARKETING_FAQ = [
   {
     id: "tempo",
     q: "¿Cuánto tarda en quedar el inbox funcionando?",
-    a: "Después de conectar el número y cargar los datos esenciales del negocio, ya puedes probar la atención. La guía inicial lleva servicios, profesionales, horarios y el modo de hablar de la asistente.",
+    a: "El onboarding lleva unos 5 minutos: conectar WhatsApp (QR en el celular) y cargar servicios, profesionales y horarios. Con eso la asistente ya atiende. WhatsApp Oficial sigue el mismo flujo si la cuenta de Meta ya está lista; la aprobación de Meta, cuando aún no existe, no entra en esos 5 minutos.",
   },
   {
     id: "o-que-e-conversa",
@@ -339,7 +339,7 @@ const PLANS_EN: MarketingPlan[] = [
         items: [{ text: "Access for 2 people" }],
       },
     ],
-    cta: "Select plan",
+    cta: "Choose Start",
   },
   {
     ...MARKETING_PLANS[1],
@@ -379,7 +379,7 @@ const PLANS_EN: MarketingPlan[] = [
         items: [{ text: "Publish to Facebook, Instagram, TikTok and YouTube", included: false }],
       },
     ],
-    cta: "Select plan",
+    cta: "Choose Front desk",
   },
   {
     ...MARKETING_PLANS[2],
@@ -420,7 +420,7 @@ const PLANS_EN: MarketingPlan[] = [
         ],
       },
     ],
-    cta: "Select plan",
+    cta: "Choose Operations",
   },
 ];
 
@@ -460,7 +460,7 @@ const PLANS_ES: MarketingPlan[] = [
         items: [{ text: "Acceso para 2 personas" }],
       },
     ],
-    cta: "Quiero este plan",
+    cta: "Quiero Empezar",
   },
   {
     ...MARKETING_PLANS[1],
@@ -500,7 +500,7 @@ const PLANS_ES: MarketingPlan[] = [
         items: [{ text: "Publicar en Facebook, Instagram, TikTok y YouTube", included: false }],
       },
     ],
-    cta: "Quiero este plan",
+    cta: "Quiero Recepción",
   },
   {
     ...MARKETING_PLANS[2],
@@ -541,7 +541,7 @@ const PLANS_ES: MarketingPlan[] = [
         ],
       },
     ],
-    cta: "Quiero este plan",
+    cta: "Quiero Operación",
   },
 ];
 

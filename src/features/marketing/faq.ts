@@ -9,7 +9,7 @@ export const MARKETING_FAQ: Array<{ id: string; q: string; a: string }> = [
   {
     id: "tempo",
     q: "Quanto tempo leva para colocar o atendimento em funcionamento?",
-    a: "Depois de conectar o número e cadastrar os dados essenciais do negócio, você já pode testar o atendimento. O guia inicial conduz a configuração de serviços, profissionais, horários e comportamento da secretária.",
+    a: "O onboarding leva cerca de 5 minutos: conectar o WhatsApp (QR no celular) e cadastrar serviços, profissionais e horários. Com isso a secretária já atende. WhatsApp Oficial segue o mesmo fluxo se a conta na Meta já estiver pronta; a aprovação da Meta, quando ainda não existe, não entra nesses 5 minutos.",
   },
   {
     id: "o-que-e-conversa",

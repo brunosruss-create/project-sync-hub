@@ -62,7 +62,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
         items: [{ text: "Acesso para 2 pessoas" }],
       },
     ],
-    cta: "Quero este plano",
+    cta: "Quero o Começar",
   },
   {
     id: "recepcao",
@@ -106,7 +106,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
         ],
       },
     ],
-    cta: "Quero este plano",
+    cta: "Começar o Recepção",
   },
   {
     id: "clinica",
@@ -148,7 +148,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
         ],
       },
     ],
-    cta: "Quero este plano",
+    cta: "Começar a Operação",
   },
 ];
 

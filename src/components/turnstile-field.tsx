@@ -1,7 +1,7 @@
 import * as React from "react";
 import { turnstileSiteKey } from "@/lib/turnstile-enabled";
 
-const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/api.js?render=explicit";
+const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 const SCRIPT_ID = "cf-turnstile-api";
 
 type TurnstileApi = {
@@ -11,7 +11,7 @@ type TurnstileApi = {
       sitekey: string;
       callback: (token: string) => void;
       "expired-callback"?: () => void;
-      "error-callback"?: () => void;
+      "error-callback"?: (code?: string | number) => void;
       theme?: "light" | "dark" | "auto";
       size?: "normal" | "compact" | "flexible";
       appearance?: "always" | "execute" | "interaction-only";
@@ -74,7 +74,7 @@ function loadTurnstileScript(): Promise<void> {
 }
 
 function whenTurnstileReady(): Promise<void> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     if (window.turnstile?.render) {
       resolve();
       return;
@@ -86,24 +86,42 @@ function whenTurnstileReady(): Promise<void> {
     let n = 0;
     const t = window.setInterval(() => {
       n += 1;
-      if (window.turnstile?.render || n > 100) {
+      if (window.turnstile?.render) {
         window.clearInterval(t);
         resolve();
+        return;
+      }
+      if (n > 100) {
+        window.clearInterval(t);
+        reject(new Error("turnstile ready timeout"));
       }
     }, 50);
   });
+}
+
+function isDomainError(code: unknown): boolean {
+  return Number(code) === 110200;
+}
+
+function isInvalidSitekeyError(code: unknown): boolean {
+  const n = Number(code);
+  return n === 110100 || n === 110110 || n === 400020 || n === 400070;
 }
 
 export function TurnstileField({
   onToken,
   resetKey = 0,
   loadErrorMessage,
+  domainErrorMessage,
+  sitekeyErrorMessage,
 }: {
   onToken: (token: string | null) => void;
   resetKey?: number;
   loadErrorMessage?: string;
+  domainErrorMessage?: string;
+  sitekeyErrorMessage?: string;
 }) {
-  const [loadError, setLoadError] = React.useState(false);
+  const [errorKind, setErrorKind] = React.useState<"load" | "domain" | "key" | null>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const widgetIdRef = React.useRef<string | null>(null);
   const onTokenRef = React.useRef(onToken);
@@ -114,12 +132,12 @@ export function TurnstileField({
     if (!siteKey || !containerRef.current) return;
     let cancelled = false;
 
-    setLoadError(false);
+    setErrorKind(null);
     void loadTurnstileScript()
       .then(() => whenTurnstileReady())
       .then(() => {
         if (cancelled || !containerRef.current || !window.turnstile?.render) {
-          if (!cancelled) setLoadError(true);
+          if (!cancelled) setErrorKind("load");
           return;
         }
         if (widgetIdRef.current) {
@@ -130,26 +148,39 @@ export function TurnstileField({
           }
           widgetIdRef.current = null;
         }
+        containerRef.current.replaceChildren();
         onTokenRef.current(null);
         widgetIdRef.current = window.turnstile.render(containerRef.current, {
           sitekey: siteKey,
-          theme: "auto",
+          theme: "light",
           size: "normal",
           appearance: "always",
           callback: (token) => {
-            setLoadError(false);
+            setErrorKind(null);
             onTokenRef.current(token);
           },
           "expired-callback": () => onTokenRef.current(null),
-          "error-callback": () => {
-            setLoadError(true);
+          "error-callback": (code) => {
             onTokenRef.current(null);
+            if (isDomainError(code)) {
+              setErrorKind("domain");
+              return;
+            }
+            if (isInvalidSitekeyError(code)) {
+              setErrorKind("key");
+              return;
+            }
+            const n = Number(code);
+            if (n === 110600 || n === 110620 || n === 200500) return;
+            setErrorKind("load");
           },
         });
       })
       .catch(() => {
-        setLoadError(true);
-        onTokenRef.current(null);
+        if (!cancelled) {
+          setErrorKind("load");
+          onTokenRef.current(null);
+        }
       });
 
     return () => {
@@ -167,11 +198,24 @@ export function TurnstileField({
 
   if (!siteKey) return null;
 
+  const errorText =
+    errorKind === "domain"
+      ? domainErrorMessage || loadErrorMessage
+      : errorKind === "key"
+        ? sitekeyErrorMessage || loadErrorMessage
+        : errorKind === "load"
+          ? loadErrorMessage
+          : null;
+
   return (
     <div>
-      <div ref={containerRef} style={{ minHeight: 65 }} aria-hidden={false} />
-      {loadError && loadErrorMessage ? (
-        <p style={{ fontSize: 11, color: "var(--danger)", marginTop: 6 }}>{loadErrorMessage}</p>
+      <div
+        ref={containerRef}
+        style={{ minHeight: 65, width: "100%" }}
+        aria-hidden={false}
+      />
+      {errorText ? (
+        <p style={{ fontSize: 11, color: "var(--danger)", marginTop: 6 }}>{errorText}</p>
       ) : null}
     </div>
   );

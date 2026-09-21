@@ -36,7 +36,7 @@ import { marketingPlanToProductId } from "@/lib/meta-ads";
 import "@/features/marketing/marketing.css";
 import { useLocale } from "@/i18n/locale-provider";
 import { persistGeoCountryHint } from "@/i18n/public-locale";
-import { WhatsAppFloatButton } from "@/features/marketing/whatsapp-float-button";
+import { WhatsAppTextLink } from "@/features/marketing/whatsapp-float-button";
 
 export function LandingPage({
   brand,
@@ -82,12 +82,23 @@ export function LandingPage({
           <h1 className="mkt-display">{t("marketing.heroTitle")}</h1>
           <p className="mkt-lead">{t("marketing.heroLead")}</p>
           <div className="mkt-hero-actions">
-            <a className="mkt-primary" href="#produto">
+            <a className="mkt-primary" href="#planos">
+              {t("marketing.choosePlan")}
+            </a>
+            <a className="mkt-secondary" href="#produto">
               {t("marketing.seeWorking")} <ArrowDown size={15} />
             </a>
-            <a className="mkt-secondary" href="#planos">
-              {t("marketing.seePlans")}
-            </a>
+            <WhatsAppTextLink e164={salesWhatsAppE164} className="mkt-whatsapp-text">
+              {t("marketing.talkWhatsApp")}
+            </WhatsAppTextLink>
+          </div>
+          <p className="mkt-hero-guarantee">{t("marketing.heroGuarantee")}</p>
+          <p className="mkt-hero-speed">{t("marketing.heroSpeed")}</p>
+          <div className="mkt-niche-chips" aria-label={t("marketing.nicheAria")}>
+            <span>{t("marketing.niche1")}</span>
+            <span>{t("marketing.niche2")}</span>
+            <span>{t("marketing.niche3")}</span>
+            <span>{t("marketing.niche4")}</span>
           </div>
           <p className="mkt-hero-note">{t("marketing.heroNote")}</p>
           <div className="mkt-proofline" aria-label={t("marketing.proofAria")}>
@@ -117,8 +128,11 @@ export function LandingPage({
               <LandingVslVideo src={vslSrc} />
               <div className="mkt-youtube-plans-cta-wrap">
                 <a className="mkt-primary mkt-youtube-plans-cta" href="#planos">
-                  {t("marketing.landingVideoPlansCta")}
+                  {t("marketing.choosePlan")}
                 </a>
+                <WhatsAppTextLink e164={salesWhatsAppE164} className="mkt-secondary mkt-youtube-plans-cta">
+                  {t("marketing.talkWhatsApp")}
+                </WhatsAppTextLink>
               </div>
               <p className="mkt-demo-caption">{t("marketing.landingVideoCaption")}</p>
             </>
@@ -127,17 +141,86 @@ export function LandingPage({
               <LandingYoutubeShort videoId={youtubeShortId} />
               <div className="mkt-youtube-plans-cta-wrap">
                 <a className="mkt-primary mkt-youtube-plans-cta" href="#planos">
-                  {t("marketing.landingVideoPlansCta")}
+                  {t("marketing.choosePlan")}
                 </a>
+                <WhatsAppTextLink e164={salesWhatsAppE164} className="mkt-secondary mkt-youtube-plans-cta">
+                  {t("marketing.talkWhatsApp")}
+                </WhatsAppTextLink>
               </div>
               <p className="mkt-demo-caption">{t("marketing.landingVideoCaption")}</p>
             </>
           ) : (
             <>
               <LiveProductDemo brand={brand} />
+              <div className="mkt-youtube-plans-cta-wrap">
+                <a className="mkt-primary mkt-youtube-plans-cta" href="#planos">
+                  {t("marketing.choosePlan")}
+                </a>
+                <WhatsAppTextLink e164={salesWhatsAppE164} className="mkt-secondary mkt-youtube-plans-cta">
+                  {t("marketing.talkWhatsApp")}
+                </WhatsAppTextLink>
+              </div>
               <p className="mkt-demo-caption">{t("marketing.demoCaption")}</p>
             </>
           )}
+        </section>
+
+        <section className="mkt-section mkt-social-band" aria-label={t("marketing.socialProofAria")}>
+          <div className="mkt-container">
+            <span className="mkt-kicker">{t("marketing.socialProofKicker")}</span>
+            <div className="mkt-stats">
+              <div>
+                <strong>{t("marketing.statBusinessesValue")}</strong>
+                <span>{t("marketing.statBusinessesLabel")}</span>
+              </div>
+              <div>
+                <strong>{t("marketing.statBookingsValue")}</strong>
+                <span>{t("marketing.statBookingsLabel")}</span>
+              </div>
+            </div>
+            <div className="mkt-quotes-block">
+              <h2 className="mkt-quotes-title">{t("marketing.quotesTitle")}</h2>
+              <div className="mkt-quotes" aria-label={t("marketing.quotesAria")}>
+                <blockquote>
+                  <p>{t("marketing.quote1Text")}</p>
+                  <cite>{t("marketing.quote1Who")}</cite>
+                </blockquote>
+                <blockquote>
+                  <p>{t("marketing.quote2Text")}</p>
+                  <cite>{t("marketing.quote2Who")}</cite>
+                </blockquote>
+                <blockquote>
+                  <p>{t("marketing.quote3Text")}</p>
+                  <cite>{t("marketing.quote3Who")}</cite>
+                </blockquote>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mkt-section mkt-start-steps" aria-labelledby="mkt-start-title">
+          <div className="mkt-container">
+            <span className="mkt-kicker">{t("marketing.startKicker")}</span>
+            <h2 id="mkt-start-title" className="mkt-section-title">
+              {t("marketing.startTitle")}
+            </h2>
+            <p className="mkt-lead">{t("marketing.startLead")}</p>
+            <ol className="mkt-steps">
+              <li>
+                <strong>{t("marketing.startStep1Title")}</strong>
+                <span>{t("marketing.startStep1Text")}</span>
+              </li>
+              <li>
+                <strong>{t("marketing.startStep2Title")}</strong>
+                <span>{t("marketing.startStep2Text")}</span>
+              </li>
+              <li>
+                <strong>{t("marketing.startStep3Title")}</strong>
+                <span>{t("marketing.startStep3Text")}</span>
+              </li>
+            </ol>
+            <p className="mkt-start-note">{t("marketing.startNote")}</p>
+          </div>
         </section>
 
         <section id="como-funciona" className="mkt-section">
@@ -193,18 +276,6 @@ export function LandingPage({
 
         <section id="planos" className="mkt-section">
           <div className="mkt-container">
-            <div className="mkt-offer">
-              {assurances.map((assurance) => (
-                <div className="mkt-offer-item" key={assurance.title}>
-                  <ShieldCheck size={16} />
-                  <div>
-                    <strong>{assurance.title}</strong>
-                    <span>{assurance.text}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
             <div className="mkt-plans-head">
               <div>
                 <span className="mkt-kicker">{t("marketing.plansKicker")}</span>
@@ -269,6 +340,19 @@ export function LandingPage({
                 </article>
               ))}
             </div>
+
+            <div className="mkt-offer">
+              {assurances.map((assurance) => (
+                <div className="mkt-offer-item" key={assurance.title}>
+                  <ShieldCheck size={16} />
+                  <div>
+                    <strong>{assurance.title}</strong>
+                    <span>{assurance.text}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
             <div className="mkt-plan-notes">
               <p className="mkt-conversation-note">{quotaNote}</p>
               <p className="mkt-meta-note">{metaNote}</p>
@@ -296,14 +380,18 @@ export function LandingPage({
         <section className="mkt-final-cta">
           <h2>{t("marketing.finalTitle")}</h2>
           <p>{t("marketing.finalLead")}</p>
-          <a className="mkt-primary" href="#planos">
-            {t("marketing.finalCta")}
-          </a>
+          <div className="mkt-final-actions">
+            <a className="mkt-primary" href="#planos">
+              {t("marketing.choosePlan")}
+            </a>
+            <WhatsAppTextLink e164={salesWhatsAppE164} className="mkt-secondary">
+              {t("marketing.talkWhatsApp")}
+            </WhatsAppTextLink>
+          </div>
         </section>
       </main>
 
       <MarketingFooter brand={brand} />
-      <WhatsAppFloatButton salesWhatsAppE164={salesWhatsAppE164} />
     </div>
   );
 }

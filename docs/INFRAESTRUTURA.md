@@ -192,7 +192,7 @@ Não há IaC — recriação é manual:
 | `TURNSTILE_SECRET_KEY` | **SEGREDO** — validação `siteverify` no servidor. Sensitive na Vercel. |
 | `VITE_TURNSTILE=false` | Opcional: desliga widget (preview/staging). |
 
-**Turnstile (cadastro):** sem site key = comportamento antigo (sem widget). Com site key **e** secret no **mesmo** deploy, e-mail/Google no signup exigem verificação. Só site key sem secret → cadastro falha com “Proteção anti-bot não configurada”. Cloudflare Turnstile: hostnames `www.chatzen.online`, `localhost`, `127.0.0.1`.
+**Turnstile (cadastro):** sem site key = comportamento antigo (sem widget). Com site key **e** secret no **mesmo** deploy, e-mail/Google no signup exigem verificação. Só site key sem secret → cadastro falha com “Proteção anti-bot não configurada”. Script do widget: `https://challenges.cloudflare.com/turnstile/v0/api.js` (sem `/v0/` dá 404). Hostname: `chatzen.online`. Erro cliente `400020` = Site Key inválida (não copiar do print — usar Click to copy). Depois de mudar `VITE_TURNSTILE_SITE_KEY`: `npx vercel deploy --prod --force --yes --project hello-tenant-base`.
 
 > Adicionar env var via API da Vercel exige o campo `"type":"encrypted"` no POST
 > (sem ele, a API retorna 400). Env var nova só vale após um **redeploy**.
