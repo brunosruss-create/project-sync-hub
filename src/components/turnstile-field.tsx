@@ -14,10 +14,12 @@ type TurnstileApi = {
       "error-callback"?: () => void;
       theme?: "light" | "dark" | "auto";
       size?: "normal" | "compact" | "flexible";
+      appearance?: "always" | "execute" | "interaction-only";
     },
   ) => string;
   reset: (widgetId?: string) => void;
   remove: (widgetId: string) => void;
+  ready?: (cb: () => void) => void;
 };
 
 declare global {
@@ -30,12 +32,27 @@ let scriptPromise: Promise<void> | null = null;
 
 function loadTurnstileScript(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
-  if (window.turnstile) return Promise.resolve();
+  if (window.turnstile?.render) return Promise.resolve();
   if (scriptPromise) return scriptPromise;
   scriptPromise = new Promise((resolve, reject) => {
-    const existing = document.getElementById(SCRIPT_ID);
+    const existing = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
     if (existing) {
-      existing.addEventListener("load", () => resolve(), { once: true });
+      if (window.turnstile?.render) {
+        resolve();
+        return;
+      }
+      if (existing.dataset.loaded === "1") {
+        resolve();
+        return;
+      }
+      existing.addEventListener(
+        "load",
+        () => {
+          existing.dataset.loaded = "1";
+          resolve();
+        },
+        { once: true },
+      );
       existing.addEventListener("error", () => reject(new Error("turnstile script")), {
         once: true,
       });
@@ -46,20 +63,47 @@ function loadTurnstileScript(): Promise<void> {
     s.src = SCRIPT_SRC;
     s.async = true;
     s.defer = true;
-    s.onload = () => resolve();
+    s.onload = () => {
+      s.dataset.loaded = "1";
+      resolve();
+    };
     s.onerror = () => reject(new Error("turnstile script"));
     document.head.appendChild(s);
   });
   return scriptPromise;
 }
 
+function whenTurnstileReady(): Promise<void> {
+  return new Promise((resolve) => {
+    if (window.turnstile?.render) {
+      resolve();
+      return;
+    }
+    if (window.turnstile?.ready) {
+      window.turnstile.ready(() => resolve());
+      return;
+    }
+    let n = 0;
+    const t = window.setInterval(() => {
+      n += 1;
+      if (window.turnstile?.render || n > 100) {
+        window.clearInterval(t);
+        resolve();
+      }
+    }, 50);
+  });
+}
+
 export function TurnstileField({
   onToken,
   resetKey = 0,
+  loadErrorMessage,
 }: {
   onToken: (token: string | null) => void;
   resetKey?: number;
+  loadErrorMessage?: string;
 }) {
+  const [loadError, setLoadError] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const widgetIdRef = React.useRef<string | null>(null);
   const onTokenRef = React.useRef(onToken);
@@ -70,9 +114,14 @@ export function TurnstileField({
     if (!siteKey || !containerRef.current) return;
     let cancelled = false;
 
+    setLoadError(false);
     void loadTurnstileScript()
+      .then(() => whenTurnstileReady())
       .then(() => {
-        if (cancelled || !containerRef.current || !window.turnstile) return;
+        if (cancelled || !containerRef.current || !window.turnstile?.render) {
+          if (!cancelled) setLoadError(true);
+          return;
+        }
         if (widgetIdRef.current) {
           try {
             window.turnstile.remove(widgetIdRef.current);
@@ -85,13 +134,23 @@ export function TurnstileField({
         widgetIdRef.current = window.turnstile.render(containerRef.current, {
           sitekey: siteKey,
           theme: "auto",
-          size: "flexible",
-          callback: (token) => onTokenRef.current(token),
+          size: "normal",
+          appearance: "always",
+          callback: (token) => {
+            setLoadError(false);
+            onTokenRef.current(token);
+          },
           "expired-callback": () => onTokenRef.current(null),
-          "error-callback": () => onTokenRef.current(null),
+          "error-callback": () => {
+            setLoadError(true);
+            onTokenRef.current(null);
+          },
         });
       })
-      .catch(() => onTokenRef.current(null));
+      .catch(() => {
+        setLoadError(true);
+        onTokenRef.current(null);
+      });
 
     return () => {
       cancelled = true;
@@ -108,5 +167,12 @@ export function TurnstileField({
 
   if (!siteKey) return null;
 
-  return <div ref={containerRef} style={{ minHeight: 65 }} aria-hidden={false} />;
+  return (
+    <div>
+      <div ref={containerRef} style={{ minHeight: 65 }} aria-hidden={false} />
+      {loadError && loadErrorMessage ? (
+        <p style={{ fontSize: 11, color: "var(--danger)", marginTop: 6 }}>{loadErrorMessage}</p>
+      ) : null}
+    </div>
+  );
 }

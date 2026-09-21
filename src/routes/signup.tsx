@@ -195,7 +195,11 @@ function SignupPage() {
     >
       <form onSubmit={onSubmit} className="space-y-3" noValidate>
         {turnstileOn ? (
-          <TurnstileField onToken={onTurnstileToken} resetKey={turnstileResetKey} />
+          <TurnstileField
+            onToken={onTurnstileToken}
+            resetKey={turnstileResetKey}
+            loadErrorMessage={t("auth.turnstileLoadFail")}
+          />
         ) : null}
         <div className="space-y-1.5">
           <Label htmlFor="fullName" style={{ fontSize: 12 }}>

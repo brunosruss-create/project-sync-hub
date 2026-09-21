@@ -524,6 +524,8 @@ export const en: Messages = {
     agreeAnd: "and the",
     agreeRequired: "Accept the terms to create an account.",
     turnstileRequired: "Complete the security check before continuing.",
+    turnstileLoadFail:
+      "Cloudflare verification did not load. Check the Site Key in Vercel or disable ad blockers.",
     forgotTitle: "Reset password",
     forgotSubtitle: "We'll send a link if this email has an account.",
     sendLink: "Send link",

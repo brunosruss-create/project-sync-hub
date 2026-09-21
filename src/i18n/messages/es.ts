@@ -525,6 +525,8 @@ export const es: Messages = {
     agreeAnd: "y la",
     agreeRequired: "Acepta los términos para crear la cuenta.",
     turnstileRequired: "Completa la verificación de seguridad antes de continuar.",
+    turnstileLoadFail:
+      "No cargó la verificación de Cloudflare. Revisa la Site Key en Vercel o desactiva el bloqueador.",
     forgotTitle: "Recuperar contraseña",
     forgotSubtitle: "Enviamos un enlace si el email tiene cuenta.",
     sendLink: "Enviar enlace",

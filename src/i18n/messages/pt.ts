@@ -524,6 +524,8 @@ export const pt = {
     agreeAnd: "e a",
     agreeRequired: "Aceite os termos para criar a conta.",
     turnstileRequired: "Confirme a verificação de segurança antes de continuar.",
+    turnstileLoadFail:
+      "Não carregou a verificação Cloudflare. Confira a Site Key na Vercel ou desative bloqueador de anúncios.",
     forgotTitle: "Recuperar senha",
     forgotSubtitle: "Enviamos um link se o email existir na conta.",
     sendLink: "Enviar link",
