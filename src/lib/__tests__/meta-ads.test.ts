@@ -41,8 +41,9 @@ describe("meta-ads", () => {
   });
 
   it("o cadastro não aceita moeda na URL — o servidor decide pelo IP", () => {
-    expect(landingCheckoutHref("comecar")).toBe("/signup?plan=comecar");
-    expect(landingCheckoutHref("clinica")).toBe("/signup?plan=operacao");
+    expect(landingCheckoutHref("comecar")).toBe("/signup?plan=comecar&lang=pt");
+    expect(landingCheckoutHref("clinica")).toBe("/signup?plan=operacao&lang=pt");
+    expect(landingCheckoutHref("comecar", "es")).toBe("/signup?plan=comecar&lang=es");
   });
 
   it("só aceita eventos públicos do funil da landing", () => {
@@ -116,9 +117,9 @@ describe("meta capi payload", () => {
 
 describe("landing CTA", () => {
   it("manda o plano certo para o signup", () => {
-    expect(landingCheckoutHref("comecar")).toBe("/signup?plan=comecar");
-    expect(landingCheckoutHref("recepcao")).toBe("/signup?plan=recepcao");
-    expect(landingCheckoutHref("clinica")).toBe("/signup?plan=operacao");
+    expect(landingCheckoutHref("comecar")).toBe("/signup?plan=comecar&lang=pt");
+    expect(landingCheckoutHref("recepcao")).toBe("/signup?plan=recepcao&lang=pt");
+    expect(landingCheckoutHref("clinica")).toBe("/signup?plan=operacao&lang=pt");
   });
 });
 

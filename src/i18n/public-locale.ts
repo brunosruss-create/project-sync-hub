@@ -113,8 +113,8 @@ export function localeFromCountry(country: string | null | undefined): UiLocale 
 }
 
 /**
- * Anônimo: /en|/es > home `/` = pt > cookie > ?lang= > pt.
- * Logado: /en|/es > workspaceLocale > home `/` = pt > cookie > ?lang= > pt.
+ * Anônimo: /en|/es > workspace (logado) > home `/` = pt > ?lang= (fora da home) > cookie > pt.
+ * Logado: /en|/es > workspaceLocale > home `/` = pt > …
  */
 export function resolvePublicLocale(input?: {
   search?: string;
@@ -139,13 +139,27 @@ export function resolvePublicLocale(input?: {
 
   if (pathname === "/" || pathname === "") return "pt";
 
-  if (isUiLocale(cookie)) return cookie;
-
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   const fromQuery = params.get(PUBLIC_LOCALE_QUERY);
   if (isUiLocale(fromQuery)) return fromQuery;
 
+  if (isUiLocale(cookie)) return cookie;
+
   return "pt";
+}
+
+/** Login/signup fora da home — carrega ?lang= para bater com a LP (/ , /en, /es). */
+export function publicAuthPath(
+  path: "/login" | "/signup",
+  locale: UiLocale,
+  extra?: Record<string, string | undefined>,
+): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(extra ?? {})) {
+    if (value) params.set(key, value);
+  }
+  params.set(PUBLIC_LOCALE_QUERY, locale);
+  return `${path}?${params.toString()}`;
 }
 
 /** Campanhas legadas `/?lang=en` → `/en` (preserva plan, afiliado, etc.). */

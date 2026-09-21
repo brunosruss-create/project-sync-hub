@@ -5,6 +5,7 @@ import {
   consumeAuthRedirect,
   goAfterAuthCheckingAdmin,
   rememberAuthRedirect,
+  resolveAuthCallbackDestination,
   safeRedirect,
 } from "@/lib/auth-redirect";
 
@@ -26,9 +27,10 @@ function AuthCallback() {
 
   React.useEffect(() => {
     const recovery = isRecoveryCallback();
-    const next = safeRedirect(new URLSearchParams(window.location.search).get("next"));
+    const search = new URLSearchParams(window.location.search);
+    const next = safeRedirect(search.get("next"));
     if (next) rememberAuthRedirect(next);
-    const dest = consumeAuthRedirect() ?? next;
+    const dest = resolveAuthCallbackDestination(search, consumeAuthRedirect() ?? next);
 
     const finish = (session: boolean, event?: string) => {
       if (event === "PASSWORD_RECOVERY" || recovery) {

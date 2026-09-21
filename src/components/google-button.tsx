@@ -7,21 +7,29 @@ import { rememberAuthRedirect, resolveAuthContinuePath } from "@/lib/auth-redire
 
 export function GoogleButton({
   label,
-  disabled = false,
+  blocked = false,
+  blockedMessage,
 }: {
   label: string;
-  disabled?: boolean;
+  /** Bloqueio lógico (ex.: termos) — clique mostra toast em vez de `disabled` silencioso. */
+  blocked?: boolean;
+  blockedMessage?: string;
 }) {
   const { signInWithGoogle } = useAuth();
   const [loading, setLoading] = React.useState(false);
 
   const handleClick = async () => {
+    if (blocked) {
+      toast.error(blockedMessage ?? "Não foi possível continuar.");
+      return;
+    }
     setLoading(true);
     if (typeof window !== "undefined") {
       const login = window.location.pathname === "/login";
-      rememberAuthRedirect(
-        resolveAuthContinuePath(new URLSearchParams(window.location.search), { login }),
-      );
+      const dest = resolveAuthContinuePath(new URLSearchParams(window.location.search), {
+        login,
+      });
+      if (dest) rememberAuthRedirect(dest);
     }
     const { error } = await signInWithGoogle();
     if (error) {
@@ -35,9 +43,10 @@ export function GoogleButton({
     <Button
       type="button"
       variant="outline"
-      className="w-full"
+      className={`w-full ${blocked ? "opacity-70" : ""}`}
       onClick={handleClick}
-      disabled={loading || disabled}
+      disabled={loading}
+      aria-disabled={blocked || loading}
     >
       {loading ? (
         <Loader2 size={14} className="animate-spin" />

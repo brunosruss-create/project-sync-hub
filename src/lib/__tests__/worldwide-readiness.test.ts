@@ -187,7 +187,7 @@ describe("prontidão mundial — preço, moeda e checkout", () => {
   });
 
   it("a landing não oferece troca de moeda", () => {
-    expect(landingCheckoutHref("comecar")).toBe("/signup?plan=comecar");
+    expect(landingCheckoutHref("comecar")).toBe("/signup?plan=comecar&lang=pt");
     expect(landingCheckoutHref("comecar")).not.toContain("currency=");
   });
 });

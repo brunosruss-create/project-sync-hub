@@ -7,7 +7,12 @@ import { formatPlanPrice, type BillingCurrency } from "@/lib/billing-pricing";
 import { marketingPlanToProductId } from "@/lib/meta-ads";
 import { landingBenefits, landingFaq, landingPlans } from "@/features/marketing/landing-i18n";
 import { useLocale } from "@/i18n/locale-provider";
-import { persistPublicLocale, publicHomePath, publicLocaleHref } from "@/i18n/public-locale";
+import {
+  persistPublicLocale,
+  publicAuthPath,
+  publicHomePath,
+  publicLocaleHref,
+} from "@/i18n/public-locale";
 import { UI_LOCALES, type UiLocale } from "@/i18n";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -273,9 +278,9 @@ export function MarketingHeader({
         )}
         <div className="mkt-header-actions">
           <LanguageSwitcher />
-          <Link to="/login" className="mkt-login">
+          <a href={publicAuthPath("/login", locale)} className="mkt-login">
             {t("marketing.login")}
-          </Link>
+          </a>
           {showNav && (
             <button
               type="button"
@@ -327,7 +332,7 @@ export function MarketingFooter({ brand }: { brand?: PlatformBrand }) {
             <a href={marketingHashHref(locale, "planos")}>{t("marketing.navPlans")}</a>
             <Link to="/termos">{t("marketing.terms")}</Link>
             <Link to="/privacidade">{t("marketing.privacy")}</Link>
-            <Link to="/login">{t("marketing.login")}</Link>
+            <a href={publicAuthPath("/login", locale)}>{t("marketing.login")}</a>
           </div>
         </div>
         <div className="mkt-footer-bottom">

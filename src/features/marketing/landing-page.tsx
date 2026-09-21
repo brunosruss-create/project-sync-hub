@@ -259,8 +259,10 @@ export function LandingPage({
                   </div>
                   <a
                     className="mkt-plan-cta"
-                    href={landingCheckoutHref(plan.id)}
-                    onClick={(event) => onLandingCheckoutClick(event, plan.id, pixelId, currency)}
+                    href={landingCheckoutHref(plan.id, locale)}
+                    onClick={(event) =>
+                      onLandingCheckoutClick(event, plan.id, pixelId, currency, locale)
+                    }
                   >
                     {plan.cta}
                   </a>

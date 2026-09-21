@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { authCallbackRedirectUrl, authOAuthCallbackUrl } from "@/lib/auth-redirect";
 
 type SignUpExtras = { fullName?: string };
 
@@ -13,7 +14,7 @@ type AuthContextValue = {
     email: string,
     password: string,
     extras?: SignUpExtras,
-  ) => Promise<{ error: Error | null }>;
+  ) => Promise<{ error: Error | null; session: Session | null }>;
   signInWithGoogle: () => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<{ error: Error | null }>;
@@ -54,9 +55,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { error };
     },
     signUp: async (email, password, extras) => {
+      const search =
+        typeof window !== "undefined" ? new URLSearchParams(window.location.search) : undefined;
       const redirectTo =
-        typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : undefined;
-      const { error } = await supabase.auth.signUp({
+        typeof window !== "undefined" ? authCallbackRedirectUrl(search) : undefined;
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -64,16 +67,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           data: extras?.fullName ? { full_name: extras.fullName } : undefined,
         },
       });
-      return { error };
+      return { error, session: data.session ?? null };
     },
     signInWithGoogle: async () => {
       const redirectTo =
-        typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : undefined;
-      const { error } = await supabase.auth.signInWithOAuth({
+        typeof window !== "undefined" ? authOAuthCallbackUrl() : undefined;
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo },
       });
-      return { error };
+      if (error) return { error };
+      if (typeof window !== "undefined") {
+        if (data?.url) window.location.assign(data.url);
+        else {
+          return {
+            error: new Error(
+              "Login com Google indisponível. Confira o OAuth no Supabase e a URL de callback.",
+            ),
+          };
+        }
+      }
+      return { error: null };
     },
     signOut: async () => {
       await supabase.auth.signOut();

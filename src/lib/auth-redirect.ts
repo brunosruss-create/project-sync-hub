@@ -17,6 +17,39 @@ export function checkoutPathForPlan(plan: ProductPlanId): string {
   return `/settings/plano/checkout?plan=${plan}`;
 }
 
+/**
+ * OAuth (Google) — URL **sem query** para bater com a allowlist do Supabase
+ * (`http://localhost:8080/auth/callback`). Plano fica no sessionStorage antes do clique.
+ */
+export function authOAuthCallbackUrl(): string {
+  if (typeof window === "undefined") return "/auth/callback";
+  return `${window.location.origin}/auth/callback`;
+}
+
+/** Confirmação de e-mail — pode incluir `plan` na query (link mágico). */
+export function authCallbackRedirectUrl(search?: URLSearchParams): string {
+  if (typeof window === "undefined") return "/auth/callback";
+  const params = new URLSearchParams();
+  const plan = search?.get("plan") ?? null;
+  if (isProductPlanId(plan)) params.set("plan", plan);
+  const q = params.toString();
+  return `${window.location.origin}/auth/callback${q ? `?${q}` : ""}`;
+}
+
+/** Destino pós `/auth/callback`: storage > next > plan na URL. */
+export function resolveAuthCallbackDestination(
+  search: URLSearchParams,
+  storedDest: string | null | undefined,
+): string | null {
+  const fromStore = safeRedirect(storedDest ?? null);
+  if (fromStore) return fromStore;
+  const fromNext = safeRedirect(search.get("next"));
+  if (fromNext) return fromNext;
+  const plan = search.get("plan");
+  if (isProductPlanId(plan)) return checkoutPathForPlan(plan);
+  return null;
+}
+
 export function rememberAuthRedirect(path: string | null | undefined): void {
   if (typeof window === "undefined") return;
   const safe = safeRedirect(path);

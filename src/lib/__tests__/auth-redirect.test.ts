@@ -3,6 +3,7 @@ import {
   checkoutPathForPlan,
   destinationAfterAuth,
   isProductPlanId,
+  resolveAuthCallbackDestination,
   resolveAuthContinuePath,
   safeRedirect,
 } from "@/lib/auth-redirect";
@@ -41,6 +42,9 @@ describe("auth-redirect", () => {
     expect(resolveAuthContinuePath(new URLSearchParams("plan=comecar&currency=usd"))).toBe(
       "/settings/plano/checkout?plan=comecar",
     );
+    expect(resolveAuthContinuePath(new URLSearchParams("plan=comecar&lang=es"))).toBe(
+      "/settings/plano/checkout?plan=comecar",
+    );
   });
 
   it("login ignora plan e redirect de cobrança", () => {
@@ -56,6 +60,18 @@ describe("auth-redirect", () => {
     expect(resolveAuthContinuePath(new URLSearchParams("redirect=/inbox"), { login: true })).toBe(
       "/inbox",
     );
+  });
+
+  it("callback preserva plano no destino (storage ou query)", () => {
+    expect(
+      resolveAuthCallbackDestination(new URLSearchParams("plan=comecar"), null),
+    ).toBe("/settings/plano/checkout?plan=comecar");
+    expect(
+      resolveAuthCallbackDestination(
+        new URLSearchParams("plan=comecar"),
+        "/settings/plano/checkout?plan=recepcao",
+      ),
+    ).toBe("/settings/plano/checkout?plan=recepcao");
   });
 
   it("super admin e assinante não seguem para o checkout depois do login", () => {

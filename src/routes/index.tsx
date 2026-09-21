@@ -7,6 +7,7 @@ import { getSuggestedBillingCurrency } from "@/lib/billing-currency.functions";
 import { getPublicMetaPixel } from "@/lib/meta-ads-public.functions";
 import { getPlatformBrand } from "@/lib/platform-brand.functions";
 import { getPublicChatzenSalesWhatsApp } from "@/lib/chatzen-sales-whatsapp.functions";
+import { persistPublicLocale } from "@/i18n/public-locale";
 
 export const Route = createFileRoute("/")({
   head: () => {
@@ -37,6 +38,7 @@ function Home() {
   const { brand, pixelId, suggestedCurrency, detectedCountry, salesWhatsAppE164 } =
     Route.useLoaderData();
   React.useEffect(() => {
+    persistPublicLocale("pt");
     persistReferralFromSearch(new URLSearchParams(window.location.search));
   }, []);
   return (

@@ -1,4 +1,7 @@
-/** Ligar no .env (`VITE_GOOGLE_AUTH=true`) só depois do OAuth no Supabase/Google Cloud. */
+/**
+ * Botão Google em login/signup. OAuth precisa estar no Supabase + Google Cloud.
+ * Ligado por padrão; desligue só com `VITE_GOOGLE_AUTH=false` (preview/staging).
+ */
 export function isGoogleAuthEnabled(): boolean {
-  return import.meta.env.VITE_GOOGLE_AUTH === "true";
+  return import.meta.env.VITE_GOOGLE_AUTH !== "false";
 }

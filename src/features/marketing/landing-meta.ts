@@ -1,4 +1,6 @@
 import * as React from "react";
+import type { UiLocale } from "@/i18n";
+import { publicAuthPath } from "@/i18n/public-locale";
 import { marketingPlanToProductId, viewContentCustomData } from "@/lib/meta-ads";
 import { fireLandingPageViewIfNeeded, newMetaEventId, trackLandingEvent } from "@/lib/meta-pixel";
 import type { BillingCurrency } from "@/lib/billing-pricing";
@@ -41,9 +43,9 @@ export function useLandingMeta(
   }, [pixelId, currency, allowed]);
 }
 
-export function landingCheckoutHref(planId: string): string {
+export function landingCheckoutHref(planId: string, locale: UiLocale = "pt"): string {
   const plan = planId === "clinica" ? "operacao" : planId;
-  return `/signup?plan=${plan}`;
+  return publicAuthPath("/signup", locale, { plan });
 }
 
 export function onLandingCheckoutClick(
@@ -51,10 +53,11 @@ export function onLandingCheckoutClick(
   planId: string,
   pixelId: string | null | undefined,
   currency: BillingCurrency = "brl",
+  locale: UiLocale = "pt",
 ) {
   if (!pixelId?.trim()) return;
   event.preventDefault();
   const plan = marketingPlanToProductId(planId);
   trackLandingEvent("InitiateCheckout", viewContentCustomData(plan, currency), newMetaEventId());
-  window.location.href = landingCheckoutHref(planId);
+  window.location.href = landingCheckoutHref(planId, locale);
 }
