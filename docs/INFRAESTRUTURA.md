@@ -188,6 +188,11 @@ Não há IaC — recriação é manual:
 | `VITE_SUPABASE_URL` / `SUPABASE_URL` | `https://xrezmnaspkctuidehqqi.supabase.co` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | chave anônima (pública por design, vai no navegador) |
 | `SUPABASE_SERVICE_ROLE_KEY` | **SEGREDO** — bypassa RLS, só no servidor. Nunca no cliente. |
+| `VITE_TURNSTILE_SITE_KEY` | Site key do widget Turnstile (Cloudflare) no `/signup` — pública no bundle |
+| `TURNSTILE_SECRET_KEY` | **SEGREDO** — validação `siteverify` no servidor. Sensitive na Vercel. |
+| `VITE_TURNSTILE=false` | Opcional: desliga widget (preview/staging). |
+
+**Turnstile (cadastro):** sem site key = comportamento antigo (sem widget). Com site key **e** secret no **mesmo** deploy, e-mail/Google no signup exigem verificação. Só site key sem secret → cadastro falha com “Proteção anti-bot não configurada”. Cloudflare Turnstile: hostnames `www.chatzen.online`, `localhost`, `127.0.0.1`.
 
 > Adicionar env var via API da Vercel exige o campo `"type":"encrypted"` no POST
 > (sem ele, a API retorna 400). Env var nova só vale após um **redeploy**.

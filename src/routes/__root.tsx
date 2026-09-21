@@ -103,7 +103,7 @@ function RootComponent() {
           <BrandFontLoader />
           <BrandFavicon />
           <Outlet />
-          <CookieConsentBanner showEssentialOnlyButton={gdprCookieUi} />
+          <CookieConsentBanner showEssentialOnlyButton={gdprCookieUi === true} />
           <Toaster />
           </PublicLocaleProvider>
         </AuthProvider>

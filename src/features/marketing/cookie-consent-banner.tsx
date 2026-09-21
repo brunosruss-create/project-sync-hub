@@ -9,7 +9,7 @@ import {
 import { grantMetaMarketingConsent } from "@/lib/meta-pixel";
 
 export function CookieConsentBanner({
-  showEssentialOnlyButton = true,
+  showEssentialOnlyButton = false,
 }: {
   showEssentialOnlyButton?: boolean;
 }) {

@@ -131,8 +131,18 @@ function AuthenticatedLayoutInner() {
 
   React.useEffect(() => {
     if (!access?.redirectTo) return;
+    if (access.redirectTo === "/onboarding" && checkoutReturn) {
+      void navigate({
+        to: "/onboarding",
+        search: {
+          ok: true,
+          ...(checkoutSid ? { sid: checkoutSid } : {}),
+        },
+      });
+      return;
+    }
     void navigate({ to: access.redirectTo });
-  }, [access?.redirectTo, navigate]);
+  }, [access?.redirectTo, navigate, checkoutReturn, checkoutSid]);
 
   const waitingAccess =
     !!user &&

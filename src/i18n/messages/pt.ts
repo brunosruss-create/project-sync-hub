@@ -523,6 +523,7 @@ export const pt = {
     agreeBefore: "Estou de acordo com os",
     agreeAnd: "e a",
     agreeRequired: "Aceite os termos para criar a conta.",
+    turnstileRequired: "Confirme a verificação de segurança antes de continuar.",
     forgotTitle: "Recuperar senha",
     forgotSubtitle: "Enviamos um link se o email existir na conta.",
     sendLink: "Enviar link",

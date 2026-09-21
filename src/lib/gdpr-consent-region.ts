@@ -39,8 +39,11 @@ export function isGdprConsentRegion(country: string | null | undefined): boolean
   return GDPR_CONSENT_COUNTRIES.has(country.trim().toUpperCase());
 }
 
-/** Dois botões no banner (aceitar + só essenciais). Geo desconhecida = conservador (GDPR). */
+/**
+ * Dois botões (aceitar + só essenciais) só quando o país **conhecido** é UE/EEE/UK.
+ * Geo desconhecida (localhost, etc.) = um botão — alinhado ao copy “fora da Europa”.
+ */
 export function requiresRejectCookieOption(country: string | null | undefined): boolean {
-  if (!country?.trim()) return true;
+  if (!country?.trim()) return false;
   return isGdprConsentRegion(country);
 }

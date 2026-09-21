@@ -31,5 +31,6 @@ export function mapAuthErrorToPt(message: string | null | undefined): string {
 
 /** Depois de um signUp falho: tenta login se o Auth disse que o e-mail já existe. */
 export function shouldSignInAfterSignupError(message: string | null | undefined): boolean {
-  return isAlreadyRegistered(message);
+  if (isAlreadyRegistered(message)) return true;
+  return /já existe um usuário com este e-mail/i.test(message ?? "");
 }

@@ -147,13 +147,35 @@ describe("resolveAppAccess", () => {
     ).toEqual({ redirectTo: "/onboarding", shell: "onboarding" });
   });
 
-  it("reconhece ?ok=1 e sid do Stripe", () => {
+  it("reconhece sid do Checkout hospedado (ok sozinho = upgrade in-app)", () => {
     expect(isCheckoutReturnSearch({ ok: true, sid: "cs_test_1" })).toBe(true);
     expect(isCheckoutReturnSearch("ok=1&sid=cs_test_1")).toBe(true);
+    expect(isCheckoutReturnSearch({ ok: true })).toBe(false);
     expect(isCheckoutReturnSearch({ need: "conversations" })).toBe(false);
   });
 
-  it("volta do Stripe (?ok=1) fica nos planos para disparar Purchase", () => {
+  it("upgrade in-app (?ok= sem sid) não manda pro onboarding", () => {
+    expect(
+      resolveAppAccess({
+        subscriptionStatus: "active",
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+        path: "/settings/plano",
+        checkoutReturn: false,
+      }),
+    ).toEqual({ redirectTo: "/onboarding", shell: "onboarding" });
+    expect(
+      resolveAppAccess({
+        subscriptionStatus: "active",
+        shouldOnboard: false,
+        isWorkspaceOwner: true,
+        path: "/settings/plano",
+        checkoutReturn: false,
+      }),
+    ).toEqual({ redirectTo: null, shell: "app" });
+  });
+
+  it("volta do Stripe (?ok=1) manda pro onboarding (Purchase dispara no layout)", () => {
     expect(
       resolveAppAccess({
         subscriptionStatus: "active",
@@ -162,6 +184,24 @@ describe("resolveAppAccess", () => {
         path: "/settings/plano",
         checkoutReturn: true,
       }),
-    ).toEqual({ redirectTo: null, shell: "app" });
+    ).toEqual({ redirectTo: "/onboarding", shell: "onboarding" });
+    expect(
+      resolveAppAccess({
+        subscriptionStatus: "incomplete",
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+        path: "/settings/plano",
+        checkoutReturn: true,
+      }),
+    ).toEqual({ redirectTo: "/onboarding", shell: "onboarding" });
+    expect(
+      resolveAppAccess({
+        subscriptionStatus: "active",
+        shouldOnboard: true,
+        isWorkspaceOwner: true,
+        path: "/onboarding",
+        checkoutReturn: true,
+      }),
+    ).toEqual({ redirectTo: null, shell: "onboarding" });
   });
 });

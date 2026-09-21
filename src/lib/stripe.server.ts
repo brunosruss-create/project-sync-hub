@@ -316,6 +316,10 @@ export async function startCheckoutOrUpgrade(opts: {
     locale: stripeCheckoutLocale(ownerI18n.uiLocale),
     currency: opts.currency,
     line_items: [{ price: priceId, quantity: 1 }],
+    payment_method_types: ["card"],
+    wallet_options: {
+      link: { display: "never" },
+    },
     success_url: `${base}/settings/plano?ok=1&sid={CHECKOUT_SESSION_ID}`,
     cancel_url: `${base}/settings/plano`,
     metadata: meta,

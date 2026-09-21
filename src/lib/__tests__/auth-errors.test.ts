@@ -34,6 +34,7 @@ describe("shouldSignInAfterSignupError", () => {
     expect(shouldSignInAfterSignupError("A user with this email address has already been registered")).toBe(
       true,
     );
+    expect(shouldSignInAfterSignupError("Já existe um usuário com este e-mail.")).toBe(true);
   });
 
   it("não tenta login no rate limit — pede espera", () => {

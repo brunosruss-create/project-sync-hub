@@ -523,6 +523,7 @@ export const en: Messages = {
     agreeBefore: "I agree to the",
     agreeAnd: "and the",
     agreeRequired: "Accept the terms to create an account.",
+    turnstileRequired: "Complete the security check before continuing.",
     forgotTitle: "Reset password",
     forgotSubtitle: "We'll send a link if this email has an account.",
     sendLink: "Send link",

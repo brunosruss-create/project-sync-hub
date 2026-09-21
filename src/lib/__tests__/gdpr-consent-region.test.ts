@@ -16,9 +16,9 @@ describe("gdpr-consent-region", () => {
     }
   });
 
-  it("país desconhecido usa banner com dois botões", () => {
-    expect(requiresRejectCookieOption(null)).toBe(true);
-    expect(requiresRejectCookieOption(undefined)).toBe(true);
-    expect(requiresRejectCookieOption("")).toBe(true);
+  it("país desconhecido = um botão (fora da UE por padrão)", () => {
+    expect(requiresRejectCookieOption(null)).toBe(false);
+    expect(requiresRejectCookieOption(undefined)).toBe(false);
+    expect(requiresRejectCookieOption("")).toBe(false);
   });
 });

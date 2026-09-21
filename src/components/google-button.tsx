@@ -1,21 +1,31 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { rememberAuthRedirect, resolveAuthContinuePath } from "@/lib/auth-redirect";
+import { verifyTurnstileForAuth } from "@/lib/turnstile.functions";
+import { mapAuthErrorToPt } from "@/lib/auth-errors";
 
 export function GoogleButton({
   label,
   blocked = false,
   blockedMessage,
+  requireTurnstile = false,
+  turnstileToken = null,
+  onTurnstileMissing,
 }: {
   label: string;
   /** Bloqueio lógico (ex.: termos) — clique mostra toast em vez de `disabled` silencioso. */
   blocked?: boolean;
   blockedMessage?: string;
+  requireTurnstile?: boolean;
+  turnstileToken?: string | null;
+  onTurnstileMissing?: () => void;
 }) {
   const { signInWithGoogle } = useAuth();
+  const verifyTurnstile = useServerFn(verifyTurnstileForAuth);
   const [loading, setLoading] = React.useState(false);
 
   const handleClick = async () => {
@@ -23,7 +33,20 @@ export function GoogleButton({
       toast.error(blockedMessage ?? "Não foi possível continuar.");
       return;
     }
+    if (requireTurnstile && !turnstileToken?.trim()) {
+      onTurnstileMissing?.();
+      return;
+    }
     setLoading(true);
+    if (requireTurnstile) {
+      try {
+        await verifyTurnstile({ data: { turnstileToken: turnstileToken ?? undefined } });
+      } catch (e) {
+        setLoading(false);
+        toast.error(mapAuthErrorToPt(e instanceof Error ? e.message : String(e)));
+        return;
+      }
+    }
     if (typeof window !== "undefined") {
       const login = window.location.pathname === "/login";
       const dest = resolveAuthContinuePath(new URLSearchParams(window.location.search), {

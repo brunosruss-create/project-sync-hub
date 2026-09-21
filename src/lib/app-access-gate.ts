@@ -29,16 +29,17 @@ export function mustSubscribeToUseApp(input: {
   return input.shouldOnboard && !hasActiveSubscription(input.subscriptionStatus);
 }
 
+/** Volta do Checkout hospedado do Stripe (`success_url` inclui `sid=cs_…`). */
 export function isCheckoutReturnSearch(search: unknown): boolean {
   if (typeof search === "string") {
     const raw = search.startsWith("?") ? search.slice(1) : search;
     const q = new URLSearchParams(raw);
-    return Boolean(q.get("ok") || q.get("sid"));
+    const sid = q.get("sid")?.trim();
+    return Boolean(sid);
   }
   if (search && typeof search === "object") {
-    const s = search as { ok?: unknown; sid?: unknown };
-    if (s.ok === true || s.ok === "1" || s.ok === "true") return true;
-    if (typeof s.sid === "string" && s.sid.trim().length > 0) return true;
+    const s = search as { sid?: unknown };
+    return typeof s.sid === "string" && s.sid.trim().length > 0;
   }
   return false;
 }
@@ -59,13 +60,24 @@ export function resolveAppAccess(input: {
   }
   const billing = isBillingPath(input.path);
   const onboarding = input.path === "/onboarding";
+
+  /** Volta do Stripe: webhook pode demorar; confia em ?ok=/sid e segue pro guia. */
+  if (
+    input.checkoutReturn &&
+    input.isWorkspaceOwner &&
+    (billing || onboarding) &&
+    input.shouldOnboard
+  ) {
+    return {
+      redirectTo: onboarding ? null : "/onboarding",
+      shell: "onboarding",
+    };
+  }
+
   if (mustSubscribeToUseApp(input)) {
     return { redirectTo: billing ? null : "/settings/plano", shell: "billing" };
   }
   if (input.shouldOnboard) {
-    if (billing && input.checkoutReturn) {
-      return { redirectTo: null, shell: "app" };
-    }
     return {
       redirectTo: onboarding ? null : "/onboarding",
       shell: "onboarding",
