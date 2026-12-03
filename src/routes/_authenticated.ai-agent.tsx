@@ -115,6 +115,7 @@ function AIAgentPage() {
   const [tone, setTone] = React.useState<Tone>("Amigável");
   const [prompt, setPrompt] = React.useState("");
   const [maxMessages, setMaxMessages] = React.useState(5);
+  const [handoffMode, setHandoffMode] = React.useState<"off" | "collect">("off");
   const [keywords, setKeywords] = React.useState<string[]>([]);
   const [kwInput, setKwInput] = React.useState("");
   const [autoSchedule, setAutoSchedule] = React.useState(false);
@@ -167,6 +168,7 @@ function AIAgentPage() {
     setTone(((c.ai_tone as Tone) ?? "Amigável") as Tone);
     setPrompt(c.ai_custom_prompt ?? "");
     setMaxMessages(c.ai_transfer_after_messages ?? 5);
+    setHandoffMode((c as { ai_handoff_mode?: string }).ai_handoff_mode === "collect" ? "collect" : "off");
     setKeywords(
       Array.isArray(c.ai_transfer_keywords) ? (c.ai_transfer_keywords as string[]) : [],
     );
@@ -239,6 +241,7 @@ function AIAgentPage() {
           ai_custom_prompt: prompt || null,
           ai_transfer_keywords: keywords,
           ai_transfer_after_messages: maxMessages,
+          ai_handoff_mode: handoffMode,
           ai_schedule_enabled: autoSchedule,
           ai_schedule_instruction: scheduleInstr || null,
           ai_working_hours: hours,
@@ -682,8 +685,16 @@ function AIAgentPage() {
       <Section title={t("aiAgent.flow")}>
         <Card style={{ padding: 20 }}>
           <FlowDiagram />
-          <div className="grid gap-3 md:grid-cols-2" style={{ marginTop: 20 }}>
-            <Field label={t("aiAgent.transferAfter")}>
+          <div style={{ marginTop: 16 }}>
+            <ToggleRow
+              label={t("aiAgent.handoffMode")}
+              hint={t("aiAgent.handoffModeHint")}
+              value={handoffMode === "collect"}
+              onChange={(v) => setHandoffMode(v ? "collect" : "off")}
+            />
+          </div>
+          <div className="grid gap-3 md:grid-cols-2" style={{ marginTop: 12 }}>
+            <Field label={t("aiAgent.transferAfter")} hint={t("aiAgent.transferAfterHint")}>
               <input
                 style={input}
                 type="number"
@@ -1331,11 +1342,12 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
     <label className="flex flex-col" style={{ gap: 6 }}>
       <span style={{ fontSize: 12, fontWeight: 500 }}>{label}</span>
       {children}
+      {hint && <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{hint}</span>}
     </label>
   );
 }

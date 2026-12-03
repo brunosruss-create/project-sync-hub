@@ -72,6 +72,7 @@ function SalesSettingsPage() {
   const [pixManager, setPixManager] = React.useState(false);
   const [footer, setFooter] = React.useState("");
   const [validityDays, setValidityDays] = React.useState(7);
+  const [afterPayment, setAfterPayment] = React.useState(false);
   const [editing, setEditing] = React.useState<Draft | null>(null);
   const [removing, setRemoving] = React.useState<PaymentMethod | null>(null);
 
@@ -83,6 +84,7 @@ function SalesSettingsPage() {
     setPixManager(settings.data.pixRequiresManager);
     setFooter(settings.data.receiptFooter);
     setValidityDays(settings.data.quoteValidityDays);
+    setAfterPayment(settings.data.scheduleMode === "after_payment");
   }, [settings.data]);
 
   const invalidate = () => {
@@ -100,6 +102,7 @@ function SalesSettingsPage() {
           pixRequiresManager: pixManager,
           receiptFooter: footer,
           quoteValidityDays: validityDays,
+          scheduleMode: afterPayment ? "after_payment" : "normal",
         },
       }),
     onSuccess: () => {
@@ -217,6 +220,12 @@ function SalesSettingsPage() {
               }
             />
           </Field>
+          <ToggleRow
+            label={t("salesSettings.afterPayment")}
+            hint={t("salesSettings.afterPaymentHint")}
+            value={afterPayment}
+            onChange={setAfterPayment}
+          />
           <ToggleRow
             label={t("salesSettings.pixManager")}
             hint={t("salesSettings.pixManagerHint")}

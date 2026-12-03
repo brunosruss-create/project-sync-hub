@@ -145,10 +145,11 @@ export const completeOnboarding = createServerFn({ method: "POST" })
       default_tone: string | null;
       default_transfer_keywords: string[] | null;
       default_transfer_after_messages: number | null;
+      default_handoff_mode: string | null;
     }>(
       data.segment_id,
       userId,
-      "id,is_active,default_assistant_name,default_tone,default_transfer_keywords,default_transfer_after_messages",
+      "id,is_active,default_assistant_name,default_tone,default_transfer_keywords,default_transfer_after_messages,default_handoff_mode",
     );
     if (!segment) throw new Error("Segmento inválido ou inativo");
 
@@ -165,6 +166,10 @@ export const completeOnboarding = createServerFn({ method: "POST" })
       profileUpdate.ai_transfer_keywords =
         segment.default_transfer_keywords ?? defaultTransferKeywords(await chatLocaleOf(userId));
       profileUpdate.ai_transfer_after_messages = segment.default_transfer_after_messages ?? 5;
+      profileUpdate.ai_handoff_mode =
+        (segment as { default_handoff_mode?: string | null }).default_handoff_mode === "collect"
+          ? "collect"
+          : "off";
     }
 
     const { error: pErr } = await supabaseAdmin
@@ -183,7 +188,7 @@ export const getWorkspaceAiConfig = createServerFn({ method: "POST" })
     const { data } = await supabaseAdmin
       .from("profiles")
       .select(
-        "ai_enabled,ai_assistant_name,ai_tone,ai_custom_prompt,ai_transfer_keywords,ai_transfer_after_messages,ai_schedule_enabled,ai_schedule_instruction,ai_working_hours,ai_out_of_hours_message,ai_enabled_service_ids,ai_timezone,business_name,business_description,business_timezone,segment_id,ai_introduce_by_name,ai_declare_as_ai,ai_mention_business_name,ai_has_multiple_professionals,ai_can_reschedule,ai_can_cancel,ai_min_advance_hours,ai_required_fields,ai_custom_questions,ai_max_questions_per_message,ai_can_share_contact_info",
+        "ai_enabled,ai_assistant_name,ai_tone,ai_custom_prompt,ai_transfer_keywords,ai_transfer_after_messages,ai_schedule_enabled,ai_schedule_instruction,ai_working_hours,ai_out_of_hours_message,ai_enabled_service_ids,ai_timezone,business_name,business_description,business_timezone,segment_id,ai_introduce_by_name,ai_declare_as_ai,ai_mention_business_name,ai_has_multiple_professionals,ai_can_reschedule,ai_can_cancel,ai_min_advance_hours,ai_required_fields,ai_custom_questions,ai_max_questions_per_message,ai_can_share_contact_info,ai_handoff_mode",
       )
       .eq("id", context.userId)
       .maybeSingle();
@@ -262,6 +267,7 @@ export const updateWorkspaceAiConfig = createServerFn({ method: "POST" })
         ai_custom_questions: z.array(z.string().max(200)).max(20).optional(),
         ai_max_questions_per_message: z.number().int().min(1).max(5).optional(),
         ai_can_share_contact_info: z.boolean().optional(),
+        ai_handoff_mode: z.enum(["off", "collect"]).optional(),
         // Resgate de lead (follow-up)
         followup_enabled: z.boolean().optional(),
         followup_max_attempts: z.number().int().min(1).max(5).optional(),
@@ -627,10 +633,11 @@ export const updateWorkspaceSegmentWithDefaults = createServerFn({ method: "POST
       default_tone: string | null;
       default_transfer_keywords: string[] | null;
       default_transfer_after_messages: number | null;
+      default_handoff_mode: string | null;
     }>(
       data.segment_id,
       context.userId,
-      "id,is_active,default_assistant_name,default_tone,default_transfer_keywords,default_transfer_after_messages",
+      "id,is_active,default_assistant_name,default_tone,default_transfer_keywords,default_transfer_after_messages,default_handoff_mode",
     );
     if (!segment) throw new Error("Segmento inválido ou inativo");
     const { error } = await supabaseAdmin
@@ -645,6 +652,7 @@ export const updateWorkspaceSegmentWithDefaults = createServerFn({ method: "POST
           segment.default_transfer_keywords ??
           defaultTransferKeywords(await chatLocaleOf(context.userId)),
         ai_transfer_after_messages: segment.default_transfer_after_messages ?? 5,
+        ai_handoff_mode: segment.default_handoff_mode === "collect" ? "collect" : "off",
       })
       .eq("id", context.userId);
     if (error) throw new Error(error.message);

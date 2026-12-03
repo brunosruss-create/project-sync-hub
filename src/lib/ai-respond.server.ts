@@ -1,5 +1,15 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
+  buildHandoffLayer,
+  countAiStreak,
+  handoffMaxMessages,
+  handoffNoteText,
+  isLastAiTurn,
+  parseHandoff,
+  parseHandoffMode,
+  type HandoffParse,
+} from "@/lib/ai-handoff";
+import {
   createAppointmentFromAI,
   createAppointmentBatchFromAI,
   rescheduleAppointmentFromAI,
@@ -125,7 +135,7 @@ export type AiEvalFixture = {
 export type AiRunResult =
   | { action: "skip"; reason: string }
   | { action: "send_out_of_hours"; response: string }
-  | { action: "transfer_to_human"; response: string }
+  | { action: "transfer_to_human"; response: string; handoff_note?: string }
   | { action: "send_message"; response: string; tokens_total: number }
   | { action: "error"; error: string };
 
@@ -400,8 +410,15 @@ function buildWorkspaceLayer(
   );
 
   // === AGENDAMENTO (toggle principal) ===
-  const scheduleEnabled = p.ai_schedule_enabled ?? false;
-  if (scheduleEnabled) {
+  // Vendas em "combinar horário só após o pagamento": a IA não agenda nem
+  // oferece horário — quem marca é o atendente, depois do pagamento conferido.
+  const afterPayment = (p as any).__after_payment === true;
+  const scheduleEnabled = (p.ai_schedule_enabled ?? false) && !afterPayment;
+  if (afterPayment) {
+    prohibitions.push(
+      `OBRIGATÓRIO: NESTE NEGÓCIO O HORÁRIO SÓ É COMBINADO DEPOIS DO PAGAMENTO CONFERIDO, E QUEM MARCA É UM ATENDENTE. Você NÃO agenda, NÃO oferece dia nem horário e NÃO confirma horário. Se o cliente perguntar quando pode levar/fazer, diga que o atendente combina o horário assim que o pagamento for conferido. Nunca diga que um pagamento foi recebido, conferido ou aprovado — se o cliente mandar comprovante, agradeça e diga que a equipe confere.`,
+    );
+  } else if (scheduleEnabled) {
     if (p.ai_schedule_instruction) {
       parts.push(`Para agendamentos: ${p.ai_schedule_instruction}`);
     } else {
@@ -1241,7 +1258,10 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
 
   // Agendamento: o protocolo JSON só entra no prompt (e só é executado)
   // quando o tenant ligou o toggle correspondente na tela IA.
-  const scheduleEnabled = Boolean(profile.ai_schedule_enabled);
+  const afterPayment =
+    (profile as any).sales_enabled === true &&
+    (profile as any).sales_schedule_mode === "after_payment";
+  const scheduleEnabled = Boolean(profile.ai_schedule_enabled) && !afterPayment;
   const canReschedule = Boolean(profile.ai_can_reschedule);
   const canCancel = Boolean(profile.ai_can_cancel);
   const tzOffset = formatGmtOffset(tz);
@@ -1263,6 +1283,29 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     locale: ownerI18n.chatLocale,
   });
 
+  // Modo coleta: a IA anota o pedido e passa para a equipe (ver ai-handoff.ts).
+  const handoffMode = parseHandoffMode((profile as any).ai_handoff_mode);
+  const handoffMax = handoffMaxMessages((profile as any).ai_transfer_after_messages);
+  let aiStreak = 0;
+  if (handoffMode === "collect" && !fixture && data.contact_id && !data.proactive) {
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const { data: outRows } = await supabaseAdmin
+      .from("messages")
+      .select("is_ai")
+      .eq("owner_user_id", data.workspace_owner_id)
+      .eq("contact_id", data.contact_id)
+      .eq("direction", "outbound")
+      .eq("is_internal", false)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(30);
+    aiStreak = countAiStreak((outRows ?? []) as { is_ai: boolean | null }[]);
+  }
+  const handoffLayer =
+    handoffMode === "collect" && !data.proactive
+      ? buildHandoffLayer({ maxMessages: handoffMax, aiStreak })
+      : null;
+
   const summarySection =
     data.ai_summary && data.ai_summary.trim()
       ? `=== HISTÓRICO ANTERIOR DO CLIENTE (resumo automático) ===\n${data.ai_summary.trim()}\n=== FIM DO HISTÓRICO ANTERIOR ===`
@@ -1280,7 +1323,9 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       __is_first_message: isFirstMessage,
       __professionals_count: pros.length,
       __chat_locale: ownerI18n.chatLocale,
+      __after_payment: afterPayment,
     }),
+    handoffLayer,
     professionalsLayer,
     knownClientLayer,
     contactApptsLayer,
@@ -1352,6 +1397,13 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       return { action: "error", error: `HTTP ${res.status}` };
     }
     let text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+
+    // Modo coleta: o marcador HANDOFF_JSON sai do texto antes de tudo.
+    let handoff: HandoffParse | null = null;
+    if (handoffLayer) {
+      handoff = parseHandoff(text);
+      if (handoff.found) text = handoff.cleanedText;
+    }
 
     // Trava anti-prematuro: se a IA ainda está pedindo confirmação NO MESMO
     // texto onde emitiu o JSON, descarta a execução (viola o protocolo de 2 etapas).
@@ -1635,6 +1687,14 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       console.error("[ai] bloco de protocolo escapou dos parsers — texto sanitizado", {
         original: text.slice(0, 300),
       });
+    }
+    // Modo coleta: passou o resumo, ou atingiu o teto de mensagens → equipe.
+    if (handoffLayer && (handoff?.found || isLastAiTurn(aiStreak, handoffMax))) {
+      return {
+        action: "transfer_to_human",
+        response: safeText,
+        handoff_note: handoffNoteText(handoff?.summary ?? "", !handoff?.found),
+      };
     }
     return { action: "send_message", response: safeText, tokens_total: tokensTotal };
   } catch (e) {

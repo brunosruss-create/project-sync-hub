@@ -1285,6 +1285,9 @@ export const es: Messages = {
     customQuestions: "Preguntas personalizadas",
     customPh: "ej.: ¿cómo prefieres que te llamemos?",
     transferAfter: "Transferir después de N mensajes sin resolución",
+    transferAfterHint: "Solo vale en modo recopilación: después de este número de mensajes seguidos, la IA pasa al equipo.",
+    handoffMode: "Modo recopilación: la IA anota el pedido y lo pasa al equipo",
+    handoffModeHint: "Para negocios donde todo es personalizado. La IA hace pocas preguntas, deja un resumen como nota interna y mueve la conversación a Esperando humano. No agenda ni da precios.",
     keywords: "Palabras clave que disparan la transferencia",
     followupHint:
       "Cuando un lead con interés real desaparece o no asiste, la IA vuelve a tirar de la conversación sola. Solo persigue a quien demostró interés — quien solo preguntó, un cliente antiguo o quien pidió no ser contactado queda fuera. Mensaje proactivo: nace apagado.",
@@ -2973,6 +2976,8 @@ export const es: Messages = {
     requiresProofHint: "El pago solo se registra con el comprobante adjunto.",
     quoteValidity: "Validez estándar del presupuesto (días)",
     quoteValidityHint: "Se usa al crear un presupuesto. Se puede cambiar en cada uno.",
+    afterPayment: "Agendar solo después del pago",
+    afterPaymentHint: "La IA no agenda ni ofrece horarios: dice que el agente agenda cuando se verifique el pago.",
     saved: "Configuración de ventas guardada",
   },
 };

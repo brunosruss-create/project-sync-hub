@@ -1284,6 +1284,9 @@ export const pt = {
     customQuestions: "Perguntas personalizadas",
     customPh: "ex.: como prefere ser chamado?",
     transferAfter: "Transferir após N mensagens sem resolução",
+    transferAfterHint: "Só vale no modo coleta: depois desse número de mensagens seguidas, a IA passa para a equipe.",
+    handoffMode: "Modo coleta: a IA anota o pedido e passa para a equipe",
+    handoffModeHint: "Para negócios em que tudo é personalizado. A IA faz poucas perguntas, deixa um resumo como nota interna e move a conversa para Aguardando humano. Não agenda nem passa valor.",
     keywords: "Palavras-chave que disparam transferência",
     followupHint:
       "Quando um lead com interesse real some ou não comparece, a IA volta a puxar a conversa de forma automática. Só persegue quem demonstrou interesse — quem só tirou dúvida, cliente antigo ou quem pediu para não ser contatado fica de fora. Mensagem proativa: nasce desligado.",
@@ -2965,6 +2968,8 @@ export const pt = {
     requiresProofHint: "O pagamento só é registrado com o comprovante anexado.",
     quoteValidity: "Validade padrão do orçamento (dias)",
     quoteValidityHint: "Usada ao criar um orçamento. Dá para mudar em cada um.",
+    afterPayment: "Combinar horário só após o pagamento",
+    afterPaymentHint: "A IA não agenda nem oferece horário: diz que o atendente marca depois que o pagamento for conferido.",
     saved: "Configurações de vendas salvas",
   },
 } as const;

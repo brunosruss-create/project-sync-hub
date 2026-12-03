@@ -1281,6 +1281,9 @@ export const en: Messages = {
     customQuestions: "Custom questions",
     customPh: "e.g.: what should we call you?",
     transferAfter: "Hand off after N messages without a resolution",
+    transferAfterHint: "Only applies in collect mode: after this many messages in a row, the AI hands off to the team.",
+    handoffMode: "Collect mode: the AI takes the request and hands it to the team",
+    handoffModeHint: "For businesses where everything is custom. The AI asks a few questions, leaves a summary as an internal note and moves the chat to Waiting for human. It doesn't book or quote prices.",
     keywords: "Keywords that trigger a handoff",
     followupHint:
       "When a lead with real interest goes quiet or doesn't show, the AI pulls the conversation back automatically. It only follows people who showed interest — someone who just asked a question, an old customer, or anyone who asked not to be contacted stays out. Proactive message: starts off.",
@@ -2964,6 +2967,8 @@ export const en: Messages = {
     requiresProofHint: "The payment can only be recorded with the receipt attached.",
     quoteValidity: "Default quote validity (days)",
     quoteValidityHint: "Used when creating a quote. You can change it on each one.",
+    afterPayment: "Schedule only after payment",
+    afterPaymentHint: "The AI doesn't book or offer times: it says an agent books once the payment is confirmed.",
     saved: "Sales settings saved",
   },
 };

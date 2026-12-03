@@ -258,6 +258,24 @@ export async function sendAiReplyAndPersist(
       afterReply.is_unread = true;
       if (assigned) afterReply.assigned_agent_id = assigned;
       await patchContactKanban(contactId, afterReply);
+      // Modo coleta: o resumo do pedido fica como nota interna na conversa,
+      // para o atendente não precisar reler tudo. Nunca vai ao cliente.
+      const note = ai.action === "transfer_to_human" ? ai.handoff_note?.trim() : "";
+      if (note) {
+        const { error: noteErr } = await supabaseAdmin.from("messages").insert({
+          owner_user_id: ownerUserId,
+          contact_id: contactId,
+          content: note,
+          is_internal: true,
+          direction: "system",
+          message_type: "system",
+          status: "sent",
+          is_ai: false,
+          sent_by: null,
+          whatsapp_message_id: null,
+        });
+        if (noteErr) console.warn(`[${logPrefix}] nota de resumo falhou:`, noteErr.message);
+      }
     } else {
       await advanceKanbanOnOutbound(contactId, "ai", afterReply);
       // A IA respondeu e agora espera o cliente: (re)arma a sonda de silêncio

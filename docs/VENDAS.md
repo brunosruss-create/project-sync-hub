@@ -64,3 +64,17 @@ aviso de "Pronto" no WhatsApp · 2 comissão, follow-up de orçamento, relatóri
   público. "Visto" é marcado pelo navegador, não pela prévia do link.
 - Vencido = `valid_until` antes de hoje no fuso do negócio (calculado na
   leitura, sem cron). Vencido não é enviado; edite e ajuste a validade.
+
+## IA: modo coleta e "após pagamento"
+
+- `profiles.ai_handoff_mode = 'collect'` (padrão do segmento Tapeçaria; liga em
+  Agente IA → Fluxo): a IA faz poucas perguntas, sem insistir, e passa para
+  "Aguardando humano" ao emitir `HANDOFF_JSON:{"summary":...}` ou ao atingir
+  `ai_transfer_after_messages` mensagens seguidas da IA (24h, até uma pessoa
+  da equipe responder). O resumo vira nota interna na conversa.
+  Regras em `src/lib/ai-handoff.ts`; teste de ponta a ponta com Gemini simulado
+  em `src/lib/__tests__/ai-handoff-flow.test.ts`.
+- Fora do modo coleta, `ai_transfer_after_messages` continua sem efeito (de
+  propósito: ligar para todos mudaria o atendimento de quem já usa).
+- `sales_schedule_mode = 'after_payment'` (Vendas e pagamentos): a IA não
+  agenda nem oferece horário, e nunca diz que um pagamento foi recebido.
