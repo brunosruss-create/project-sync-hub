@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ManagerOnly } from "@/components/manager-only";
+import { findKeyRegions, paintKeyRegions } from "@/features/seat-lab/recolor";
 import { generateSeatLabPreview, listSeatLabModels } from "@/lib/seat-lab.functions";
 import { UPHOLSTERY_COLORS, UPHOLSTERY_STITCHES, stitchImageUrl } from "@/lib/upholstery-catalog";
 
@@ -60,69 +61,6 @@ function fileToDataUrl(file: File): Promise<string> {
     r.onerror = () => reject(new Error("Falha ao ler o arquivo."));
     r.readAsDataURL(file);
   });
-}
-
-const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-
-/** Classe da cor-chave pelo matiz: 1 = centro (verde), 2 = abas (azul), 3 = linha (magenta). */
-function keyClass(h: number): 0 | 1 | 2 | 3 {
-  if (h >= 75 && h <= 165) return 1;
-  if (h >= 190 && h <= 262) return 2;
-  if (h >= 278 && h <= 340) return 3;
-  return 0;
-}
-
-function recolor(src: ImageData, seatHex: string, sideHex: string, threadHex: string): ImageData {
-  const { width: w, height: h, data: p } = src;
-  const out = new ImageData(new Uint8ClampedArray(p), w, h);
-  const o = out.data;
-  const n = w * h;
-  const cls = new Uint8Array(n);
-  const val = new Float32Array(n);
-  const wgt = new Float32Array(n);
-  const sums = [0, 0, 0, 0];
-  const counts = [0, 0, 0, 0];
-  for (let i = 0; i < n; i++) {
-    const r = p[i * 4] / 255;
-    const g = p[i * 4 + 1] / 255;
-    const b = p[i * 4 + 2] / 255;
-    const mx = Math.max(r, g, b);
-    const mn = Math.min(r, g, b);
-    const d = mx - mn;
-    if (d < 0.12 || mx < 0.06) continue;
-    let hue = 0;
-    if (mx === r) hue = ((g - b) / d) % 6;
-    else if (mx === g) hue = (b - r) / d + 2;
-    else hue = (r - g) / d + 4;
-    hue = (hue * 60 + 360) % 360;
-    const c = keyClass(hue);
-    if (!c) continue;
-    const sat = d / mx;
-    const a = Math.min(1, Math.max(0, (sat - 0.28) / 0.25));
-    if (a <= 0) continue;
-    cls[i] = c;
-    val[i] = mx;
-    wgt[i] = a;
-    sums[c] += mx;
-    counts[c]++;
-  }
-  const mean = [1, 2, 3].map((c) => (counts[c] ? sums[c] / counts[c] : 0.5));
-  const cols = [hexRgb(seatHex), hexRgb(sideHex), hexRgb(threadHex)];
-  for (let i = 0; i < n; i++) {
-    const c = cls[i];
-    if (!c) continue;
-    const col = cols[c - 1];
-    const a = wgt[i];
-    // sombra/relevo da foto gerada, normalizada pela média da própria região
-    let sh = val[i] / (mean[c - 1] + 1e-3);
-    sh =
-      c === 3 ? Math.min(1.15, 0.7 + 0.3 * sh) : Math.pow(Math.min(2.2, Math.max(0.2, sh)), 0.85);
-    for (let j = 0; j < 3; j++) {
-      const v = Math.min(1, col[j] * sh) * 255;
-      o[i * 4 + j] = o[i * 4 + j] * (1 - a) + v * a;
-    }
-  }
-  return out;
 }
 
 const box: React.CSSProperties = {
@@ -260,20 +198,30 @@ export function SeatLabPage() {
     }
   };
 
+  // achar centro, abas e linha é a parte cara: uma vez por imagem gerada
+  const regions = React.useMemo(() => (raw ? findKeyRegions(raw.pixels) : null), [raw]);
+
   React.useEffect(() => {
     const cv = canvasRef.current;
-    if (!cv || !raw) return;
+    if (!cv || !raw || !regions) return;
     cv.width = raw.pixels.width;
     cv.height = raw.pixels.height;
     const g = cv.getContext("2d")!;
-    g.putImageData(
-      showRaw
-        ? raw.pixels
-        : recolor(raw.pixels, hexOf(seatColor), hexOf(sameColor ? seatColor : sideColor), thread),
-      0,
-      0,
+    if (showRaw) {
+      g.putImageData(raw.pixels, 0, 0);
+      return;
+    }
+    const painted = paintKeyRegions(
+      raw.pixels,
+      regions!,
+      hexOf(seatColor),
+      hexOf(sameColor ? seatColor : sideColor),
+      thread,
     );
-  }, [raw, seatColor, sideColor, sameColor, thread, showRaw]);
+    const out = g.createImageData(raw.pixels.width, raw.pixels.height);
+    out.data.set(painted);
+    g.putImageData(out, 0, 0);
+  }, [raw, regions, seatColor, sideColor, sameColor, thread, showRaw]);
 
   const colorItems = UPHOLSTERY_COLORS.filter((c) => !c.perforated).map((c) => ({
     key: c.code,

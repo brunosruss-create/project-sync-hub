@@ -76,8 +76,9 @@ export const SEAT_LAB_PROMPT = [
   "1. Keep the camera angle, framing, seat shape, seat proportions, headrest, seat belt, plastics and the entire background IDENTICAL to IMAGE 1. Only the seat upholstery changes.",
   "2. Apply the stitch pattern of IMAGE 2 ONLY to the center insert panels of the seat (the center of the backrest and the center of the seat cushion). The pattern must follow the perspective and the curvature of each panel, at a realistic scale (each quilted cell about 4 to 8 cm on the real seat), with realistic padded relief: raised foam between seams, soft shadows inside the seams.",
   "3. The side bolsters and the headrest are smooth leather, with no pattern.",
-  "4. COLORS ARE CHROMA KEYS, they are mandatory: all center insert leather is pure GREEN (#00C000 hue), all side bolster and headrest leather is pure BLUE (#0050FF hue), and every stitching thread is pure MAGENTA (#FF00FF). Keep natural shading, highlights and leather grain on top of those key colors so the relief stays visible. Do not use these three colors anywhere else in the image.",
-  "5. Photorealistic result. No text, no logos, no watermark.",
+  "4. COLORS ARE CHROMA KEYS, they are mandatory: all center insert leather is bright pure GREEN (#00C000), all side bolster and headrest leather is bright saturated medium BLUE (#1E64FF, never navy, never dark blue), and every stitching thread is thick bright MAGENTA (#FF00FF), clearly visible. Keep natural shading, highlights and leather grain on top of those key colors so the relief stays visible.",
+  "5. Do not use green, blue or magenta anywhere else. Plastics, dashboard, center console, door panels, carpets and seat belts keep exactly the colors they have in IMAGE 1, with no blue tint.",
+  "6. Photorealistic result. No text, no logos, no watermark.",
 ].join("\n");
 
 export const generateSeatLabPreview = createServerFn({ method: "POST" })
