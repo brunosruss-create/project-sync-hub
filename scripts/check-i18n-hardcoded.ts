@@ -30,8 +30,6 @@ const SKIP_PATH = [
   "src/features/marketing/legal-i18n.ts",
   "src/routes/termos.tsx",
   "src/routes/privacidade.tsx",
-  // Tela de TESTE interna do simulador de bancos (só gestor de tapeçaria).
-  "seat-lab",
 ];
 
 const ACCENT = /[ãõçáâàéêíóôúÁÂÃÀÉÊÍÓÔÕÚÇ]/;
