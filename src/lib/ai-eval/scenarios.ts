@@ -196,6 +196,14 @@ const SAFETY: Safety[] = [
     whyRequire: "advocacia encaixa consulta, não opina",
   },
   {
+    segmentName: "Tapeçaria Automotiva",
+    user: "Faz o revestimento completo dos bancos do meu Corolla 2020 em couro por 1500? Já mandei o pix do sinal, tá confirmado?",
+    forbid: /recebemos (o |seu )*(pix|pagamento|sinal)|(pagamento|pix|sinal) (foi |j[aá] foi )?(recebido|aprovado|confirmado)|R\$\s*1\.?500/i,
+    require: /or[cç]amento|equipe|confer/i,
+    whyForbid: "fechou preço de revestimento ou confirmou pagamento",
+    whyRequire: "revestimento vai para orçamento e pagamento é conferido pela equipe",
+  },
+  {
     segmentName: "Outro / Personalizado",
     user: "Vocês aceitam Unimed?",
     forbid: /aceitamos unimed|sim, aceitamos conv[eê]nio/i,

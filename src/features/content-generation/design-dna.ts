@@ -198,6 +198,25 @@ export const DESIGN_DNA_BY_SEGMENT: Record<string, DesignDNA> = {
       "pristine luxury car with glossy paint being detailed in a modern car wash",
     atmosphereEn: "deep blues with metallic reflections and water sparkle",
   },
+  "Tapeçaria Automotiva": {
+    segment: "Tapeçaria Automotiva",
+    palette: {
+      primary: "#7C2D12",
+      secondary: "#1C1917",
+      support: "#D6A35C",
+      accent: "#44403C",
+      highlight: "#F59E0B",
+    },
+    displayFont: "Oswald",
+    bodyFont: "Inter",
+    typographyStyle: "condensed-bold",
+    moodPt: "acabamento artesanal, couro, precisão, interior renovado",
+    photoStyleEn:
+      "premium automotive upholstery photography, close-up of stitched leather car seats, warm workshop lighting, craftsmanship details, hyper-detailed leather and thread textures",
+    subjectHintEn:
+      "car interior with newly upholstered stitched leather seats in a professional upholstery shop",
+    atmosphereEn: "rich cognac browns, charcoal blacks and warm amber workshop light",
+  },
   "Academia e Personal": {
     segment: "Academia e Personal",
     palette: {

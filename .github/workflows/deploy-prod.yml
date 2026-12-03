@@ -1,0 +1,48 @@
+# Deploy de produção automático a cada push na main (ou manual em Actions).
+# Ordem: migrations no Supabase -> deploy do app no Vercel (build remoto).
+# O worker do Railway já builda sozinho a partir do GitHub a cada push.
+#
+# Secrets necessários (GitHub -> Settings -> Secrets and variables -> Actions):
+#   VITE_SUPABASE_URL           URL do projeto Supabase
+#   SUPABASE_SERVICE_ROLE_KEY   service role (aplica migrations via RPC)
+#   VERCEL_TOKEN                token pessoal do Vercel
+#   VERCEL_ORG_ID               id do time/conta no Vercel
+#   VERCEL_PROJECT_ID           id do projeto hello-tenant-base
+name: Deploy produção
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+
+      - name: Aplicar migrations (supabase/manual)
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          npm run migrations:apply
+          npm run migrations:check
+
+      - name: Deploy no Vercel (build remoto)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx vercel deploy --prod --yes --token "$VERCEL_TOKEN"

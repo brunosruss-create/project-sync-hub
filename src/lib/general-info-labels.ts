@@ -19,6 +19,7 @@ export const GENERAL_INFO_LABELS: Record<string, string> = {
   ar_condicionado: "Possui ar-condicionado?",
   delivery: "Faz entrega/delivery?",
   agendamento_mesmo_dia: "Aceita agendamento no mesmo dia?",
+  garantia_servico: "Oferece garantia do serviço?",
   // atende_fim_de_semana removido: já é coberto por "Horários de
   // funcionamento" (business_hours cobre cada dia da semana individualmente).
 };
@@ -38,4 +39,5 @@ export const GENERAL_INFO_NOTE_PLACEHOLDERS: Record<string, string> = {
   wifi_clientes: "Ex.: senha fornecida na recepção",
   delivery: "Ex.: raio de 5km, taxa a combinar",
   agendamento_mesmo_dia: "Ex.: sujeito à disponibilidade",
+  garantia_servico: "Ex.: 6 meses na costura",
 };

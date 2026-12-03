@@ -49,4 +49,8 @@ export const FIELD_LABELS: Record<string, string> = {
   preferencia_treino: "Prefere treino em grupo ou individual?",
   processo_em_andamento: "Já possui processo em andamento?",
   motivo_ou_sessao: "Prefere comentar o motivo agora ou deixar para a sessão?",
+  servico_tapecaria:
+    "O que precisa fazer e em quais partes do carro (ex.: banco rasgado, teto caído, revestimento completo dos bancos)?",
+  material_desejado:
+    "Tem preferência de material (couro, couro sintético, tecido) ou é reparo no material original?",
 };
