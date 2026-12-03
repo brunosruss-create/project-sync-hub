@@ -183,6 +183,7 @@ export function findKeyRegions(src: Pixels): KeyRegions {
   const bSeed = new Uint8Array(n);
   const bGrow = new Uint8Array(n);
   const ratio = new Float32Array(n);
+  const blue = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const r = p[i * 4] / 255;
     const g = p[i * 4 + 1] / 255;
@@ -197,8 +198,7 @@ export function findKeyRegions(src: Pixels): KeyRegions {
     if (gn > 0.12 || mn > 0.08) GM[i] = 1;
     // razão magenta/verde: sobe na linha mesmo quando ela vem fina e misturada
     ratio[i] = Math.min(r, b) / (g + 0.02);
-    if (bn > 0.2) bSeed[i] = 1;
-    if (bn > 0.09) bGrow[i] = 1;
+    blue[i] = bn;
   }
   const r = Math.max(3, Math.round(w / 170));
   // centro = verde + linha, fechado (a linha e os brilhos ficam dentro)
@@ -209,15 +209,48 @@ export function findKeyRegions(src: Pixels): KeyRegions {
   const near = morph(Ccore, w, h, r * 3, true);
   // as abas e o encosto de cabeça ficam perto do centro; plástico escuro longe não entra
   const reach = morph(Ccore, w, h, Math.round(w * 0.22), true);
+  // O azul das abas varia de geração para geração (vivo ou marinho). Mede-se o
+  // azul típico colado no centro e exige-se algo parecido: plástico escuro com
+  // leve tom azulado fica de fora.
+  const hist = new Uint32Array(101);
+  let cntBlue = 0;
+  for (let i = 0; i < n; i++) {
+    if (near[i] && !Ccore[i] && blue[i] > 0.14) {
+      hist[Math.min(100, Math.round(blue[i] * 100))]++;
+      cntBlue++;
+    }
+  }
+  let typical = 0.3;
+  let accBlue = 0;
+  for (let v = 0; v <= 100; v++) {
+    accBlue += hist[v];
+    if (accBlue >= cntBlue * 0.5) {
+      typical = v / 100;
+      break;
+    }
+  }
+  const seedMin = Math.max(0.2, typical * 0.8);
+  const growMin = Math.max(0.09, typical * 0.55);
+  for (let i = 0; i < n; i++) {
+    if (blue[i] > seedMin) bSeed[i] = 1;
+    if (blue[i] > growMin) bGrow[i] = 1;
+  }
   const seeds = new Uint8Array(n);
   const allowed = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
-    seeds[i] = bSeed[i] && near[i] && !Ccore[i] ? 1 : 0;
+    // semente: azul forte em qualquer ponto do alcance (pega encosto de cabeça solto)
+    seeds[i] = bSeed[i] && (near[i] || reach[i]) && !Ccore[i] ? 1 : 0;
     allowed[i] = bGrow[i] && !Ccore[i] && reach[i] ? 1 : 0;
   }
   let S = close(grow(seeds, allowed, w, h), w, h, r);
   for (let i = 0; i < n; i++) if (Ccore[i]) S[i] = 0;
-  fillSmallHoles(S, Ccore, w, h, Math.round(n * 0.004));
+  // frestas escuras entre centro e abas (vinco, costura, sombra) entram como aba:
+  // a sombra da foto mantém o vinco escuro, mas sem deixar a cor antiga à mostra
+  const U = new Uint8Array(n);
+  for (let i = 0; i < n; i++) U[i] = Ccore[i] || S[i] ? 1 : 0;
+  const closedU = close(U, w, h, r * 2);
+  for (let i = 0; i < n; i++) if (closedU[i] && !Ccore[i]) S[i] = 1;
+  fillSmallHoles(S, Ccore, w, h, Math.round(n * 0.006));
   S = S.slice();
 
   let sc = 0;
