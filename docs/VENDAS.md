@@ -1,10 +1,11 @@
 # Módulo de vendas
 
-Etapa 1a no ar: formas de pagamento, venda no balcão, pagamentos (entrada livre,
+Etapa 1a: formas de pagamento, venda no balcão, pagamentos (entrada livre,
 parcial, quitação, estorno), Pronto/Entregue e recibo em PDF.
-Próximas: 1b orçamento (template, PDF, link, WhatsApp, converter em venda) ·
-1c "pagou, agendou" na agenda e na IA, comprovante pela conversa, aviso de
-"Pronto" no WhatsApp · 2 comissão, follow-up de orçamento, relatórios.
+Etapa 1b: orçamento (do chat, aba Serviços), PDF, link público `/o/<token>`,
+envio na conversa, revisões e conversão em venda.
+Próximas: 1c "pagou, agendou" na agenda e na IA, comprovante pela conversa,
+aviso de "Pronto" no WhatsApp · 2 comissão, follow-up de orçamento, relatórios.
 
 ## Onde está
 
@@ -16,6 +17,10 @@ Próximas: 1b orçamento (template, PDF, link, WhatsApp, converter em venda) ·
 | Ator, visibilidade, cliente na hora, número | `src/lib/sales.server.ts` |
 | Recibo PDF (pdf-lib) | `src/lib/sale-receipt.server.ts` |
 | Telas | `src/routes/_authenticated.sales.*`, `src/routes/_authenticated.settings.sales.tsx`, `src/features/sales/` |
+| Orçamentos: schema | `supabase/manual/20261203030000_quotes.sql` |
+| Orçamentos: servidor | `src/lib/quotes.functions.ts`, `src/lib/quotes.server.ts` |
+| Botões no chat | `src/features/sales/chat-commerce.tsx` (aba Serviços da conversa) |
+| Página pública / PDF público | `src/routes/o.$token.tsx`, `src/routes/api/public/quote-pdf.$token.ts` |
 
 ## Regras que não podem quebrar
 
@@ -41,3 +46,21 @@ Próximas: 1b orçamento (template, PDF, link, WhatsApp, converter em venda) ·
   é público e não serve para isso.
 - Forma de pagamento usada em algum pagamento é só desativada, nunca apagada.
 - Recibo não é documento fiscal (o rodapé diz).
+
+## Orçamentos
+
+- Número `ORC-xxxxx` aleatório; **revisão** mantém o número (`revision` + 1).
+- **Enviado não se edita**: editar um orçamento `sent`/`viewed` cria revisão
+  nova com link novo; a anterior vira `superseded` e o link antigo avisa.
+- **Não há "aprovar pelo link"**: o cliente paga para agendar e a equipe
+  converte em venda (`convertQuoteToSale`), com os mesmos dados e, se quiser,
+  já registrando o pagamento da entrada. Conversão tem trava: só um clique vale.
+- **Envio**: WhatsApp por QR (Evolution) manda o PDF anexado (a Evolution busca
+  em `/api/public/quote-pdf/<token>`) com a mensagem e o link; Cloud/IG/FB
+  mandam a mensagem com o link.
+- **Link público** (`/o/<token>`, token de 24 bytes): mostra primeiro nome,
+  itens, valores, entrada e as formas de pagamento marcadas como "mostrar ao
+  cliente" (PIX com chave). Sem telefone do cliente, nem na página nem no PDF
+  público. "Visto" é marcado pelo navegador, não pela prévia do link.
+- Vencido = `valid_until` antes de hoje no fuso do negócio (calculado na
+  leitura, sem cron). Vencido não é enviado; edite e ajuste a validade.

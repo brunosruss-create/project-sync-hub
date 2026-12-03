@@ -43,6 +43,7 @@ export type SalesSettings = {
   pixRequiresManager: boolean;
   scheduleMode: "normal" | "after_payment";
   receiptFooter: string;
+  quoteValidityDays: number;
   isManager: boolean;
   userId: string;
 };
@@ -58,6 +59,7 @@ export const getSalesSettings = createServerFn({ method: "POST" })
       pixRequiresManager: actor.settings.pixRequiresManager,
       scheduleMode: actor.settings.scheduleMode,
       receiptFooter: actor.settings.receiptFooter,
+      quoteValidityDays: actor.settings.quoteValidityDays,
       isManager: actor.isManager,
       userId: actor.userId,
     };
@@ -74,6 +76,7 @@ export const updateSalesSettings = createServerFn({ method: "POST" })
         pixRequiresManager: z.boolean().optional(),
         scheduleMode: z.enum(["normal", "after_payment"]).optional(),
         receiptFooter: z.string().max(1000).optional(),
+        quoteValidityDays: z.number().int().min(1).max(365).optional(),
       })
       .parse(input),
   )
@@ -90,6 +93,7 @@ export const updateSalesSettings = createServerFn({ method: "POST" })
       patch.sales_pix_requires_manager = data.pixRequiresManager;
     if (data.scheduleMode !== undefined) patch.sales_schedule_mode = data.scheduleMode;
     if (data.receiptFooter !== undefined) patch.sales_receipt_footer = data.receiptFooter;
+    if (data.quoteValidityDays !== undefined) patch.sales_quote_validity_days = data.quoteValidityDays;
     if (Object.keys(patch).length === 0) return { ok: true };
     const { error } = await actor.db.from("profiles").update(patch).eq("id", actor.ownerId);
     if (error) fail(error.message);
@@ -519,7 +523,7 @@ export const getSale = createServerFn({ method: "POST" })
 
 // ───────────────────────── Criar e editar ─────────────────────────
 
-const ItemInput = z.object({
+export const ItemInput = z.object({
   service_id: z.string().uuid().nullable().optional(),
   name: z.string().trim().min(1).max(160),
   description: z.string().max(1000).default(""),
@@ -527,7 +531,7 @@ const ItemInput = z.object({
   unit_price_cents: z.number().int().min(0).max(1_000_000_00),
 });
 
-const PaymentInput = z.object({
+export const PaymentInput = z.object({
   payment_method_id: z.string().uuid(),
   amount_cents: z.number().int().positive().max(1_000_000_00),
   installments: z.number().int().min(1).max(36).default(1),
@@ -577,7 +581,7 @@ async function assertSellerAndProfessional(
   }
 }
 
-function assertDiscountAndDeposit(
+export function assertDiscountAndDeposit(
   actor: SalesActor,
   subtotal: number,
   discount: number,
@@ -665,7 +669,7 @@ export const createSale = createServerFn({ method: "POST" })
     });
 
     if (data.payment) {
-      await recordPayment(actor, sale.id, data.payment);
+      await recordSalePayment(actor, sale.id, data.payment);
     }
     return { id: sale.id, number: sale.number };
   });
@@ -766,7 +770,7 @@ export const updateSale = createServerFn({ method: "POST" })
 
 // ───────────────────────── Pagamentos ─────────────────────────
 
-async function recordPayment(
+export async function recordSalePayment(
   actor: SalesActor,
   saleId: string,
   input: z.infer<typeof PaymentInput>,
@@ -846,7 +850,7 @@ export const addSalePayment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const actor = await loadSalesActor(context.userId);
     const { sale_id, ...payment } = data;
-    return recordPayment(actor, sale_id, payment);
+    return recordSalePayment(actor, sale_id, payment);
   });
 
 async function loadPaymentForManager(actor: SalesActor, paymentId: string) {

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { inputStyle } from "@/features/settings/settings-layout";
 import { useServicePrice } from "@/features/services/use-service-price";
@@ -178,3 +179,46 @@ export const sectionTitle: React.CSSProperties = {
   color: "var(--text-muted)",
   marginBottom: 10,
 };
+
+/** Abas do módulo: Vendas | Orçamentos. */
+export function SalesTabs({ current }: { current: "sales" | "quotes" }) {
+  const { t } = useLocale();
+  const tab = (active: boolean): React.CSSProperties => ({
+    fontSize: 13,
+    fontWeight: 600,
+    padding: "6px 2px",
+    marginRight: 18,
+    borderBottom: active ? "2px solid var(--brand-400)" : "2px solid transparent",
+    color: active ? "var(--text-primary)" : "var(--text-muted)",
+    textDecoration: "none",
+  });
+  return (
+    <div className="flex items-center" style={{ borderBottom: "1px solid var(--border)" }}>
+      <Link to="/sales" style={tab(current === "sales")}>
+        {t("sales.tabs.sales")}
+      </Link>
+      <Link to="/sales/quotes" style={tab(current === "quotes")}>
+        {t("sales.tabs.quotes")}
+      </Link>
+    </div>
+  );
+}
+
+const QUOTE_VARIANT: Record<string, BadgeVariant> = {
+  draft: "neutral",
+  sent: "info",
+  viewed: "brand",
+  converted: "success",
+  cancelled: "neutral",
+  superseded: "neutral",
+};
+
+export function QuoteStatusBadge({ status, expired }: { status: string; expired?: boolean }) {
+  const { t } = useLocale();
+  if (expired) return <Badge variant="danger">{t("sales.quote.status.expired")}</Badge>;
+  return (
+    <Badge variant={QUOTE_VARIANT[status] ?? "neutral"}>
+      {t(`sales.quote.status.${status}` as MessageKey)}
+    </Badge>
+  );
+}

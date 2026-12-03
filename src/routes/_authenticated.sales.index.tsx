@@ -10,7 +10,12 @@ import { useLocale } from "@/i18n/locale-provider";
 import type { MessageKey } from "@/i18n";
 import { listSales } from "@/lib/sales.functions";
 import { NewSaleModal } from "@/features/sales/new-sale-modal";
-import { PaymentStatusBadge, SaleStatusBadge, useSalesSettings } from "@/features/sales/sale-ui";
+import {
+  PaymentStatusBadge,
+  SaleStatusBadge,
+  SalesTabs,
+  useSalesSettings,
+} from "@/features/sales/sale-ui";
 
 export const Route = createFileRoute("/_authenticated/sales/")({
   component: SalesPage,
@@ -79,6 +84,8 @@ function SalesPage() {
           <Plus size={14} /> {t("sales.newSale")}
         </Button>
       </div>
+
+      <SalesTabs current="sales" />
 
       <div className="flex flex-wrap items-center" style={{ gap: 8 }}>
         <div

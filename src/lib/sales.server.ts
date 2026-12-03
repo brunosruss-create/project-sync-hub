@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { DEFAULT_BUSINESS_TIMEZONE } from "@/i18n/timezones";
 import { findReusableContact } from "@/lib/find-open-contact.server";
 import { toE164 } from "@/lib/phone";
 import { parseServiceCurrency, type ServiceCurrency } from "@/lib/service-currency";
@@ -25,6 +26,8 @@ export type SalesActor = {
     pixRequiresManager: boolean;
     scheduleMode: "normal" | "after_payment";
     receiptFooter: string;
+    quoteValidityDays: number;
+    timezone: string;
     currency: ServiceCurrency;
   };
   userNames: (ids: string[]) => Promise<Map<string, string>>;
@@ -36,7 +39,7 @@ export async function loadSalesActor(userId: string): Promise<SalesActor> {
     supabaseAdmin
       .from("profiles")
       .select(
-        "sales_enabled,sales_default_deposit_percent,sales_agent_max_discount_percent,sales_pix_requires_manager,sales_schedule_mode,sales_receipt_footer,service_currency",
+        "sales_enabled,sales_default_deposit_percent,sales_agent_max_discount_percent,sales_pix_requires_manager,sales_schedule_mode,sales_receipt_footer,sales_quote_validity_days,business_timezone,service_currency",
       )
       .eq("id", ownerId)
       .maybeSingle(),
@@ -63,6 +66,11 @@ export async function loadSalesActor(userId: string): Promise<SalesActor> {
       pixRequiresManager: p.sales_pix_requires_manager === true,
       scheduleMode: p.sales_schedule_mode === "after_payment" ? "after_payment" : "normal",
       receiptFooter: typeof p.sales_receipt_footer === "string" ? p.sales_receipt_footer : "",
+      quoteValidityDays: Math.min(365, Math.max(1, Number(p.sales_quote_validity_days ?? 7) || 7)),
+      timezone:
+        typeof p.business_timezone === "string" && p.business_timezone
+          ? p.business_timezone
+          : DEFAULT_BUSINESS_TIMEZONE,
       currency: parseServiceCurrency(p.service_currency),
     },
     async userNames(ids: string[]) {

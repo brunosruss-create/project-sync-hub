@@ -31,12 +31,15 @@ export function NewSaleModal({
   settings,
   onCreated,
   presetContact,
+  presetItems,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   settings: SalesSettings;
   onCreated: (sale: { id: string; number: string }) => void;
   presetContact?: ContactChoice;
+  /** Serviços marcados na conversa. */
+  presetItems?: { service_id: string | null; name: string; unit_price_cents: number }[];
 }) {
   const { t, formatMoney } = useLocale();
   const optionsFn = useServerFn(listSaleOptions);
@@ -80,7 +83,14 @@ export function NewSaleModal({
     setQuery("");
     setNewName("");
     setNewPhone("");
-    setItems([newDraftItem()]);
+    const preset = (presetItems ?? []).map((p) =>
+      newDraftItem({
+        service_id: p.service_id,
+        name: p.name,
+        unit_price_cents: p.unit_price_cents,
+      }),
+    );
+    setItems(preset.length ? preset : [newDraftItem()]);
     setDiscount(0);
     setDeposit(0);
     setDepositTouched(false);
@@ -92,7 +102,7 @@ export function NewSaleModal({
     setPayMethod("");
     setPayAmount(0);
     setPayInstallments(1);
-  }, [open, presetContact, settings.userId]);
+  }, [open, presetContact, presetItems, settings.userId]);
 
   const results = useQuery({
     queryKey: ["sale-contact-search", query],
@@ -120,7 +130,7 @@ export function NewSaleModal({
       createFn({
         data: {
           contact: contact ? { id: contact.id } : { name: newName.trim(), phone: newPhone.trim() },
-          origin: "counter",
+          origin: presetContact ? "whatsapp" : "counter",
           seller_user_id: settings.isManager ? sellerId : null,
           professional_id: professionalId || null,
           items: draftsToInput(items),

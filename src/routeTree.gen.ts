@@ -35,6 +35,7 @@ import { Route as AuthenticatedServicesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSocialRouteImport } from './routes/_authenticated.social'
 import { Route as AuthenticatedSuperAdminRouteImport } from './routes/_authenticated.super-admin'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as OTokenRouteImport } from './routes/o.$token'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as SocialCallbackRouteImport } from './routes/social.callback'
 import { Route as AuthenticatedAfiliadoIndexRouteImport } from './routes/_authenticated.afiliado.index'
@@ -80,6 +81,8 @@ import { Route as ApiPublicStripeRouteImport } from './routes/api/public/stripe'
 import { Route as ApiPublicZernioRouteImport } from './routes/api/public/zernio'
 import { Route as ApiPublicZernioSocialRouteImport } from './routes/api/public/zernio-social'
 import { Route as AuthenticatedContentReviewAssetIdRouteImport } from './routes/_authenticated.content.review.$assetId'
+import { Route as AuthenticatedSalesQuotesIndexRouteImport } from './routes/_authenticated.sales.quotes.index'
+import { Route as AuthenticatedSalesQuotesQuoteIdRouteImport } from './routes/_authenticated.sales.quotes.$quoteId'
 import { Route as AuthenticatedSettingsPlanoIndexRouteImport } from './routes/_authenticated.settings.plano.index'
 import { Route as AuthenticatedSettingsPlanoCheckoutRouteImport } from './routes/_authenticated.settings.plano.checkout'
 import { Route as AuthenticatedSettingsSuporteIndexRouteImport } from './routes/_authenticated.settings.suporte.index'
@@ -89,6 +92,7 @@ import { Route as AuthenticatedSocialPostsPostIdRouteImport } from './routes/_au
 import { Route as AuthenticatedSuperAdminSuporteIndexRouteImport } from './routes/_authenticated.super-admin.suporte.index'
 import { Route as AuthenticatedSuperAdminSuporteTicketIdRouteImport } from './routes/_authenticated.super-admin.suporte.$ticketId'
 import { Route as ApiPublicEvolutionInstanceIdRouteImport } from './routes/api/public/evolution.$instanceId'
+import { Route as ApiPublicQuotePdfTokenRouteImport } from './routes/api/public/quote-pdf.$token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -219,6 +223,11 @@ const AuthenticatedSuperAdminRoute = AuthenticatedSuperAdminRouteImport.update({
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OTokenRoute = OTokenRouteImport.update({
+  id: '/o/$token',
+  path: '/o/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RCodeRoute = RCodeRouteImport.update({
@@ -483,6 +492,18 @@ const AuthenticatedContentReviewAssetIdRoute =
     path: '/review/$assetId',
     getParentRoute: () => AuthenticatedContentRoute,
   } as any)
+const AuthenticatedSalesQuotesIndexRoute =
+  AuthenticatedSalesQuotesIndexRouteImport.update({
+    id: '/sales/quotes/',
+    path: '/sales/quotes/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSalesQuotesQuoteIdRoute =
+  AuthenticatedSalesQuotesQuoteIdRouteImport.update({
+    id: '/sales/quotes/$quoteId',
+    path: '/sales/quotes/$quoteId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedSettingsPlanoIndexRoute =
   AuthenticatedSettingsPlanoIndexRouteImport.update({
     id: '/',
@@ -537,6 +558,11 @@ const ApiPublicEvolutionInstanceIdRoute =
     path: '/api/public/evolution/$instanceId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicQuotePdfTokenRoute = ApiPublicQuotePdfTokenRouteImport.update({
+  id: '/api/public/quote-pdf/$token',
+  path: '/api/public/quote-pdf/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -564,6 +590,7 @@ export interface FileRoutesByFullPath {
   '/social': typeof AuthenticatedSocialRouteWithChildren
   '/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/o/$token': typeof OTokenRoute
   '/r/$code': typeof RCodeRoute
   '/social/callback': typeof SocialCallbackRoute
   '/afiliado/onboarding': typeof AuthenticatedAfiliadoOnboardingRoute
@@ -609,11 +636,14 @@ export interface FileRoutesByFullPath {
   '/sales/': typeof AuthenticatedSalesIndexRoute
   '/social/': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
+  '/sales/quotes/$quoteId': typeof AuthenticatedSalesQuotesQuoteIdRoute
   '/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
   '/settings/suporte/$ticketId': typeof AuthenticatedSettingsSuporteTicketIdRoute
   '/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
   '/super-admin/suporte/$ticketId': typeof AuthenticatedSuperAdminSuporteTicketIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
+  '/api/public/quote-pdf/$token': typeof ApiPublicQuotePdfTokenRoute
+  '/sales/quotes/': typeof AuthenticatedSalesQuotesIndexRoute
   '/settings/plano/': typeof AuthenticatedSettingsPlanoIndexRoute
   '/settings/suporte/': typeof AuthenticatedSettingsSuporteIndexRoute
   '/social/posts/': typeof AuthenticatedSocialPostsIndexRoute
@@ -643,6 +673,7 @@ export interface FileRoutesByTo {
   '/services': typeof AuthenticatedServicesRoute
   '/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/o/$token': typeof OTokenRoute
   '/r/$code': typeof RCodeRoute
   '/social/callback': typeof SocialCallbackRoute
   '/afiliado/onboarding': typeof AuthenticatedAfiliadoOnboardingRoute
@@ -684,11 +715,14 @@ export interface FileRoutesByTo {
   '/sales': typeof AuthenticatedSalesIndexRoute
   '/social': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
+  '/sales/quotes/$quoteId': typeof AuthenticatedSalesQuotesQuoteIdRoute
   '/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
   '/settings/suporte/$ticketId': typeof AuthenticatedSettingsSuporteTicketIdRoute
   '/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
   '/super-admin/suporte/$ticketId': typeof AuthenticatedSuperAdminSuporteTicketIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
+  '/api/public/quote-pdf/$token': typeof ApiPublicQuotePdfTokenRoute
+  '/sales/quotes': typeof AuthenticatedSalesQuotesIndexRoute
   '/settings/plano': typeof AuthenticatedSettingsPlanoIndexRoute
   '/settings/suporte': typeof AuthenticatedSettingsSuporteIndexRoute
   '/social/posts': typeof AuthenticatedSocialPostsIndexRoute
@@ -722,6 +756,7 @@ export interface FileRoutesById {
   '/_authenticated/social': typeof AuthenticatedSocialRouteWithChildren
   '/_authenticated/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/o/$token': typeof OTokenRoute
   '/r/$code': typeof RCodeRoute
   '/social/callback': typeof SocialCallbackRoute
   '/_authenticated/afiliado/onboarding': typeof AuthenticatedAfiliadoOnboardingRoute
@@ -767,11 +802,14 @@ export interface FileRoutesById {
   '/_authenticated/sales/': typeof AuthenticatedSalesIndexRoute
   '/_authenticated/social/': typeof AuthenticatedSocialIndexRoute
   '/_authenticated/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
+  '/_authenticated/sales/quotes/$quoteId': typeof AuthenticatedSalesQuotesQuoteIdRoute
   '/_authenticated/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
   '/_authenticated/settings/suporte/$ticketId': typeof AuthenticatedSettingsSuporteTicketIdRoute
   '/_authenticated/social/posts/$postId': typeof AuthenticatedSocialPostsPostIdRoute
   '/_authenticated/super-admin/suporte/$ticketId': typeof AuthenticatedSuperAdminSuporteTicketIdRoute
   '/api/public/evolution/$instanceId': typeof ApiPublicEvolutionInstanceIdRoute
+  '/api/public/quote-pdf/$token': typeof ApiPublicQuotePdfTokenRoute
+  '/_authenticated/sales/quotes/': typeof AuthenticatedSalesQuotesIndexRoute
   '/_authenticated/settings/plano/': typeof AuthenticatedSettingsPlanoIndexRoute
   '/_authenticated/settings/suporte/': typeof AuthenticatedSettingsSuporteIndexRoute
   '/_authenticated/social/posts/': typeof AuthenticatedSocialPostsIndexRoute
@@ -805,6 +843,7 @@ export interface FileRouteTypes {
     | '/social'
     | '/super-admin'
     | '/auth/callback'
+    | '/o/$token'
     | '/r/$code'
     | '/social/callback'
     | '/afiliado/onboarding'
@@ -850,11 +889,14 @@ export interface FileRouteTypes {
     | '/sales/'
     | '/social/'
     | '/content/review/$assetId'
+    | '/sales/quotes/$quoteId'
     | '/settings/plano/checkout'
     | '/settings/suporte/$ticketId'
     | '/social/posts/$postId'
     | '/super-admin/suporte/$ticketId'
     | '/api/public/evolution/$instanceId'
+    | '/api/public/quote-pdf/$token'
+    | '/sales/quotes/'
     | '/settings/plano/'
     | '/settings/suporte/'
     | '/social/posts/'
@@ -884,6 +926,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/super-admin'
     | '/auth/callback'
+    | '/o/$token'
     | '/r/$code'
     | '/social/callback'
     | '/afiliado/onboarding'
@@ -925,11 +968,14 @@ export interface FileRouteTypes {
     | '/sales'
     | '/social'
     | '/content/review/$assetId'
+    | '/sales/quotes/$quoteId'
     | '/settings/plano/checkout'
     | '/settings/suporte/$ticketId'
     | '/social/posts/$postId'
     | '/super-admin/suporte/$ticketId'
     | '/api/public/evolution/$instanceId'
+    | '/api/public/quote-pdf/$token'
+    | '/sales/quotes'
     | '/settings/plano'
     | '/settings/suporte'
     | '/social/posts'
@@ -962,6 +1008,7 @@ export interface FileRouteTypes {
     | '/_authenticated/social'
     | '/_authenticated/super-admin'
     | '/auth/callback'
+    | '/o/$token'
     | '/r/$code'
     | '/social/callback'
     | '/_authenticated/afiliado/onboarding'
@@ -1007,11 +1054,14 @@ export interface FileRouteTypes {
     | '/_authenticated/sales/'
     | '/_authenticated/social/'
     | '/_authenticated/content/review/$assetId'
+    | '/_authenticated/sales/quotes/$quoteId'
     | '/_authenticated/settings/plano/checkout'
     | '/_authenticated/settings/suporte/$ticketId'
     | '/_authenticated/social/posts/$postId'
     | '/_authenticated/super-admin/suporte/$ticketId'
     | '/api/public/evolution/$instanceId'
+    | '/api/public/quote-pdf/$token'
+    | '/_authenticated/sales/quotes/'
     | '/_authenticated/settings/plano/'
     | '/_authenticated/settings/suporte/'
     | '/_authenticated/social/posts/'
@@ -1031,6 +1081,7 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   ZernioCallbackRoute: typeof ZernioCallbackRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  OTokenRoute: typeof OTokenRoute
   RCodeRoute: typeof RCodeRoute
   SocialCallbackRoute: typeof SocialCallbackRoute
   ApiInternalQueueHealthRoute: typeof ApiInternalQueueHealthRoute
@@ -1040,6 +1091,7 @@ export interface RootRouteChildren {
   ApiPublicZernioRoute: typeof ApiPublicZernioRoute
   ApiPublicZernioSocialRoute: typeof ApiPublicZernioSocialRoute
   ApiPublicEvolutionInstanceIdRoute: typeof ApiPublicEvolutionInstanceIdRoute
+  ApiPublicQuotePdfTokenRoute: typeof ApiPublicQuotePdfTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1224,6 +1276,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/callback'
       fullPath: '/auth/callback'
       preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/o/$token': {
+      id: '/o/$token'
+      path: '/o/$token'
+      fullPath: '/o/$token'
+      preLoaderRoute: typeof OTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/r/$code': {
@@ -1541,6 +1600,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedContentReviewAssetIdRouteImport
       parentRoute: typeof AuthenticatedContentRoute
     }
+    '/_authenticated/sales/quotes/': {
+      id: '/_authenticated/sales/quotes/'
+      path: '/sales/quotes'
+      fullPath: '/sales/quotes/'
+      preLoaderRoute: typeof AuthenticatedSalesQuotesIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/sales/quotes/$quoteId': {
+      id: '/_authenticated/sales/quotes/$quoteId'
+      path: '/sales/quotes/$quoteId'
+      fullPath: '/sales/quotes/$quoteId'
+      preLoaderRoute: typeof AuthenticatedSalesQuotesQuoteIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/settings/plano/': {
       id: '/_authenticated/settings/plano/'
       path: '/'
@@ -1602,6 +1675,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/evolution/$instanceId'
       fullPath: '/api/public/evolution/$instanceId'
       preLoaderRoute: typeof ApiPublicEvolutionInstanceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/quote-pdf/$token': {
+      id: '/api/public/quote-pdf/$token'
+      path: '/api/public/quote-pdf/$token'
+      fullPath: '/api/public/quote-pdf/$token'
+      preLoaderRoute: typeof ApiPublicQuotePdfTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -1794,6 +1874,8 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSettingsWhatsappRoute: typeof AuthenticatedSettingsWhatsappRoute
   AuthenticatedSettingsWorkspaceRoute: typeof AuthenticatedSettingsWorkspaceRoute
   AuthenticatedSalesIndexRoute: typeof AuthenticatedSalesIndexRoute
+  AuthenticatedSalesQuotesQuoteIdRoute: typeof AuthenticatedSalesQuotesQuoteIdRoute
+  AuthenticatedSalesQuotesIndexRoute: typeof AuthenticatedSalesQuotesIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -1831,6 +1913,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSettingsWhatsappRoute: AuthenticatedSettingsWhatsappRoute,
   AuthenticatedSettingsWorkspaceRoute: AuthenticatedSettingsWorkspaceRoute,
   AuthenticatedSalesIndexRoute: AuthenticatedSalesIndexRoute,
+  AuthenticatedSalesQuotesQuoteIdRoute: AuthenticatedSalesQuotesQuoteIdRoute,
+  AuthenticatedSalesQuotesIndexRoute: AuthenticatedSalesQuotesIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -1850,6 +1934,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermosRoute: TermosRoute,
   ZernioCallbackRoute: ZernioCallbackRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  OTokenRoute: OTokenRoute,
   RCodeRoute: RCodeRoute,
   SocialCallbackRoute: SocialCallbackRoute,
   ApiInternalQueueHealthRoute: ApiInternalQueueHealthRoute,
@@ -1859,6 +1944,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicZernioRoute: ApiPublicZernioRoute,
   ApiPublicZernioSocialRoute: ApiPublicZernioSocialRoute,
   ApiPublicEvolutionInstanceIdRoute: ApiPublicEvolutionInstanceIdRoute,
+  ApiPublicQuotePdfTokenRoute: ApiPublicQuotePdfTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

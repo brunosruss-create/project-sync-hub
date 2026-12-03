@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ChatCommerceActions } from "@/features/sales/chat-commerce";
 import {
   X,
   MoreVertical,
@@ -1372,7 +1373,12 @@ export function ConversationPanel({
             ) : (
               <div className="flex-1 overflow-y-auto" style={{ padding: 16 }}>
                 {tab === "contact" && <ContactForm contact={contact} compact />}
-                {tab === "services" && <ServicesTab onSchedule={(ids) => openSchedule(ids)} />}
+                {tab === "services" && (
+                  <ServicesTab
+                    contact={{ id: contact.id, name: contact.name, phone: contact.phone }}
+                    onSchedule={(ids) => openSchedule(ids)}
+                  />
+                )}
                 {tab === "history" && <HistoryTab contactId={contact.id} />}
               </div>
             )}
@@ -2309,7 +2315,13 @@ function MenuItem({
   );
 }
 
-function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => void }) {
+function ServicesTab({
+  contact,
+  onSchedule,
+}: {
+  contact: { id: string; name: string; phone: string };
+  onSchedule: (serviceIds: string[]) => void;
+}) {
   const { t } = useLocale();
   const { format: formatPrice } = useServicePrice();
   const { workspaceOwnerId } = useWorkspaceOwnerId();
@@ -2430,11 +2442,12 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
           background: "var(--bg-surface)",
           borderTop: "1px solid var(--border)",
           display: "flex",
+          flexWrap: "wrap",
           alignItems: "center",
           gap: 10,
         }}
       >
-        <div className="flex-1">
+        <div className="flex-1" style={{ minWidth: 120 }}>
           <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
             {t(sel.length === 1 ? "inbox.selectedCountOne" : "inbox.selectedCountMany", {
               n: sel.length,
@@ -2448,6 +2461,10 @@ function ServicesTab({ onSchedule }: { onSchedule: (serviceIds: string[]) => voi
             {formatPrice(totalCents)}
           </div>
         </div>
+        <ChatCommerceActions
+          contact={contact}
+          selected={sel.map((s) => ({ service_id: s.id, name: s.name, unit_price_cents: s.price_cents }))}
+        />
         <button
           type="button"
           onClick={() => onSchedule(sel.map((s) => s.id))}

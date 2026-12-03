@@ -71,6 +71,7 @@ function SalesSettingsPage() {
   const [discountPct, setDiscountPct] = React.useState(0);
   const [pixManager, setPixManager] = React.useState(false);
   const [footer, setFooter] = React.useState("");
+  const [validityDays, setValidityDays] = React.useState(7);
   const [editing, setEditing] = React.useState<Draft | null>(null);
   const [removing, setRemoving] = React.useState<PaymentMethod | null>(null);
 
@@ -81,6 +82,7 @@ function SalesSettingsPage() {
     setDiscountPct(settings.data.agentMaxDiscountPercent);
     setPixManager(settings.data.pixRequiresManager);
     setFooter(settings.data.receiptFooter);
+    setValidityDays(settings.data.quoteValidityDays);
   }, [settings.data]);
 
   const invalidate = () => {
@@ -97,6 +99,7 @@ function SalesSettingsPage() {
           agentMaxDiscountPercent: discountPct,
           pixRequiresManager: pixManager,
           receiptFooter: footer,
+          quoteValidityDays: validityDays,
         },
       }),
     onSuccess: () => {
@@ -199,6 +202,21 @@ function SalesSettingsPage() {
               <PercentInput value={discountPct} onChange={setDiscountPct} />
             </Field>
           </div>
+          <Field
+            label={t("salesSettings.quoteValidity")}
+            hint={t("salesSettings.quoteValidityHint")}
+          >
+            <input
+              type="number"
+              min={1}
+              max={365}
+              style={{ ...inputStyle, maxWidth: 160 }}
+              value={validityDays}
+              onChange={(e) =>
+                setValidityDays(Math.min(365, Math.max(1, Number(e.target.value) || 1)))
+              }
+            />
+          </Field>
           <ToggleRow
             label={t("salesSettings.pixManager")}
             hint={t("salesSettings.pixManagerHint")}

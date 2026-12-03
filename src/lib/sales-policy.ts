@@ -100,3 +100,54 @@ export function itemsSubtotalCents(
 ): number {
   return items.reduce((acc, i) => acc + itemTotalCents(i.quantity, i.unit_price_cents), 0);
 }
+
+// ───────────────────────── Orçamentos ─────────────────────────
+
+export const QUOTE_STATUSES = [
+  "draft",
+  "sent",
+  "viewed",
+  "converted",
+  "cancelled",
+  "superseded",
+] as const;
+export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
+
+/** Orçamento que ainda vale como proposta (não convertido, cancelado nem substituído). */
+export function isQuoteOpen(status: QuoteStatus): boolean {
+  return status === "draft" || status === "sent" || status === "viewed";
+}
+
+/** Vencido = data de validade já passou (compara só a data, AAAA-MM-DD). */
+export function isQuoteExpired(validUntil: string, todayIso: string): boolean {
+  return validUntil < todayIso;
+}
+
+/**
+ * Editar orçamento já enviado gera nova revisão: o cliente nunca vê dois
+ * valores diferentes no mesmo link.
+ */
+export function editCreatesRevision(status: QuoteStatus): boolean {
+  return status === "sent" || status === "viewed";
+}
+
+/** Data de hoje (AAAA-MM-DD) num fuso. */
+export function todayInTimezone(timeZone: string, now: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+
+/** Soma dias a uma data AAAA-MM-DD. */
+export function addDaysIso(dateIso: string, days: number): string {
+  const d = new Date(`${dateIso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}

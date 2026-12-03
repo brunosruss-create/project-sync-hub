@@ -114,3 +114,36 @@ describe("subtotal", () => {
     ).toBe(31500);
   });
 });
+
+import {
+  addDaysIso,
+  editCreatesRevision,
+  isQuoteExpired,
+  isQuoteOpen,
+  todayInTimezone,
+} from "@/lib/sales-policy";
+
+describe("orçamento", () => {
+  it("aberto só em rascunho, enviado ou visto", () => {
+    expect(isQuoteOpen("draft")).toBe(true);
+    expect(isQuoteOpen("viewed")).toBe(true);
+    expect(isQuoteOpen("converted")).toBe(false);
+    expect(isQuoteOpen("superseded")).toBe(false);
+  });
+  it("editar enviado cria revisão; rascunho edita no lugar", () => {
+    expect(editCreatesRevision("sent")).toBe(true);
+    expect(editCreatesRevision("viewed")).toBe(true);
+    expect(editCreatesRevision("draft")).toBe(false);
+  });
+  it("vence no dia seguinte à validade", () => {
+    expect(isQuoteExpired("2026-12-10", "2026-12-10")).toBe(false);
+    expect(isQuoteExpired("2026-12-10", "2026-12-11")).toBe(true);
+  });
+  it("datas no fuso do negócio", () => {
+    expect(addDaysIso("2026-12-28", 7)).toBe("2027-01-04");
+    // 02:30 UTC ainda é dia anterior em São Paulo
+    expect(todayInTimezone("America/Sao_Paulo", new Date("2026-12-03T02:30:00Z"))).toBe(
+      "2026-12-02",
+    );
+  });
+});
