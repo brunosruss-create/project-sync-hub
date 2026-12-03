@@ -1,0 +1,136 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { loadGeminiCredentials } from "@/lib/ai-credentials.server";
+import { withGeminiSlot } from "@/lib/gemini-slot";
+import { loadSalesActor } from "@/lib/sales.server";
+
+/**
+ * Laboratório do simulador de bancos (tela de TESTE, só gestor de tapeçaria).
+ *
+ * A IA de imagem recebe a foto do banco e uma referência de costura e devolve
+ * o banco com a costura em CORES-CHAVE (verde = centro, azul = abas, magenta =
+ * linha). A cor final nunca vem da IA: o navegador troca as cores-chave pelas
+ * cores da cartela. Nada é gravado — a imagem volta em base64 para a tela.
+ */
+
+const SEGMENT_SLUG = "tapecaria_automotiva";
+const API = "https://generativelanguage.googleapis.com/v1beta";
+
+async function requireLabAccess(userId: string) {
+  const actor = await loadSalesActor(userId);
+  if (!actor.isManager) throw new Error("Apenas o gestor pode usar o laboratório.");
+  const { data: prof } = await actor.db
+    .from("profiles")
+    .select("segment_id")
+    .eq("id", actor.ownerId)
+    .maybeSingle();
+  const segId = (prof as { segment_id?: string | null } | null)?.segment_id;
+  if (!segId) throw new Error("Laboratório disponível só para tapeçaria automotiva.");
+  const { data: seg } = await actor.db
+    .from("ai_segments")
+    .select("slug")
+    .eq("id", segId)
+    .maybeSingle();
+  if ((seg as { slug?: string } | null)?.slug !== SEGMENT_SLUG) {
+    throw new Error("Laboratório disponível só para tapeçaria automotiva.");
+  }
+  return actor;
+}
+
+/** Modelos de imagem que a chave do Gemini enxerga (para não chutar o nome). */
+export const listSeatLabModels = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ models: string[] }> => {
+    await requireLabAccess(context.userId);
+    const { apiKey } = await loadGeminiCredentials();
+    const res = await fetch(`${API}/models?pageSize=200`, {
+      headers: { "x-goog-api-key": apiKey },
+    });
+    if (!res.ok) throw new Error(`Gemini respondeu ${res.status} ao listar modelos.`);
+    const json = (await res.json()) as {
+      models?: { name?: string; supportedGenerationMethods?: string[] }[];
+    };
+    const models = (json.models ?? [])
+      .filter(
+        (m) =>
+          typeof m.name === "string" &&
+          m.name.includes("image") &&
+          (m.supportedGenerationMethods ?? []).includes("generateContent"),
+      )
+      .map((m) => String(m.name).replace(/^models\//, ""))
+      .sort();
+    return { models };
+  });
+
+const ImageInput = z.object({
+  mime: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  // base64 já reduzido no navegador (limite do corpo da função na Vercel)
+  data: z.string().min(100).max(1_800_000),
+});
+
+export const SEAT_LAB_PROMPT = [
+  "You are editing a product photo for an automotive upholstery shop.",
+  "IMAGE 1 is a photo of a car seat. IMAGE 2 is a reference of a quilted stitch pattern (a photo of stitched leather or a line drawing of the stitch layout).",
+  "Re-upholster the seat in IMAGE 1 following these rules exactly:",
+  "1. Keep the camera angle, framing, seat shape, seat proportions, headrest, seat belt, plastics and the entire background IDENTICAL to IMAGE 1. Only the seat upholstery changes.",
+  "2. Apply the stitch pattern of IMAGE 2 ONLY to the center insert panels of the seat (the center of the backrest and the center of the seat cushion). The pattern must follow the perspective and the curvature of each panel, at a realistic scale (each quilted cell about 4 to 8 cm on the real seat), with realistic padded relief: raised foam between seams, soft shadows inside the seams.",
+  "3. The side bolsters and the headrest are smooth leather, with no pattern.",
+  "4. COLORS ARE CHROMA KEYS, they are mandatory: all center insert leather is pure GREEN (#00C000 hue), all side bolster and headrest leather is pure BLUE (#0050FF hue), and every stitching thread is pure MAGENTA (#FF00FF). Keep natural shading, highlights and leather grain on top of those key colors so the relief stays visible. Do not use these three colors anywhere else in the image.",
+  "5. Photorealistic result. No text, no logos, no watermark.",
+].join("\n");
+
+export const generateSeatLabPreview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        model: z.string().regex(/^[a-z0-9.-]{3,80}$/),
+        seat: ImageInput,
+        reference: ImageInput,
+        extra: z.string().max(400).default(""),
+      })
+      .parse(input),
+  )
+  .handler(async ({ context, data }): Promise<{ mime: string; data: string; model: string }> => {
+    await requireLabAccess(context.userId);
+    const { apiKey } = await loadGeminiCredentials();
+    const prompt = data.extra.trim()
+      ? `${SEAT_LAB_PROMPT}\nExtra instruction from the shop: ${data.extra.trim()}`
+      : SEAT_LAB_PROMPT;
+    const res = await withGeminiSlot(() =>
+      fetch(`${API}/models/${data.model}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType: data.seat.mime, data: data.seat.data } },
+                { inlineData: { mimeType: data.reference.mime, data: data.reference.data } },
+              ],
+            },
+          ],
+          generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
+        }),
+      }),
+    );
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`Gemini respondeu ${res.status}: ${text.slice(0, 300)}`);
+    }
+    const json = (await res.json()) as {
+      candidates?: {
+        content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] };
+      }[];
+    };
+    const part = (json.candidates?.[0]?.content?.parts ?? []).find((p) => p.inlineData?.data);
+    if (!part?.inlineData?.data) throw new Error("A IA não devolveu imagem. Tente de novo.");
+    return {
+      mime: part.inlineData.mimeType ?? "image/png",
+      data: part.inlineData.data,
+      model: data.model,
+    };
+  });

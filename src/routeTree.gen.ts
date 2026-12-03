@@ -31,6 +31,7 @@ import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated.
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated.onboarding'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated.reports'
 import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticated.schedule'
+import { Route as AuthenticatedSeatLabRouteImport } from './routes/_authenticated.seat-lab'
 import { Route as AuthenticatedServicesRouteImport } from './routes/_authenticated.services'
 import { Route as AuthenticatedSocialRouteImport } from './routes/_authenticated.social'
 import { Route as AuthenticatedSuperAdminRouteImport } from './routes/_authenticated.super-admin'
@@ -203,6 +204,11 @@ const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
 const AuthenticatedScheduleRoute = AuthenticatedScheduleRouteImport.update({
   id: '/schedule',
   path: '/schedule',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSeatLabRoute = AuthenticatedSeatLabRouteImport.update({
+  id: '/seat-lab',
+  path: '/seat-lab',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedServicesRoute = AuthenticatedServicesRouteImport.update({
@@ -586,6 +592,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/schedule': typeof AuthenticatedScheduleRoute
+  '/seat-lab': typeof AuthenticatedSeatLabRoute
   '/services': typeof AuthenticatedServicesRoute
   '/social': typeof AuthenticatedSocialRouteWithChildren
   '/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
@@ -670,6 +677,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/schedule': typeof AuthenticatedScheduleRoute
+  '/seat-lab': typeof AuthenticatedSeatLabRoute
   '/services': typeof AuthenticatedServicesRoute
   '/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
@@ -752,6 +760,7 @@ export interface FileRoutesById {
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/schedule': typeof AuthenticatedScheduleRoute
+  '/_authenticated/seat-lab': typeof AuthenticatedSeatLabRoute
   '/_authenticated/services': typeof AuthenticatedServicesRoute
   '/_authenticated/social': typeof AuthenticatedSocialRouteWithChildren
   '/_authenticated/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
@@ -839,6 +848,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/reports'
     | '/schedule'
+    | '/seat-lab'
     | '/services'
     | '/social'
     | '/super-admin'
@@ -923,6 +933,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/reports'
     | '/schedule'
+    | '/seat-lab'
     | '/services'
     | '/super-admin'
     | '/auth/callback'
@@ -1004,6 +1015,7 @@ export interface FileRouteTypes {
     | '/_authenticated/onboarding'
     | '/_authenticated/reports'
     | '/_authenticated/schedule'
+    | '/_authenticated/seat-lab'
     | '/_authenticated/services'
     | '/_authenticated/social'
     | '/_authenticated/super-admin'
@@ -1248,6 +1260,13 @@ declare module '@tanstack/react-router' {
       path: '/schedule'
       fullPath: '/schedule'
       preLoaderRoute: typeof AuthenticatedScheduleRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/seat-lab': {
+      id: '/_authenticated/seat-lab'
+      path: '/seat-lab'
+      fullPath: '/seat-lab'
+      preLoaderRoute: typeof AuthenticatedSeatLabRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/services': {
@@ -1855,6 +1874,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedScheduleRoute: typeof AuthenticatedScheduleRoute
+  AuthenticatedSeatLabRoute: typeof AuthenticatedSeatLabRoute
   AuthenticatedServicesRoute: typeof AuthenticatedServicesRoute
   AuthenticatedSocialRoute: typeof AuthenticatedSocialRouteWithChildren
   AuthenticatedSuperAdminRoute: typeof AuthenticatedSuperAdminRouteWithChildren
@@ -1890,6 +1910,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedScheduleRoute: AuthenticatedScheduleRoute,
+  AuthenticatedSeatLabRoute: AuthenticatedSeatLabRoute,
   AuthenticatedServicesRoute: AuthenticatedServicesRoute,
   AuthenticatedSocialRoute: AuthenticatedSocialRouteWithChildren,
   AuthenticatedSuperAdminRoute: AuthenticatedSuperAdminRouteWithChildren,
