@@ -17,6 +17,8 @@ export type Finish = {
   gloss: number;
   /** Mosaico de grão (valores em torno de 1) e o lado dele em pixels. */
   grain?: { tile: Float32Array; size: number } | null;
+  /** Desenha a linha como pesponto (pontos separados) em vez de risco contínuo. */
+  stitched?: boolean;
 };
 
 /**
@@ -184,6 +186,7 @@ export function findKeyRegions(src: Pixels): KeyRegions {
   const bGrow = new Uint8Array(n);
   const ratio = new Float32Array(n);
   const blue = new Float32Array(n);
+  const red = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const r = p[i * 4] / 255;
     const g = p[i * 4 + 1] / 255;
@@ -199,6 +202,7 @@ export function findKeyRegions(src: Pixels): KeyRegions {
     // razão magenta/verde: sobe na linha mesmo quando ela vem fina e misturada
     ratio[i] = Math.min(r, b) / (g + 0.02);
     blue[i] = bn;
+    red[i] = (r - g) / mx;
   }
   const r = Math.max(3, Math.round(w / 170));
   // centro = verde + linha, fechado (a linha e os brilhos ficam dentro)
@@ -297,6 +301,10 @@ export function findKeyRegions(src: Pixels): KeyRegions {
       thread[i] = Math.min(1, Math.max(0, (ratio[i] - m - 0.1) / 0.3));
     }
   }
+  // pesponto nas abas e nas emendas: magenta sobre azul = vermelho bem acima do verde
+  for (let i = 0; i < n; i++) {
+    if (S[i] && !Ccore[i]) thread[i] = Math.min(1, Math.max(0, (red[i] - 0.12) / 0.3));
+  }
   return {
     center,
     side: soften(S, w, h),
@@ -327,19 +335,30 @@ export function paintKeyRegions(
   const n = w * src.height;
   const a = [0, 0, 0];
   const b = [0, 0, 0];
+  const stitched = finish.stitched !== false;
+  const period = Math.max(5, Math.round(w / 150));
   for (let i = 0; i < n; i++) {
     const aC = k.center[i];
     const aS = Math.min(k.side[i], 1 - aC);
     if (aC <= 0 && aS <= 0) continue;
     if (exclude && exclude[i]) continue;
-    const t = k.thread[i];
-    const gr = grainAt(finish, i % w, (i / w) | 0);
+    const x = i % w;
+    const y = (i / w) | 0;
+    let t = k.thread[i];
+    // pesponto: pontos de ~5 px com um respiro entre eles, em qualquer direção de linha
+    if (stitched && t > 0) {
+      const ph = (((x + 0.45 * y) % period) + period) % period;
+      const ph2 = (((x - 0.45 * y) % period) + period) % period;
+      if (ph > period * 0.7 && ph2 > period * 0.3) t *= 0.12;
+    }
+    const gr = grainAt(finish, x, y);
     tone(seat, k.lum[i] / (k.meanCenter + 1e-3), finish.gloss, gr, a);
     tone(side, k.lum[i] / (k.meanSide + 1e-3), finish.gloss, gr, b);
     const keep = 1 - aC - aS;
     for (let j = 0; j < 3; j++) {
       const base = a[j] * (1 - t) + th[j] * 0.95 * t;
-      o[i * 4 + j] = p[i * 4 + j] * keep + (base * aC + b[j] * aS) * 255;
+      const sideBase = b[j] * (1 - t) + th[j] * 0.95 * t;
+      o[i * 4 + j] = p[i * 4 + j] * keep + (base * aC + sideBase * aS) * 255;
     }
   }
   return o;

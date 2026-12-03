@@ -70,16 +70,23 @@ const ImageInput = z.object({
 });
 
 export const SEAT_LAB_PROMPT = [
-  "You are editing a product photo for an automotive upholstery shop.",
-  "IMAGE 1 is a photo of a car seat. IMAGE 2 is a reference of a quilted stitch pattern (a photo of stitched leather or a line drawing of the stitch layout).",
-  "Re-upholster the seat in IMAGE 1 following these rules exactly:",
+  "You are a master automotive upholsterer (car seat trimmer) producing a faithful visualization of a leather re-trim job for a customer.",
+  "IMAGE 1 is a photo of a car interior with a seat. IMAGE 2 is the reference of the programmed (quilted) stitch pattern chosen by the customer: a photo of stitched leather or a line drawing of the stitch layout.",
+  "",
+  "UPHOLSTERY KNOWLEDGE YOU MUST APPLY:",
+  "- A car seat is built from sewn panels: the center insert of the backrest, the center insert of the seat cushion, the side bolsters (wings) of backrest and cushion, sometimes a shoulder panel, and the headrest. First identify each of these panels and every seam between them in IMAGE 1.",
+  "- A panel seam is where two panels are sewn together. In a leather re-trim EVERY panel seam is finished with a TOPSTITCH (pesponto): a row of individual visible stitches running parallel to the seam, about 3 mm from it, often a double row on both sides of the seam.",
+  "- A topstitch is never a continuous painted line. It is a row of separate short stitches, each about 4 to 5 mm long, with a tiny gap between consecutive stitches, the thread slightly sunk into the leather.",
+  "- Programmed stitching is a decorative pattern sewn through leather and foam on the center inserts. Its lines are also rows of individual stitches, and the foam between the lines rises, giving padded relief with soft shadows in the seams.",
+  "",
+  "RULES:",
   "1. Keep the camera angle, framing, aspect ratio, seat shape, seat proportions, headrest, seat belt, plastics and the entire background IDENTICAL to IMAGE 1. Only the seat upholstery changes.",
-  "2. PRESERVE THE SEAT CONSTRUCTION. Every seam line, panel boundary and piping of the seat stays exactly where it is in IMAGE 1. Do not redesign the seat, do not enlarge, shrink, merge or reshape any panel. The center insert panels are the inner panels that ALREADY EXIST in IMAGE 1 on the backrest and on the seat cushion; use their exact outline.",
-  "2b. Inside those existing center insert panels only, reproduce the stitch layout of IMAGE 2 FAITHFULLY: the same shapes, the same proportions and the same orientation (horizontal rows stay horizontal across the seat), repeated as a tile at a realistic scale (each quilted cell about 4 to 8 cm on the real seat). Do NOT invent a different pattern: no hexagons, diamonds or chevrons unless IMAGE 2 shows them. The pattern follows the perspective and the curvature of each panel, with realistic padded relief: raised foam between seams, soft shadows inside the seams.",
-  "3. The side bolsters and the headrest are smooth leather, with no pattern.",
-  "4. COLORS ARE CHROMA KEYS, they are mandatory: all center insert leather is bright pure GREEN (#00C000), all side bolster and headrest leather is bright saturated medium BLUE (#1E64FF, never navy, never dark blue), and every stitching thread is thick bright MAGENTA (#FF00FF), clearly visible. Keep natural shading, highlights and leather grain on top of those key colors so the relief stays visible.",
-  "5. Do not use green, blue or magenta anywhere else. Plastics, dashboard, center console, door panels, carpets and seat belts keep exactly the colors they have in IMAGE 1, with no blue tint.",
-  "6. Photorealistic result. No text, no logos, no watermark.",
+  "2. PRESERVE THE SEAT CONSTRUCTION. Every seam line and panel boundary stays exactly where it is in IMAGE 1. Do not redesign the seat, do not enlarge, shrink, merge or reshape any panel. The center inserts are the inner panels that ALREADY EXIST in IMAGE 1; use their exact outline.",
+  "3. Inside the existing center inserts only, reproduce the stitch layout of IMAGE 2 FAITHFULLY: same shapes, same proportions, same orientation (horizontal rows stay horizontal across the seat), repeated at a realistic scale (each quilted cell about 4 to 8 cm on the real seat). Do NOT invent a different pattern: no hexagons, diamonds or chevrons unless IMAGE 2 shows them. The pattern follows the perspective and curvature of each panel.",
+  "4. The side bolsters and the headrest are smooth leather with no pattern, but every seam between panels (insert to bolster, bolster to bolster, around the headrest) gets a visible topstitch as described above.",
+  "5. COLORS ARE CHROMA KEYS, they are mandatory: all center insert leather is bright pure GREEN (#00C000), all side bolster and headrest leather is bright saturated medium BLUE (#1E64FF, never navy, never dark blue), and EVERY stitch (programmed pattern and all topstitches) is bright MAGENTA (#FF00FF) thread, clearly visible. Keep natural shading, matte leather highlights and leather grain on top of those key colors so the relief stays visible.",
+  "6. Do not use green, blue or magenta anywhere else. Plastics, dashboard, center console, armrest lid, door panels, carpets and seat belts keep exactly the colors they have in IMAGE 1, with no blue tint.",
+  "7. Photorealistic result, as if photographed after the job. No text, no logos, no watermark.",
 ].join("\n");
 
 export const generateSeatLabPreview = createServerFn({ method: "POST" })

@@ -188,6 +188,7 @@ export function AiStitchLab() {
   const grain = useGrain();
   const [gloss, setGloss] = React.useState(25);
   const [grainOn, setGrainOn] = React.useState(true);
+  const [stitched, setStitched] = React.useState(true);
   const listFn = useServerFn(listSeatLabModels);
   const genFn = useServerFn(generateSeatLabPreview);
   const [models, setModels] = React.useState<string[]>([]);
@@ -301,7 +302,7 @@ export function AiStitchLab() {
       hexOf(seatColor),
       hexOf(sameColor ? seatColor : sideColor),
       thread,
-      { gloss: gloss / 100, grain: grainOn ? grain : null },
+      { gloss: gloss / 100, grain: grainOn ? grain : null, stitched },
       exclude.current && exclude.current.length === raw.pixels.data.length / 4
         ? exclude.current
         : null,
@@ -320,6 +321,7 @@ export function AiStitchLab() {
     gloss,
     grainOn,
     grain,
+    stitched,
     fixTick,
   ]);
 
@@ -553,6 +555,14 @@ export function AiStitchLab() {
                 grainOn={grainOn}
                 onGrain={setGrainOn}
               />
+              <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={stitched}
+                  onChange={(e) => setStitched(e.target.checked)}
+                />
+                Linha em pesponto (pontos separados)
+              </label>
               <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}>
                 <input
                   type="checkbox"
