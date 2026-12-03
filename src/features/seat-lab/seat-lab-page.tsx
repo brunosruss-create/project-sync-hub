@@ -2,7 +2,6 @@ import * as React from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { ManagerOnly } from "@/components/manager-only";
 import { findKeyRegions, paintKeyRegions } from "@/features/seat-lab/recolor";
 import { generateSeatLabPreview, listSeatLabModels } from "@/lib/seat-lab.functions";
 import { UPHOLSTERY_COLORS, UPHOLSTERY_STITCHES, stitchImageUrl } from "@/lib/upholstery-catalog";
@@ -13,7 +12,7 @@ import { UPHOLSTERY_COLORS, UPHOLSTERY_STITCHES, stitchImageUrl } from "@/lib/up
  * esta tela troca as cores-chave pelas cores exatas da cartela.
  */
 
-type Img = { mime: "image/jpeg" | "image/png" | "image/webp"; data: string; url: string };
+export type Img = { mime: "image/jpeg" | "image/png" | "image/webp"; data: string; url: string };
 
 const THREADS: [string, string][] = [
   ["Preta", "#1b1b1b"],
@@ -28,9 +27,10 @@ const THREADS: [string, string][] = [
 
 const MAX_SIDE = 1152;
 
-const hexOf = (code: string) => UPHOLSTERY_COLORS.find((c) => c.code === code)?.hex ?? "#888888";
+export const hexOf = (code: string) =>
+  UPHOLSTERY_COLORS.find((c) => c.code === code)?.hex ?? "#888888";
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -40,7 +40,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** Reduz para caber no limite de envio e devolve JPEG em base64. */
-async function toUpload(src: string): Promise<Img> {
+export async function toUpload(src: string): Promise<Img> {
   const img = await loadImage(src);
   const k = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
   const c = document.createElement("canvas");
@@ -54,7 +54,7 @@ async function toUpload(src: string): Promise<Img> {
   return { mime: "image/jpeg", data: url.split(",")[1] ?? "", url };
 }
 
-function fileToDataUrl(file: File): Promise<string> {
+export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
@@ -63,19 +63,19 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-const box: React.CSSProperties = {
+export const box: React.CSSProperties = {
   background: "var(--bg-elevated, var(--bg-overlay))",
   border: "1px solid var(--border)",
   borderRadius: "var(--radius-card, 12px)",
   padding: 14,
 };
-const label: React.CSSProperties = {
+export const label: React.CSSProperties = {
   fontSize: 12,
   fontWeight: 600,
   marginBottom: 6,
   display: "block",
 };
-const selectStyle: React.CSSProperties = {
+export const selectStyle: React.CSSProperties = {
   height: 34,
   padding: "0 8px",
   fontSize: 13,
@@ -86,7 +86,7 @@ const selectStyle: React.CSSProperties = {
   borderRadius: "var(--radius-control)",
 };
 
-function Swatches({
+export function Swatches({
   items,
   value,
   onPick,
@@ -123,7 +123,7 @@ function Swatches({
   );
 }
 
-export function SeatLabPage() {
+export function AiStitchLab() {
   const listFn = useServerFn(listSeatLabModels);
   const genFn = useServerFn(generateSeatLabPreview);
   const [models, setModels] = React.useState<string[]>([]);
@@ -231,178 +231,166 @@ export function SeatLabPage() {
   const nameOf = (code: string) => colorItems.find((c) => c.key === code)?.title ?? "";
 
   return (
-    <ManagerOnly>
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: 20 }}>
-        <h1 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>
-          Laboratório: prévia do banco com IA
-        </h1>
-        <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "4px 0 16px" }}>
-          Tela de teste. A IA monta a costura no banco da foto; as cores são aplicadas pelo sistema
-          com os códigos da cartela. Cada geração tem custo (centavos de dólar).
-        </p>
+    <>
+      <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 16px" }}>
+        A IA monta a costura programada no centro do banco; as cores são aplicadas pelo sistema com
+        os códigos da cartela. Cada geração tem custo (centavos de dólar).
+      </p>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "minmax(0, 340px) minmax(0, 1fr)",
-            gap: 16,
-            alignItems: "start",
-          }}
-        >
-          <div className="flex flex-col" style={{ gap: 12 }}>
-            <div style={box}>
-              <span style={label}>1. Foto do banco do carro</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => void pickFile(e.target.files?.[0], setSeat)}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 340px) minmax(0, 1fr)",
+          gap: 16,
+          alignItems: "start",
+        }}
+      >
+        <div className="flex flex-col" style={{ gap: 12 }}>
+          <div style={box}>
+            <span style={label}>1. Foto do banco do carro</span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => void pickFile(e.target.files?.[0], setSeat)}
+            />
+            {seat && (
+              <img
+                src={seat.url}
+                alt="Banco"
+                style={{ marginTop: 8, width: "100%", borderRadius: 8 }}
               />
-              {seat && (
-                <img
-                  src={seat.url}
-                  alt="Banco"
-                  style={{ marginTop: 8, width: "100%", borderRadius: 8 }}
-                />
-              )}
-            </div>
+            )}
+          </div>
 
-            <div style={box}>
-              <span style={label}>2. Referência da costura</span>
-              <select
-                value={stitch}
-                onChange={(e) => void pickStitch(e.target.value)}
-                style={selectStyle}
-              >
-                <option value="">Escolher da tabela…</option>
-                {UPHOLSTERY_STITCHES.map((s) => (
-                  <option key={s.code} value={s.code}>
-                    {s.code}
-                    {s.note ? ` · ${s.note}` : ""}
+          <div style={box}>
+            <span style={label}>2. Referência da costura</span>
+            <select
+              value={stitch}
+              onChange={(e) => void pickStitch(e.target.value)}
+              style={selectStyle}
+            >
+              <option value="">Escolher da tabela…</option>
+              {UPHOLSTERY_STITCHES.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.code}
+                  {s.note ? ` · ${s.note}` : ""}
+                </option>
+              ))}
+            </select>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0 4px" }}>
+              ou envie uma foto da textura:
+            </div>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                setStitch("");
+                void pickFile(e.target.files?.[0], setRefImg);
+              }}
+            />
+            {refImg && (
+              <img
+                src={refImg.url}
+                alt="Costura"
+                style={{ marginTop: 8, width: 140, borderRadius: 8, background: "#fff" }}
+              />
+            )}
+          </div>
+
+          <div style={box}>
+            <span style={label}>3. Modelo de imagem</span>
+            {modelsError ? (
+              <div style={{ fontSize: 12, color: "var(--danger, #c0262d)" }}>{modelsError}</div>
+            ) : (
+              <select value={model} onChange={(e) => setModel(e.target.value)} style={selectStyle}>
+                {models.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
                   </option>
                 ))}
               </select>
-              <div style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0 4px" }}>
-                ou envie uma foto da textura:
-              </div>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => {
-                  setStitch("");
-                  void pickFile(e.target.files?.[0], setRefImg);
-                }}
-              />
-              {refImg && (
-                <img
-                  src={refImg.url}
-                  alt="Costura"
-                  style={{ marginTop: 8, width: 140, borderRadius: 8, background: "#fff" }}
-                />
-              )}
-            </div>
-
-            <div style={box}>
-              <span style={label}>3. Modelo de imagem</span>
-              {modelsError ? (
-                <div style={{ fontSize: 12, color: "var(--danger, #c0262d)" }}>{modelsError}</div>
-              ) : (
-                <select
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  style={selectStyle}
-                >
-                  {models.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <span style={{ ...label, marginTop: 10 }}>Instrução extra (opcional)</span>
-              <input
-                value={extra}
-                onChange={(e) => setExtra(e.target.value.slice(0, 400))}
-                placeholder="Ex.: faixas na horizontal, gomos maiores"
-                style={selectStyle}
-              />
-              <Button
-                type="button"
-                onClick={() => void generate()}
-                disabled={busy || !seat || !refImg || !model}
-                style={{ marginTop: 12, width: "100%" }}
-              >
-                {busy ? "Gerando… (pode levar 30 s)" : "Gerar prévia"}
-              </Button>
-            </div>
+            )}
+            <span style={{ ...label, marginTop: 10 }}>Instrução extra (opcional)</span>
+            <input
+              value={extra}
+              onChange={(e) => setExtra(e.target.value.slice(0, 400))}
+              placeholder="Ex.: faixas na horizontal, gomos maiores"
+              style={selectStyle}
+            />
+            <Button
+              type="button"
+              onClick={() => void generate()}
+              disabled={busy || !seat || !refImg || !model}
+              style={{ marginTop: 12, width: "100%" }}
+            >
+              {busy ? "Gerando… (pode levar 30 s)" : "Gerar prévia"}
+            </Button>
           </div>
+        </div>
 
-          <div className="flex flex-col" style={{ gap: 12 }}>
-            <div style={{ ...box, padding: 0, overflow: "hidden", minHeight: 240 }}>
-              {raw ? (
-                <canvas
-                  ref={canvasRef}
-                  style={{ display: "block", width: "100%", height: "auto" }}
-                />
-              ) : (
-                <div
-                  style={{
-                    padding: 40,
-                    textAlign: "center",
-                    fontSize: 13,
-                    color: "var(--text-muted)",
-                  }}
-                >
-                  O resultado aparece aqui.
-                </div>
-              )}
-            </div>
-
-            {raw && (
-              <div style={{ ...box, display: "flex", flexDirection: "column", gap: 12 }}>
-                <div>
-                  <span style={label}>Cor do centro do banco · {nameOf(seatColor)}</span>
-                  <Swatches items={colorItems} value={seatColor} onPick={setSeatColor} />
-                </div>
-                <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}>
-                  <input
-                    type="checkbox"
-                    checked={sameColor}
-                    onChange={(e) => setSameColor(e.target.checked)}
-                  />
-                  Abas e encosto de cabeça na mesma cor
-                </label>
-                <div>
-                  <span style={label}>
-                    Abas laterais · {nameOf(sameColor ? seatColor : sideColor)}
-                  </span>
-                  <Swatches
-                    items={colorItems}
-                    value={sameColor ? seatColor : sideColor}
-                    onPick={setSideColor}
-                    disabled={sameColor}
-                  />
-                </div>
-                <div>
-                  <span style={label}>Cor da linha</span>
-                  <Swatches
-                    items={THREADS.map(([n, h]) => ({ key: h, title: `Linha ${n}`, hex: h }))}
-                    value={thread}
-                    onPick={setThread}
-                  />
-                </div>
-                <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}>
-                  <input
-                    type="checkbox"
-                    checked={showRaw}
-                    onChange={(e) => setShowRaw(e.target.checked)}
-                  />
-                  Ver a imagem como a IA devolveu (cores-chave)
-                </label>
+        <div className="flex flex-col" style={{ gap: 12 }}>
+          <div style={{ ...box, padding: 0, overflow: "hidden", minHeight: 240 }}>
+            {raw ? (
+              <canvas ref={canvasRef} style={{ display: "block", width: "100%", height: "auto" }} />
+            ) : (
+              <div
+                style={{
+                  padding: 40,
+                  textAlign: "center",
+                  fontSize: 13,
+                  color: "var(--text-muted)",
+                }}
+              >
+                O resultado aparece aqui.
               </div>
             )}
           </div>
+
+          {raw && (
+            <div style={{ ...box, display: "flex", flexDirection: "column", gap: 12 }}>
+              <div>
+                <span style={label}>Cor do centro do banco · {nameOf(seatColor)}</span>
+                <Swatches items={colorItems} value={seatColor} onPick={setSeatColor} />
+              </div>
+              <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={sameColor}
+                  onChange={(e) => setSameColor(e.target.checked)}
+                />
+                Abas e encosto de cabeça na mesma cor
+              </label>
+              <div>
+                <span style={label}>
+                  Abas laterais · {nameOf(sameColor ? seatColor : sideColor)}
+                </span>
+                <Swatches
+                  items={colorItems}
+                  value={sameColor ? seatColor : sideColor}
+                  onPick={setSideColor}
+                  disabled={sameColor}
+                />
+              </div>
+              <div>
+                <span style={label}>Cor da linha</span>
+                <Swatches
+                  items={THREADS.map(([n, h]) => ({ key: h, title: `Linha ${n}`, hex: h }))}
+                  value={thread}
+                  onPick={setThread}
+                />
+              </div>
+              <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={showRaw}
+                  onChange={(e) => setShowRaw(e.target.checked)}
+                />
+                Ver a imagem como a IA devolveu (cores-chave)
+              </label>
+            </div>
+          )}
         </div>
       </div>
-    </ManagerOnly>
+    </>
   );
 }
