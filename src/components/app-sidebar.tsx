@@ -19,9 +19,11 @@ import {
   MessageCircle,
   Zap,
   Megaphone,
+  Receipt,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/use-profile";
+import { useSalesSettings } from "@/features/sales/sale-ui";
 import { useRole } from "@/hooks/use-role";
 import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { getWorkspaceProfile } from "@/lib/onboarding.functions";
@@ -51,7 +53,7 @@ const SIDEBAR_PREF_KEY = "zf:sidebar-expanded";
  * de um lado sem ninguém notar.
  */
 type NavItem = {
-  id: "dashboard" | "conversations" | "broadcast" | "kanban" | "schedule" | "services" | "contacts" | "connections" | "social" | "reports" | "settings" | "super-admin";
+  id: "dashboard" | "conversations" | "broadcast" | "kanban" | "schedule" | "services" | "contacts" | "sales" | "connections" | "social" | "reports" | "settings" | "super-admin";
   labelKey: MessageKey;
   to: string;
   icon: React.ComponentType<{ size?: number }>;
@@ -66,6 +68,7 @@ const ALL_ITEMS: NavItem[] = [
   { id: "schedule", labelKey: "rail.schedule", to: "/schedule", icon: Calendar, agentVisible: true },
   { id: "services", labelKey: "rail.services", to: "/services", icon: Tag, agentVisible: false },
   { id: "contacts", labelKey: "rail.contacts", to: "/contacts", icon: Users, agentVisible: true },
+  { id: "sales", labelKey: "rail.sales", to: "/sales", icon: Receipt, agentVisible: true },
   { id: "connections", labelKey: "rail.connections", to: "/connections", icon: Plug, agentVisible: false },
   { id: "social", labelKey: "rail.social", to: "/social/posts", icon: Share2, agentVisible: true },
   { id: "reports", labelKey: "rail.reports", to: "/reports", icon: BarChart3, agentVisible: false },
@@ -95,9 +98,11 @@ export function AppSidebar() {
     refetchOnWindowFocus: true,
   });
   const commentsUnreadTotal = commentsUnread?.total ?? 0;
-  const items = (isAgent ? ALL_ITEMS.filter((i) => i.agentVisible) : ALL_ITEMS).filter(
-    (i) => i.id !== "super-admin" || isSuperAdmin,
-  );
+  const salesSettings = useSalesSettings();
+  const items = (isAgent ? ALL_ITEMS.filter((i) => i.agentVisible) : ALL_ITEMS)
+    .filter((i) => i.id !== "super-admin" || isSuperAdmin)
+    // Vendas só aparece com o módulo ligado no workspace.
+    .filter((i) => i.id !== "sales" || salesSettings.data?.enabled === true);
 
   /**
    * O rail é fixo — largura de ícone, sem alternador. Quem tem sub-itens

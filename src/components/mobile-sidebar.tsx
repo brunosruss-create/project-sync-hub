@@ -15,8 +15,10 @@ import {
   Plug,
   Share2,
   Megaphone,
+  Receipt,
 } from "lucide-react";
 import { useRole } from "@/hooks/use-role";
+import { useSalesSettings } from "@/features/sales/sale-ui";
 import { BrandLockup } from "@/components/brand-mark";
 import { useLocale } from "@/i18n/locale-provider";
 import type { MessageKey } from "@/i18n";
@@ -36,6 +38,7 @@ const ALL_ITEMS: NavItem[] = [
   { labelKey: "rail.schedule", to: "/schedule", icon: Calendar, agentVisible: true },
   { labelKey: "rail.services", to: "/services", icon: Tag, agentVisible: false },
   { labelKey: "rail.contacts", to: "/contacts", icon: Users, agentVisible: true },
+  { labelKey: "rail.sales", to: "/sales", icon: Receipt, agentVisible: true },
   { labelKey: "rail.connections", to: "/connections", icon: Plug, agentVisible: false },
   { labelKey: "rail.social", to: "/social/posts", icon: Share2, agentVisible: true },
   { labelKey: "rail.reports", to: "/reports", icon: BarChart3, agentVisible: false },
@@ -48,7 +51,10 @@ export function MobileSidebarTrigger() {
   const [open, setOpen] = React.useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { isAgent } = useRole();
-  const items = isAgent ? ALL_ITEMS.filter((i) => i.agentVisible) : ALL_ITEMS;
+  const salesSettings = useSalesSettings();
+  const items = (isAgent ? ALL_ITEMS.filter((i) => i.agentVisible) : ALL_ITEMS).filter(
+    (i) => i.to !== "/sales" || salesSettings.data?.enabled === true,
+  );
 
   React.useEffect(() => {
     setOpen(false);

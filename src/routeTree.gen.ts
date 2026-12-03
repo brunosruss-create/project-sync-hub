@@ -43,6 +43,8 @@ import { Route as AuthenticatedContentAssetsRouteImport } from './routes/_authen
 import { Route as AuthenticatedContentBrandRouteImport } from './routes/_authenticated.content.brand'
 import { Route as AuthenticatedContentComposeRouteImport } from './routes/_authenticated.content.compose'
 import { Route as AuthenticatedConversationsBroadcastRouteImport } from './routes/_authenticated.conversations.broadcast'
+import { Route as AuthenticatedSalesIndexRouteImport } from './routes/_authenticated.sales.index'
+import { Route as AuthenticatedSalesSaleIdRouteImport } from './routes/_authenticated.sales.$saleId'
 import { Route as AuthenticatedSettingsBillingRouteImport } from './routes/_authenticated.settings.billing'
 import { Route as AuthenticatedSettingsDepartmentsRouteImport } from './routes/_authenticated.settings.departments'
 import { Route as AuthenticatedSettingsKnowledgeRouteImport } from './routes/_authenticated.settings.knowledge'
@@ -51,6 +53,7 @@ import { Route as AuthenticatedSettingsPlanoRouteImport } from './routes/_authen
 import { Route as AuthenticatedSettingsProfessionalsRouteImport } from './routes/_authenticated.settings.professionals'
 import { Route as AuthenticatedSettingsProfileRouteImport } from './routes/_authenticated.settings.profile'
 import { Route as AuthenticatedSettingsQuickRepliesRouteImport } from './routes/_authenticated.settings.quick-replies'
+import { Route as AuthenticatedSettingsSalesRouteImport } from './routes/_authenticated.settings.sales'
 import { Route as AuthenticatedSettingsSuporteRouteImport } from './routes/_authenticated.settings.suporte'
 import { Route as AuthenticatedSettingsTeamRouteImport } from './routes/_authenticated.settings.team'
 import { Route as AuthenticatedSettingsWhatsappRouteImport } from './routes/_authenticated.settings.whatsapp'
@@ -264,6 +267,17 @@ const AuthenticatedConversationsBroadcastRoute =
     path: '/conversations/broadcast',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedSalesIndexRoute = AuthenticatedSalesIndexRouteImport.update({
+  id: '/sales/',
+  path: '/sales/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSalesSaleIdRoute =
+  AuthenticatedSalesSaleIdRouteImport.update({
+    id: '/sales/$saleId',
+    path: '/sales/$saleId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedSettingsBillingRoute =
   AuthenticatedSettingsBillingRouteImport.update({
     id: '/settings/billing',
@@ -310,6 +324,12 @@ const AuthenticatedSettingsQuickRepliesRoute =
   AuthenticatedSettingsQuickRepliesRouteImport.update({
     id: '/settings/quick-replies',
     path: '/settings/quick-replies',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSettingsSalesRoute =
+  AuthenticatedSettingsSalesRouteImport.update({
+    id: '/settings/sales',
+    path: '/settings/sales',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedSettingsSuporteRoute =
@@ -551,6 +571,7 @@ export interface FileRoutesByFullPath {
   '/content/brand': typeof AuthenticatedContentBrandRoute
   '/content/compose': typeof AuthenticatedContentComposeRoute
   '/conversations/broadcast': typeof AuthenticatedConversationsBroadcastRoute
+  '/sales/$saleId': typeof AuthenticatedSalesSaleIdRoute
   '/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/settings/departments': typeof AuthenticatedSettingsDepartmentsRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
@@ -559,6 +580,7 @@ export interface FileRoutesByFullPath {
   '/settings/professionals': typeof AuthenticatedSettingsProfessionalsRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
   '/settings/quick-replies': typeof AuthenticatedSettingsQuickRepliesRoute
+  '/settings/sales': typeof AuthenticatedSettingsSalesRoute
   '/settings/suporte': typeof AuthenticatedSettingsSuporteRouteWithChildren
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/settings/whatsapp': typeof AuthenticatedSettingsWhatsappRoute
@@ -584,6 +606,7 @@ export interface FileRoutesByFullPath {
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
   '/afiliado/': typeof AuthenticatedAfiliadoIndexRoute
+  '/sales/': typeof AuthenticatedSalesIndexRoute
   '/social/': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
   '/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
@@ -627,6 +650,7 @@ export interface FileRoutesByTo {
   '/content/brand': typeof AuthenticatedContentBrandRoute
   '/content/compose': typeof AuthenticatedContentComposeRoute
   '/conversations/broadcast': typeof AuthenticatedConversationsBroadcastRoute
+  '/sales/$saleId': typeof AuthenticatedSalesSaleIdRoute
   '/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/settings/departments': typeof AuthenticatedSettingsDepartmentsRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
@@ -634,6 +658,7 @@ export interface FileRoutesByTo {
   '/settings/professionals': typeof AuthenticatedSettingsProfessionalsRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
   '/settings/quick-replies': typeof AuthenticatedSettingsQuickRepliesRoute
+  '/settings/sales': typeof AuthenticatedSettingsSalesRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/settings/whatsapp': typeof AuthenticatedSettingsWhatsappRoute
   '/settings/workspace': typeof AuthenticatedSettingsWorkspaceRoute
@@ -656,6 +681,7 @@ export interface FileRoutesByTo {
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
   '/afiliado': typeof AuthenticatedAfiliadoIndexRoute
+  '/sales': typeof AuthenticatedSalesIndexRoute
   '/social': typeof AuthenticatedSocialIndexRoute
   '/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
   '/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
@@ -703,6 +729,7 @@ export interface FileRoutesById {
   '/_authenticated/content/brand': typeof AuthenticatedContentBrandRoute
   '/_authenticated/content/compose': typeof AuthenticatedContentComposeRoute
   '/_authenticated/conversations/broadcast': typeof AuthenticatedConversationsBroadcastRoute
+  '/_authenticated/sales/$saleId': typeof AuthenticatedSalesSaleIdRoute
   '/_authenticated/settings/billing': typeof AuthenticatedSettingsBillingRoute
   '/_authenticated/settings/departments': typeof AuthenticatedSettingsDepartmentsRoute
   '/_authenticated/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
@@ -711,6 +738,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/professionals': typeof AuthenticatedSettingsProfessionalsRoute
   '/_authenticated/settings/profile': typeof AuthenticatedSettingsProfileRoute
   '/_authenticated/settings/quick-replies': typeof AuthenticatedSettingsQuickRepliesRoute
+  '/_authenticated/settings/sales': typeof AuthenticatedSettingsSalesRoute
   '/_authenticated/settings/suporte': typeof AuthenticatedSettingsSuporteRouteWithChildren
   '/_authenticated/settings/team': typeof AuthenticatedSettingsTeamRoute
   '/_authenticated/settings/whatsapp': typeof AuthenticatedSettingsWhatsappRoute
@@ -736,6 +764,7 @@ export interface FileRoutesById {
   '/api/public/zernio': typeof ApiPublicZernioRoute
   '/api/public/zernio-social': typeof ApiPublicZernioSocialRoute
   '/_authenticated/afiliado/': typeof AuthenticatedAfiliadoIndexRoute
+  '/_authenticated/sales/': typeof AuthenticatedSalesIndexRoute
   '/_authenticated/social/': typeof AuthenticatedSocialIndexRoute
   '/_authenticated/content/review/$assetId': typeof AuthenticatedContentReviewAssetIdRoute
   '/_authenticated/settings/plano/checkout': typeof AuthenticatedSettingsPlanoCheckoutRoute
@@ -783,6 +812,7 @@ export interface FileRouteTypes {
     | '/content/brand'
     | '/content/compose'
     | '/conversations/broadcast'
+    | '/sales/$saleId'
     | '/settings/billing'
     | '/settings/departments'
     | '/settings/knowledge'
@@ -791,6 +821,7 @@ export interface FileRouteTypes {
     | '/settings/professionals'
     | '/settings/profile'
     | '/settings/quick-replies'
+    | '/settings/sales'
     | '/settings/suporte'
     | '/settings/team'
     | '/settings/whatsapp'
@@ -816,6 +847,7 @@ export interface FileRouteTypes {
     | '/api/public/zernio'
     | '/api/public/zernio-social'
     | '/afiliado/'
+    | '/sales/'
     | '/social/'
     | '/content/review/$assetId'
     | '/settings/plano/checkout'
@@ -859,6 +891,7 @@ export interface FileRouteTypes {
     | '/content/brand'
     | '/content/compose'
     | '/conversations/broadcast'
+    | '/sales/$saleId'
     | '/settings/billing'
     | '/settings/departments'
     | '/settings/knowledge'
@@ -866,6 +899,7 @@ export interface FileRouteTypes {
     | '/settings/professionals'
     | '/settings/profile'
     | '/settings/quick-replies'
+    | '/settings/sales'
     | '/settings/team'
     | '/settings/whatsapp'
     | '/settings/workspace'
@@ -888,6 +922,7 @@ export interface FileRouteTypes {
     | '/api/public/zernio'
     | '/api/public/zernio-social'
     | '/afiliado'
+    | '/sales'
     | '/social'
     | '/content/review/$assetId'
     | '/settings/plano/checkout'
@@ -934,6 +969,7 @@ export interface FileRouteTypes {
     | '/_authenticated/content/brand'
     | '/_authenticated/content/compose'
     | '/_authenticated/conversations/broadcast'
+    | '/_authenticated/sales/$saleId'
     | '/_authenticated/settings/billing'
     | '/_authenticated/settings/departments'
     | '/_authenticated/settings/knowledge'
@@ -942,6 +978,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/professionals'
     | '/_authenticated/settings/profile'
     | '/_authenticated/settings/quick-replies'
+    | '/_authenticated/settings/sales'
     | '/_authenticated/settings/suporte'
     | '/_authenticated/settings/team'
     | '/_authenticated/settings/whatsapp'
@@ -967,6 +1004,7 @@ export interface FileRouteTypes {
     | '/api/public/zernio'
     | '/api/public/zernio-social'
     | '/_authenticated/afiliado/'
+    | '/_authenticated/sales/'
     | '/_authenticated/social/'
     | '/_authenticated/content/review/$assetId'
     | '/_authenticated/settings/plano/checkout'
@@ -1244,6 +1282,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConversationsBroadcastRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/sales/': {
+      id: '/_authenticated/sales/'
+      path: '/sales'
+      fullPath: '/sales/'
+      preLoaderRoute: typeof AuthenticatedSalesIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/sales/$saleId': {
+      id: '/_authenticated/sales/$saleId'
+      path: '/sales/$saleId'
+      fullPath: '/sales/$saleId'
+      preLoaderRoute: typeof AuthenticatedSalesSaleIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/settings/billing': {
       id: '/_authenticated/settings/billing'
       path: '/settings/billing'
@@ -1298,6 +1350,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/quick-replies'
       fullPath: '/settings/quick-replies'
       preLoaderRoute: typeof AuthenticatedSettingsQuickRepliesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/settings/sales': {
+      id: '/_authenticated/settings/sales'
+      path: '/settings/sales'
+      fullPath: '/settings/sales'
+      preLoaderRoute: typeof AuthenticatedSettingsSalesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/settings/suporte': {
@@ -1720,6 +1779,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSocialRoute: typeof AuthenticatedSocialRouteWithChildren
   AuthenticatedSuperAdminRoute: typeof AuthenticatedSuperAdminRouteWithChildren
   AuthenticatedConversationsBroadcastRoute: typeof AuthenticatedConversationsBroadcastRoute
+  AuthenticatedSalesSaleIdRoute: typeof AuthenticatedSalesSaleIdRoute
   AuthenticatedSettingsBillingRoute: typeof AuthenticatedSettingsBillingRoute
   AuthenticatedSettingsDepartmentsRoute: typeof AuthenticatedSettingsDepartmentsRoute
   AuthenticatedSettingsKnowledgeRoute: typeof AuthenticatedSettingsKnowledgeRoute
@@ -1728,10 +1788,12 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSettingsProfessionalsRoute: typeof AuthenticatedSettingsProfessionalsRoute
   AuthenticatedSettingsProfileRoute: typeof AuthenticatedSettingsProfileRoute
   AuthenticatedSettingsQuickRepliesRoute: typeof AuthenticatedSettingsQuickRepliesRoute
+  AuthenticatedSettingsSalesRoute: typeof AuthenticatedSettingsSalesRoute
   AuthenticatedSettingsSuporteRoute: typeof AuthenticatedSettingsSuporteRouteWithChildren
   AuthenticatedSettingsTeamRoute: typeof AuthenticatedSettingsTeamRoute
   AuthenticatedSettingsWhatsappRoute: typeof AuthenticatedSettingsWhatsappRoute
   AuthenticatedSettingsWorkspaceRoute: typeof AuthenticatedSettingsWorkspaceRoute
+  AuthenticatedSalesIndexRoute: typeof AuthenticatedSalesIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -1751,6 +1813,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSuperAdminRoute: AuthenticatedSuperAdminRouteWithChildren,
   AuthenticatedConversationsBroadcastRoute:
     AuthenticatedConversationsBroadcastRoute,
+  AuthenticatedSalesSaleIdRoute: AuthenticatedSalesSaleIdRoute,
   AuthenticatedSettingsBillingRoute: AuthenticatedSettingsBillingRoute,
   AuthenticatedSettingsDepartmentsRoute: AuthenticatedSettingsDepartmentsRoute,
   AuthenticatedSettingsKnowledgeRoute: AuthenticatedSettingsKnowledgeRoute,
@@ -1761,11 +1824,13 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSettingsProfileRoute: AuthenticatedSettingsProfileRoute,
   AuthenticatedSettingsQuickRepliesRoute:
     AuthenticatedSettingsQuickRepliesRoute,
+  AuthenticatedSettingsSalesRoute: AuthenticatedSettingsSalesRoute,
   AuthenticatedSettingsSuporteRoute:
     AuthenticatedSettingsSuporteRouteWithChildren,
   AuthenticatedSettingsTeamRoute: AuthenticatedSettingsTeamRoute,
   AuthenticatedSettingsWhatsappRoute: AuthenticatedSettingsWhatsappRoute,
   AuthenticatedSettingsWorkspaceRoute: AuthenticatedSettingsWorkspaceRoute,
+  AuthenticatedSalesIndexRoute: AuthenticatedSalesIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

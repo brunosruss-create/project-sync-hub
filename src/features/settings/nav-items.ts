@@ -10,6 +10,7 @@ import {
   CreditCard,
   LifeBuoy,
   BookOpen,
+  Wallet,
 } from "lucide-react";
 import type { MessageKey } from "@/i18n";
 
@@ -31,6 +32,7 @@ export const SETTINGS_ITEMS: SettingsEntry[] = [
   { kind: "section", labelKey: "settingsNav.people" },
   { kind: "item", labelKey: "settingsNav.team", to: "/settings/team", icon: Users },
   { kind: "item", labelKey: "settingsNav.professionals", to: "/settings/professionals", icon: Briefcase },
+  { kind: "item", labelKey: "settingsNav.sales", to: "/settings/sales", icon: Wallet },
   { kind: "section", labelKey: "settingsNav.texts" },
   { kind: "item", labelKey: "settingsNav.messages", to: "/settings/messages", icon: MessageSquare },
   { kind: "item", labelKey: "settingsNav.quickReplies", to: "/settings/quick-replies", icon: Zap },

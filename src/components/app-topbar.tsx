@@ -17,6 +17,7 @@ const TITLE_KEYS: Record<string, MessageKey> = {
   reports: "chrome.titles.reports",
   schedule: "chrome.titles.schedule",
   services: "chrome.titles.services",
+  sales: "chrome.titles.sales",
   "ai-agent": "chrome.titles.aiAgent",
   settings: "chrome.titles.settings",
   "super-admin": "chrome.titles.superAdmin",
