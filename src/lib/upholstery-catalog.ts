@@ -3,8 +3,9 @@
  *
  * Cores e costuras são DADOS, nunca texto gerado: o que o vendedor escolhe
  * aqui é o código que a produção usa (CL22, PCOM5…). A cartela e a tabela de
- * costuras são as da Grancouro (IT. 90.02, rev. 11/2025). O hex é só para a
- * amostra na tela — aproximado; o que vale é o código.
+ * costuras são as da Grancouro (IT. 90.02, rev. 11/2025). O hex foi medido na
+ * arte da cartela (mediana de cada amostra) — serve para a tela; o que vale
+ * é o código.
  */
 
 export type UpholsteryMaterial = "couro" | "vinil";
@@ -19,21 +20,21 @@ export type UpholsteryColor = {
 };
 
 export const UPHOLSTERY_COLORS: UpholsteryColor[] = [
-  { code: "CL01", name: "Grafite", hex: "#5b5e5f", supplier: "Grancouro" },
-  { code: "CL02", name: "Bege", hex: "#b4afa1", supplier: "Grancouro" },
-  { code: "CL04", name: "Preto", hex: "#3a363f", supplier: "Grancouro" },
-  { code: "CL05", name: "Cinza Escuro", hex: "#6d7572", supplier: "Grancouro" },
-  { code: "CL07", name: "Cinza 7", hex: "#8e9193", supplier: "Grancouro" },
-  { code: "CL95", name: "Cinza Claro", hex: "#9c9fa1", supplier: "Grancouro" },
-  { code: "CL17", name: "Vermelho", hex: "#a8424f", supplier: "Grancouro" },
-  { code: "CL22", name: "Caramelo", hex: "#b29a6c", supplier: "Grancouro" },
-  { code: "CL23", name: "Terracota", hex: "#8a6a62", supplier: "Grancouro" },
-  { code: "CL26", name: "Telha", hex: "#84503a", supplier: "Grancouro" },
-  { code: "CL38", name: "Marron Café", hex: "#4d403c", supplier: "Grancouro" },
-  { code: "CL40", name: "Areia", hex: "#e9e1d8", supplier: "Grancouro" },
-  { code: "CL41", name: "Gelo", hex: "#a3a5a6", supplier: "Grancouro" },
-  { code: "CL42", name: "Bege Ivory", hex: "#a79f7f", supplier: "Grancouro" },
-  { code: "CL43", name: "Ice", hex: "#8c9a97", supplier: "Grancouro" },
+  { code: "CL01", name: "Grafite", hex: "#5b5b5b", supplier: "Grancouro" },
+  { code: "CL02", name: "Bege", hex: "#b0aca1", supplier: "Grancouro" },
+  { code: "CL04", name: "Preto", hex: "#443f46", supplier: "Grancouro" },
+  { code: "CL05", name: "Cinza Escuro", hex: "#676968", supplier: "Grancouro" },
+  { code: "CL07", name: "Cinza 7", hex: "#858585", supplier: "Grancouro" },
+  { code: "CL95", name: "Cinza Claro", hex: "#999999", supplier: "Grancouro" },
+  { code: "CL17", name: "Vermelho", hex: "#9f4b57", supplier: "Grancouro" },
+  { code: "CL22", name: "Caramelo", hex: "#b5a487", supplier: "Grancouro" },
+  { code: "CL23", name: "Terracota", hex: "#826761", supplier: "Grancouro" },
+  { code: "CL26", name: "Telha", hex: "#7a5342", supplier: "Grancouro" },
+  { code: "CL38", name: "Marron Café", hex: "#514545", supplier: "Grancouro" },
+  { code: "CL40", name: "Areia", hex: "#ebded5", supplier: "Grancouro" },
+  { code: "CL41", name: "Gelo", hex: "#a7a7a7", supplier: "Grancouro" },
+  { code: "CL42", name: "Bege Ivory", hex: "#ada288", supplier: "Grancouro" },
+  { code: "CL43", name: "Ice", hex: "#8a938e", supplier: "Grancouro" },
   {
     code: "CL15",
     name: "Carnal Vermelho (furado)",

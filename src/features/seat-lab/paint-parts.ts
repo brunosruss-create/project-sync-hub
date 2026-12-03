@@ -3,7 +3,7 @@
  * Seleção por clique (crescimento de região) + pincel; pintura com a cor da
  * cartela preservando sombra e brilho da própria foto. Tudo no navegador.
  */
-import type { Pixels } from "@/features/seat-lab/recolor";
+import { grainAt, tone, type Finish, type Pixels } from "@/features/seat-lab/recolor";
 
 export type PartMask = Uint8Array;
 
@@ -199,7 +199,7 @@ export function brush(
   }
 }
 
-export type PaintedPart = { mask: PartMask; hex: string | null };
+export type PaintedPart = { mask: PartMask; hex: string | null; grain?: boolean };
 
 /**
  * Pinta as partes na ordem da lista (a de baixo ganha onde houver sobreposição).
@@ -210,6 +210,7 @@ export function paintParts(
   img: Prepared,
   parts: PaintedPart[],
   highlight: PartMask | null,
+  finish: Finish = { gloss: 0.35 },
 ): Uint8ClampedArray {
   const { width: w, height: h, data: p } = src;
   const n = w * h;
@@ -229,19 +230,15 @@ export function paintParts(
     if (!cnt) continue;
     let acc = 0;
     let med = 0.3;
-    let p95 = 0.9;
-    let gotMed = false;
     for (let v = 0; v < 256; v++) {
       acc += hist[v];
-      if (!gotMed && acc >= cnt * 0.5) {
+      if (acc >= cnt * 0.5) {
         med = v / 255;
-        gotMed = true;
-      }
-      if (acc >= cnt * 0.95) {
-        p95 = v / 255;
         break;
       }
     }
+    const fin: Finish = part.grain ? finish : { gloss: finish.gloss };
+    const rgb = [0, 0, 0];
     const col = hexRgb(part.hex);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -261,12 +258,9 @@ export function paintParts(
           }
         }
         a /= c;
-        const l = img.lum[i];
-        const sh = Math.pow(Math.min(2.3, Math.max(0.22, l / (med + 0.02))), 0.78);
-        const sp = Math.max(0, l - p95) * 0.8;
+        tone(col, img.lum[i] / (med + 0.02), fin.gloss, grainAt(fin, x, y), rgb);
         for (let j = 0; j < 3; j++) {
-          const v = Math.min(1, col[j] * sh + sp) * 255;
-          o[i * 4 + j] = p[i * 4 + j] * (1 - a) + v * a;
+          o[i * 4 + j] = p[i * 4 + j] * (1 - a) + rgb[j] * 255 * a;
         }
       }
     }

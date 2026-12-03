@@ -2,7 +2,7 @@ import * as React from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { findKeyRegions, paintKeyRegions } from "@/features/seat-lab/recolor";
+import { findKeyRegions, paintKeyRegions, type Finish } from "@/features/seat-lab/recolor";
 import { generateSeatLabPreview, listSeatLabModels } from "@/lib/seat-lab.functions";
 import { UPHOLSTERY_COLORS, UPHOLSTERY_STITCHES, stitchImageUrl } from "@/lib/upholstery-catalog";
 
@@ -123,7 +123,70 @@ export function Swatches({
   );
 }
 
+/** Grão do couro (recorte da cartela), carregado uma vez. */
+export function useGrain(): Finish["grain"] {
+  const [grain, setGrain] = React.useState<Finish["grain"]>(null);
+  React.useEffect(() => {
+    let cancelled = false;
+    loadImage("/upholstery/grain.png")
+      .then((img) => {
+        const size = img.naturalWidth;
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const g = c.getContext("2d")!;
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, size, size).data;
+        const tile = new Float32Array(size * size);
+        for (let i = 0; i < tile.length; i++) tile[i] = 0.7 + (d[i * 4] / 255) * 0.6;
+        if (!cancelled) setGrain({ tile, size });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return grain;
+}
+
+export function FinishControls({
+  gloss,
+  onGloss,
+  grainOn,
+  onGrain,
+}: {
+  gloss: number;
+  onGloss: (v: number) => void;
+  grainOn: boolean;
+  onGrain: (v: boolean) => void;
+}) {
+  return (
+    <div className="flex flex-col" style={{ gap: 8 }}>
+      <label style={{ fontSize: 12 }}>
+        <span style={label}>
+          Acabamento: {gloss < 34 ? "fosco" : gloss < 67 ? "acetinado" : "brilhante"}
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={gloss}
+          onChange={(e) => onGloss(Number(e.target.value))}
+          style={{ width: "100%" }}
+        />
+      </label>
+      <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}>
+        <input type="checkbox" checked={grainOn} onChange={(e) => onGrain(e.target.checked)} />
+        Textura de couro (grão)
+      </label>
+    </div>
+  );
+}
+
 export function AiStitchLab() {
+  const grain = useGrain();
+  const [gloss, setGloss] = React.useState(25);
+  const [grainOn, setGrainOn] = React.useState(true);
   const listFn = useServerFn(listSeatLabModels);
   const genFn = useServerFn(generateSeatLabPreview);
   const [models, setModels] = React.useState<string[]>([]);
@@ -217,11 +280,12 @@ export function AiStitchLab() {
       hexOf(seatColor),
       hexOf(sameColor ? seatColor : sideColor),
       thread,
+      { gloss: gloss / 100, grain: grainOn ? grain : null },
     );
     const out = g.createImageData(raw.pixels.width, raw.pixels.height);
     out.data.set(painted);
     g.putImageData(out, 0, 0);
-  }, [raw, regions, seatColor, sideColor, sameColor, thread, showRaw]);
+  }, [raw, regions, seatColor, sideColor, sameColor, thread, showRaw, gloss, grainOn, grain]);
 
   const colorItems = UPHOLSTERY_COLORS.filter((c) => !c.perforated).map((c) => ({
     key: c.code,
@@ -379,6 +443,12 @@ export function AiStitchLab() {
                   onPick={setThread}
                 />
               </div>
+              <FinishControls
+                gloss={gloss}
+                onGloss={setGloss}
+                grainOn={grainOn}
+                onGrain={setGrainOn}
+              />
               <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}>
                 <input
                   type="checkbox"

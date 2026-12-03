@@ -11,6 +11,7 @@ import {
 } from "@/features/seat-lab/paint-parts";
 import type { Pixels } from "@/features/seat-lab/recolor";
 import {
+  FinishControls,
   Swatches,
   box,
   fileToDataUrl,
@@ -18,6 +19,7 @@ import {
   label,
   loadImage,
   selectStyle,
+  useGrain,
 } from "@/features/seat-lab/seat-lab-page";
 import { UPHOLSTERY_COLORS } from "@/lib/upholstery-catalog";
 
@@ -60,6 +62,9 @@ export function PaintMode() {
   const [showSel, setShowSel] = React.useState(true);
   const [showOrig, setShowOrig] = React.useState(false);
   const [tick, setTick] = React.useState(0);
+  const grain = useGrain();
+  const [gloss, setGloss] = React.useState(25);
+  const [grainOn, setGrainOn] = React.useState(false);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const undo = React.useRef<{ id: number; mask: Uint8Array }[]>([]);
   const dragging = React.useRef(false);
@@ -172,12 +177,17 @@ export function PaintMode() {
         : paintParts(
             px,
             img,
-            parts.map((p) => ({ mask: p.mask, hex: p.color ? hexOf(p.color) : null })),
+            parts.map((p) => ({
+              mask: p.mask,
+              hex: p.color ? hexOf(p.color) : null,
+              grain: grainOn,
+            })),
             showSel && active ? active.mask : null,
+            { gloss: gloss / 100, grain },
           ),
     );
     g.putImageData(out, 0, 0);
-  }, [photo, parts, active, showSel, showOrig, tick]);
+  }, [photo, parts, active, showSel, showOrig, tick, gloss, grainOn, grain]);
 
   const colorItems = UPHOLSTERY_COLORS.filter((c) => !c.perforated).map((c) => ({
     key: c.code,
@@ -391,6 +401,19 @@ export function PaintMode() {
               </div>
             )}
           </div>
+          {photo && (
+            <div style={box}>
+              <FinishControls
+                gloss={gloss}
+                onGloss={setGloss}
+                grainOn={grainOn}
+                onGrain={setGrainOn}
+              />
+              <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>
+                Ligue o grão só para peças que na foto são de plástico liso; couro já tem textura.
+              </div>
+            </div>
+          )}
           {photo && (
             <div className="flex flex-wrap" style={{ gap: 16, fontSize: 12 }}>
               <label className="flex items-center" style={{ gap: 6 }}>

@@ -12,6 +12,36 @@ export type Pixels = { width: number; height: number; data: Uint8ClampedArray };
 
 const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
+/** Acabamento do couro: brilho 0 (fosco) a 1 (brilhante) e grão opcional. */
+export type Finish = {
+  gloss: number;
+  /** Mosaico de grão (valores em torno de 1) e o lado dele em pixels. */
+  grain?: { tile: Float32Array; size: number } | null;
+};
+
+/**
+ * Cor final de um pixel: `q` é a luz daquele ponto em relação à média da peça.
+ * Sombra multiplica a cor; luz CLAREIA em direção ao branco (não multiplica),
+ * senão bege vira dourado. Couro fosco = pouco contraste e pouco reflexo.
+ */
+export function tone(col: number[], q: number, gloss: number, grain: number, out: number[]) {
+  const g = Math.min(1, Math.max(0, gloss));
+  let s = Math.pow(Math.min(3, Math.max(0.12, q)), 0.4 + 0.5 * g) * grain;
+  if (s <= 1) {
+    s = Math.max(0.2, s);
+    for (let j = 0; j < 3; j++) out[j] = col[j] * s;
+  } else {
+    const lift = Math.min(0.85, (s - 1) * (0.22 + 0.6 * g));
+    for (let j = 0; j < 3; j++) out[j] = col[j] + (1 - col[j]) * lift;
+  }
+}
+
+export function grainAt(f: Finish, x: number, y: number): number {
+  const gr = f.grain;
+  if (!gr) return 1;
+  return gr.tile[(y % gr.size) * gr.size + (x % gr.size)];
+}
+
 /** Dilatação/erosão quadrada de raio r (separável, por contagem). */
 function morph(src: Uint8Array, w: number, h: number, r: number, dilate: boolean): Uint8Array {
   const pass = (inp: Uint8Array, horizontal: boolean) => {
@@ -251,27 +281,29 @@ export function paintKeyRegions(
   seatHex: string,
   sideHex: string,
   threadHex: string,
+  finish: Finish = { gloss: 0.35 },
 ): Uint8ClampedArray {
   const p = src.data;
+  const w = src.width;
   const o = new Uint8ClampedArray(p);
   const seat = hexRgb(seatHex);
   const side = hexRgb(sideHex);
   const th = hexRgb(threadHex);
-  const n = src.width * src.height;
-  const shade = (l: number, mean: number) =>
-    Math.pow(Math.min(2.4, Math.max(0.18, l / (mean + 1e-3))), 0.85);
+  const n = w * src.height;
+  const a = [0, 0, 0];
+  const b = [0, 0, 0];
   for (let i = 0; i < n; i++) {
     const aC = k.center[i];
     const aS = Math.min(k.side[i], 1 - aC);
     if (aC <= 0 && aS <= 0) continue;
     const t = k.thread[i];
-    const shC = shade(k.lum[i], k.meanCenter);
-    const shS = shade(k.lum[i], k.meanSide);
+    const gr = grainAt(finish, i % w, (i / w) | 0);
+    tone(seat, k.lum[i] / (k.meanCenter + 1e-3), finish.gloss, gr, a);
+    tone(side, k.lum[i] / (k.meanSide + 1e-3), finish.gloss, gr, b);
+    const keep = 1 - aC - aS;
     for (let j = 0; j < 3; j++) {
-      const base = Math.min(1, seat[j] * shC) * (1 - t) + th[j] * 0.95 * t;
-      const sd = Math.min(1, side[j] * shS);
-      const keep = 1 - aC - aS;
-      o[i * 4 + j] = p[i * 4 + j] * keep + (base * aC + sd * aS) * 255;
+      const base = a[j] * (1 - t) + th[j] * 0.95 * t;
+      o[i * 4 + j] = p[i * 4 + j] * keep + (base * aC + b[j] * aS) * 255;
     }
   }
   return o;
