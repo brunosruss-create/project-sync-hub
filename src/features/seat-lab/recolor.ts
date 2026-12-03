@@ -282,6 +282,8 @@ export function paintKeyRegions(
   sideHex: string,
   threadHex: string,
   finish: Finish = { gloss: 0.35 },
+  /** Pixels que o vendedor mandou NÃO pintar (plástico pego por engano). */
+  exclude: Uint8Array | null = null,
 ): Uint8ClampedArray {
   const p = src.data;
   const w = src.width;
@@ -296,6 +298,7 @@ export function paintKeyRegions(
     const aC = k.center[i];
     const aS = Math.min(k.side[i], 1 - aC);
     if (aC <= 0 && aS <= 0) continue;
+    if (exclude && exclude[i]) continue;
     const t = k.thread[i];
     const gr = grainAt(finish, i % w, (i / w) | 0);
     tone(seat, k.lum[i] / (k.meanCenter + 1e-3), finish.gloss, gr, a);

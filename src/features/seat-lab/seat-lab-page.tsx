@@ -2,6 +2,7 @@ import * as React from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { brush } from "@/features/seat-lab/paint-parts";
 import { findKeyRegions, paintKeyRegions, type Finish } from "@/features/seat-lab/recolor";
 import { generateSeatLabPreview, listSeatLabModels } from "@/lib/seat-lab.functions";
 import { UPHOLSTERY_COLORS, UPHOLSTERY_STITCHES, stitchImageUrl } from "@/lib/upholstery-catalog";
@@ -203,6 +204,25 @@ export function AiStitchLab() {
   const [sameColor, setSameColor] = React.useState(true);
   const [thread, setThread] = React.useState("#f2f2f2");
   const [showRaw, setShowRaw] = React.useState(false);
+  // correção manual: o vendedor apaga a pintura onde pegou plástico
+  const exclude = React.useRef<Uint8Array | null>(null);
+  const [fixMode, setFixMode] = React.useState<"off" | "erase" | "restore">("off");
+  const [fixSize, setFixSize] = React.useState(18);
+  const [fixTick, setFixTick] = React.useState(0);
+  const fixing = React.useRef(false);
+
+  const fixAt = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const cv = canvasRef.current;
+    if (!cv || !raw || fixMode === "off") return;
+    const { width: w, height: h } = raw.pixels;
+    if (!exclude.current || exclude.current.length !== w * h)
+      exclude.current = new Uint8Array(w * h);
+    const r = cv.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * w;
+    const y = ((e.clientY - r.top) / r.height) * h;
+    brush(exclude.current, w, h, x, y, fixSize * (w / r.width), fixMode === "erase");
+    setFixTick((t) => t + 1);
+  };
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
 
   React.useEffect(() => {
@@ -253,6 +273,7 @@ export function AiStitchLab() {
       c.height = img.naturalHeight;
       const g = c.getContext("2d", { willReadFrequently: true })!;
       g.drawImage(img, 0, 0);
+      exclude.current = null;
       setRaw({ url, pixels: g.getImageData(0, 0, c.width, c.height) });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
@@ -281,11 +302,26 @@ export function AiStitchLab() {
       hexOf(sameColor ? seatColor : sideColor),
       thread,
       { gloss: gloss / 100, grain: grainOn ? grain : null },
+      exclude.current && exclude.current.length === raw.pixels.data.length / 4
+        ? exclude.current
+        : null,
     );
     const out = g.createImageData(raw.pixels.width, raw.pixels.height);
     out.data.set(painted);
     g.putImageData(out, 0, 0);
-  }, [raw, regions, seatColor, sideColor, sameColor, thread, showRaw, gloss, grainOn, grain]);
+  }, [
+    raw,
+    regions,
+    seatColor,
+    sideColor,
+    sameColor,
+    thread,
+    showRaw,
+    gloss,
+    grainOn,
+    grain,
+    fixTick,
+  ]);
 
   const colorItems = UPHOLSTERY_COLORS.filter((c) => !c.perforated).map((c) => ({
     key: c.code,
@@ -395,7 +431,31 @@ export function AiStitchLab() {
         <div className="flex flex-col" style={{ gap: 12 }}>
           <div style={{ ...box, padding: 0, overflow: "hidden", minHeight: 240 }}>
             {raw ? (
-              <canvas ref={canvasRef} style={{ display: "block", width: "100%", height: "auto" }} />
+              <canvas
+                ref={canvasRef}
+                onPointerDown={(e) => {
+                  if (fixMode === "off") return;
+                  fixing.current = true;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  fixAt(e);
+                }}
+                onPointerMove={(e) => {
+                  if (fixing.current) fixAt(e);
+                }}
+                onPointerUp={() => {
+                  fixing.current = false;
+                }}
+                onPointerCancel={() => {
+                  fixing.current = false;
+                }}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  height: "auto",
+                  touchAction: fixMode === "off" ? "auto" : "none",
+                  cursor: fixMode === "off" ? "default" : "crosshair",
+                }}
+              />
             ) : (
               <div
                 style={{
@@ -442,6 +502,50 @@ export function AiStitchLab() {
                   value={thread}
                   onPick={setThread}
                 />
+              </div>
+              <div>
+                <span style={label}>Corrigir onde a cor pegou plástico</span>
+                <div className="flex flex-wrap items-center" style={{ gap: 6 }}>
+                  {(
+                    [
+                      ["off", "Desligado"],
+                      ["erase", "Apagar pintura"],
+                      ["restore", "Devolver pintura"],
+                    ] as const
+                  ).map(([k, n]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setFixMode(k)}
+                      style={{
+                        font: "inherit",
+                        fontSize: 12,
+                        padding: "6px 10px",
+                        borderRadius: 8,
+                        cursor: "pointer",
+                        color: "inherit",
+                        background: "transparent",
+                        border: `1px solid ${fixMode === k ? "var(--brand-400)" : "var(--border-strong)"}`,
+                      }}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                  {fixMode !== "off" && (
+                    <input
+                      type="range"
+                      min={4}
+                      max={60}
+                      value={fixSize}
+                      onChange={(e) => setFixSize(Number(e.target.value))}
+                      aria-label="Tamanho do pincel"
+                    />
+                  )}
+                </div>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>
+                  Passe o pincel na foto sobre o apoio de braço, console ou porta que não devem
+                  mudar.
+                </div>
               </div>
               <FinishControls
                 gloss={gloss}
