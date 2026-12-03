@@ -114,4 +114,26 @@ describe("fluxo IA tapeçaria", () => {
     expect(lastPrompt).not.toContain("MODO COLETA");
     expect(lastPrompt).not.toContain("SÓ É COMBINADO DEPOIS DO PAGAMENTO");
   });
+  it("modo desligado + categoria sob medida: prompt fala por categoria e HANDOFF transfere", async () => {
+    mockGemini(
+      'Entendi! Vou montar o orçamento do teto, só um instante.\nHANDOFF_JSON:{"summary":"Gol 2015, teto caído"}',
+    );
+    const f = fixture();
+    f.profile.ai_handoff_mode = "off";
+    f.serviceCategories = [
+      { id: "c1", name: "Teto", scope: "forro de teto caído ou manchado", unlisted_policy: "quote" },
+    ];
+    const r: any = await runAiResponse({
+      workspace_owner_id: "w",
+      message: "o teto do meu gol caiu",
+      conversation_history: [],
+      preview: true,
+      evalFixture: f,
+    } as any);
+    expect(lastPrompt).toContain("CATEGORIAS DE SERVIÇO");
+    expect(lastPrompt).toContain("- Teto [SOB MEDIDA]");
+    expect(r.action).toBe("transfer_to_human");
+    expect(r.response).toBe("Entendi! Vou montar o orçamento do teto, só um instante.");
+    expect(r.handoff_note).toContain("teto caído");
+  });
 });

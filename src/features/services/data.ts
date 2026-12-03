@@ -38,6 +38,8 @@ export interface Service {
   photo_send_policy: PhotoSendPolicy | null;
   photos: ServicePhoto[];
   reminder_enabled: boolean;
+  // Categoria opcional (service_categories). null = sem categoria.
+  category_id: string | null;
 }
 
 /** Mapeia uma linha de `services` — um único lugar para defaults de coluna. */
@@ -56,6 +58,7 @@ export function mapServiceRow(s: Record<string, unknown>): Service {
     price_disclosure_policy: (s.price_disclosure_policy as PriceDisclosurePolicy | null) ?? null,
     photo_send_policy: (s.photo_send_policy as PhotoSendPolicy | null) ?? null,
     photos: Array.isArray(s.photos) ? (s.photos as ServicePhoto[]) : [],
+    category_id: typeof s.category_id === "string" && s.category_id ? s.category_id : null,
     reminder_enabled: s.reminder_enabled !== false,
   };
 }
@@ -87,6 +90,7 @@ export const SEED_SERVICES: Service[] = [
     photo_send_policy: null,
     photos: [],
     reminder_enabled: true,
+    category_id: null,
   },
   {
     id: "srv-2",
@@ -103,6 +107,7 @@ export const SEED_SERVICES: Service[] = [
     photo_send_policy: null,
     photos: [],
     reminder_enabled: true,
+    category_id: null,
   },
   {
     id: "srv-3",
@@ -119,6 +124,7 @@ export const SEED_SERVICES: Service[] = [
     photo_send_policy: null,
     photos: [],
     reminder_enabled: true,
+    category_id: null,
   },
   {
     id: "srv-4",
@@ -135,6 +141,7 @@ export const SEED_SERVICES: Service[] = [
     photo_send_policy: null,
     photos: [],
     reminder_enabled: true,
+    category_id: null,
   },
   {
     id: "srv-5",
@@ -151,6 +158,7 @@ export const SEED_SERVICES: Service[] = [
     photo_send_policy: null,
     photos: [],
     reminder_enabled: true,
+    category_id: null,
   },
 ];
 

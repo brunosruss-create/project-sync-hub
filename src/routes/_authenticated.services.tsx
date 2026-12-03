@@ -12,6 +12,7 @@ import {
   Tag,
   AlertTriangle,
   Lightbulb,
+  Layers,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Modal } from "@/components/ui/modal";
@@ -38,6 +39,8 @@ import {
   mapServiceRow,
 } from "@/features/services/data";
 import { useServicePrice } from "@/features/services/use-service-price";
+import { CategoriesModal, useServiceCategories } from "@/features/services/categories-modal";
+import type { ServiceCategory } from "@/lib/service-categories";
 import { serviceMoneyToMinor } from "@/lib/service-currency";
 
 import { ManagerOnly } from "@/components/manager-only";
@@ -108,6 +111,16 @@ function ServicesPage() {
 
   const [query, setQuery] = React.useState("");
   const [editing, setEditing] = React.useState<Editing>(null);
+  const [categories, setCategories] = useServiceCategories(workspaceOwnerId);
+  const [categoryFilter, setCategoryFilter] = React.useState<string>("");
+  const [categoriesOpen, setCategoriesOpen] = React.useState(false);
+  const categoryById = React.useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const serviceCountById = React.useMemo(() => {
+    const m = new Map<string, number>();
+    for (const s of services)
+      if (s.category_id) m.set(s.category_id, (m.get(s.category_id) ?? 0) + 1);
+    return m;
+  }, [services]);
 
   // Cmd+K → "Novo serviço"
   React.useEffect(() => {
@@ -126,7 +139,7 @@ function ServicesPage() {
       const { data: svc, error: svcErr } = await supabase
         .from("services")
         .select(
-          "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,kind,created_at,price_disclosure_policy,photo_send_policy,photos,reminder_enabled",
+          "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,kind,created_at,price_disclosure_policy,photo_send_policy,photos,reminder_enabled,category_id",
         )
         .eq("owner_user_id", workspaceOwnerId)
         .order("created_at", { ascending: true });
@@ -147,6 +160,9 @@ function ServicesPage() {
 
   const filtered = React.useMemo(() => {
     const list = services.filter((s) => {
+      if (categoryFilter === "__none" && s.category_id) return false;
+      if (categoryFilter && categoryFilter !== "__none" && s.category_id !== categoryFilter)
+        return false;
       if (query) {
         const q = query.toLowerCase();
         if (!s.name.toLowerCase().includes(q) && !s.description.toLowerCase().includes(q))
@@ -156,7 +172,7 @@ function ServicesPage() {
     });
     return [...list].sort(compareServicesForList);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [services, query, hydrated]);
+  }, [services, query, hydrated, categoryFilter]);
 
   const consultationCount = services.filter((s) => s.kind === "consultation").length;
   const procedureCount = services.length - consultationCount;
@@ -188,6 +204,7 @@ function ServicesPage() {
       photos: draft.photos,
       reminder_enabled: draft.reminder_enabled !== false,
       kind: draft.kind,
+      category_id: draft.kind === "service" ? draft.category_id : null,
     };
     const query = exists
       ? supabase
@@ -287,6 +304,42 @@ function ServicesPage() {
             />
           </div>
 
+          {categories.length > 0 && (
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label={t("serviceCategories.field")}
+              style={{
+                height: 32,
+                padding: "0 8px",
+                fontSize: 13,
+                color: "var(--text-primary)",
+                background: "var(--bg-base)",
+                border: "1px solid var(--border-strong)",
+                borderRadius: "var(--radius-control)",
+              }}
+            >
+              <option value="">{t("serviceCategories.filterAll")}</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+              <option value="__none">{t("serviceCategories.none")}</option>
+            </select>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setCategoriesOpen(true)}
+            disabled={!workspaceOwnerId}
+          >
+            <Layers size={14} />
+            {t("serviceCategories.button")}
+          </Button>
+
           <button
             type="button"
             onClick={() => setEditing({ mode: "create" })}
@@ -349,6 +402,9 @@ function ServicesPage() {
                 {showGroup && <GroupHeader kind={s.kind} />}
                 <ServiceRow
                   service={s}
+                  categoryName={
+                    s.category_id ? (categoryById.get(s.category_id)?.name ?? null) : null
+                  }
                   last={idx === pageItems.length - 1}
                   onEdit={() => setEditing({ mode: "edit", service: s })}
                   onArchive={() => archiveService(s.id)}
@@ -367,8 +423,25 @@ function ServicesPage() {
         <ServiceModal
           initial={editing.mode === "edit" ? editing.service : null}
           workspaceOwnerId={workspaceOwnerId}
+          categories={categories}
           onClose={() => setEditing(null)}
           onSubmit={upsertService}
+        />
+      )}
+
+      {categoriesOpen && workspaceOwnerId && (
+        <CategoriesModal
+          ownerId={workspaceOwnerId}
+          categories={categories}
+          serviceCountById={serviceCountById}
+          onChange={setCategories}
+          onDeleted={(id) => {
+            setServices((prev) =>
+              prev.map((s) => (s.category_id === id ? { ...s, category_id: null } : s)),
+            );
+            if (categoryFilter === id) setCategoryFilter("");
+          }}
+          onClose={() => setCategoriesOpen(false)}
         />
       )}
 
@@ -412,12 +485,14 @@ function GroupHeader({ kind }: { kind: ServiceKind }) {
 
 function ServiceRow({
   service,
+  categoryName,
   last,
   onEdit,
   onArchive,
   onDelete,
 }: {
   service: Service;
+  categoryName: string | null;
   last: boolean;
   onEdit: () => void;
   onArchive: () => void;
@@ -485,6 +560,22 @@ function ServiceRow({
         >
           {service.name}
         </div>
+        {categoryName && (
+          <span
+            className="truncate"
+            style={{
+              flexShrink: 1,
+              maxWidth: 140,
+              fontSize: 11,
+              color: "var(--text-muted)",
+              border: "1px solid var(--border)",
+              padding: "1px 6px",
+              borderRadius: "var(--radius-pill)",
+            }}
+          >
+            {categoryName}
+          </span>
+        )}
         {service.kind === "consultation" && (
           <span
             style={{
@@ -673,11 +764,13 @@ function MenuItem({
 function ServiceModal({
   initial,
   workspaceOwnerId,
+  categories,
   onClose,
   onSubmit,
 }: {
   initial: Service | null;
   workspaceOwnerId: string | null | undefined;
+  categories: ServiceCategory[];
   onClose: () => void;
   onSubmit: (s: Service) => void;
 }) {
@@ -689,6 +782,7 @@ function ServiceModal({
   );
   const [name, setName] = React.useState(initial?.name ?? "");
   const [description, setDescription] = React.useState(initial?.description ?? "");
+  const [categoryId, setCategoryId] = React.useState<string>(initial?.category_id ?? "");
   const [priceText, setPriceText] = React.useState(() => priceToInput(initial?.price_cents ?? 0));
   // Serviço antigo sem política definida cai no padrão conservador — mesmo
   // default que o servidor aplica ao montar o prompt.
@@ -797,6 +891,7 @@ function ServiceModal({
       photo_send_policy: isConsulta ? "never" : photoSendPolicy,
       photos,
       reminder_enabled: reminderEnabled,
+      category_id: !isConsulta && categoryId ? categoryId : null,
     };
     onSubmit(draft);
   };
@@ -901,6 +996,29 @@ function ServiceModal({
               autoFocus
             />
           </ModalField>
+
+          {kind === "service" && (
+            <ModalField label={t("serviceCategories.field")}>
+              {categories.length > 0 ? (
+                <select
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  style={inputStyle}
+                >
+                  <option value="">{t("serviceCategories.none")}</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  {t("serviceCategories.noneYet")}
+                </span>
+              )}
+            </ModalField>
+          )}
 
           <ModalField label={t("services.description")}>
             <textarea

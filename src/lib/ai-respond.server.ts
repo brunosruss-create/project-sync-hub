@@ -41,6 +41,7 @@ import { GENERAL_INFO_LABELS } from "@/lib/general-info-labels";
 import { RetryableJobError, retryableErrorFromHttp } from "@/lib/job-retry";
 import { withGeminiSlot } from "@/lib/gemini-slot";
 import { buildServicesLayer, isCatalogPhotoEligible } from "@/lib/service-catalog";
+import { mapCategoryRow, type ServiceCategory } from "@/lib/service-categories";
 
 type DayCfg = {
   enabled?: boolean;
@@ -1001,6 +1002,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     default_required_fields: string[] | null;
   } | null;
   let activeServices: any[];
+  let serviceCategories: ServiceCategory[] = [];
   let pros: ProRow[];
   let upcoming: ApptRow[];
 
@@ -1008,6 +1010,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     profile = fixture.profile;
     segment = fixture.segment;
     activeServices = (fixture.services ?? []) as any[];
+    serviceCategories = ((fixture as any).serviceCategories ?? []).map(mapCategoryRow);
     pros = fixture.professionals ?? [];
     upcoming = fixture.upcoming ?? [];
   } else {
@@ -1025,12 +1028,18 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     const { data: serviceRows } = await supabaseAdmin
       .from("services")
       .select(
-        "id,name,description,duration_minutes,price_cents,price_disclosure_policy,photos,photo_send_policy,kind",
+        "id,name,description,duration_minutes,price_cents,price_disclosure_policy,photos,photo_send_policy,kind,category_id",
       )
       .eq("owner_user_id", data.workspace_owner_id)
       .eq("status", "active")
       .order("name", { ascending: true });
     activeServices = serviceRows ?? [];
+    // Categorias são opcionais; se a tabela ainda não existir, segue sem elas.
+    const { data: catRows } = await supabaseAdmin
+      .from("service_categories")
+      .select("id,name,scope,unlisted_policy,sort_order")
+      .eq("owner_user_id", data.workspace_owner_id);
+    serviceCategories = ((catRows ?? []) as Record<string, unknown>[]).map(mapCategoryRow);
     const { data: prosRows } = await supabaseAdmin
       .from("professionals")
       .select("id,name,role,working_hours")
@@ -1063,10 +1072,20 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
   const ownerI18n = await loadOwnerI18n(data.workspace_owner_id);
   const langInstr = chatLanguageInstruction(ownerI18n.chatLocale);
 
+  // Texto recente do cliente: decide quais serviços vão para o prompt
+  // quando o catálogo é grande (ver service-categories.ts).
+  const conversationText = [
+    ...(data.conversation_history ?? [])
+      .filter((m) => m.role === "user")
+      .slice(-6)
+      .map((m) => m.content),
+    data.message ?? "",
+  ].join("\n");
   const servicesLayer = buildServicesLayer(
     activeServices ?? [],
     ownerI18n.serviceCurrency,
     ownerI18n.chatLocale,
+    { categories: serviceCategories, conversationText },
   );
   const photoEligible = (activeServices ?? []).filter((s: any) => isCatalogPhotoEligible(s.kind));
   const servicePhotosLayer = buildServicePhotosLayer(photoEligible);
@@ -1398,9 +1417,10 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     }
     let text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
 
-    // Modo coleta: o marcador HANDOFF_JSON sai do texto antes de tudo.
+    // HANDOFF_JSON sai do texto antes de tudo. Vem do modo coleta ou do
+    // catálogo (categoria sob medida / serviço a verificar), em qualquer modo.
     let handoff: HandoffParse | null = null;
-    if (handoffLayer) {
+    if (!data.proactive) {
       handoff = parseHandoff(text);
       if (handoff.found) text = handoff.cleanedText;
     }
@@ -1689,7 +1709,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       });
     }
     // Modo coleta: passou o resumo, ou atingiu o teto de mensagens → equipe.
-    if (handoffLayer && (handoff?.found || isLastAiTurn(aiStreak, handoffMax))) {
+    if (handoff?.found || (handoffLayer && isLastAiTurn(aiStreak, handoffMax))) {
       return {
         action: "transfer_to_human",
         response: safeText,

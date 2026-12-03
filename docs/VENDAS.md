@@ -78,3 +78,27 @@ aviso de "Pronto" no WhatsApp · 2 comissão, follow-up de orçamento, relatóri
   propósito: ligar para todos mudaria o atendimento de quem já usa).
 - `sales_schedule_mode = 'after_payment'` (Vendas e pagamentos): a IA não
   agenda nem oferece horário, e nunca diz que um pagamento foi recebido.
+
+## Categorias de serviço (todas as áreas)
+
+Opcionais, em **Serviços → Categorias**. Cada uma tem nome, "o que entra nela" e o que fazer
+quando o cliente pede algo da categoria que não está cadastrado:
+
+- **Dizer que não consta / vai verificar** (padrão): catálogo fechado.
+- **Sob medida: montar orçamento**: a IA trata como algo que o negócio faz, entende o básico,
+  diz que vai montar o orçamento, pede para aguardar e marca `HANDOFF_JSON` (vira
+  "Aguardando humano" com nota interna) — em qualquer modo da IA, não só no modo coleta.
+  Nunca diz "é sob orçamento", nunca diz que vai passar para outra pessoa.
+
+Prompt (`service-catalog.ts` + `service-categories.ts`):
+
+- Com categorias, "quais serviços?" é respondido pelas categorias, não pela lista.
+- Até 25 serviços o catálogo vai inteiro. Acima disso vão só os relevantes à conversa
+  (até 15, por palavra do cliente × nome/descrição/categoria) e a IA é proibida de negar um
+  serviço que não vê — diz que vai verificar e transfere.
+- Sem categorias e catálogo pequeno: prompt idêntico ao anterior.
+- Segmentos podem trazer sugestões (`ai_segments.suggested_categories`); a Tapeçaria traz
+  Bancos, Consertos e reparos, Laterais e portas, Teto, Carpete e porta-malas, Personalização,
+  todas "sob medida".
+- Um trigger impede ligar serviço a categoria de outro workspace (o browser grava `services`
+  direto, só com RLS).
