@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
@@ -40,4 +41,18 @@ export const getFollowupStats = createServerFn({ method: "POST" })
     } catch {
       return { stats: empty };
     }
+  });
+
+/**
+ * Follow-up assistido: o atendente descartou a sugestão da IA ("não precisa
+ * retomar"). Encerra a sequência e tira o card da coluna Follow-up.
+ */
+export const dismissFollowupSuggestionFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ contactId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }): Promise<{ ok: boolean }> => {
+    const { data: ownerId } = await context.supabase.rpc("get_my_workspace_owner");
+    const owner = (ownerId as string | null) ?? context.userId;
+    const { dismissFollowupSuggestion } = await import("@/lib/lead-followup.server");
+    return dismissFollowupSuggestion({ ownerId: owner, contactId: data.contactId });
   });

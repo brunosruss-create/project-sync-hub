@@ -6,7 +6,7 @@ import {
   toHoursArray,
   clampInt,
   nextAllowedSendTime,
-  followupBlockReason,
+  followupDecision,
   followupSendHours,
   DISABLED_CONFIG,
   DEFAULT_INTERVALS_HOURS,
@@ -128,12 +128,12 @@ describe("nextAllowedSendTime", () => {
   });
 });
 
-describe("followupBlockReason", () => {
+describe("followupDecision", () => {
   const now = new Date("2026-12-05T18:00:00Z");
   const base = { assignedAgentId: null, kanbanColumn: "in_progress", appointments: [] };
 
   it("libera contato sem agendamento e sem humano", () => {
-    expect(followupBlockReason(base, now)).toBeNull();
+    expect(followupDecision(base, now)).toEqual({ kind: "auto" });
   });
 
   it("bloqueia quem tem agendamento futuro ativo", () => {
@@ -143,7 +143,7 @@ describe("followupBlockReason", () => {
         { starts_at: "2026-12-07T12:00:00Z", ends_at: "2026-12-07T12:30:00Z", status: "scheduled" },
       ],
     };
-    expect(followupBlockReason(st, now)).toBe("upcoming_appointment");
+    expect(followupDecision(st, now)).toEqual({ kind: "blocked", reason: "upcoming_appointment" });
   });
 
   it("bloqueia agendamento em andamento (ends_at ainda no futuro)", () => {
@@ -157,7 +157,7 @@ describe("followupBlockReason", () => {
         },
       ],
     };
-    expect(followupBlockReason(st, now)).toBe("upcoming_appointment");
+    expect(followupDecision(st, now)).toEqual({ kind: "blocked", reason: "upcoming_appointment" });
   });
 
   it("ignora agendamento cancelado, concluído ou já passado", () => {
@@ -169,16 +169,30 @@ describe("followupBlockReason", () => {
         { starts_at: "2026-12-04T12:00:00Z", ends_at: "2026-12-04T12:30:00Z", status: "scheduled" },
       ],
     };
-    expect(followupBlockReason(st, now)).toBeNull();
+    expect(followupDecision(st, now)).toEqual({ kind: "auto" });
   });
 
-  it("bloqueia conversa aguardando humano ou com atendente atribuído", () => {
-    expect(followupBlockReason({ ...base, kanbanColumn: "waiting_human" }, now)).toBe(
-      "human_handling",
-    );
-    expect(followupBlockReason({ ...base, assignedAgentId: "agent-1" }, now)).toBe(
-      "human_handling",
-    );
+  it("aguardando humano (fila) fica bloqueado, mesmo com responsável", () => {
+    const blocked = { kind: "blocked", reason: "human_queue" };
+    expect(followupDecision({ ...base, kanbanColumn: "waiting_human" }, now)).toEqual(blocked);
+    expect(
+      followupDecision({ ...base, kanbanColumn: "waiting_human", assignedAgentId: "a1" }, now),
+    ).toEqual(blocked);
+  });
+
+  it("com atendente responsável vira assistido (IA sugere, atendente envia)", () => {
+    expect(followupDecision({ ...base, assignedAgentId: "agent-1" }, now)).toEqual({
+      kind: "assisted",
+    });
+  });
+
+  it("agendamento futuro ganha de responsável", () => {
+    const st = {
+      ...base,
+      assignedAgentId: "agent-1",
+      appointments: [{ starts_at: "2026-12-07T12:00:00Z", status: "confirmed" }],
+    };
+    expect(followupDecision(st, now)).toEqual({ kind: "blocked", reason: "upcoming_appointment" });
   });
 });
 

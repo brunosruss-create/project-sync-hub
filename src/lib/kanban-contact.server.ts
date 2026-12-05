@@ -58,10 +58,22 @@ export async function advanceKanbanOnOutbound(
   if (sender === "human" && humanUserId) await claimConversationForHuman(contactId, humanUserId);
   const { data } = await supabaseAdmin
     .from("contacts")
-    .select("kanban_column")
+    .select("kanban_column,owner_user_id,channel")
     .eq("id", contactId)
     .maybeSingle();
   if (!data) return;
+  if (sender === "human" && humanUserId) {
+    // Follow-up assistido: conta a retomada do atendente / arma a sonda.
+    const row = data as { owner_user_id?: string; channel?: string | null };
+    if (row.owner_user_id) {
+      const { onHumanOutbound } = await import("@/lib/lead-followup.server");
+      await onHumanOutbound({
+        ownerId: row.owner_user_id,
+        contactId,
+        channel: row.channel ?? null,
+      });
+    }
+  }
   const current = String((data as any).kanban_column ?? "waiting");
   const nextCol = nextColumnOnOutbound(current, sender);
   const patch: Record<string, unknown> = { ...extra };

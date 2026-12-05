@@ -709,6 +709,11 @@ export const en: Messages = {
     servicesSearch: "Search service…",
     servicesNoMatch: "No service with that name.",
     servicesAllCategories: "All",
+    followupSuggestionTitle: "Follow-up suggestion",
+    followupSuggestionHint: "{name} stopped replying. Review before sending.",
+    followupUse: "Use suggestion",
+    followupDismiss: "Dismiss",
+    followupDismissFail: "Could not dismiss the suggestion.",
     servicesHint:
       "Check the services this customer is interested in. They'll be pre-selected when you book.",
     consultation: "Consultation",

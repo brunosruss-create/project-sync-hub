@@ -709,6 +709,11 @@ export const pt = {
     servicesSearch: "Buscar serviço…",
     servicesNoMatch: "Nenhum serviço com esse nome.",
     servicesAllCategories: "Todas",
+    followupSuggestionTitle: "Sugestão de follow-up",
+    followupSuggestionHint: "{name} parou de responder. Revise antes de enviar.",
+    followupUse: "Usar sugestão",
+    followupDismiss: "Descartar",
+    followupDismissFail: "Não foi possível descartar a sugestão.",
     servicesHint:
       "Marque os serviços de interesse do cliente. Eles serão pré-selecionados ao agendar.",
     consultation: "Consulta",
