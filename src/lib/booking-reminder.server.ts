@@ -219,16 +219,18 @@ export async function sendBookingReminder(args: {
     data: formatDateBR(appt.starts_at, tz),
     hora: formatTimeBR(appt.starts_at, tz),
     servico: service.name,
-    profissional: professional?.name ?? "nosso profissional",
+    profissional: professional?.name ?? "",
   };
   const msg = renderTemplate(tpl.text, vars);
+  // Modelo da Meta não aceita parâmetro vazio: sem profissional, assina o negócio.
+  const metaVars = { ...vars, profissional: vars.profissional || vars.negocio };
   const outcome = await deliverCustomerMessage({
     ownerUserId: appt.owner_user_id,
     contactId: appt.contact_id,
     phone: (contact as { phone?: string }).phone ?? "",
     text: msg,
     automationKey: "booking_reminder",
-    vars,
+    vars: metaVars,
   });
   if (outcome === "unavailable") throw new Error("whatsapp_disconnected");
 }
