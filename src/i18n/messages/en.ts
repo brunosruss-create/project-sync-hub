@@ -706,6 +706,9 @@ export const en: Messages = {
     sharedPreviewAlt: "Preview of the shared post",
     viewOnInstagram: "View on Instagram",
     edited: "edited",
+    servicesSearch: "Search service…",
+    servicesNoMatch: "No service with that name.",
+    servicesAllCategories: "All",
     servicesHint:
       "Check the services this customer is interested in. They'll be pre-selected when you book.",
     consultation: "Consultation",
@@ -2793,6 +2796,10 @@ export const en: Messages = {
       unitPrice: "Unit price",
       remove: "Remove item",
       addFromCatalog: "Add from the service catalog…",
+      searchCatalog: "Search service by name or category…",
+      noMatch: "No service found.",
+      catalogEmpty: "No services in the catalog.",
+      addAsCustom: 'Add "{name}" as a custom item',
       addCustom: "Custom item",
     },
     new: {

@@ -230,6 +230,8 @@ export type SaleOptions = {
     name: string;
     description: string;
     price_cents: number;
+    /** Nome da categoria, para a busca do atendente. Null se sem categoria. */
+    category_name: string | null;
   }[];
   sellers: { id: string; name: string }[];
   professionals: { id: string; name: string; linked_user_id: string | null }[];
@@ -239,10 +241,10 @@ export const listSaleOptions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SaleOptions> => {
     const actor = await loadSalesActor(context.userId);
-    const [services, members, pros] = await Promise.all([
+    const [services, members, pros, cats] = await Promise.all([
       actor.db
         .from("services")
-        .select("id,name,description,price_cents,status")
+        .select("id,name,description,price_cents,status,category_id")
         .eq("owner_user_id", actor.ownerId)
         .order("name", { ascending: true }),
       actor.db
@@ -256,7 +258,15 @@ export const listSaleOptions = createServerFn({ method: "POST" })
         .eq("owner_user_id", actor.ownerId)
         .eq("is_active", true)
         .order("name", { ascending: true }),
+      // Sem a tabela (migration não aplicada) só perde o nome da categoria na busca.
+      actor.db.from("service_categories").select("id,name").eq("owner_user_id", actor.ownerId),
     ]);
+    const catName = new Map<string, string>(
+      ((cats.error ? [] : (cats.data ?? [])) as { id: unknown; name: unknown }[]).map((c) => [
+        String(c.id),
+        String(c.name),
+      ]),
+    );
     const memberIds = Array.from(
       new Set([actor.ownerId, ...((members.data ?? []) as any[]).map((m) => m.member_user_id)]),
     );
@@ -269,6 +279,7 @@ export const listSaleOptions = createServerFn({ method: "POST" })
           name: s.name,
           description: s.description ?? "",
           price_cents: Number(s.price_cents ?? 0),
+          category_name: s.category_id ? (catName.get(String(s.category_id)) ?? null) : null,
         })),
       sellers: memberIds.map((id) => ({ id, name: names.get(id) ?? "—" })),
       professionals: ((pros.data ?? []) as any[]).map((p) => ({

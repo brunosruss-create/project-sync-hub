@@ -706,6 +706,9 @@ export const pt = {
     sharedPreviewAlt: "Prévia do conteúdo compartilhado",
     viewOnInstagram: "Ver no Instagram",
     edited: "editada",
+    servicesSearch: "Buscar serviço…",
+    servicesNoMatch: "Nenhum serviço com esse nome.",
+    servicesAllCategories: "Todas",
     servicesHint:
       "Marque os serviços de interesse do cliente. Eles serão pré-selecionados ao agendar.",
     consultation: "Consulta",
@@ -2794,6 +2797,10 @@ export const pt = {
       unitPrice: "Preço unitário",
       remove: "Remover item",
       addFromCatalog: "Adicionar do catálogo de serviços…",
+      searchCatalog: "Buscar serviço por nome ou categoria…",
+      noMatch: "Nenhum serviço encontrado.",
+      catalogEmpty: "Nenhum serviço no catálogo.",
+      addAsCustom: 'Adicionar "{name}" como item avulso',
       addCustom: "Item avulso",
     },
     new: {

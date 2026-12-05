@@ -108,3 +108,44 @@ export function matchServiceByName<T extends MatchableService>(
   });
   return pick(contained) ?? { kind: "none" };
 }
+
+// ── Busca do atendente (lista de serviços / orçamento) ──────
+
+/**
+ * True se TODAS as palavras digitadas aparecem como começo de alguma palavra
+ * do nome (ou da categoria). Ignora acento e maiúscula; a ordem não importa:
+ * "hrv couro" acha "Revestimento couro banco HRV".
+ */
+export function serviceMatchesQuery(
+  name: string,
+  query: string,
+  extra: (string | null | undefined)[] = [],
+): boolean {
+  const q = normalizeServiceName(query);
+  if (!q) return true;
+  const hay = [name, ...extra]
+    .filter((s): s is string => !!s)
+    .map(normalizeServiceName)
+    .join(" ")
+    .split(" ")
+    .filter(Boolean);
+  return q.split(" ").every((qt) => hay.some((h) => h.startsWith(qt)));
+}
+
+/**
+ * Filtra e ordena: nome que começa com o texto digitado primeiro, depois o
+ * resto em ordem alfabética.
+ */
+export function searchServices<T extends { name: string }>(
+  list: T[],
+  query: string,
+  extraOf: (item: T) => (string | null | undefined)[] = () => [],
+): T[] {
+  const q = normalizeServiceName(query);
+  const hits = list.filter((s) => serviceMatchesQuery(s.name, query, extraOf(s)));
+  if (!q) return hits;
+  const starts = (s: T) => (normalizeServiceName(s.name).startsWith(q) ? 0 : 1);
+  return hits
+    .slice()
+    .sort((a, b) => starts(a) - starts(b) || a.name.localeCompare(b.name, "pt-BR"));
+}

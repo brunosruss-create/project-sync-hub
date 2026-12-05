@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { matchServiceByName, normalizeServiceName } from "@/lib/service-match";
+import {
+  matchServiceByName,
+  normalizeServiceName,
+  searchServices,
+  serviceMatchesQuery,
+} from "@/lib/service-match";
 import { renderTemplate } from "@/lib/message-templates";
 
 const svc = (id: string, name: string) => ({ id, name });
@@ -96,5 +101,41 @@ describe("renderTemplate", () => {
 
   it("variável vazia no meio do texto não apaga a linha", () => {
     expect(renderTemplate("Olá {{cliente}}, tudo bem?", { cliente: "" })).toBe("Olá , tudo bem?");
+  });
+});
+
+describe("searchServices (busca do atendente)", () => {
+  const list = [
+    { name: "Revestimento couro banco HRV", cat: "Couro e couro ecológico" },
+    { name: "Revestimento couro ecologico Civic", cat: "Couro e couro ecológico" },
+    { name: "Higienização de bancos", cat: "Limpeza" },
+  ];
+  const extra = (s: { cat: string }) => [s.cat];
+
+  it("palavras em qualquer ordem, sem acento", () => {
+    expect(searchServices(list, "hrv couro", extra).map((s) => s.name)).toEqual([
+      "Revestimento couro banco HRV",
+    ]);
+    expect(searchServices(list, "higieniza", extra).map((s) => s.name)).toEqual([
+      "Higienização de bancos",
+    ]);
+  });
+
+  it("acha pela categoria", () => {
+    expect(searchServices(list, "limpeza", extra)).toHaveLength(1);
+  });
+
+  it("começo de palavra (digitando aos poucos)", () => {
+    expect(searchServices(list, "revest civ", extra).map((s) => s.name)).toEqual([
+      "Revestimento couro ecologico Civic",
+    ]);
+  });
+
+  it("vazio devolve tudo", () => {
+    expect(searchServices(list, "  ", extra)).toHaveLength(3);
+  });
+
+  it("não acha pedaço do meio da palavra", () => {
+    expect(serviceMatchesQuery("Revestimento", "vestim")).toBe(false);
   });
 });
