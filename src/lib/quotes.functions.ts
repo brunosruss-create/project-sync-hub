@@ -478,6 +478,10 @@ export const sendQuote = createServerFn({ method: "POST" })
         );
       }
       via = "text";
+      // Pelo canal oficial o envio não passa pelo caminho de mensagem do
+      // atendente; quem mandou o orçamento assume a conversa do mesmo jeito.
+      const { claimConversationForHuman } = await import("@/lib/kanban-contact.server");
+      await claimConversationForHuman(c.id, actor.userId);
     }
     const now = new Date().toISOString();
     await actor.db

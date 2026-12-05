@@ -52,8 +52,10 @@ export async function advanceKanbanOnOutbound(
   contactId: string,
   sender: KanbanOutboundSender,
   extra: Record<string, unknown> = {},
+  humanUserId?: string | null,
 ): Promise<void> {
   if (!contactId) return;
+  if (sender === "human" && humanUserId) await claimConversationForHuman(contactId, humanUserId);
   const { data } = await supabaseAdmin
     .from("contacts")
     .select("kanban_column")
@@ -66,6 +68,31 @@ export async function advanceKanbanOnOutbound(
   if (nextCol && !TERMINAL.has(current)) patch.kanban_column = nextCol;
   if (Object.keys(patch).length === 0) return;
   await supabaseAdmin.from("contacts").update(patch).eq("id", contactId);
+}
+
+/**
+ * Quem responde assume: atendente que manda mensagem numa conversa sem
+ * responsável vira o responsável. Com responsável, a IA fica calada (webhooks
+ * e follow-up checam assigned_agent_id) até alguém "Devolver para a IA" —
+ * antes a IA voltava a responder sozinha horas depois, sem saber o que o
+ * atendente tinha combinado. Não troca responsável existente (transferência
+ * é ação explícita). Best-effort: nunca derruba o envio.
+ */
+export async function claimConversationForHuman(
+  contactId: string,
+  userId: string | null | undefined,
+): Promise<void> {
+  if (!contactId || !userId) return;
+  try {
+    const { error } = await supabaseAdmin
+      .from("contacts")
+      .update({ assigned_agent_id: userId })
+      .eq("id", contactId)
+      .is("assigned_agent_id", null);
+    if (error) console.warn("[kanban] assumir conversa falhou:", error.message);
+  } catch (e) {
+    console.warn("[kanban] assumir conversa falhou:", (e as Error)?.message ?? e);
+  }
 }
 
 /**

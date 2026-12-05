@@ -15,6 +15,7 @@ function builder() {
     eq: () => self,
     gte: () => self,
     not: () => self,
+    is: () => self,
     limit: () => self,
     maybeSingle: () => Promise.resolve(queue.shift() ?? { data: null }),
     then: (resolve: (v: Result) => unknown) =>
@@ -155,5 +156,36 @@ describe("releaseKanbanIfNoActiveAppointment", () => {
     queue.push({ data: [{ id: "a1" }] });
     await releaseKanbanIfNoActiveAppointment("owner", "c1");
     expect(updates).toHaveLength(0);
+  });
+});
+
+describe("claimConversationForHuman (quem responde assume)", () => {
+  beforeEach(() => {
+    queue.length = 0;
+    updates.length = 0;
+  });
+
+  it("atendente que responde vira responsável", async () => {
+    const { claimConversationForHuman } = await import("@/lib/kanban-contact.server");
+    await claimConversationForHuman("c1", "agent-1");
+    expect(updates).toContainEqual({ assigned_agent_id: "agent-1" });
+  });
+
+  it("sem usuário (IA) não mexe", async () => {
+    const { claimConversationForHuman } = await import("@/lib/kanban-contact.server");
+    await claimConversationForHuman("c1", null);
+    expect(updates).toEqual([]);
+  });
+
+  it("advanceKanbanOnOutbound humano com usuário assume e só IA não", async () => {
+    queue.push({ data: { kanban_column: "waiting_human" } });
+    await advanceKanbanOnOutbound("c1", "human", {}, "agent-2");
+    expect(updates).toContainEqual({ assigned_agent_id: "agent-2" });
+    updates.length = 0;
+    queue.push({ data: { kanban_column: "waiting" } });
+    await advanceKanbanOnOutbound("c1", "ai");
+    expect(updates).not.toContainEqual(
+      expect.objectContaining({ assigned_agent_id: expect.anything() }),
+    );
   });
 });

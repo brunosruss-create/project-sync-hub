@@ -691,7 +691,7 @@ export async function sendZernioToContact(params: {
 
   if (params.sentBy) {
     const { advanceKanbanOnOutbound } = await import("@/lib/kanban-contact.server");
-    await advanceKanbanOnOutbound(params.contactId, "human");
+    await advanceKanbanOnOutbound(params.contactId, "human", {}, params.sentBy);
   }
 
   return { ok: true, externalId };
