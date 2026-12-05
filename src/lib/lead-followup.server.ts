@@ -38,12 +38,12 @@ import {
   delayHoursForAttempt,
   toneLine,
   nextAllowedSendTime,
-  followupBlockReason,
+  followupDecision,
   followupSendHours,
   ACTIVE_APPOINTMENT_STATUSES,
   type ContactAppointment,
   type ContactFollowupState,
-  type FollowupBlockReason,
+  type FollowupDecision,
   type FollowupConfig,
   type FollowupTrigger,
 } from "@/lib/lead-followup-policy";
@@ -202,8 +202,8 @@ async function loadContactFollowupState(
   contactId: string,
 ): Promise<ContactFollowupState> {
   const blocked: ContactFollowupState = {
-    assignedAgentId: "unknown",
-    kanbanColumn: null,
+    assignedAgentId: null,
+    kanbanColumn: "waiting_human", // → followupDecision = blocked
     appointments: [],
   };
   try {
@@ -237,14 +237,13 @@ async function loadContactFollowupState(
   }
 }
 
-async function contactBlockReason(
-  ownerId: string,
-  contactId: string,
-): Promise<FollowupBlockReason | null> {
+async function contactDecision(ownerId: string, contactId: string): Promise<FollowupDecision> {
   const state = await loadContactFollowupState(ownerId, contactId);
-  const reason = followupBlockReason(state);
-  if (reason) console.log("[lead-followup] bloqueado", { contactId, reason });
-  return reason;
+  const decision = followupDecision(state);
+  if (decision.kind === "blocked") {
+    console.log("[lead-followup] bloqueado", { contactId, reason: decision.reason });
+  }
+  return decision;
 }
 
 // ── Agendamento de tentativas ───────────────────────────────
@@ -366,7 +365,7 @@ async function runProbe(ownerId: string, contactId: string): Promise<void> {
   // Cliente respondeu → não está frio.
   if (c.last_direction === "inbound") return;
   if (await findActiveSequence(contactId)) return;
-  if (await contactBlockReason(ownerId, contactId)) return;
+  if ((await contactDecision(ownerId, contactId)).kind === "blocked") return;
   await startFollowupSequence({ ownerId, contactId, trigger: "ghosted", firstDelayHours: 0 });
 }
 
@@ -479,7 +478,7 @@ export async function startFollowupSequence(args: {
   if (!ctx.aiEnabled) return { started: false };
   if (await findActiveSequence(contactId)) return { started: false };
   // Já tem horário marcado (inclusive no-show que já remarcou) ou está com humano.
-  if (await contactBlockReason(ownerId, contactId)) return { started: false };
+  if ((await contactDecision(ownerId, contactId)).kind === "blocked") return { started: false };
 
   let intent: LeadIntent;
   if (trigger === "no_show") {
@@ -554,6 +553,8 @@ async function generateFollowupText(args: {
   angle: string | null;
   attemptNumber: number;
   maxAttempts: number;
+  /** Texto vai para o atendente revisar e enviar (follow-up assistido). */
+  assisted?: boolean;
 }): Promise<string | null> {
   const { conversation_history, aiSummary } = await buildConversationContext(
     args.ownerId,
@@ -571,9 +572,14 @@ async function generateFollowupText(args: {
     args.trigger === "no_show"
       ? "Reconheça de forma acolhedora que ele não conseguiu vir e ofereça remarcar."
       : "Puxe o assunto de onde parou.",
+    args.assisted
+      ? "Esta mensagem é uma SUGESTÃO para o atendente humano que está cuidando desta conversa: ele vai revisar e enviar. Leia o que ele já disse ao cliente (orçamento, prazo, desconto, o que ficou combinado) e continue de onde ele parou, sem contradizer nada e sem se apresentar como IA."
+      : "",
     "Antes de escrever, confira a lista AGENDAMENTOS DESTE CLIENTE: se ele já tiver horário marcado, NÃO ofereça agendar nem remarcar e não fale como se o horário não existisse.",
     "Não repita mensagens anteriores, não use blocos JSON, não agende nada automaticamente. Responda somente com a mensagem a enviar.",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   const ai = await runAiResponse({
     workspace_owner_id: args.ownerId,
@@ -624,16 +630,16 @@ async function runAttempt(ownerId: string, contactId: string, sequenceId: string
     await moveOutOfFollowupColumn(ownerId, contactId);
     return;
   }
-  // Estado mudou desde que a sequência começou: agendou (venceu) ou um humano
-  // assumiu (a IA sai de cena). Em ambos, nada de mensagem proativa.
-  const block = await contactBlockReason(ownerId, contactId);
-  if (block === "upcoming_appointment") {
-    await setSequenceStatus(sequenceId, "won");
-    await moveOutOfFollowupColumn(ownerId, contactId);
-    return;
-  }
-  if (block === "human_handling") {
-    await setSequenceStatus(sequenceId, "stopped");
+  // Estado mudou desde que a sequência começou: agendou (venceu) ou voltou
+  // para a fila humana (para). Com responsável, vira sugestão (abaixo).
+  const decision = await contactDecision(ownerId, contactId);
+  if (decision.kind === "blocked") {
+    if (decision.reason === "upcoming_appointment") {
+      await setSequenceStatus(sequenceId, "won");
+      await moveOutOfFollowupColumn(ownerId, contactId);
+    } else {
+      await setSequenceStatus(sequenceId, "stopped");
+    }
     return;
   }
   // Job atrasado ou janela mudou: se agora está fora do horário, reprograma
@@ -654,6 +660,14 @@ async function runAttempt(ownerId: string, contactId: string, sequenceId: string
   if (!(await shouldRunAi(ownerId))) {
     // Cota estourada: não insiste (o bloqueio já avisa o cliente do plano).
     await setSequenceStatus(sequenceId, "stopped");
+    return;
+  }
+
+  // Conversa com atendente responsável: a IA não fala com o cliente — escreve
+  // a sugestão e espera o atendente (onHumanOutbound conta a tentativa quando
+  // ele mandar mensagem; descartar encerra). Sem próxima tentativa agendada.
+  if (decision.kind === "assisted") {
+    await createAssistedSuggestion(ownerId, contactId, seq);
     return;
   }
 
@@ -767,6 +781,120 @@ async function lastInboundAt(contactId: string): Promise<string | null> {
     .maybeSingle();
   const at = (data as { created_at?: string } | null)?.created_at;
   return typeof at === "string" ? at : null;
+}
+
+// ── Follow-up assistido (conversa com atendente) ────────────
+
+/**
+ * Gera a mensagem sugerida e guarda na sequência (suggestion_*). O card fica
+ * na coluna Follow-up (urgent) e a conversa mostra a sugestão para o
+ * atendente usar ou descartar. Sem as colunas (migration não aplicada) só
+ * loga — não manda nada para o cliente.
+ */
+async function createAssistedSuggestion(
+  ownerId: string,
+  contactId: string,
+  seq: ActiveSequence,
+): Promise<void> {
+  const text = await generateFollowupText({
+    ownerId,
+    contactId,
+    trigger: seq.trigger,
+    angle: seq.angle,
+    attemptNumber: seq.attempts_made + 1,
+    maxAttempts: seq.max_attempts,
+    assisted: true,
+  });
+  if (!text) {
+    console.warn("[lead-followup] sugestão vazia", { contactId });
+    return;
+  }
+  const { error } = await supabaseAdmin
+    .from("lead_followup_sequences")
+    .update({
+      suggestion_text: text,
+      suggestion_at: new Date().toISOString(),
+      suggestion_status: "pending",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", seq.id)
+    .eq("owner_user_id", ownerId);
+  if (error) {
+    console.warn("[lead-followup] gravar sugestão falhou:", error.message);
+    return;
+  }
+  await supabaseAdmin
+    .from("contacts")
+    .update({ kanban_column: "urgent", is_unread: true })
+    .eq("id", contactId)
+    .eq("owner_user_id", ownerId)
+    .not("kanban_column", "in", "(resolved,archived)");
+}
+
+/**
+ * Atendente mandou mensagem ao cliente. Duas coisas:
+ *  - havia sugestão pendente → o atendente retomou: conta a tentativa e
+ *    agenda a próxima (ou encerra em exhausted);
+ *  - sem sequência ativa → arma a sonda de silêncio, para o follow-up
+ *    (assistido) também valer em conversa que só o humano está tocando.
+ * Best-effort: nunca derruba o envio.
+ */
+export async function onHumanOutbound(args: {
+  ownerId: string;
+  contactId: string;
+  channel?: string | null;
+}): Promise<void> {
+  try {
+    const { data } = await supabaseAdmin
+      .from("lead_followup_sequences")
+      .select("id,attempts_made,max_attempts,suggestion_status")
+      .eq("contact_id", args.contactId)
+      .eq("owner_user_id", args.ownerId)
+      .eq("status", "active")
+      .maybeSingle();
+    const seq = data as {
+      id: string;
+      attempts_made: number;
+      max_attempts: number;
+      suggestion_status: string | null;
+    } | null;
+    if (!seq) {
+      await scheduleGhostProbe(args);
+      return;
+    }
+    if (seq.suggestion_status !== "pending") return;
+    await supabaseAdmin
+      .from("lead_followup_sequences")
+      .update({ suggestion_status: "sent", updated_at: new Date().toISOString() })
+      .eq("id", seq.id);
+    await moveOutOfFollowupColumn(args.ownerId, args.contactId);
+    const ctx = await loadFollowupContext(args.ownerId);
+    await afterAttempt(ctx, seq, args.ownerId, args.contactId, args.channel ?? "", true);
+  } catch (e) {
+    console.warn("[lead-followup] onHumanOutbound falhou:", (e as Error)?.message ?? e);
+  }
+}
+
+/** Atendente descartou a sugestão: encerra a sequência (ele decidiu não retomar). */
+export async function dismissFollowupSuggestion(args: {
+  ownerId: string;
+  contactId: string;
+}): Promise<{ ok: boolean }> {
+  const { data } = await supabaseAdmin
+    .from("lead_followup_sequences")
+    .update({
+      status: "stopped",
+      suggestion_status: "dismissed",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("contact_id", args.contactId)
+    .eq("owner_user_id", args.ownerId)
+    .eq("status", "active")
+    .eq("suggestion_status", "pending")
+    .select("id");
+  await cancelPendingFollowupJobs(args.contactId);
+  await moveOutOfFollowupColumn(args.ownerId, args.contactId);
+  return { ok: (data ?? []).length > 0 };
 }
 
 // ── Entradas públicas ───────────────────────────────────────

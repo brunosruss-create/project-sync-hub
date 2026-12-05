@@ -71,6 +71,7 @@ import { useConversationPresence } from "@/hooks/use-conversation-presence";
 import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { KanbanStageBadge } from "./kanban-stage-badge";
 import { AppointmentOutcomeBar } from "./appointment-outcome-bar";
+import { FollowupSuggestionBar } from "./followup-suggestion-bar";
 import { useLocale } from "@/i18n/locale-provider";
 import { useServiceCategories } from "@/features/services/categories-modal";
 import { searchServices } from "@/lib/service-match";
@@ -1331,6 +1332,17 @@ export function ConversationPanel({
 
                 {/* Painel de agendamentos pendentes. Some quando não há nada. */}
                 <ScheduledList contactId={contact.id} />
+
+                {/* Follow-up assistido: sugestão da IA para o atendente. */}
+                <FollowupSuggestionBar
+                  contactId={contact.id}
+                  contactName={contact.name}
+                  onUse={(text) => {
+                    setComposerMode("reply");
+                    setDraft(text);
+                    setTimeout(() => taRef.current?.focus(), 0);
+                  }}
+                />
 
                 {/* Composer */}
                 <Composer

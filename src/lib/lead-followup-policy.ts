@@ -199,7 +199,19 @@ export type ContactFollowupState = {
   appointments: ContactAppointment[];
 };
 
-export type FollowupBlockReason = "upcoming_appointment" | "human_handling";
+export type FollowupBlockReason = "upcoming_appointment" | "human_queue";
+
+/**
+ * Como o follow-up acontece para este contato:
+ *  - auto: a IA manda sozinha (conversa só com a IA);
+ *  - assisted: conversa tem atendente responsável — a IA só SUGERE e o
+ *    atendente envia (ou descarta);
+ *  - blocked: não tem follow-up agora.
+ */
+export type FollowupDecision =
+  | { kind: "auto" }
+  | { kind: "assisted" }
+  | { kind: "blocked"; reason: FollowupBlockReason };
 
 /** True se o contato tem agendamento ativo que ainda não terminou. */
 export function hasUpcomingAppointment(
@@ -215,27 +227,24 @@ export function hasUpcomingAppointment(
 }
 
 /**
- * Conversa nas mãos de um humano: atendente atribuído ou aguardando atendente
- * (a IA transferiu). Nesses casos a IA não puxa assunto por conta própria.
+ * Decide o modo do follow-up. Ordem importa:
+ *  1. agendamento ativo futuro/em andamento → bloqueado (o lembrete cuida;
+ *     nada de "quer agendar?" para quem já está agendado);
+ *  2. aguardando humano (a IA transferiu e ninguém respondeu ainda) →
+ *     bloqueado: a conversa já está na fila pedindo atenção;
+ *  3. atendente responsável → assistido (IA sugere, atendente envia);
+ *  4. senão → automático.
  */
-export function isHumanHandling(
-  state: Pick<ContactFollowupState, "assignedAgentId" | "kanbanColumn">,
-): boolean {
-  return !!state.assignedAgentId || state.kanbanColumn === "waiting_human";
-}
-
-/**
- * Motivo para NÃO mandar follow-up agora, ou null se pode. Vale para qualquer
- * gatilho: quem já tem horário marcado não recebe "quer agendar?" (no-show que
- * já remarcou também não), e conversa com humano não recebe mensagem da IA.
- */
-export function followupBlockReason(
+export function followupDecision(
   state: ContactFollowupState,
   now: Date = new Date(),
-): FollowupBlockReason | null {
-  if (isHumanHandling(state)) return "human_handling";
-  if (hasUpcomingAppointment(state.appointments, now)) return "upcoming_appointment";
-  return null;
+): FollowupDecision {
+  if (hasUpcomingAppointment(state.appointments, now)) {
+    return { kind: "blocked", reason: "upcoming_appointment" };
+  }
+  if (state.kanbanColumn === "waiting_human") return { kind: "blocked", reason: "human_queue" };
+  if (state.assignedAgentId) return { kind: "assisted" };
+  return { kind: "auto" };
 }
 
 /**
