@@ -6,6 +6,8 @@ import {
   toHoursArray,
   clampInt,
   nextAllowedSendTime,
+  followupBlockReason,
+  followupSendHours,
   DISABLED_CONFIG,
   DEFAULT_INTERVALS_HOURS,
   type FollowupConfig,
@@ -123,5 +125,86 @@ describe("nextAllowedSendTime", () => {
     const out = nextAllowedSendTime(hours, tz, at, true);
     const wd = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(out);
     expect(["Mon"]).toContain(wd); // segunda
+  });
+});
+
+describe("followupBlockReason", () => {
+  const now = new Date("2026-12-05T18:00:00Z");
+  const base = { assignedAgentId: null, kanbanColumn: "in_progress", appointments: [] };
+
+  it("libera contato sem agendamento e sem humano", () => {
+    expect(followupBlockReason(base, now)).toBeNull();
+  });
+
+  it("bloqueia quem tem agendamento futuro ativo", () => {
+    const st = {
+      ...base,
+      appointments: [
+        { starts_at: "2026-12-07T12:00:00Z", ends_at: "2026-12-07T12:30:00Z", status: "scheduled" },
+      ],
+    };
+    expect(followupBlockReason(st, now)).toBe("upcoming_appointment");
+  });
+
+  it("bloqueia agendamento em andamento (ends_at ainda no futuro)", () => {
+    const st = {
+      ...base,
+      appointments: [
+        {
+          starts_at: "2026-12-05T17:30:00Z",
+          ends_at: "2026-12-05T18:30:00Z",
+          status: "in_progress",
+        },
+      ],
+    };
+    expect(followupBlockReason(st, now)).toBe("upcoming_appointment");
+  });
+
+  it("ignora agendamento cancelado, concluído ou já passado", () => {
+    const st = {
+      ...base,
+      appointments: [
+        { starts_at: "2026-12-07T12:00:00Z", status: "cancelled" },
+        { starts_at: "2026-12-07T12:00:00Z", status: "completed" },
+        { starts_at: "2026-12-04T12:00:00Z", ends_at: "2026-12-04T12:30:00Z", status: "scheduled" },
+      ],
+    };
+    expect(followupBlockReason(st, now)).toBeNull();
+  });
+
+  it("bloqueia conversa aguardando humano ou com atendente atribuído", () => {
+    expect(followupBlockReason({ ...base, kanbanColumn: "waiting_human" }, now)).toBe(
+      "human_handling",
+    );
+    expect(followupBlockReason({ ...base, assignedAgentId: "agent-1" }, now)).toBe(
+      "human_handling",
+    );
+  });
+});
+
+describe("followupSendHours", () => {
+  const biz = { mon: { active: true, ranges: [{ start: "08:00", end: "18:00" }] } };
+  const ai = { mon: { active: true, ranges: [{ start: "00:00", end: "23:59" }] } };
+
+  it("prefere o horário do negócio ao da IA", () => {
+    expect(followupSendHours(biz, ai)).toBe(biz);
+  });
+  it("cai no horário da IA quando o negócio não tem horário", () => {
+    expect(followupSendHours(null, ai)).toBe(ai);
+    expect(followupSendHours({}, ai)).toBe(ai);
+  });
+  it("com horário do negócio, 21:27 de sexta vai para 08:00 de sábado", () => {
+    const bizWeek = {
+      fri: { active: true, ranges: [{ start: "08:00", end: "18:00" }] },
+      sat: { active: true, ranges: [{ start: "08:00", end: "12:00" }] },
+    };
+    const from = new Date("2026-12-05T00:27:00Z"); // sex 04/12 21:27 em São Paulo
+    const out = nextAllowedSendTime(
+      followupSendHours(bizWeek, ai),
+      "America/Sao_Paulo",
+      from,
+      true,
+    );
+    expect(out.toISOString()).toBe("2026-12-05T11:27:00.000Z"); // sáb 08:27 (passo de 30 min)
   });
 });

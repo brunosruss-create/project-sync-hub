@@ -520,7 +520,7 @@ export const sendWhatsAppMessage = createServerFn({ method: "POST" })
       quoted_preview: data.quoted?.preview ?? null,
     });
 
-    await advanceKanbanOnOutbound(contact.id, "human");
+    await advanceKanbanOnOutbound(contact.id, "human", {}, context.userId);
 
     return { ok: true, externalId };
   });
@@ -680,7 +680,7 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
       sentBy: context.userId,
       quoted: data.quoted,
     });
-    await advanceKanbanOnOutbound(data.contactId, "human");
+    await advanceKanbanOnOutbound(data.contactId, "human", {}, context.userId);
     return sent;
   });
 
@@ -746,7 +746,7 @@ export const sendWhatsAppAudio = createServerFn({ method: "POST" })
       quoted_preview: data.quoted?.preview ?? null,
     });
 
-    await advanceKanbanOnOutbound(contact.id, "human");
+    await advanceKanbanOnOutbound(contact.id, "human", {}, context.userId);
 
     return { ok: true, externalId };
   });

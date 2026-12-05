@@ -21,6 +21,7 @@ import {
   StickyNote,
   Play,
   Instagram,
+  Search,
   type LucideIcon,
 } from "lucide-react";
 import { isZernioMessagingChannel } from "@/lib/contact-channel";
@@ -71,6 +72,8 @@ import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { KanbanStageBadge } from "./kanban-stage-badge";
 import { AppointmentOutcomeBar } from "./appointment-outcome-bar";
 import { useLocale } from "@/i18n/locale-provider";
+import { useServiceCategories } from "@/features/services/categories-modal";
+import { searchServices } from "@/lib/service-match";
 import { localeToBcp47, parseUiLocale, t as tMsg, type MessageKey } from "@/i18n";
 
 type Tab = "conversation" | "contact" | "services" | "history";
@@ -2334,7 +2337,7 @@ function ServicesTab({
       const { data, error } = await supabase
         .from("services")
         .select(
-          "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,kind,created_at",
+          "id,name,description,price_cents,duration_minutes,buffer_minutes,color,status,kind,created_at,category_id",
         )
         .eq("owner_user_id", workspaceOwnerId)
         .eq("status", "active")
@@ -2354,6 +2357,24 @@ function ServicesTab({
   }, [workspaceOwnerId]);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const sel = catalog.filter((s) => selected.has(s.id));
+  // Busca + filtro por categoria. Com catálogo grande a lista inteira não
+  // dá para usar; selecionados ficam sempre no topo, mesmo fora do filtro.
+  const [categories] = useServiceCategories(workspaceOwnerId);
+  const catName = React.useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
+  const usedCategories = React.useMemo(
+    () => categories.filter((c) => catalog.some((s) => s.category_id === c.id)),
+    [categories, catalog],
+  );
+  const [query, setQuery] = React.useState("");
+  const [catFilter, setCatFilter] = React.useState<string | null>(null);
+  const visible = React.useMemo(() => {
+    const pool = catFilter ? catalog.filter((s) => s.category_id === catFilter) : catalog;
+    const hits = searchServices(pool, query, (s) => [
+      s.category_id ? catName.get(s.category_id) : null,
+    ]);
+    const pinned = sel.filter((s) => !hits.includes(s));
+    return [...pinned, ...hits];
+  }, [catalog, catFilter, query, catName, sel]);
   const totalCents = sel.reduce((a, s) => a + s.price_cents, 0);
   const totalMin = sel.reduce((a, s) => a + s.duration_minutes, 0);
   const toggle = (id: string) =>
@@ -2372,7 +2393,69 @@ function ServicesTab({
       {loaded && catalog.length === 0 && (
         <p style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("inbox.noServices")}</p>
       )}
-      {catalog.map((s) => {
+      {catalog.length > 0 && (
+        <div style={{ position: "relative" }}>
+          <Search
+            size={14}
+            style={{
+              position: "absolute",
+              left: 10,
+              top: "50%",
+              transform: "translateY(-50%)",
+              color: "var(--text-muted)",
+              pointerEvents: "none",
+            }}
+          />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("inbox.servicesSearch")}
+            aria-label={t("inbox.servicesSearch")}
+            style={{
+              width: "100%",
+              padding: "8px 10px 8px 30px",
+              fontSize: 13,
+              borderRadius: "var(--radius-control)",
+              border: "1px solid var(--border)",
+              background: "var(--bg-surface)",
+              color: "var(--text-primary)",
+            }}
+          />
+        </div>
+      )}
+      {usedCategories.length > 1 && (
+        <div className="flex flex-wrap" style={{ gap: 6 }}>
+          {[
+            { id: null as string | null, name: t("inbox.servicesAllCategories") },
+            ...usedCategories,
+          ].map((c) => {
+            const on = catFilter === c.id;
+            return (
+              <button
+                key={c.id ?? "all"}
+                type="button"
+                onClick={() => setCatFilter(c.id)}
+                style={{
+                  fontSize: 11,
+                  padding: "4px 10px",
+                  borderRadius: 999,
+                  border: on ? "1px solid var(--brand-400)" : "1px solid var(--border)",
+                  background: on
+                    ? "color-mix(in oklab, var(--brand-400) 10%, var(--bg-surface))"
+                    : "var(--bg-surface)",
+                  color: on ? "var(--brand-400)" : "var(--text-secondary)",
+                }}
+              >
+                {c.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {catalog.length > 0 && visible.length === 0 && (
+        <p style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("inbox.servicesNoMatch")}</p>
+      )}
+      {visible.map((s) => {
         const on = selected.has(s.id);
         return (
           <button

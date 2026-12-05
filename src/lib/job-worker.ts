@@ -24,6 +24,7 @@ import {
 import { RetryableJobError } from "@/lib/job-retry";
 import { tryConsumeAiRate } from "@/lib/ai-rate.server";
 import { runQrHistoryImport } from "@/lib/evolution-history.server";
+import { hasNewerAiReplyJob } from "@/lib/ai-reply-burst.server";
 
 initSentry("worker");
 
@@ -134,6 +135,12 @@ async function runJob(job: JobRow) {
     // A defesa contra rajada (resolver 200 conversas de uma vez) é o jitter no
     // `scheduled_at`, aplicado pelo trigger que enfileira — não aqui.
     if (job.job_type === "ai_reply") {
+      // Rajada: se o cliente mandou outra mensagem depois desta, o job dela
+      // responde tudo de uma vez (vê esta no histórico). Pula sem gastar cota.
+      if (await hasNewerAiReplyJob(job.id, job.contact_id)) {
+        console.log("[job-worker] ai_reply pulado (mensagem mais nova na fila)", job.id);
+        return;
+      }
       const allowed = await tryConsumeAiRate(
         job.workspace_owner_id,
         PER_WORKSPACE_LIMIT_PER_MINUTE,

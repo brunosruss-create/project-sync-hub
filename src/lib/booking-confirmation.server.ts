@@ -9,6 +9,7 @@ import {
 } from "@/lib/message-defaults";
 import { defaultMessageText } from "@/lib/message-defaults-i18n";
 import { parseUiLocale } from "@/i18n";
+import { matchServiceByName } from "@/lib/service-match";
 import { renderTemplate } from "@/lib/message-templates";
 import {
   effectiveHours,
@@ -559,16 +560,18 @@ export async function sendBookingReschedule(args: {
       data: formatDateBR(appointment.starts_at, tz),
       hora: formatTimeBR(appointment.starts_at, tz),
       servico: service.name,
-      profissional: professional?.name ?? "nosso profissional",
+      profissional: professional?.name ?? "",
     };
     const msg = renderTemplate(tpl.text, vars);
+    // Modelo da Meta não aceita parâmetro vazio: sem profissional, assina o negócio.
+    const metaVars = { ...vars, profissional: vars.profissional || vars.negocio };
     return deliverCustomerText({
       ownerUserId: profile.id,
       contactId,
       phone: client.client_phone,
       text: msg,
       automationKey: "booking_rescheduled",
-      vars,
+      vars: metaVars,
     });
   } catch (e) {
     console.warn("[booking] reagendamento WhatsApp falhou:", (e as Error)?.message ?? e);
@@ -629,16 +632,18 @@ export async function sendBookingConfirmation(args: {
       data: formatDateBR(appointment.starts_at, tz),
       hora: formatTimeBR(appointment.starts_at, tz),
       servico: service.name,
-      profissional: professional?.name ?? "nosso profissional",
+      profissional: professional?.name ?? "",
     };
     const msg = renderTemplate(tpl.text, vars);
+    // Modelo da Meta não aceita parâmetro vazio: sem profissional, assina o negócio.
+    const metaVars = { ...vars, profissional: vars.profissional || vars.negocio };
     return deliverCustomerText({
       ownerUserId: profile.id,
       contactId,
       phone: client.client_phone,
       text: msg,
       automationKey: "booking_confirmed",
-      vars,
+      vars: metaVars,
     });
   } catch (e) {
     console.warn("[booking] confirmação WhatsApp falhou:", (e as Error)?.message ?? e);
@@ -665,6 +670,8 @@ export async function createAppointmentFromAI(
 ): Promise<{
   ok: boolean;
   reason?: string;
+  /** Nomes parecidos quando reason = service_ambiguous. */
+  service_candidates?: string[];
   appointment_id?: string;
   starts_at?: string;
   ends_at?: string;
@@ -711,15 +718,33 @@ export async function createAppointmentFromAI(
     serviceRow = s ?? null;
   }
   if (!serviceRow && data.service_name) {
-    const { data: s } = await supabaseAdmin
+    // Nome escrito pela IA: tolera acento, maiúscula, espaço e palavras como
+    // "de"/"em". Ambíguo → pergunta ao cliente qual (nunca chuta).
+    const { data: all } = await supabaseAdmin
       .from("services")
       .select("id,name,duration_minutes,price_cents,buffer_minutes")
-      .eq("owner_user_id", profile.id)
-      .ilike("name", data.service_name)
-      .maybeSingle();
-    serviceRow = s ?? null;
+      .eq("owner_user_id", profile.id);
+    const m = matchServiceByName((all ?? []) as ServiceLite[], data.service_name);
+    if (m.kind === "found") serviceRow = m.service;
+    else if (m.kind === "ambiguous") {
+      console.warn("[booking create] serviço ambíguo", {
+        service_name: data.service_name,
+        candidates: m.candidates.map((c) => c.name),
+      });
+      return {
+        ok: false,
+        reason: "service_ambiguous",
+        service_candidates: m.candidates.slice(0, 4).map((c) => c.name),
+      };
+    }
   }
-  if (!serviceRow) return { ok: false, reason: "service_not_found" };
+  if (!serviceRow) {
+    console.warn("[booking create] serviço não encontrado", {
+      service_id: data.service_id ?? null,
+      service_name: data.service_name ?? null,
+    });
+    return { ok: false, reason: "service_not_found" };
+  }
 
   const tzCreate = profile.business_timezone || "America/Sao_Paulo";
   const startsAt = parseAiDate(data.starts_at, tzCreate);

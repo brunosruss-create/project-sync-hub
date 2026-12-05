@@ -18,6 +18,8 @@ import {
 } from "@/lib/service-categories";
 
 export type CatalogItem = {
+  /** Quando presente, vai no cabeçalho para a IA copiar no APPOINTMENT_JSON. */
+  id?: string | null;
   name: string;
   description: string | null;
   duration_minutes: number | null;
@@ -95,7 +97,8 @@ function itemBlock(
   customQuote = false,
 ): string[] {
   const dur = s.duration_minutes && s.duration_minutes > 0 ? `${s.duration_minutes} min` : null;
-  const header = dur ? `- ${s.name} (${dur})` : `- ${s.name}`;
+  const idTag = s.id ? ` [service_id:${s.id}]` : "";
+  const header = (dur ? `- ${s.name} (${dur})` : `- ${s.name}`) + idTag;
   const desc = (s.description ?? "").trim();
   const descLine = desc
     ? `  Descrição: ${desc}`

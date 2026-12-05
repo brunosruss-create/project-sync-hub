@@ -181,3 +181,68 @@ export function nextAllowedSendTime(
   }
   return from; // não achou janela em 8 dias: envia assim mesmo em vez de nunca
 }
+
+// ── Estado do contato: quando NÃO perseguir ─────────────────
+
+/** Status de agendamento que ainda vai acontecer (ou está acontecendo). */
+export const ACTIVE_APPOINTMENT_STATUSES = ["scheduled", "confirmed", "in_progress"] as const;
+
+export type ContactAppointment = {
+  starts_at: string;
+  ends_at?: string | null;
+  status: string;
+};
+
+export type ContactFollowupState = {
+  assignedAgentId: string | null;
+  kanbanColumn: string | null;
+  appointments: ContactAppointment[];
+};
+
+export type FollowupBlockReason = "upcoming_appointment" | "human_handling";
+
+/** True se o contato tem agendamento ativo que ainda não terminou. */
+export function hasUpcomingAppointment(
+  appts: ContactAppointment[],
+  now: Date = new Date(),
+): boolean {
+  const nowMs = now.getTime();
+  return appts.some((a) => {
+    if (!(ACTIVE_APPOINTMENT_STATUSES as readonly string[]).includes(a.status)) return false;
+    const end = Date.parse(a.ends_at ?? a.starts_at);
+    return Number.isFinite(end) && end >= nowMs;
+  });
+}
+
+/**
+ * Conversa nas mãos de um humano: atendente atribuído ou aguardando atendente
+ * (a IA transferiu). Nesses casos a IA não puxa assunto por conta própria.
+ */
+export function isHumanHandling(
+  state: Pick<ContactFollowupState, "assignedAgentId" | "kanbanColumn">,
+): boolean {
+  return !!state.assignedAgentId || state.kanbanColumn === "waiting_human";
+}
+
+/**
+ * Motivo para NÃO mandar follow-up agora, ou null se pode. Vale para qualquer
+ * gatilho: quem já tem horário marcado não recebe "quer agendar?" (no-show que
+ * já remarcou também não), e conversa com humano não recebe mensagem da IA.
+ */
+export function followupBlockReason(
+  state: ContactFollowupState,
+  now: Date = new Date(),
+): FollowupBlockReason | null {
+  if (isHumanHandling(state)) return "human_handling";
+  if (hasUpcomingAppointment(state.appointments, now)) return "upcoming_appointment";
+  return null;
+}
+
+/**
+ * Janela de envio do follow-up: o horário de FUNCIONAMENTO do negócio, não o
+ * da IA. A IA pode responder 24h (o cliente puxou conversa), mas mensagem
+ * proativa só sai em horário comercial. Sem horário do negócio, usa o da IA.
+ */
+export function followupSendHours(businessHours: RawHours, aiHours: RawHours): RawHours {
+  return normalizeHours(businessHours) ? businessHours : aiHours;
+}

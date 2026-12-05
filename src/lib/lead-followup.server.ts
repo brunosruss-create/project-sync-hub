@@ -38,6 +38,12 @@ import {
   delayHoursForAttempt,
   toneLine,
   nextAllowedSendTime,
+  followupBlockReason,
+  followupSendHours,
+  ACTIVE_APPOINTMENT_STATUSES,
+  type ContactAppointment,
+  type ContactFollowupState,
+  type FollowupBlockReason,
   type FollowupConfig,
   type FollowupTrigger,
 } from "@/lib/lead-followup-policy";
@@ -51,6 +57,7 @@ type FollowupContext = {
   config: FollowupConfig;
   aiEnabled: boolean;
   tz: string;
+  /** Janela de envio: horário do negócio (ou o da IA, se o negócio não tiver). */
   aiHours: RawHours;
   businessName: string;
 };
@@ -89,9 +96,10 @@ export async function loadFollowupContext(ownerId: string): Promise<FollowupCont
         ? (row.followup_optout_keywords as string[])
         : DEFAULT_OPTOUT,
     };
+    // A janela é o horário do negócio, então o fuso também é o do negócio.
     const rawTz =
-      (row.ai_timezone as string | null) ||
       (row.business_timezone as string | null) ||
+      (row.ai_timezone as string | null) ||
       "America/Sao_Paulo";
     let tz = "America/Sao_Paulo";
     try {
@@ -106,7 +114,7 @@ export async function loadFollowupContext(ownerId: string): Promise<FollowupCont
       config,
       aiEnabled: row.ai_enabled === true,
       tz,
-      aiHours: aiHoursRaw ?? bizHoursRaw,
+      aiHours: followupSendHours(bizHoursRaw, aiHoursRaw),
       businessName: (row.business_name as string | null) ?? "nosso estabelecimento",
     };
   } catch (e) {
@@ -182,6 +190,63 @@ async function setSequenceStatus(
     .eq("id", sequenceId);
 }
 
+// ── Estado do contato (agenda + humano) ─────────────────────
+
+/**
+ * Agendamentos ativos e dono da conversa. Falha FECHADA: se a consulta der
+ * erro, devolve um estado que bloqueia (melhor não mandar do que mandar
+ * "quer agendar?" para quem já está agendado).
+ */
+async function loadContactFollowupState(
+  ownerId: string,
+  contactId: string,
+): Promise<ContactFollowupState> {
+  const blocked: ContactFollowupState = {
+    assignedAgentId: "unknown",
+    kanbanColumn: null,
+    appointments: [],
+  };
+  try {
+    const { data: contact, error: cErr } = await supabaseAdmin
+      .from("contacts")
+      .select("assigned_agent_id,kanban_column")
+      .eq("id", contactId)
+      .eq("owner_user_id", ownerId)
+      .maybeSingle();
+    if (cErr || !contact) return blocked;
+    // Folga de 12h para trás: pega o que está acontecendo agora (ends_at no futuro).
+    const since = new Date(Date.now() - 12 * 3600_000).toISOString();
+    const { data: appts, error: aErr } = await supabaseAdmin
+      .from("appointments")
+      .select("starts_at,ends_at,status")
+      .eq("owner_user_id", ownerId)
+      .eq("contact_id", contactId)
+      .in("status", [...ACTIVE_APPOINTMENT_STATUSES])
+      .gte("starts_at", since)
+      .limit(20);
+    if (aErr) return blocked;
+    const c = contact as Record<string, unknown>;
+    return {
+      assignedAgentId: (c.assigned_agent_id as string | null) ?? null,
+      kanbanColumn: (c.kanban_column as string | null) ?? null,
+      appointments: (appts ?? []) as unknown as ContactAppointment[],
+    };
+  } catch (e) {
+    console.warn("[lead-followup] loadContactFollowupState falhou:", (e as Error)?.message ?? e);
+    return blocked;
+  }
+}
+
+async function contactBlockReason(
+  ownerId: string,
+  contactId: string,
+): Promise<FollowupBlockReason | null> {
+  const state = await loadContactFollowupState(ownerId, contactId);
+  const reason = followupBlockReason(state);
+  if (reason) console.log("[lead-followup] bloqueado", { contactId, reason });
+  return reason;
+}
+
 // ── Agendamento de tentativas ───────────────────────────────
 
 async function scheduleAttempt(args: {
@@ -207,6 +272,26 @@ async function scheduleAttempt(args: {
     payload: { mode: "attempt", sequence_id: sequenceId, attempt: attemptsMade + 1 },
   });
   if (error) console.warn("[lead-followup] agendar tentativa falhou:", error.message);
+}
+
+async function requeueAttempt(args: {
+  ownerId: string;
+  contactId: string;
+  channel: string | null;
+  sequenceId: string;
+  attempt: number;
+  when: Date;
+}): Promise<void> {
+  const { error } = await supabaseAdmin.from("message_jobs").insert({
+    workspace_owner_id: args.ownerId,
+    contact_id: args.contactId,
+    instance_name: instanceHint(args.ownerId, args.channel),
+    job_type: "lead_followup",
+    scheduled_at: args.when.toISOString(),
+    status: "pending",
+    payload: { mode: "attempt", sequence_id: args.sequenceId, attempt: args.attempt },
+  });
+  if (error) console.warn("[lead-followup] reprogramar tentativa falhou:", error.message);
 }
 
 // ── Sonda de silêncio (ghosted) ─────────────────────────────
@@ -281,6 +366,7 @@ async function runProbe(ownerId: string, contactId: string): Promise<void> {
   // Cliente respondeu → não está frio.
   if (c.last_direction === "inbound") return;
   if (await findActiveSequence(contactId)) return;
+  if (await contactBlockReason(ownerId, contactId)) return;
   await startFollowupSequence({ ownerId, contactId, trigger: "ghosted", firstDelayHours: 0 });
 }
 
@@ -392,6 +478,8 @@ export async function startFollowupSequence(args: {
   if (trigger === "no_show" && !ctx.config.onNoShow) return { started: false };
   if (!ctx.aiEnabled) return { started: false };
   if (await findActiveSequence(contactId)) return { started: false };
+  // Já tem horário marcado (inclusive no-show que já remarcou) ou está com humano.
+  if (await contactBlockReason(ownerId, contactId)) return { started: false };
 
   let intent: LeadIntent;
   if (trigger === "no_show") {
@@ -483,6 +571,7 @@ async function generateFollowupText(args: {
     args.trigger === "no_show"
       ? "Reconheça de forma acolhedora que ele não conseguiu vir e ofereça remarcar."
       : "Puxe o assunto de onde parou.",
+    "Antes de escrever, confira a lista AGENDAMENTOS DESTE CLIENTE: se ele já tiver horário marcado, NÃO ofereça agendar nem remarcar e não fale como se o horário não existisse.",
     "Não repita mensagens anteriores, não use blocos JSON, não agende nada automaticamente. Responda somente com a mensagem a enviar.",
   ].join("\n");
 
@@ -533,6 +622,33 @@ async function runAttempt(ownerId: string, contactId: string, sequenceId: string
   if (c.last_direction === "inbound") {
     await setSequenceStatus(sequenceId, "won");
     await moveOutOfFollowupColumn(ownerId, contactId);
+    return;
+  }
+  // Estado mudou desde que a sequência começou: agendou (venceu) ou um humano
+  // assumiu (a IA sai de cena). Em ambos, nada de mensagem proativa.
+  const block = await contactBlockReason(ownerId, contactId);
+  if (block === "upcoming_appointment") {
+    await setSequenceStatus(sequenceId, "won");
+    await moveOutOfFollowupColumn(ownerId, contactId);
+    return;
+  }
+  if (block === "human_handling") {
+    await setSequenceStatus(sequenceId, "stopped");
+    return;
+  }
+  // Job atrasado ou janela mudou: se agora está fora do horário, reprograma
+  // para a próxima janela em vez de mandar de madrugada. Não conta tentativa.
+  const now = new Date();
+  const allowedAt = nextAllowedSendTime(ctx.aiHours, ctx.tz, now, ctx.config.respectAiHours);
+  if (allowedAt.getTime() > now.getTime()) {
+    await requeueAttempt({
+      ownerId,
+      contactId,
+      channel: (c.channel as string | null) ?? null,
+      sequenceId,
+      attempt: seq.attempts_made + 1,
+      when: allowedAt,
+    });
     return;
   }
   if (!(await shouldRunAi(ownerId))) {

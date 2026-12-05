@@ -379,5 +379,12 @@ export async function sendMediaToContact(params: {
     quoted_preview: params.quoted?.preview ?? null,
   });
 
+  // Mídia mandada por atendente (ex.: PDF do orçamento): mesma regra do texto —
+  // tira da fila humana e o atendente assume a conversa se estiver sem dono.
+  if (params.sentBy) {
+    const { advanceKanbanOnOutbound } = await import("@/lib/kanban-contact.server");
+    await advanceKanbanOnOutbound(contact.id, "human", {}, params.sentBy);
+  }
+
   return { ok: true, externalId };
 }

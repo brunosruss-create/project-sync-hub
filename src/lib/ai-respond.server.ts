@@ -830,8 +830,10 @@ function buildBookingLayer(opts: {
       "═══ COMO CRIAR (APPOINTMENT_JSON) ═══",
       "Pré-requisitos antes da ETAPA 1: ITEM DO CATÁLOGO (nome EXATO de CONSULTAS ou do CATÁLOGO DE SERVIÇOS), DATA+HORA que esteja em Horários livres daquela pessoa (ou que caiba na Jornada impressa), PROFISSIONAL (se houver mais de um), e o NOME REAL de cada pessoa que será atendida. NÃO peça telefone — use o do WhatsApp.",
       "Consulta não é procedimento: se o cliente pediu avaliação/consulta/conhecer, use o nome da consulta no JSON. Se pediu um serviço, use o nome do serviço — não troque um pelo outro.",
+      "Só ofereça 'avaliação' ou 'consulta' se existir um item desse tipo no bloco CONSULTAS. Se não existir, NÃO invente avaliação: proponha agendar o próprio serviço escolhido, e use esse mesmo serviço na confirmação e no JSON. O que você ofereceu na ETAPA 1 tem que ser exatamente o que vai no JSON.",
       'REGRA CRÍTICA (o sistema REJEITA o agendamento se violada): client_name tem que ser o nome próprio da pessoa. Parentesco NÃO é nome — "Mãe do Bruno", "minha esposa", "filha da Ana", "meu filho" são todos REJEITADOS. Se o cliente só falou o parentesco, PERGUNTE ("Qual o nome da sua mãe?") ANTES de propor horário na ETAPA 1.',
-      `Formato para 1 agendamento (linha única, sem markdown, no FINAL da ETAPA 2): APPOINTMENT_JSON:{"service_name":"...","starts_at":"YYYY-MM-DDTHH:mm:00${tzOffset}","client_name":"...","client_phone":"...","professional_id":"..."}`,
+      `Formato para 1 agendamento (linha única, sem markdown, no FINAL da ETAPA 2): APPOINTMENT_JSON:{"service_id":"...","service_name":"...","starts_at":"YYYY-MM-DDTHH:mm:00${tzOffset}","client_name":"...","client_phone":"...","professional_id":"..."}`,
+      "service_id: copie o `[service_id:...]` EXATO do item escolhido em CONSULTAS ou no CATÁLOGO. service_name: o nome do item, igual ao catálogo. Se o item não mostra service_id, mande só o service_name.",
       `O campo starts_at usa o offset deste negócio (${tzOffset}) OU ISO sem offset (o sistema interpreta no fuso do negócio). Não use outro offset.`,
       "Formato para MÚLTIPLOS agendamentos no mesmo turno (ex.: cliente pede um pra ele e um pra um familiar): use o MESMO marcador uma única vez, seguido de um array — APPOINTMENT_JSON:[{...},{...}]. Cada item leva seu próprio client_name.",
       "- Se o cliente pedir agendamento para outra pessoa e ainda não disse o nome real dela, PERGUNTE o nome antes de avançar para a ETAPA 1. NÃO peça telefone da outra pessoa.",
@@ -1453,7 +1455,11 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     const friendlyReason = (
       action: "create" | "reschedule" | "cancel",
       reason?: string,
-      ctx?: { professional_name?: string | null; working_hours_hint?: string },
+      ctx?: {
+        professional_name?: string | null;
+        working_hours_hint?: string;
+        service_candidates?: string[];
+      },
     ): string => {
       // Aceita reasons prefixadas pelo reschedule (ex.: "create:slot_taken", "cancel:appointment_not_found").
       const bare = reason?.includes(":") ? reason.split(":").slice(1).join(":") : reason;
@@ -1480,9 +1486,17 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
         case "appointment_not_found":
         case "already_cancelled":
           return "Esse agendamento não está mais ativo no sistema. Quer marcar um novo?";
+        case "service_ambiguous": {
+          const opts = ctx?.service_candidates ?? [];
+          if (opts.length >= 2) {
+            const lista = `${opts.slice(0, -1).join(", ")} ou ${opts[opts.length - 1]}`;
+            return `Só pra eu registrar certinho: é ${lista}?`;
+          }
+          return "Só pra eu registrar certinho: qual serviço exatamente você quer agendar?";
+        }
         case "service_not_found":
         case "service_missing":
-          return "Não consegui localizar esse serviço no nosso catálogo. Pode confirmar o nome?";
+          return "Só pra eu registrar certinho: qual serviço exatamente você quer agendar?";
         case "missing_phone":
         case "contact_create_failed":
           return "Tive um problema ao registrar seus dados. Pode me confirmar seu nome, por favor?";

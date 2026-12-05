@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkAwayReply } from "@/lib/away-message.server";
 import { onInboundFollowup } from "@/lib/lead-followup.server";
+import { debouncedScheduledAt } from "@/lib/ai-reply-burst.server";
 import { phoneFromJid } from "@/lib/phone";
 import { captureException } from "@/lib/sentry.server";
 import { downloadZernioMedia, persistZernioContactAvatar, sendZernioToContact } from "@/lib/zernio.server";
@@ -588,6 +589,8 @@ export const Route = createFileRoute("/api/public/zernio")({
                 contact_id: contact.id,
                 instance_name: `zernio:${channel}`,
                 payload: jobPayload,
+                // Espera curta para juntar rajada de mensagens numa resposta só.
+                scheduled_at: debouncedScheduledAt(),
               });
               if (jobErr) {
                 console.error("[zernio webhook] falha ao enfileirar job de IA:", jobErr.message);

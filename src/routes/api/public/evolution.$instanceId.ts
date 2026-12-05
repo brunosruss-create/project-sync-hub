@@ -15,6 +15,7 @@ import { parseCsatRating } from "@/lib/csat";
 import { phoneFromJid } from "@/lib/phone";
 import { checkAwayReply } from "@/lib/away-message.server";
 import { onInboundFollowup } from "@/lib/lead-followup.server";
+import { debouncedScheduledAt } from "@/lib/ai-reply-burst.server";
 import { enqueueQrHistoryImport } from "@/lib/evolution-history.server";
 import {
   findReusableContact,
@@ -636,6 +637,8 @@ export const Route = createFileRoute("/api/public/evolution/$instanceId")({
                     contact_id: contactId,
                     instance_name: row.instance_name,
                     payload: jobPayload,
+                    // Espera curta para juntar rajada de mensagens numa resposta só.
+                    scheduled_at: debouncedScheduledAt(),
                   });
                   if (jobErr) {
                     console.error("[evolution] falha ao enfileirar job de IA:", jobErr.message);
