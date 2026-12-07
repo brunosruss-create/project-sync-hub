@@ -72,6 +72,7 @@ import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
 import { KanbanStageBadge } from "./kanban-stage-badge";
 import { AppointmentOutcomeBar } from "./appointment-outcome-bar";
 import { FollowupSuggestionBar } from "./followup-suggestion-bar";
+import { LeadStatusControl, LeadSuggestionBar } from "./lead-status";
 import { useLocale } from "@/i18n/locale-provider";
 import { useServiceCategories } from "@/features/services/categories-modal";
 import { searchServices } from "@/lib/service-match";
@@ -964,6 +965,10 @@ export function ConversationPanel({
                   )}
                 </div>
               </div>
+              <LeadStatusControl
+                contact={contact}
+                onUpdate={(patch) => onContactUpdate?.(contact.id, patch)}
+              />
               <KanbanStageBadge
                 contact={contact}
                 onMoved={(column) => onContactUpdate?.(contact.id, { kanban_column: column })}
@@ -1332,6 +1337,12 @@ export function ConversationPanel({
 
                 {/* Painel de agendamentos pendentes. Some quando não há nada. */}
                 <ScheduledList contactId={contact.id} />
+
+                {/* Qualificação: sugestão da IA / pedido de não contato. */}
+                <LeadSuggestionBar
+                  contact={contact}
+                  onUpdate={(patch) => onContactUpdate?.(contact.id, patch)}
+                />
 
                 {/* Follow-up assistido: sugestão da IA para o atendente. */}
                 <FollowupSuggestionBar

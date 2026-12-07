@@ -206,6 +206,13 @@ export const getWorkspaceAiConfig = createServerFn({ method: "POST" })
       )
       .eq("id", context.userId)
       .maybeSingle();
+    // Critérios de qualificação do lead (migration 20261207120000) — query
+    // própria pelo mesmo motivo: coluna ausente não pode apagar o resto.
+    const { data: leadCriteriaRow } = await supabaseAdmin
+      .from("profiles")
+      .select("followup_qualified_criteria,followup_disqualified_criteria")
+      .eq("id", context.userId)
+      .maybeSingle();
     let segment: {
       id: string;
       name: string;
@@ -226,6 +233,7 @@ export const getWorkspaceAiConfig = createServerFn({ method: "POST" })
         ? {
             ...data,
             ...(followupRow ?? {}),
+            ...(leadCriteriaRow ?? {}),
             ai_out_of_hours_enabled: readOutOfHoursEnabled(
               data,
               outOfHoursToggle?.ai_out_of_hours_enabled,
@@ -278,6 +286,8 @@ export const updateWorkspaceAiConfig = createServerFn({ method: "POST" })
         followup_respect_ai_hours: z.boolean().optional(),
         followup_intervals_hours: z.array(z.number().int().min(1).max(336)).max(5).optional(),
         followup_optout_keywords: z.array(z.string().max(40)).max(40).optional(),
+        followup_qualified_criteria: z.string().max(1000).nullable().optional(),
+        followup_disqualified_criteria: z.string().max(1000).nullable().optional(),
       })
       .parse(input),
   )
@@ -293,7 +303,16 @@ export const updateWorkspaceAiConfig = createServerFn({ method: "POST" })
         data.ai_out_of_hours_enabled,
       );
     }
-    const { error } = await supabaseAdmin.from("profiles").update(payload).eq("id", context.userId);
+    let { error } = await supabaseAdmin.from("profiles").update(payload).eq("id", context.userId);
+    if (error && /followup_(dis)?qualified_criteria/.test(error.message)) {
+      // Migration de qualificação ainda não aplicada: salva o resto.
+      const {
+        followup_qualified_criteria: _q,
+        followup_disqualified_criteria: _d,
+        ...rest
+      } = payload as Record<string, unknown>;
+      ({ error } = await supabaseAdmin.from("profiles").update(rest).eq("id", context.userId));
+    }
     if (error && "ai_out_of_hours_enabled" in payload) {
       // Coluna nao existe no banco -> grava apenas no JSON.
       const { ai_out_of_hours_enabled: _omit, ...fallbackData } = payload;

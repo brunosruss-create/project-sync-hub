@@ -19,6 +19,7 @@ import {
 import {
   extractAppointmentPayloads,
   extractJsonBlocks,
+  extractLeadSuggestion,
   stripProtocolBlocks,
 } from "@/lib/appointment-json";
 import { defaultMessageText } from "@/lib/message-defaults-i18n";
@@ -949,6 +950,26 @@ function buildContactAppointmentsLayer(
   return lines.join("\n");
 }
 
+/**
+ * Camada de sugestão de qualificação. A IA observa a conversa e, quando há
+ * sinal CLARO, deixa um LEAD_JSON no fim da resposta — o vendedor vê a
+ * sugestão e decide. Nunca é dito ao cliente.
+ */
+function buildLeadSuggestionLayer(qualifiedCriteria: string, disqualifiedCriteria: string): string {
+  return [
+    "═══ AVALIAÇÃO DO LEAD (interno, o cliente NUNCA vê) ═══",
+    "Você ajuda o vendedor a qualificar leads. Quando a conversa der um sinal CLARO, acrescente no FINAL da resposta, em linha própria:",
+    'LEAD_JSON:{"suggestion":"qualified","reason":"motivo curto"}  ou  LEAD_JSON:{"suggestion":"disqualified","reason":"motivo curto"}',
+    qualifiedCriteria.trim()
+      ? `Qualificado para este negócio: ${qualifiedCriteria.trim()}`
+      : "Qualificado: demonstrou interesse real (disse o que precisa, pediu preço, prazo ou horário).",
+    disqualifiedCriteria.trim()
+      ? `Desqualificado para este negócio: ${disqualifiedCriteria.trim()}`
+      : "Desqualificado: procura algo que o negócio não faz, está fora da área atendida, é spam/número errado ou disse que não tem interesse.",
+    "Na dúvida, NÃO emita. Emita no máximo uma vez por resposta. É só uma sugestão: quem decide é o vendedor. Nunca mencione isso ao cliente.",
+  ].join("\n");
+}
+
 export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
   const data = {
     conversation_history: [],
@@ -1252,6 +1273,27 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
       client_name: r.client_name ?? null,
     }));
   }
+  // ===== QUALIFICAÇÃO DO LEAD: a IA só SUGERE (o vendedor decide) =====
+  // Só enquanto ninguém decidiu (status "new"). Sem coluna (migration
+  // pendente) ou em preview/fixture: camada desligada.
+  let leadStatusNow: string | null = null;
+  if (!fixture && !data.preview && data.contact_id) {
+    const { data: leadRow, error: leadErr } = await supabaseAdmin
+      .from("contacts")
+      .select("lead_status")
+      .eq("id", data.contact_id)
+      .eq("owner_user_id", data.workspace_owner_id)
+      .maybeSingle();
+    if (!leadErr) leadStatusNow = (leadRow as { lead_status?: string } | null)?.lead_status ?? null;
+  }
+  const leadLayer =
+    leadStatusNow === "new" && !data.proactive
+      ? buildLeadSuggestionLayer(
+          String((profile as Record<string, unknown>).followup_qualified_criteria ?? ""),
+          String((profile as Record<string, unknown>).followup_disqualified_criteria ?? ""),
+        )
+      : null;
+
   const contactApptsLayer =
     fixture || data.contact_id
       ? buildContactAppointmentsLayer(contactAppts, tz, ownerI18n.chatLocale)
@@ -1353,6 +1395,7 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     servicesLayer,
     servicePhotosLayer,
     bookingLayer,
+    leadLayer,
   ]
     .filter(Boolean)
     .join("\n\n---\n\n");
@@ -1425,6 +1468,24 @@ export async function runAiResponse(input: AiRunInput): Promise<AiRunResult> {
     if (!data.proactive) {
       handoff = parseHandoff(text);
       if (handoff.found) text = handoff.cleanedText;
+    }
+
+    // LEAD_JSON (sugestão de qualificação) sai do texto em qualquer posição,
+    // sem levar junto os outros marcadores. Só vira sugestão — nunca status.
+    {
+      const lead = extractLeadSuggestion(text);
+      if (lead.found) {
+        text = lead.cleanedText;
+        if (lead.suggestion && leadLayer && data.contact_id && !data.preview) {
+          const { recordLeadSuggestionFromChat } = await import("@/lib/lead-followup.server");
+          await recordLeadSuggestionFromChat({
+            ownerId: data.workspace_owner_id,
+            contactId: data.contact_id,
+            suggestion: lead.suggestion,
+            reason: lead.reason,
+          });
+        }
+      }
     }
 
     // Trava anti-prematuro: se a IA ainda está pedindo confirmação NO MESMO

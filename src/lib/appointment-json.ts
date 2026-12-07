@@ -72,3 +72,36 @@ export function extractJsonBlocks(
 export function extractAppointmentPayloads(text: string): AppointmentBatchExtraction | null {
   return extractJsonBlocks(text, "APPOINTMENT_JSON:");
 }
+
+/**
+ * Extrai a sugestão de qualificação (LEAD_JSON) de QUALQUER posição do texto,
+ * removendo só aquele trecho — diferente de extractJsonBlocks, que corta do
+ * marcador até o fim e levaria junto um APPOINTMENT_JSON que viesse depois.
+ */
+export function extractLeadSuggestion(text: string): {
+  found: boolean;
+  cleanedText: string;
+  suggestion: "qualified" | "disqualified" | null;
+  reason: string;
+} {
+  const re = /\s*LEAD_JSON:\s*(\{[^{}]*\})/g;
+  let suggestion: "qualified" | "disqualified" | null = null;
+  let reason = "";
+  let found = false;
+  const cleanedText = text
+    .replace(re, (_m, json: string) => {
+      found = true;
+      try {
+        const p = JSON.parse(json) as { suggestion?: unknown; reason?: unknown };
+        if (p.suggestion === "qualified" || p.suggestion === "disqualified") {
+          suggestion = p.suggestion;
+          reason = typeof p.reason === "string" ? p.reason.trim() : "";
+        }
+      } catch {
+        // JSON quebrado: só remove do texto.
+      }
+      return "";
+    })
+    .trim();
+  return { found, cleanedText, suggestion, reason };
+}

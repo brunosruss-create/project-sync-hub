@@ -7,6 +7,9 @@ import {
   clampInt,
   nextAllowedSendTime,
   followupDecision,
+  maxAttemptsForLead,
+  parseLeadStatus,
+  shouldSkipLightAttempt,
   followupSendHours,
   DISABLED_CONFIG,
   DEFAULT_INTERVALS_HOURS,
@@ -220,5 +223,54 @@ describe("followupSendHours", () => {
       true,
     );
     expect(out.toISOString()).toBe("2026-12-05T11:27:00.000Z"); // sáb 08:27 (passo de 30 min)
+  });
+});
+
+describe("qualificação do lead × follow-up", () => {
+  const now = new Date("2026-12-07T12:00:00Z");
+  const base = { assignedAgentId: null, kanbanColumn: "in_progress", appointments: [] };
+
+  it("desqualificado não recebe follow-up", () => {
+    expect(followupDecision({ ...base, leadStatus: "disqualified" }, now)).toEqual({
+      kind: "blocked",
+      reason: "disqualified",
+    });
+  });
+
+  it("pedido para parar bloqueia qualquer gatilho, inclusive no-show", () => {
+    const st = { ...base, leadStatus: "qualified" as const, optedOut: true };
+    expect(followupDecision(st, now, "ghosted")).toEqual({ kind: "blocked", reason: "opted_out" });
+    expect(followupDecision(st, now, "no_show")).toEqual({ kind: "blocked", reason: "opted_out" });
+  });
+
+  it("cliente não recebe follow-up de venda, mas recebe o de falta (no-show)", () => {
+    const st = { ...base, leadStatus: "customer" as const };
+    expect(followupDecision(st, now, "ghosted")).toEqual({ kind: "blocked", reason: "customer" });
+    expect(followupDecision(st, now, "no_show")).toEqual({ kind: "auto" });
+  });
+
+  it("novo e qualificado seguem (auto)", () => {
+    expect(followupDecision({ ...base, leadStatus: "new" }, now)).toEqual({ kind: "auto" });
+    expect(followupDecision({ ...base, leadStatus: "qualified" }, now)).toEqual({ kind: "auto" });
+  });
+
+  it("tentativas: qualificado = cadência; novo = 1; no-show = cadência", () => {
+    expect(maxAttemptsForLead("qualified", 3)).toBe(3);
+    expect(maxAttemptsForLead("new", 3)).toBe(1);
+    expect(maxAttemptsForLead(undefined, 3)).toBe(1);
+    expect(maxAttemptsForLead("new", 3, "no_show")).toBe(3);
+  });
+
+  it("IA só pula a tentativa leve de lead NOVO em caso óbvio", () => {
+    expect(shouldSkipLightAttempt("new", { junk: true })).toBe(true);
+    expect(shouldSkipLightAttempt("new", { junk: false })).toBe(false);
+    // vendedor qualificou → a IA nunca barra
+    expect(shouldSkipLightAttempt("qualified", { junk: true })).toBe(false);
+  });
+
+  it("parseLeadStatus: desconhecido vira novo", () => {
+    expect(parseLeadStatus("qualified")).toBe("qualified");
+    expect(parseLeadStatus("xyz")).toBe("new");
+    expect(parseLeadStatus(null)).toBe("new");
   });
 });

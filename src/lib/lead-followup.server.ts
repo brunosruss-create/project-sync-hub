@@ -39,6 +39,10 @@ import {
   toneLine,
   nextAllowedSendTime,
   followupDecision,
+  maxAttemptsForLead,
+  parseLeadStatus,
+  shouldSkipLightAttempt,
+  type LeadStatus,
   followupSendHours,
   ACTIVE_APPOINTMENT_STATUSES,
   type ContactAppointment,
@@ -209,7 +213,7 @@ async function loadContactFollowupState(
   try {
     const { data: contact, error: cErr } = await supabaseAdmin
       .from("contacts")
-      .select("assigned_agent_id,kanban_column")
+      .select("assigned_agent_id,kanban_column,lead_status,followup_opted_out_at")
       .eq("id", contactId)
       .eq("owner_user_id", ownerId)
       .maybeSingle();
@@ -230,6 +234,8 @@ async function loadContactFollowupState(
       assignedAgentId: (c.assigned_agent_id as string | null) ?? null,
       kanbanColumn: (c.kanban_column as string | null) ?? null,
       appointments: (appts ?? []) as unknown as ContactAppointment[],
+      leadStatus: parseLeadStatus(c.lead_status),
+      optedOut: !!c.followup_opted_out_at,
     };
   } catch (e) {
     console.warn("[lead-followup] loadContactFollowupState falhou:", (e as Error)?.message ?? e);
@@ -237,9 +243,13 @@ async function loadContactFollowupState(
   }
 }
 
-async function contactDecision(ownerId: string, contactId: string): Promise<FollowupDecision> {
+async function contactDecision(
+  ownerId: string,
+  contactId: string,
+  trigger: FollowupTrigger = "ghosted",
+): Promise<FollowupDecision> {
   const state = await loadContactFollowupState(ownerId, contactId);
-  const decision = followupDecision(state);
+  const decision = followupDecision(state, new Date(), trigger);
   if (decision.kind === "blocked") {
     console.log("[lead-followup] bloqueado", { contactId, reason: decision.reason });
   }
@@ -381,8 +391,9 @@ const INTENT_SCHEMA = {
     intent: { type: "STRING", enum: ["high", "medium", "low", "none"] },
     reason: { type: "STRING" },
     angle: { type: "STRING" },
+    junk: { type: "BOOLEAN" },
   },
-  required: ["qualified", "intent", "reason", "angle"],
+  required: ["qualified", "intent", "reason", "angle", "junk"],
 };
 
 export type LeadIntent = {
@@ -390,7 +401,26 @@ export type LeadIntent = {
   intent: "high" | "medium" | "low" | "none";
   reason: string;
   angle: string;
+  /** Caso óbvio para NÃO mandar nem a tentativa leve (spam, número errado…). */
+  junk?: boolean;
 };
+
+/** Critérios de qualificação escritos pela empresa (configurações da IA). */
+async function loadLeadCriteria(
+  ownerId: string,
+): Promise<{ qualified: string; disqualified: string }> {
+  const { data, error } = await supabaseAdmin
+    .from("profiles")
+    .select("followup_qualified_criteria,followup_disqualified_criteria")
+    .eq("id", ownerId)
+    .maybeSingle();
+  if (error || !data) return { qualified: "", disqualified: "" };
+  const r = data as Record<string, unknown>;
+  return {
+    qualified: String(r.followup_qualified_criteria ?? "").trim(),
+    disqualified: String(r.followup_disqualified_criteria ?? "").trim(),
+  };
+}
 
 /**
  * Decide se vale perseguir este lead. Fecha a favor de NÃO perseguir: qualquer
@@ -405,6 +435,7 @@ export async function classifyLeadIntent(ownerId: string, contactId: string): Pr
     const transcript = conversation_history
       .map((m) => `${m.role === "user" ? "Cliente" : "Atendente"}: ${m.content}`)
       .join("\n");
+    const criteria = await loadLeadCriteria(ownerId);
     const prompt = [
       "Você é um analista de vendas. Abaixo está a conversa entre o atendente de um negócio e um possível cliente pelo WhatsApp/Instagram/Facebook.",
       aiSummary ? `Resumo do histórico antigo: ${aiSummary}` : "",
@@ -415,7 +446,13 @@ export async function classifyLeadIntent(ownerId: string, contactId: string): Pr
       "Decida se este é um LEAD com interesse REAL de compra/agendamento que vale a pena reengajar (ele demonstrou intenção e sumiu), ou se NÃO vale perseguir.",
       "NÃO qualifique (qualified=false) se for: alguém só tirando uma dúvida rápida sem intenção de fechar, cliente já atendido pedindo suporte, número errado, spam, curioso, ou quem pediu para não ser contatado.",
       "Qualifique (qualified=true) apenas com interesse claro (intent high ou medium): pediu preço, perguntou horário, quis agendar, demonstrou desejo do serviço.",
+      criteria.qualified ? `Para ESTE negócio, lead qualificado é: ${criteria.qualified}` : "",
+      criteria.disqualified
+        ? `Para ESTE negócio, NÃO é lead (desqualifica): ${criteria.disqualified}`
+        : "",
       "intent: high = quase fechando; medium = interesse claro mas indeciso; low = curiosidade; none = sem interesse.",
+      "junk=true SOMENTE em caso óbvio de que nem uma mensagem leve de retomada faz sentido: spam, número errado, mensagem sem sentido, golpe, ou o cliente pediu para não ser contatado. Na dúvida, junk=false.",
+      "reason: em uma frase curta e objetiva, o motivo da avaliação (será mostrado ao vendedor).",
       "angle: em uma frase curta, o gancho para retomar (ex.: 'interessada no clareamento, travou no preço'). Vazio se não qualificado.",
       "Responda apenas o JSON.",
     ]
@@ -450,6 +487,7 @@ export async function classifyLeadIntent(ownerId: string, contactId: string): Pr
       intent,
       reason: String(parsed.reason ?? ""),
       angle: String(parsed.angle ?? ""),
+      junk: parsed.junk === true,
     };
   } catch (e) {
     console.warn("[lead-followup] classifyLeadIntent falhou:", (e as Error)?.message ?? e);
@@ -469,6 +507,8 @@ export async function startFollowupSequence(args: {
   trigger: FollowupTrigger;
   appointmentId?: string | null;
   firstDelayHours?: number;
+  /** Vendedor mandou "enviar mesmo assim": ignora o filtro da IA. */
+  force?: boolean;
 }): Promise<{ started: boolean }> {
   const { ownerId, contactId, trigger, appointmentId } = args;
   const ctx = await loadFollowupContext(ownerId);
@@ -477,8 +517,14 @@ export async function startFollowupSequence(args: {
   if (trigger === "no_show" && !ctx.config.onNoShow) return { started: false };
   if (!ctx.aiEnabled) return { started: false };
   if (await findActiveSequence(contactId)) return { started: false };
-  // Já tem horário marcado (inclusive no-show que já remarcou) ou está com humano.
-  if ((await contactDecision(ownerId, contactId)).kind === "blocked") return { started: false };
+  // Status do lead, pedido para parar, horário marcado ou fila humana.
+  const state = await loadContactFollowupState(ownerId, contactId);
+  const decision = followupDecision(state, new Date(), trigger);
+  if (decision.kind === "blocked") {
+    console.log("[lead-followup] não inicia", { contactId, reason: decision.reason });
+    return { started: false };
+  }
+  const leadStatus = state.leadStatus ?? "new";
 
   let intent: LeadIntent;
   if (trigger === "no_show") {
@@ -489,9 +535,14 @@ export async function startFollowupSequence(args: {
       angle: "faltou ao horário agendado e pode querer remarcar",
     };
   } else {
+    // A IA avalia a conversa: vira SUGESTÃO para o vendedor (nunca muda o
+    // status) e dá o gancho da mensagem. Só barra a tentativa leve de lead
+    // novo em caso óbvio — e avisa (lead_suggestion_skipped).
     intent = await classifyLeadIntent(ownerId, contactId);
+    const skip = !args.force && shouldSkipLightAttempt(leadStatus, intent);
+    await recordLeadSuggestion(ownerId, contactId, leadStatus, intent, skip);
+    if (skip) return { started: false };
   }
-  if (!intent.qualified) return { started: false };
 
   const { data: created, error } = await supabaseAdmin
     .from("lead_followup_sequences")
@@ -501,7 +552,7 @@ export async function startFollowupSequence(args: {
       trigger,
       status: "active",
       attempts_made: 0,
-      max_attempts: ctx.config.maxAttempts,
+      max_attempts: maxAttemptsForLead(leadStatus, ctx.config.maxAttempts, trigger),
       intent: intent.intent,
       angle: intent.angle,
       appointment_id: appointmentId ?? null,
@@ -632,9 +683,9 @@ async function runAttempt(ownerId: string, contactId: string, sequenceId: string
   }
   // Estado mudou desde que a sequência começou: agendou (venceu) ou voltou
   // para a fila humana (para). Com responsável, vira sugestão (abaixo).
-  const decision = await contactDecision(ownerId, contactId);
+  const decision = await contactDecision(ownerId, contactId, seq.trigger);
   if (decision.kind === "blocked") {
-    if (decision.reason === "upcoming_appointment") {
+    if (decision.reason === "upcoming_appointment" || decision.reason === "customer") {
       await setSequenceStatus(sequenceId, "won");
       await moveOutOfFollowupColumn(ownerId, contactId);
     } else {
@@ -897,6 +948,154 @@ export async function dismissFollowupSuggestion(args: {
   return { ok: (data ?? []).length > 0 };
 }
 
+// ── Qualificação do lead (vendedor decide, IA sugere) ───────
+
+/**
+ * Grava a sugestão da IA no contato — só enquanto ninguém decidiu (status
+ * "new"). Nunca muda o status. Caso óbvio → sugere desqualificar e marca se a
+ * tentativa leve foi pulada; interesse claro → sugere qualificar.
+ */
+async function recordLeadSuggestion(
+  ownerId: string,
+  contactId: string,
+  leadStatus: LeadStatus,
+  intent: LeadIntent,
+  skipped: boolean,
+): Promise<void> {
+  if (leadStatus !== "new") return;
+  let suggestion: "qualified" | "disqualified" | null = null;
+  if (intent.junk || intent.intent === "none") suggestion = "disqualified";
+  else if (intent.qualified) suggestion = "qualified";
+  if (!suggestion && !skipped) return;
+  const { error } = await supabaseAdmin
+    .from("contacts")
+    .update({
+      lead_suggestion: suggestion,
+      lead_suggestion_reason: (intent.reason || intent.angle || "").slice(0, 300) || null,
+      lead_suggestion_at: new Date().toISOString(),
+      lead_suggestion_skipped: skipped,
+    })
+    .eq("id", contactId)
+    .eq("owner_user_id", ownerId)
+    .eq("lead_status", "new");
+  if (error) console.warn("[lead] gravar sugestão falhou:", error.message);
+}
+
+/**
+ * Sugestão vinda da própria resposta da IA na conversa (LEAD_JSON). Mesma
+ * regra: só grava enquanto o status é "new"; nunca decide.
+ */
+export async function recordLeadSuggestionFromChat(args: {
+  ownerId: string;
+  contactId: string;
+  suggestion: "qualified" | "disqualified";
+  reason: string;
+}): Promise<void> {
+  try {
+    const { error } = await supabaseAdmin
+      .from("contacts")
+      .update({
+        lead_suggestion: args.suggestion,
+        lead_suggestion_reason: args.reason.slice(0, 300) || null,
+        lead_suggestion_at: new Date().toISOString(),
+        lead_suggestion_skipped: false,
+      })
+      .eq("id", args.contactId)
+      .eq("owner_user_id", args.ownerId)
+      .eq("lead_status", "new");
+    if (error) console.warn("[lead] sugestão da conversa falhou:", error.message);
+  } catch (e) {
+    console.warn("[lead] sugestão da conversa falhou:", (e as Error)?.message ?? e);
+  }
+}
+
+/**
+ * Vendedor marca o status. Desqualificar encerra na hora qualquer follow-up
+ * em andamento. Qualificar/voltar para novo não dispara nada sozinho — a
+ * sonda de silêncio segue normal. "customer" é automático (trigger no banco).
+ */
+export async function setLeadStatus(args: {
+  ownerId: string;
+  contactId: string;
+  userId: string;
+  status: "new" | "qualified" | "disqualified";
+  reason?: string | null;
+}): Promise<{ ok: boolean }> {
+  const { data, error } = await supabaseAdmin
+    .from("contacts")
+    .update({
+      lead_status: args.status,
+      lead_status_reason: args.reason?.trim() ? args.reason.trim().slice(0, 300) : null,
+      lead_status_source: "human",
+      lead_status_by: args.userId,
+      lead_status_at: new Date().toISOString(),
+      lead_suggestion: null,
+      lead_suggestion_reason: null,
+      lead_suggestion_skipped: false,
+    })
+    .eq("id", args.contactId)
+    .eq("owner_user_id", args.ownerId)
+    .select("id");
+  if (error || !data?.length) {
+    if (error) console.warn("[lead] setLeadStatus falhou:", error.message);
+    return { ok: false };
+  }
+  if (args.status === "disqualified") {
+    await supabaseAdmin
+      .from("lead_followup_sequences")
+      .update({ status: "stopped", updated_at: new Date().toISOString() })
+      .eq("contact_id", args.contactId)
+      .eq("owner_user_id", args.ownerId)
+      .eq("status", "active");
+    await cancelPendingFollowupJobs(args.contactId);
+    await moveOutOfFollowupColumn(args.ownerId, args.contactId);
+  }
+  return { ok: true };
+}
+
+/**
+ * Vendedor ignorou a sugestão da IA. Se a IA tinha pulado a tentativa leve e
+ * o vendedor pediu "enviar mesmo assim", começa a sequência sem o filtro.
+ */
+export async function dismissLeadSuggestion(args: {
+  ownerId: string;
+  contactId: string;
+  sendAttempt?: boolean;
+}): Promise<{ ok: boolean; started?: boolean }> {
+  const { error } = await supabaseAdmin
+    .from("contacts")
+    .update({
+      lead_suggestion: null,
+      lead_suggestion_reason: null,
+      lead_suggestion_skipped: false,
+    })
+    .eq("id", args.contactId)
+    .eq("owner_user_id", args.ownerId);
+  if (error) return { ok: false };
+  if (!args.sendAttempt) return { ok: true };
+  const r = await startFollowupSequence({
+    ownerId: args.ownerId,
+    contactId: args.contactId,
+    trigger: "ghosted",
+    firstDelayHours: 0,
+    force: true,
+  });
+  return { ok: true, started: r.started };
+}
+
+/** Desfaz o "pediu para não ser contatado" (falso positivo da palavra-chave). */
+export async function reactivateFollowup(args: {
+  ownerId: string;
+  contactId: string;
+}): Promise<{ ok: boolean }> {
+  const { error } = await supabaseAdmin
+    .from("contacts")
+    .update({ followup_opted_out_at: null, followup_optout_text: null })
+    .eq("id", args.contactId)
+    .eq("owner_user_id", args.ownerId);
+  return { ok: !error };
+}
+
 // ── Entradas públicas ───────────────────────────────────────
 
 export type LeadFollowupJobPayload = {
@@ -940,6 +1139,18 @@ export async function onInboundFollowup(args: {
     const ctx = await loadFollowupContext(args.ownerId);
     const optedOut = isOptOut(args.text, ctx.config.optoutKeywords);
     await setSequenceStatus(seq.id, optedOut ? "stopped" : "won");
+    if (optedOut) {
+      // Grava no contato: o follow-up não recomeça na próxima vez que ele
+      // sumir. O vendedor vê o aviso e pode reativar (falso positivo).
+      await supabaseAdmin
+        .from("contacts")
+        .update({
+          followup_opted_out_at: new Date().toISOString(),
+          followup_optout_text: (args.text ?? "").slice(0, 300),
+        })
+        .eq("id", args.contactId)
+        .eq("owner_user_id", args.ownerId);
+    }
     await moveOutOfFollowupColumn(args.ownerId, args.contactId);
   } catch (e) {
     console.warn("[lead-followup] onInboundFollowup falhou:", (e as Error)?.message ?? e);
