@@ -43,6 +43,15 @@ export const CONTACT_COLUMNS = [
   "neighborhood",
   "city",
   "state_uf",
+  // Qualificação — supabase/manual/20261207120000_lead_qualification.sql
+  "lead_status",
+  "lead_status_reason",
+  "lead_status_source",
+  "lead_suggestion",
+  "lead_suggestion_reason",
+  "lead_suggestion_skipped",
+  "followup_opted_out_at",
+  "followup_optout_text",
 ].join(",");
 
 /**
@@ -88,6 +97,14 @@ const OPTIONAL_COLUMNS = [
   "neighborhood",
   "city",
   "state_uf",
+  "lead_status",
+  "lead_status_reason",
+  "lead_status_source",
+  "lead_suggestion",
+  "lead_suggestion_reason",
+  "lead_suggestion_skipped",
+  "followup_opted_out_at",
+  "followup_optout_text",
 ];
 
 /**
@@ -144,6 +161,25 @@ export function mapContactRow(r: any): ContactCard {
     neighborhood: r.neighborhood ?? null,
     city: r.city ?? null,
     state_uf: r.state_uf ?? null,
+    lead_status:
+      r.lead_status === "qualified" ||
+      r.lead_status === "disqualified" ||
+      r.lead_status === "customer"
+        ? r.lead_status
+        : "new",
+    lead_status_reason: r.lead_status_reason ?? null,
+    lead_status_source:
+      r.lead_status_source === "human" || r.lead_status_source === "system"
+        ? r.lead_status_source
+        : null,
+    lead_suggestion:
+      r.lead_suggestion === "qualified" || r.lead_suggestion === "disqualified"
+        ? r.lead_suggestion
+        : null,
+    lead_suggestion_reason: r.lead_suggestion_reason ?? null,
+    lead_suggestion_skipped: !!r.lead_suggestion_skipped,
+    followup_opted_out_at: r.followup_opted_out_at ?? null,
+    followup_optout_text: r.followup_optout_text ?? null,
   };
 }
 

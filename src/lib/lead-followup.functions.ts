@@ -56,3 +56,67 @@ export const dismissFollowupSuggestionFn = createServerFn({ method: "POST" })
     const { dismissFollowupSuggestion } = await import("@/lib/lead-followup.server");
     return dismissFollowupSuggestion({ ownerId: owner, contactId: data.contactId });
   });
+
+async function workspaceOwner(context: {
+  supabase: { rpc: (fn: string) => PromiseLike<{ data: unknown }> };
+  userId: string;
+}): Promise<string> {
+  const { data } = await context.supabase.rpc("get_my_workspace_owner");
+  return (data as string | null) ?? context.userId;
+}
+
+/**
+ * Qualificação do lead pelo vendedor (botões na conversa). A IA nunca chama
+ * isto: ela só grava sugestão. Desqualificar exige motivo.
+ */
+export const setLeadStatusFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        contactId: z.string().uuid(),
+        status: z.enum(["new", "qualified", "disqualified"]),
+        reason: z.string().max(300).optional().nullable(),
+      })
+      .refine((v) => v.status !== "disqualified" || !!v.reason?.trim(), {
+        message: "Motivo obrigatório para desqualificar",
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: boolean }> => {
+    const owner = await workspaceOwner(context);
+    const { setLeadStatus } = await import("@/lib/lead-followup.server");
+    return setLeadStatus({
+      ownerId: owner,
+      contactId: data.contactId,
+      userId: context.userId,
+      status: data.status,
+      reason: data.reason ?? null,
+    });
+  });
+
+/** Vendedor ignorou a sugestão da IA (opcionalmente: enviar a tentativa mesmo assim). */
+export const dismissLeadSuggestionFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ contactId: z.string().uuid(), sendAttempt: z.boolean().optional() }).parse(input),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: boolean; started?: boolean }> => {
+    const owner = await workspaceOwner(context);
+    const { dismissLeadSuggestion } = await import("@/lib/lead-followup.server");
+    return dismissLeadSuggestion({
+      ownerId: owner,
+      contactId: data.contactId,
+      sendAttempt: data.sendAttempt,
+    });
+  });
+
+/** Desfaz o "cliente pediu para não ser contatado". */
+export const reactivateFollowupFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ contactId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }): Promise<{ ok: boolean }> => {
+    const owner = await workspaceOwner(context);
+    const { reactivateFollowup } = await import("@/lib/lead-followup.server");
+    return reactivateFollowup({ ownerId: owner, contactId: data.contactId });
+  });

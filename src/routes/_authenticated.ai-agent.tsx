@@ -148,6 +148,8 @@ function AIAgentPage() {
   const [followupOnGhost, setFollowupOnGhost] = React.useState(true);
   const [followupOnNoShow, setFollowupOnNoShow] = React.useState(true);
   const [followupRespectAiHours, setFollowupRespectAiHours] = React.useState(true);
+  const [qualifiedCriteria, setQualifiedCriteria] = React.useState("");
+  const [disqualifiedCriteria, setDisqualifiedCriteria] = React.useState("");
 
   // === INFORMAÇÕES A COLETAR (campos do sistema + perguntas personalizadas) ===
   const [requiredFields, setRequiredFields] = React.useState<string[]>([]);
@@ -215,6 +217,8 @@ function AIAgentPage() {
     setFollowupOnGhost((cAny.followup_on_ghost as boolean | undefined) ?? true);
     setFollowupOnNoShow((cAny.followup_on_no_show as boolean | undefined) ?? true);
     setFollowupRespectAiHours((cAny.followup_respect_ai_hours as boolean | undefined) ?? true);
+    setQualifiedCriteria((cAny.followup_qualified_criteria as string | null | undefined) ?? "");
+    setDisqualifiedCriteria((cAny.followup_disqualified_criteria as string | null | undefined) ?? "");
     setHydrated(true);
   }, [configQ.data, hydrated]);
 
@@ -267,6 +271,8 @@ function AIAgentPage() {
           followup_on_ghost: followupOnGhost,
           followup_on_no_show: followupOnNoShow,
           followup_respect_ai_hours: followupRespectAiHours,
+          followup_qualified_criteria: qualifiedCriteria.trim() || null,
+          followup_disqualified_criteria: disqualifiedCriteria.trim() || null,
         },
       });
     },
@@ -833,6 +839,33 @@ function AIAgentPage() {
                   onChange={setFollowupRespectAiHours}
                   hint={t("aiAgent.onlyAiHoursHint")}
                 />
+              </div>
+              {/* Qualificação do lead: a IA usa estes critérios só para
+                  SUGERIR ao vendedor — quem decide é ele, na conversa. */}
+              <div style={{ marginTop: 16 }}>
+                <Field
+                  label={t("aiAgent.leadQualifiedCriteria")}
+                  hint={t("aiAgent.leadCriteriaHint")}
+                >
+                  <textarea
+                    style={{ ...input, height: 70, padding: 10, resize: "vertical" }}
+                    value={qualifiedCriteria}
+                    maxLength={1000}
+                    placeholder={t("aiAgent.leadQualifiedPlaceholder")}
+                    onChange={(e) => setQualifiedCriteria(e.target.value)}
+                  />
+                </Field>
+              </div>
+              <div style={{ marginTop: 12 }}>
+                <Field label={t("aiAgent.leadDisqualifiedCriteria")}>
+                  <textarea
+                    style={{ ...input, height: 70, padding: 10, resize: "vertical" }}
+                    value={disqualifiedCriteria}
+                    maxLength={1000}
+                    placeholder={t("aiAgent.leadDisqualifiedPlaceholder")}
+                    onChange={(e) => setDisqualifiedCriteria(e.target.value)}
+                  />
+                </Field>
               </div>
               <div
                 style={{

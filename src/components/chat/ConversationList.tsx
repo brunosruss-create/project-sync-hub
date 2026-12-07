@@ -60,6 +60,10 @@ export function ConversationList({
   const [onlyUrgent, setOnlyUrgent] = React.useState(false);
   const [channelFilter, setChannelFilter] = React.useState<InboxChannelGroup | "all">("all");
   const [tagFilter, setTagFilter] = React.useState<string | null>(null);
+  // Qualificação do lead (vendedor decide; "customer" é automático).
+  const [leadFilter, setLeadFilter] = React.useState<
+    "all" | "new" | "qualified" | "disqualified" | "customer"
+  >("all");
   const [advancedOpen, setAdvancedOpen] = React.useState(false);
   const [hits, setHits] = React.useState<MessageHit[] | null>(null);
   const [searching, setSearching] = React.useState(false);
@@ -76,7 +80,7 @@ export function ConversationList({
   }, [contacts, locale]);
 
   const showChannelFilter = planChannelGroups.length > 1;
-  const advancedActive = channelFilter !== "all" || !!tagFilter;
+  const advancedActive = channelFilter !== "all" || !!tagFilter || leadFilter !== "all";
 
   // Fecha popover ao clicar fora.
   const advancedRef = React.useRef<HTMLDivElement | null>(null);
@@ -160,6 +164,7 @@ export function ConversationList({
       if (onlyUrgent && c.priority !== "urgent") return false;
       if (channelFilter !== "all" && inboxChannelGroup(c.channel) !== channelFilter) return false;
       if (tagFilter && !(c.tags ?? []).includes(tagFilter)) return false;
+      if (leadFilter !== "all" && (c.lead_status ?? "new") !== leadFilter) return false;
       if (query) {
         if (
           !textIncludes(c.name, query) &&
@@ -170,7 +175,17 @@ export function ConversationList({
       }
       return true;
     });
-  }, [contacts, filter, onlyUnread, onlyUrgent, channelFilter, tagFilter, query, currentUserId]);
+  }, [
+    contacts,
+    filter,
+    onlyUnread,
+    onlyUrgent,
+    channelFilter,
+    tagFilter,
+    leadFilter,
+    query,
+    currentUserId,
+  ]);
 
   return (
     <div
@@ -324,154 +339,177 @@ export function ConversationList({
           onClick={() => setOnlyUrgent((v) => !v)}
         />
 
-        {(showChannelFilter || availableTags.length > 0) && (
-          <div ref={advancedRef} style={{ position: "relative" }}>
-            <button
-              type="button"
-              onClick={() => setAdvancedOpen((v) => !v)}
-              className="inline-flex items-center"
-              aria-haspopup="dialog"
-              aria-expanded={advancedOpen}
+        <div ref={advancedRef} style={{ position: "relative" }}>
+          <button
+            type="button"
+            onClick={() => setAdvancedOpen((v) => !v)}
+            className="inline-flex items-center"
+            aria-haspopup="dialog"
+            aria-expanded={advancedOpen}
+            style={{
+              gap: 6,
+              height: 32,
+              padding: "0 8px",
+              fontSize: 12,
+              fontWeight: 500,
+              background: "transparent",
+              color: advancedActive || advancedOpen ? "var(--brand-400)" : "var(--text-muted)",
+              border: "none",
+              borderBottom:
+                advancedActive || advancedOpen
+                  ? "2px solid var(--brand-400)"
+                  : "2px solid transparent",
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
+            <SlidersHorizontal size={12} />
+            {t("inbox.filters")}
+            {advancedActive && (
+              <span
+                aria-hidden
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: "50%",
+                  background: "var(--brand-400)",
+                  marginLeft: 2,
+                }}
+              />
+            )}
+          </button>
+          {advancedOpen && (
+            <div
+              role="dialog"
               style={{
-                gap: 6,
-                height: 32,
-                padding: "0 8px",
-                fontSize: 12,
-                fontWeight: 500,
-                background: "transparent",
-                color: advancedActive || advancedOpen ? "var(--brand-400)" : "var(--text-muted)",
-                border: "none",
-                borderBottom:
-                  advancedActive || advancedOpen
-                    ? "2px solid var(--brand-400)"
-                    : "2px solid transparent",
-                cursor: "pointer",
-                whiteSpace: "nowrap",
+                position: "absolute",
+                top: "calc(100% + 6px)",
+                right: 0,
+                minWidth: 220,
+                maxWidth: 260,
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-lg, 10px)",
+                boxShadow: "0 8px 20px rgba(0,0,0,0.12)",
+                padding: 10,
+                zIndex: 10,
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
               }}
             >
-              <SlidersHorizontal size={12} />
-              {t("inbox.filters")}
-              {advancedActive && (
-                <span
-                  aria-hidden
+              <div>
+                <div
                   style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: "50%",
-                    background: "var(--brand-400)",
-                    marginLeft: 2,
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                    color: "var(--text-muted)",
+                    marginBottom: 4,
                   }}
-                />
+                >
+                  {t("inbox.lead.title")}
+                </div>
+                <div className="flex" style={{ gap: 4, flexWrap: "wrap" }}>
+                  {(["all", "new", "qualified", "disqualified", "customer"] as const).map((v) => (
+                    <FilterTab
+                      key={v}
+                      label={v === "all" ? t("inbox.filterAll") : t(`inbox.lead.${v}`)}
+                      active={leadFilter === v}
+                      onClick={() => setLeadFilter(v)}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {showChannelFilter && (
+                <div>
+                  <div
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.05em",
+                      color: "var(--text-muted)",
+                      marginBottom: 4,
+                    }}
+                  >
+                    {t("inbox.channel")}
+                  </div>
+                  <div className="flex" style={{ gap: 4, flexWrap: "wrap" }}>
+                    <FilterTab
+                      label={t("inbox.filterAll")}
+                      active={channelFilter === "all"}
+                      onClick={() => setChannelFilter("all")}
+                    />
+                    {planChannelGroups.map((ch) => (
+                      <FilterTab
+                        key={ch}
+                        label={INBOX_CHANNEL_GROUP_LABELS[ch]}
+                        active={channelFilter === ch}
+                        onClick={() => setChannelFilter(ch)}
+                      />
+                    ))}
+                  </div>
+                </div>
               )}
-            </button>
-            {advancedOpen && (
-              <div
-                role="dialog"
-                style={{
-                  position: "absolute",
-                  top: "calc(100% + 6px)",
-                  right: 0,
-                  minWidth: 220,
-                  maxWidth: 260,
-                  background: "var(--bg-surface)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "var(--radius-lg, 10px)",
-                  boxShadow: "0 8px 20px rgba(0,0,0,0.12)",
-                  padding: 10,
-                  zIndex: 10,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 10,
-                }}
-              >
-                {showChannelFilter && (
-                  <div>
-                    <div
+
+              {availableTags.length > 0 && (
+                <div>
+                  <div
+                    className="flex items-center justify-between"
+                    style={{ marginBottom: 4 }}
+                  >
+                    <span
                       style={{
                         fontSize: 10.5,
                         fontWeight: 600,
                         textTransform: "uppercase",
                         letterSpacing: "0.05em",
                         color: "var(--text-muted)",
-                        marginBottom: 4,
                       }}
                     >
-                      {t("inbox.channel")}
-                    </div>
-                    <div className="flex" style={{ gap: 4, flexWrap: "wrap" }}>
-                      <FilterTab
-                        label={t("inbox.filterAll")}
-                        active={channelFilter === "all"}
-                        onClick={() => setChannelFilter("all")}
-                      />
-                      {planChannelGroups.map((ch) => (
-                        <FilterTab
-                          key={ch}
-                          label={INBOX_CHANNEL_GROUP_LABELS[ch]}
-                          active={channelFilter === ch}
-                          onClick={() => setChannelFilter(ch)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {availableTags.length > 0 && (
-                  <div>
-                    <div
-                      className="flex items-center justify-between"
-                      style={{ marginBottom: 4 }}
-                    >
-                      <span
+                    {t("inbox.tag")}
+                    </span>
+                    {tagFilter && (
+                      <button
+                        type="button"
+                        onClick={() => setTagFilter(null)}
+                        aria-label={t("inbox.clearTag")}
+                        className="inline-flex items-center"
                         style={{
+                          gap: 2,
                           fontSize: 10.5,
-                          fontWeight: 600,
-                          textTransform: "uppercase",
-                          letterSpacing: "0.05em",
                           color: "var(--text-muted)",
+                          background: "transparent",
+                          border: "none",
+                          cursor: "pointer",
                         }}
                       >
-                      {t("inbox.tag")}
-                      </span>
-                      {tagFilter && (
-                        <button
-                          type="button"
-                          onClick={() => setTagFilter(null)}
-                          aria-label={t("inbox.clearTag")}
-                          className="inline-flex items-center"
-                          style={{
-                            gap: 2,
-                            fontSize: 10.5,
-                            color: "var(--text-muted)",
-                            background: "transparent",
-                            border: "none",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <X size={10} />
-                          {t("inbox.clear")}
-                        </button>
-                      )}
-                    </div>
-                    <div
-                      className="flex"
-                      style={{ gap: 4, flexWrap: "wrap", maxHeight: 140, overflowY: "auto" }}
-                    >
-                      {availableTags.map((tagName) => (
-                        <FilterTab
-                          key={tagName}
-                          label={tagName}
-                          active={tagFilter === tagName}
-                          onClick={() => setTagFilter(tagFilter === tagName ? null : tagName)}
-                        />
-                      ))}
-                    </div>
+                        <X size={10} />
+                        {t("inbox.clear")}
+                      </button>
+                    )}
                   </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+                  <div
+                    className="flex"
+                    style={{ gap: 4, flexWrap: "wrap", maxHeight: 140, overflowY: "auto" }}
+                  >
+                    {availableTags.map((tagName) => (
+                      <FilterTab
+                        key={tagName}
+                        label={tagName}
+                        active={tagFilter === tagName}
+                        onClick={() => setTagFilter(tagFilter === tagName ? null : tagName)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Lista */}

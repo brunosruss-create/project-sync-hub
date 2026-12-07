@@ -15,6 +15,7 @@ import { canMarkAttendance } from "./appointment-outcome";
 import { markAppointmentAttendance } from "@/lib/appointments.functions";
 import type { OpenAppointmentRef } from "./use-open-appointments-by-contact";
 import { useLocale } from "@/i18n/locale-provider";
+import { LeadStatusChip } from "./lead-status";
 
 // Evento global emitido ao clicar no ⋮ — escutado pelo /inbox
 export type CardMenuRequestDetail = {
@@ -347,6 +348,7 @@ export function ContactCard({
         style={{ marginTop: 10, gap: 6 }}
       >
         <div className="flex items-center min-w-0" style={{ gap: 4 }}>
+          <LeadStatusChip contact={contact} />
           {contact.tags.slice(0, 2).map((tag) => (
             <span
               key={tag}

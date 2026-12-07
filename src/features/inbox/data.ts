@@ -70,6 +70,19 @@ export interface ContactCard {
   neighborhood?: string | null;
   city?: string | null;
   state_uf?: string | null;
+  // Qualificação — supabase/manual/20261207120000_lead_qualification.sql
+  /** Status do lead (vendedor decide; "customer" é automático). Ausente = "new". */
+  lead_status?: "new" | "qualified" | "disqualified" | "customer";
+  lead_status_reason?: string | null;
+  lead_status_source?: "human" | "system" | null;
+  /** Sugestão da IA — não muda nada até o vendedor aceitar. */
+  lead_suggestion?: "qualified" | "disqualified" | null;
+  lead_suggestion_reason?: string | null;
+  /** A IA deixou de mandar a tentativa leve (caso óbvio) e está avisando. */
+  lead_suggestion_skipped?: boolean;
+  /** Cliente pediu para não receber mensagens (follow-up desligado). */
+  followup_opted_out_at?: string | null;
+  followup_optout_text?: string | null;
 }
 
 // Colunas de sistema — o quadro do dia não é personalizável. `emoji` fica

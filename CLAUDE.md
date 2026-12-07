@@ -34,13 +34,13 @@ por tela.
 
 - **RLS é a única proteção** nas queries que o browser faz direto no Supabase (chave anônima + JWT). Nunca relaxar policy sem entender o impacto — ver `SEGURANCA.md`.
 - Server functions/webhook usam `supabaseAdmin` (service role, **bypassa RLS**) — toda query nova aqui precisa filtrar manualmente por `owner_user_id`.
-- **Migrations:** gravar em `supabase/manual/*.sql` e aplicar com `npm run migrations:apply` (service role + RPC `apply_migration_sql`). Conferir pendências: `npm run migrations:check`. Toda migration nova **termina se registrando** no ledger:
+- **Migrations:** gravar em `supabase/manual/*.sql`. **Aplicação é automática**: o workflow `.github/workflows/deploy-prod.yml` roda `npm run migrations:apply` a cada push na `main` (secrets no GitHub). Manual só se precisar: `npm run migrations:apply` / `npm run migrations:check` (precisa das chaves reais no `.env.local`). Toda migration nova **termina se registrando** no ledger:
   ```sql
   insert into public.schema_manual_migrations (filename)
   values ('<nome-deste-arquivo>.sql') on conflict (filename) do nothing;
   ```
-  Sem essa linha final, a migration fica invisível pro check. Nome do arquivo com timestamp **único** (já houve 4 colisões, que tornavam a ordem de aplicação ambígua). SQL Editor só se o apply falhar (RPC ainda não existe no banco).
-- Deploy do Vercel **não é automático via push** (GitHub↔Vercel não linkado) — é `npx vercel deploy --prod`, que builda **no Vercel**. Nunca `vercel build --prod` local: as env vars marcadas como Sensitive não são legíveis fora do build remoto e o build quebra. Projeto alvo é `hello-tenant-base` (não `project-sync-hub`) — conferir `.vercel/project.json`. Confirmar com o usuário antes de rodar (é ação visível/produção).
+  Sem essa linha final, a migration fica invisível pro check. Nome do arquivo com timestamp **único** (já houve 4 colisões, que tornavam a ordem de aplicação ambígua). Migration tem que ser idempotente e o código tem que tolerar a coluna ainda não existir (deploy do app e migration não são atômicos).
+- **Deploy:** worker do Railway builda sozinho da `main`. Vercel **não** faz deploy automático (`vercel.json` → `git.deploymentEnabled: false`): o usuário publica pelo painel do Vercel (projeto `hello-tenant-base` → Deployments → ⋯ → **Create Deployment** → branch `main`). Alternativa por CLI: `npx vercel deploy --prod` (builda no Vercel; nunca `vercel build --prod` local — env vars Sensitive não são legíveis fora do build remoto). Confirmar com o usuário antes (é produção).
 - `EVOLUTION_API_KEY` (Vercel) e `AUTHENTICATION_API_KEY` (Railway) precisam ser idênticos byte-a-byte, senão dá "Forbidden".
 - Commits e comentários de UI em português; mensagens de commit seguem `tipo: descrição` (feat/fix/chore/infra/refactor).
 - Pasta `.lovable/` é resquício do Lovable (ferramenta usada antes) — projeto agora é editado localmente/Claude Code.

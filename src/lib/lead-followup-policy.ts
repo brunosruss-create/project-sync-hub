@@ -193,13 +193,36 @@ export type ContactAppointment = {
   status: string;
 };
 
+export type LeadStatus = "new" | "qualified" | "disqualified" | "customer";
+
+export const LEAD_STATUSES: readonly LeadStatus[] = [
+  "new",
+  "qualified",
+  "disqualified",
+  "customer",
+];
+
+/** Valor do banco → LeadStatus (desconhecido/ausente = "new"). */
+export function parseLeadStatus(v: unknown): LeadStatus {
+  return (LEAD_STATUSES as readonly string[]).includes(v as string) ? (v as LeadStatus) : "new";
+}
+
 export type ContactFollowupState = {
   assignedAgentId: string | null;
   kanbanColumn: string | null;
   appointments: ContactAppointment[];
+  /** Status do lead (ausente = "new"). */
+  leadStatus?: LeadStatus;
+  /** Cliente pediu para não receber mais mensagens. */
+  optedOut?: boolean;
 };
 
-export type FollowupBlockReason = "upcoming_appointment" | "human_queue";
+export type FollowupBlockReason =
+  | "upcoming_appointment"
+  | "human_queue"
+  | "opted_out"
+  | "disqualified"
+  | "customer";
 
 /**
  * Como o follow-up acontece para este contato:
@@ -238,7 +261,17 @@ export function hasUpcomingAppointment(
 export function followupDecision(
   state: ContactFollowupState,
   now: Date = new Date(),
+  trigger: FollowupTrigger = "ghosted",
 ): FollowupDecision {
+  // Pedido do cliente para parar vale para qualquer gatilho.
+  if (state.optedOut) return { kind: "blocked", reason: "opted_out" };
+  // Desqualificado pelo vendedor: nada de follow-up.
+  if (state.leadStatus === "disqualified") return { kind: "blocked", reason: "disqualified" };
+  // Cliente (agendou/comprou) não recebe follow-up de VENDA. O de falta
+  // (no_show) continua: é justamente cliente que não apareceu.
+  if (state.leadStatus === "customer" && trigger !== "no_show") {
+    return { kind: "blocked", reason: "customer" };
+  }
   if (hasUpcomingAppointment(state.appointments, now)) {
     return { kind: "blocked", reason: "upcoming_appointment" };
   }
@@ -254,4 +287,30 @@ export function followupDecision(
  */
 export function followupSendHours(businessHours: RawHours, aiHours: RawHours): RawHours {
   return normalizeHours(businessHours) ? businessHours : aiHours;
+}
+
+/**
+ * Quantas tentativas a sequência pode ter conforme o status do lead:
+ * qualificado (o vendedor confirmou) → cadência completa; novo (ninguém
+ * decidiu) → só 1 tentativa leve. No-show segue a cadência configurada.
+ */
+export function maxAttemptsForLead(
+  leadStatus: LeadStatus | undefined,
+  configMax: number,
+  trigger: FollowupTrigger = "ghosted",
+): number {
+  if (trigger === "no_show") return configMax;
+  return leadStatus === "qualified" ? configMax : Math.min(1, configMax);
+}
+
+/**
+ * Lead novo: a IA pode PULAR a tentativa leve só em caso óbvio (spam, número
+ * errado, sem sentido, pediu para não ser contatado). Lead qualificado pelo
+ * vendedor nunca é barrado pela IA — o humano já decidiu.
+ */
+export function shouldSkipLightAttempt(
+  leadStatus: LeadStatus | undefined,
+  intent: { junk?: boolean },
+): boolean {
+  return (leadStatus ?? "new") === "new" && !!intent.junk;
 }
